@@ -1,5 +1,5 @@
-using UnityEngine;               // API base de Unity (MonoBehaviour, Transform, Mathf, Quaternion, Cursor...).
-using UnityEngine.InputSystem;   // Nuevo Input System: acceso directo al mouse.
+using UnityEngine;
+using UnityEngine.InputSystem;
 
 /// <summary>
 /// Mouse-look horizontal desde el asiento de la cabina (estilo FNAF).
@@ -7,85 +7,88 @@ using UnityEngine.InputSystem;   // Nuevo Input System: acceso directo al mouse.
 /// en el centro (mira central) y solo aparece al apuntar a un objeto interactuable.
 /// El teclado se ignora a propósito.
 /// </summary>
-public class CabinCameraLook : MonoBehaviour // Componente que se coloca en la cámara del jugador.
+public class CabinCameraLook : MonoBehaviour
 {
-    [Tooltip("Grados de giro por píxel de desplazamiento del mouse.")] // Texto de ayuda en el Inspector.
-    [SerializeField] private float sensitivity = 0.1f; // Sensibilidad configurable: grados que gira la cámara por cada píxel de movimiento.
+    [Tooltip("Grados de giro por píxel de desplazamiento del mouse.")]
+    [SerializeField] private float sensitivity = 0.1f;
 
-    [Tooltip("Distancia máxima (metros) a la que la mira detecta objetos interactuables.")] // Texto de ayuda en el Inspector.
-    [SerializeField] private float maxInteractDistance = 3f; // Alcance del rayo de la mira central.
+    [Tooltip("Distancia máxima (metros) a la que la mira detecta objetos interactuables.")]
+    [SerializeField] private float maxInteractDistance = 3f;
 
-    private float yaw;   // Ángulo horizontal actual (giro hacia los lados), en grados.
-    private float pitch; // Ángulo vertical actual; fijo por ahora, la rotación vertical llega en S1-02.
-    private bool aimingAtInteractable; // true mientras la mira central apunta a un objeto interactuable.
+    private float yaw;
+    private float pitch; // Fijo por ahora; la rotación vertical llega en S1-02.
+    private bool aimingAtInteractable;
 
-    private void Awake() // Se ejecuta una vez al cargar el objeto, antes del primer frame.
+    private void Awake()
     {
-        Vector3 euler = transform.localEulerAngles; // Lee la rotación inicial de la cámara respecto al asiento.
-        yaw = euler.y;   // Parte del giro horizontal que ya tenga la cámara en la escena.
-        pitch = euler.x; // Conserva la inclinación vertical inicial.
+        Vector3 euler = transform.localEulerAngles;
+        yaw = euler.y;
+        pitch = euler.x;
     }
 
-    private void OnEnable() // Se ejecuta al activar el componente.
+    private void OnEnable()
     {
-        LockCursor(); // Bloquea y oculta el cursor en el centro desde el inicio.
+        LockCursor();
     }
 
-    private void OnApplicationFocus(bool hasFocus) // Se ejecuta cuando la ventana del juego gana o pierde el foco.
+    private void OnApplicationFocus(bool hasFocus)
     {
-        if (hasFocus && !aimingAtInteractable) // Al volver a la ventana (p. ej. tras pulsar Esc en el Editor)...
-            LockCursor(); // ...se vuelve a bloquear el cursor.
+        // Vuelve a bloquear el cursor al recuperar el foco (p. ej. tras pulsar Esc en el Editor).
+        if (hasFocus && !aimingAtInteractable)
+            LockCursor();
     }
 
-    private void Update() // Se ejecuta una vez por frame.
+    private void Update()
     {
-        Mouse mouse = Mouse.current; // Obtiene el mouse conectado (null si no hay ninguno).
-        if (mouse == null) // Si no hay mouse...
-            return; // ...no hay nada que hacer (el teclado nunca se lee).
+        Mouse mouse = Mouse.current;
+        if (mouse == null)
+            return;
 
-        // Suma al ángulo el desplazamiento horizontal del mouse en este frame (delta en píxeles × sensibilidad).
-        // Mathf.Repeat lo mantiene entre 0 y 360: giro libre de 360° sin que el número crezca sin fin.
+        // Delta horizontal del mouse × sensibilidad. Mathf.Repeat mantiene el ángulo entre 0 y 360
+        // para permitir giros completos sin que el valor crezca sin fin.
         yaw = Mathf.Repeat(yaw + mouse.delta.ReadValue().x * sensitivity, 360f);
-        transform.localRotation = Quaternion.Euler(pitch, yaw, 0f); // Aplica la nueva rotación a la cámara (sin inclinar de lado).
+        transform.localRotation = Quaternion.Euler(pitch, yaw, 0f);
 
-        UpdateCursorForInteractable(); // Muestra u oculta el cursor según lo que apunte la mira.
+        UpdateCursorForInteractable();
     }
 
-    private void UpdateCursorForInteractable() // Decide si el cursor debe aparecer sobre un objeto interactuable.
+    // Muestra el cursor cuando la mira central apunta a un CabinInteractable y lo oculta al dejar de apuntarlo.
+    private void UpdateCursorForInteractable()
     {
-        Ray ray = new Ray(transform.position, transform.forward); // Rayo que sale del centro de la cámara hacia donde mira.
-        bool hitInteractable = Physics.Raycast(ray, out RaycastHit hit, maxInteractDistance) // ¿Choca con algo dentro del alcance...
-            && hit.collider.GetComponentInParent<CabinInteractable>() != null;            // ...que esté marcado como interactuable?
+        Ray ray = new Ray(transform.position, transform.forward);
+        bool hitInteractable = Physics.Raycast(ray, out RaycastHit hit, maxInteractDistance)
+            && hit.collider.GetComponentInParent<CabinInteractable>() != null;
 
-        if (hitInteractable == aimingAtInteractable) // Si no cambió el estado respecto al frame anterior...
-            return; // ...no se toca el cursor.
+        if (hitInteractable == aimingAtInteractable)
+            return;
 
-        aimingAtInteractable = hitInteractable; // Guarda el nuevo estado.
-        if (aimingAtInteractable) // Si ahora apunta a un interactuable...
-            UnlockCursor(); // ...libera y muestra el cursor; aparece en el centro, justo sobre el objeto.
-        else // Si dejó de apuntar a uno...
-            LockCursor(); // ...vuelve a bloquear y ocultar el cursor.
+        aimingAtInteractable = hitInteractable;
+        if (aimingAtInteractable)
+            UnlockCursor(); // Aparece en el centro, justo sobre el objeto.
+        else
+            LockCursor();
     }
 
-    private static void LockCursor() // Bloquea el cursor en el centro de la pantalla y lo oculta.
+    private static void LockCursor()
     {
-        Cursor.lockState = CursorLockMode.Locked; // Fija el cursor al centro; el mouse solo produce delta.
-        Cursor.visible = false; // Oculta el cursor del sistema.
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
     }
 
-    private static void UnlockCursor() // Libera el cursor y lo hace visible.
+    private static void UnlockCursor()
     {
-        Cursor.lockState = CursorLockMode.None; // El cursor puede moverse por la pantalla.
-        Cursor.visible = true; // Muestra el cursor para poder hacer clic y arrastrar.
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
     }
 
-    private void OnGUI() // Dibuja la interfaz inmediata de Unity cada frame.
+    // Dibuja la mira central (un punto blanco) mientras el cursor está oculto.
+    private void OnGUI()
     {
-        if (aimingAtInteractable) // Con el cursor visible no se dibuja la mira.
-            return; // Sale sin dibujar.
+        if (aimingAtInteractable)
+            return;
 
-        const float size = 4f; // Tamaño en píxeles del punto de la mira.
-        Rect dot = new Rect((Screen.width - size) / 2f, (Screen.height - size) / 2f, size, size); // Rectángulo centrado en pantalla.
-        GUI.DrawTexture(dot, Texture2D.whiteTexture); // Dibuja la mira central como un punto blanco.
+        const float size = 4f;
+        Rect dot = new Rect((Screen.width - size) / 2f, (Screen.height - size) / 2f, size, size);
+        GUI.DrawTexture(dot, Texture2D.whiteTexture);
     }
 }
