@@ -20,6 +20,7 @@ public class CabinCameraLook : MonoBehaviour
     private float yaw;
     private float pitch; // Positivo = mirando hacia abajo (convención de Unity).
     private CabinInteractable hovered;
+    private CabinInteractable dragged;
 
     private void Awake()
     {
@@ -46,9 +47,24 @@ public class CabinCameraLook : MonoBehaviour
         if (mouse == null)
             return;
 
+        Vector2 delta = mouse.delta.ReadValue();
+
+        // Solo se inicia un drag sobre el objeto resaltado por la mira; la cámara se suspende hasta soltar.
+        if (dragged == null && mouse.leftButton.wasPressedThisFrame && hovered != null)
+            dragged = hovered;
+
+        if (dragged != null)
+        {
+            if (mouse.leftButton.isPressed)
+            {
+                dragged.Drag(delta, GetComponent<Camera>());
+                return; // Cámara y hover congelados durante el drag.
+            }
+            dragged = null; // Soltó el clic: la cámara responde de inmediato en este mismo frame.
+        }
+
         // Delta horizontal del mouse × sensibilidad. Mathf.Repeat mantiene el ángulo entre 0 y 360
         // para permitir giros completos sin que el valor crezca sin fin.
-        Vector2 delta = mouse.delta.ReadValue();
         yaw = Mathf.Repeat(yaw + delta.x * sensitivity, 360f);
         // Mouse hacia arriba (delta.y > 0) resta pitch = mirar arriba; el clamp evita ver techo/piso. Sin snap.
         pitch = Mathf.Clamp(pitch - delta.y * sensitivity, -maxPitch, maxPitch);
