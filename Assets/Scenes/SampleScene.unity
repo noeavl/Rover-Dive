@@ -579,6 +579,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   highlightColor: {r: 0.4, g: 1.2, b: 1.6, a: 1}
+  dragAxis: {x: 0, y: 1, z: 0}
+  minOffset: -0.3
+  maxOffset: 0.3
+  dragSensitivity: 0.002
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

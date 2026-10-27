@@ -3,20 +3,37 @@ using UnityEngine;
 /// <summary>
 /// Marca un objeto de la cabina como interactuable (palancas, manivelas, pantallas...).
 /// Cuando la mira central lo apunta, se resalta con un brillo de emisión. El objeto necesita un Collider.
-/// La lógica de clic y arrastre se añadirá en S1-04.
+/// Se puede arrastrar sobre un único eje (ver Drag);
+/// el clic y la suspensión de cámara los gestiona CabinCameraLook. Qué hace el objeto al moverse va en S2-01/S2-02.
 /// </summary>
 public class CabinInteractable : MonoBehaviour
 {
     [Tooltip("Color de emisión que se aplica mientras el objeto está resaltado.")]
     [SerializeField, ColorUsage(false, true)] private Color highlightColor = new Color(0.4f, 1.2f, 1.6f);
 
+    [Header("Drag")]
+    [Tooltip("Eje local (respecto al padre) sobre el que se mueve el objeto al arrastrarlo.")]
+    [SerializeField] private Vector3 dragAxis = Vector3.up;
+
+    [Tooltip("Desplazamiento mínimo y máximo (metros) respecto a la posición inicial, sobre el eje.")]
+    [SerializeField] private float minOffset = -0.1f;
+    [SerializeField] private float maxOffset = 0.1f;
+
+    [Tooltip("Metros de desplazamiento por píxel de movimiento del mouse a lo largo del eje en pantalla.")]
+    [SerializeField] private float dragSensitivity = 0.002f;
+
     private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
     private Renderer[] renderers;
     private MaterialPropertyBlock block;
+    private Vector3 startLocalPosition;
+    private float offset;
 
     private void Awake()
     {
+        startLocalPosition = transform.localPosition;
+        dragAxis = dragAxis.sqrMagnitude > 0f ? dragAxis.normalized : Vector3.up;
+
         renderers = GetComponentsInChildren<Renderer>();
         block = new MaterialPropertyBlock();
 
@@ -24,6 +41,26 @@ public class CabinInteractable : MonoBehaviour
         foreach (Renderer r in renderers)
             foreach (Material m in r.sharedMaterials)
                 m.EnableKeyword("_EMISSION");
+    }
+
+    /// <summary>
+    /// Mueve el objeto a lo largo de su eje según el delta del mouse (en píxeles). El signo se obtiene
+    /// proyectando el eje a pantalla, así "arrastrar hacia donde apunta el eje" siempre lo avanza.
+    /// </summary>
+    public void Drag(Vector2 mouseDelta, Camera cam)
+    {
+        Transform parent = transform.parent;
+        Vector3 worldAxis = parent != null ? parent.TransformDirection(dragAxis) : dragAxis;
+
+        Vector3 a = cam.WorldToScreenPoint(transform.position);
+        Vector3 b = cam.WorldToScreenPoint(transform.position + worldAxis);
+        Vector2 screenAxis = new Vector2(b.x - a.x, b.y - a.y);
+        if (screenAxis.sqrMagnitude < 1e-6f)
+            return; // Eje apuntando a la cámara: sin dirección en pantalla.
+
+        float pixels = Vector2.Dot(mouseDelta, screenAxis.normalized);
+        offset = Mathf.Clamp(offset + pixels * dragSensitivity, minOffset, maxOffset);
+        transform.localPosition = startLocalPosition + dragAxis * offset;
     }
 
     public void SetHighlighted(bool highlighted)
