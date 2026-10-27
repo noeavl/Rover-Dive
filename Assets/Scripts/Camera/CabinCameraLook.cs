@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Mouse-look horizontal desde el asiento de la cabina (estilo FNAF).
+/// Mouse-look (horizontal libre, vertical limitado por maxPitch) desde el asiento de la cabina (estilo FNAF).
 /// La cámara gira con solo mover el mouse, sin clic. El cursor queda bloqueado y oculto
 /// en el centro (mira central) y solo aparece al apuntar a un objeto interactuable.
 /// El teclado se ignora a propósito.
@@ -15,15 +15,18 @@ public class CabinCameraLook : MonoBehaviour
     [Tooltip("Distancia máxima (metros) a la que la mira detecta objetos interactuables.")]
     [SerializeField] private float maxInteractDistance = 3f;
 
+    [Tooltip("Ángulo máximo (grados) que se puede mirar hacia arriba y hacia abajo.")]
+    [SerializeField, Range(1f, 89f)] private float maxPitch = 80f;
+
     private float yaw;
-    private float pitch; // Fijo por ahora; la rotación vertical llega en S1-02.
+    private float pitch; // Positivo = mirando hacia abajo (convención de Unity).
     private bool aimingAtInteractable;
 
     private void Awake()
     {
         Vector3 euler = transform.localEulerAngles;
         yaw = euler.y;
-        pitch = euler.x;
+        pitch = Mathf.Clamp(Mathf.DeltaAngle(0f, euler.x), -maxPitch, maxPitch);
     }
 
     private void OnEnable()
@@ -46,7 +49,10 @@ public class CabinCameraLook : MonoBehaviour
 
         // Delta horizontal del mouse × sensibilidad. Mathf.Repeat mantiene el ángulo entre 0 y 360
         // para permitir giros completos sin que el valor crezca sin fin.
-        yaw = Mathf.Repeat(yaw + mouse.delta.ReadValue().x * sensitivity, 360f);
+        Vector2 delta = mouse.delta.ReadValue();
+        yaw = Mathf.Repeat(yaw + delta.x * sensitivity, 360f);
+        // Mouse hacia arriba (delta.y > 0) resta pitch = mirar arriba; el clamp evita ver techo/piso. Sin snap.
+        pitch = Mathf.Clamp(pitch - delta.y * sensitivity, -maxPitch, maxPitch);
         transform.localRotation = Quaternion.Euler(pitch, yaw, 0f);
 
         UpdateCursorForInteractable();
