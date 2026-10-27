@@ -3,9 +3,8 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// Mouse-look (horizontal libre, vertical limitado por maxPitch) desde el asiento de la cabina (estilo FNAF).
-/// La cámara gira con solo mover el mouse, sin clic. El cursor queda bloqueado y oculto
-/// en el centro (mira central) y solo aparece al apuntar a un objeto interactuable.
-/// El teclado se ignora a propósito.
+/// La cámara gira con solo mover el mouse, sin clic. El cursor queda bloqueado y oculto en el centro;
+/// la mira central resalta el CabinInteractable que tenga enfrente. El teclado se ignora a propósito.
 /// </summary>
 public class CabinCameraLook : MonoBehaviour
 {
@@ -20,7 +19,7 @@ public class CabinCameraLook : MonoBehaviour
 
     private float yaw;
     private float pitch; // Positivo = mirando hacia abajo (convención de Unity).
-    private bool aimingAtInteractable;
+    private CabinInteractable hovered;
 
     private void Awake()
     {
@@ -37,7 +36,7 @@ public class CabinCameraLook : MonoBehaviour
     private void OnApplicationFocus(bool hasFocus)
     {
         // Vuelve a bloquear el cursor al recuperar el foco (p. ej. tras pulsar Esc en el Editor).
-        if (hasFocus && !aimingAtInteractable)
+        if (hasFocus)
             LockCursor();
     }
 
@@ -55,24 +54,27 @@ public class CabinCameraLook : MonoBehaviour
         pitch = Mathf.Clamp(pitch - delta.y * sensitivity, -maxPitch, maxPitch);
         transform.localRotation = Quaternion.Euler(pitch, yaw, 0f);
 
-        UpdateCursorForInteractable();
+        UpdateHover();
     }
 
-    // Muestra el cursor cuando la mira central apunta a un CabinInteractable y lo oculta al dejar de apuntarlo.
-    private void UpdateCursorForInteractable()
+    // El raycast sale del centro de la cámara; si una pared u obstáculo se interpone, no hay resaltado.
+    private void UpdateHover()
     {
         Ray ray = new Ray(transform.position, transform.forward);
-        bool hitInteractable = Physics.Raycast(ray, out RaycastHit hit, maxInteractDistance)
-            && hit.collider.GetComponentInParent<CabinInteractable>() != null;
+        CabinInteractable target = Physics.Raycast(ray, out RaycastHit hit, maxInteractDistance)
+            ? hit.collider.GetComponentInParent<CabinInteractable>()
+            : null;
 
-        if (hitInteractable == aimingAtInteractable)
+        if (target == hovered)
             return;
 
-        aimingAtInteractable = hitInteractable;
-        if (aimingAtInteractable)
-            UnlockCursor(); // Aparece en el centro, justo sobre el objeto.
-        else
-            LockCursor();
+        if (hovered != null)
+            hovered.SetHighlighted(false);
+
+        hovered = target;
+
+        if (hovered != null)
+            hovered.SetHighlighted(true);
     }
 
     private static void LockCursor()
@@ -81,18 +83,9 @@ public class CabinCameraLook : MonoBehaviour
         Cursor.visible = false;
     }
 
-    private static void UnlockCursor()
-    {
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
-    }
-
-    // Dibuja la mira central (un punto blanco) mientras el cursor está oculto.
+    // Dibuja la mira central (un punto blanco) en el centro de la pantalla.
     private void OnGUI()
     {
-        if (aimingAtInteractable)
-            return;
-
         const float size = 4f;
         Rect dot = new Rect((Screen.width - size) / 2f, (Screen.height - size) / 2f, size, size);
         GUI.DrawTexture(dot, Texture2D.whiteTexture);
