@@ -2,31 +2,68 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Mouse-look (horizontal libre, vertical limitado por maxPitch) desde el asiento de la cabina (estilo FNAF).
-/// La cámara gira con solo mover el mouse, sin clic. El cursor queda bloqueado y oculto en el centro;
-/// la mira central resalta el CabinInteractable que tenga enfrente. El teclado se ignora a propósito.
+/// Navegación perimetral de la cabina (4 paredes: 0°, 90°, 180°, 270°). Un cursor/retícula flotante se mueve con el mouse:
+/// en la zona central (15%–85% del ancho) la cámara hace una inspección local amortiguada (Yaw ±18°, Pitch ±15°);
+/// mantener el cursor en un borde lateral ~1/3 s gira 90° a la pared adyacente, con enfriamiento posterior.
+/// No hay giro libre de 360° ni respuesta al teclado. Durante un drag (S1-04) cámara, cursor y hover quedan congelados.
+/// El cursor del sistema queda bloqueado y oculto; la retícula se dibuja en OnGUI.
 /// </summary>
+[RequireComponent(typeof(Camera))]
 public class CabinCameraLook : MonoBehaviour
 {
-    [Tooltip("Grados de giro por píxel de desplazamiento del mouse.")]
-    [SerializeField] private float sensitivity = 0.1f;
+    private const int WallCount = 4;
 
-    [Tooltip("Distancia máxima (metros) a la que la mira detecta objetos interactuables.")]
+    [Header("Cursor")]
+    [Tooltip("Píxeles de pantalla que avanza el cursor por píxel de movimiento del mouse.")]
+    [SerializeField] private float cursorSensitivity = 1f;
+
+    [Header("Inspección local (zona central)")]
+    [SerializeField, Range(0f, 90f)] private float maxLocalYaw = 18f;
+    [SerializeField, Range(0f, 89f)] private float maxLocalPitch = 15f;
+
+    [Tooltip("Tiempo de suavizado (s) de la inspección local; mayor = más amortiguada.")]
+    [SerializeField] private float inspectSmoothTime = 0.15f;
+
+    [Header("Giro entre paredes")]
+    [Tooltip("Fracción del ancho de pantalla, en cada lado, que cuenta como borde lateral.")]
+    [SerializeField, Range(0.01f, 0.4f)] private float edgeFraction = 0.10f;
+
+    [Tooltip("Segundos de presión sostenida en el borde para confirmar el giro.")]
+    [SerializeField] private float edgeHoldTime = 0.33f;
+
+    [Tooltip("Duración aproximada (s) del giro de 90°.")]
+    [SerializeField] private float turnSmoothTime = 0.12f;
+
+    [Tooltip("Enfriamiento (s) tras iniciar un giro, durante el cual no se aceptan otros ni se mueve el cursor.")]
+    [SerializeField] private float turnCooldown = 0.5f;
+
+    [Header("Guías visuales")]
+    [Tooltip("Dibuja las zonas de borde, la franja de inspección y el progreso del giro (ayuda de pruebas).")]
+    [SerializeField] private bool showGuides = true;
+
+    [Header("Interacción")]
+    [Tooltip("Distancia máxima (metros) a la que la retícula detecta objetos interactuables.")]
     [SerializeField] private float maxInteractDistance = 3f;
 
-    [Tooltip("Ángulo máximo (grados) que se puede mirar hacia arriba y hacia abajo.")]
-    [SerializeField, Range(1f, 89f)] private float maxPitch = 80f;
-
-    private float yaw;
-    private float pitch; // Positivo = mirando hacia abajo (convención de Unity).
+    private Camera cam;
+    private Vector2 cursor;            // Píxeles de pantalla, origen abajo-izquierda.
+    private int wall;                  // Índice de pared activa (0 = Frente, 1 = Derecha, ...).
+    private float baseYaw;             // Yaw animado hacia wall * 90.
+    private float baseYawVelocity;
+    private Vector2 localOffset;       // x = yaw local, y = pitch local (positivo = mirando abajo).
+    private Vector2 localOffsetVelocity;
+    private float edgeTimer;
+    private int edgeDirection;
+    private float cooldownLeft;
     private CabinInteractable hovered;
     private CabinInteractable dragged;
 
     private void Awake()
     {
-        Vector3 euler = transform.localEulerAngles;
-        yaw = euler.y;
-        pitch = Mathf.Clamp(Mathf.DeltaAngle(0f, euler.x), -maxPitch, maxPitch);
+        cam = GetComponent<Camera>();
+        wall = Mathf.RoundToInt(transform.localEulerAngles.y / 90f) % WallCount;
+        baseYaw = wall * 90f;
+        cursor = ScreenCenter();
     }
 
     private void OnEnable()
@@ -47,9 +84,7 @@ public class CabinCameraLook : MonoBehaviour
         if (mouse == null)
             return;
 
-        Vector2 delta = mouse.delta.ReadValue();
-
-        // Solo se inicia un drag sobre el objeto resaltado por la mira; la cámara se suspende hasta soltar.
+        // Solo se inicia un drag sobre el objeto resaltado por la retícula; todo se suspende hasta soltar.
         if (dragged == null && mouse.leftButton.wasPressedThisFrame && hovered != null)
             dragged = hovered;
 
@@ -57,26 +92,79 @@ public class CabinCameraLook : MonoBehaviour
         {
             if (mouse.leftButton.isPressed)
             {
-                dragged.Drag(delta, GetComponent<Camera>());
-                return; // Cámara y hover congelados durante el drag.
+                dragged.Drag(mouse.delta.ReadValue(), cam);
+                return; // Cámara, cursor y hover congelados durante el drag.
             }
             dragged = null; // Soltó el clic: la cámara responde de inmediato en este mismo frame.
         }
 
-        // Delta horizontal del mouse × sensibilidad. Mathf.Repeat mantiene el ángulo entre 0 y 360
-        // para permitir giros completos sin que el valor crezca sin fin.
-        yaw = Mathf.Repeat(yaw + delta.x * sensitivity, 360f);
-        // Mouse hacia arriba (delta.y > 0) resta pitch = mirar arriba; el clamp evita ver techo/piso. Sin snap.
-        pitch = Mathf.Clamp(pitch - delta.y * sensitivity, -maxPitch, maxPitch);
-        transform.localRotation = Quaternion.Euler(pitch, yaw, 0f);
+        if (cooldownLeft > 0f)
+        {
+            cooldownLeft -= Time.deltaTime;
+            // Tras el giro el cursor vuelve suavemente a la zona neutra de la nueva pared.
+            cursor = Vector2.Lerp(cursor, ScreenCenter(), 1f - Mathf.Exp(-12f * Time.deltaTime));
+        }
+        else
+        {
+            MoveCursor(mouse.delta.ReadValue());
+            UpdateEdgeTurn();
+        }
 
+        UpdateRotation();
         UpdateHover();
     }
 
-    // El raycast sale del centro de la cámara; si una pared u obstáculo se interpone, no hay resaltado.
+    private void MoveCursor(Vector2 delta)
+    {
+        cursor += delta * cursorSensitivity;
+        cursor.x = Mathf.Clamp(cursor.x, 0f, Screen.width);
+        cursor.y = Mathf.Clamp(cursor.y, 0f, Screen.height);
+    }
+
+    // Presión sostenida en un borde lateral; un roce breve reinicia el temporizador sin girar.
+    private void UpdateEdgeTurn()
+    {
+        float x = cursor.x / Screen.width;
+        int direction = x <= edgeFraction ? -1 : x >= 1f - edgeFraction ? 1 : 0;
+
+        if (direction == 0 || direction != edgeDirection)
+            edgeTimer = 0f;
+        edgeDirection = direction;
+
+        if (direction == 0)
+            return;
+
+        edgeTimer += Time.deltaTime;
+        if (edgeTimer < edgeHoldTime)
+            return;
+
+        wall = (wall + direction + WallCount) % WallCount;
+        edgeTimer = 0f;
+        edgeDirection = 0;
+        cooldownLeft = turnCooldown;
+    }
+
+    private void UpdateRotation()
+    {
+        // Franja central (edgeFraction..1-edgeFraction) mapeada a -1..1; fuera de ella se satura.
+        float x = cursor.x / Screen.width;
+        float nx = Mathf.Clamp((x - 0.5f) / (0.5f - edgeFraction), -1f, 1f);
+        float ny = Mathf.Clamp((cursor.y / Screen.height - 0.5f) * 2f, -1f, 1f);
+
+        // Cursor arriba = mirar arriba = pitch negativo (convención de Unity).
+        Vector2 target = new Vector2(nx * maxLocalYaw, -ny * maxLocalPitch);
+        localOffset = Vector2.SmoothDamp(localOffset, target, ref localOffsetVelocity, inspectSmoothTime);
+
+        // wall * 90 puede estar "detrás" del yaw actual (p. ej. 270 → 0); SmoothDampAngle toma el camino corto.
+        baseYaw = Mathf.SmoothDampAngle(baseYaw, wall * 90f, ref baseYawVelocity, turnSmoothTime);
+
+        transform.localRotation = Quaternion.Euler(localOffset.y, baseYaw + localOffset.x, 0f);
+    }
+
+    // El raycast sale de la retícula; si una pared u obstáculo se interpone, no hay resaltado.
     private void UpdateHover()
     {
-        Ray ray = new Ray(transform.position, transform.forward);
+        Ray ray = cam.ScreenPointToRay(cursor);
         CabinInteractable target = Physics.Raycast(ray, out RaycastHit hit, maxInteractDistance)
             ? hit.collider.GetComponentInParent<CabinInteractable>()
             : null;
@@ -93,17 +181,63 @@ public class CabinCameraLook : MonoBehaviour
             hovered.SetHighlighted(true);
     }
 
+    private static Vector2 ScreenCenter()
+    {
+        return new Vector2(Screen.width / 2f, Screen.height / 2f);
+    }
+
     private static void LockCursor()
     {
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
     }
 
-    // Dibuja la mira central (un punto blanco) en el centro de la pantalla.
+    private static readonly string[] WallNames = { "FRENTE 0°", "DERECHA 90°", "ATRÁS 180°", "IZQUIERDA 270°" };
+
+    // Dibuja las guías (si están activas) y la retícula (un punto blanco) en la posición del cursor flotante.
     private void OnGUI()
     {
+        if (showGuides)
+            DrawGuides();
+
         const float size = 4f;
-        Rect dot = new Rect((Screen.width - size) / 2f, (Screen.height - size) / 2f, size, size);
+        Rect dot = new Rect(cursor.x - size / 2f, Screen.height - cursor.y - size / 2f, size, size);
         GUI.DrawTexture(dot, Texture2D.whiteTexture);
+    }
+
+    // Dibuja la franja central de inspección, los bordes laterales y el progreso del giro; también muestra información de depuración.
+    private void DrawGuides()
+    {
+        float w = Screen.width, h = Screen.height, edge = w * edgeFraction;
+        Color old = GUI.color;
+
+        // Franja central de inspección: tinte cian tenue.
+        GUI.color = new Color(0.2f, 0.9f, 1f, 0.06f);
+        GUI.DrawTexture(new Rect(edge, 0f, w - 2f * edge, h), Texture2D.whiteTexture);
+
+        // Bordes laterales: se tiñen de ámbar y se intensifican con la presión sostenida.
+        float progress = edgeDirection != 0 ? Mathf.Clamp01(edgeTimer / edgeHoldTime) : 0f;
+        Color zone = new Color(1f, 0.7f, 0.1f, 0.12f);
+        Color active = new Color(1f, 0.7f, 0.1f, 0.12f + 0.4f * progress);
+        GUI.color = edgeDirection == -1 ? active : zone;
+        GUI.DrawTexture(new Rect(0f, 0f, edge, h), Texture2D.whiteTexture);
+        GUI.color = edgeDirection == 1 ? active : zone;
+        GUI.DrawTexture(new Rect(w - edge, 0f, edge, h), Texture2D.whiteTexture);
+
+        // Líneas que separan el borde de la franja central de inspección.
+        GUI.color = new Color(1f, 1f, 1f, 0.5f);
+        GUI.DrawTexture(new Rect(edge, 0f, 1f, h), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(w - edge, 0f, 1f, h), Texture2D.whiteTexture);
+
+        GUI.color = Color.white;
+        GUI.Label(new Rect(10f, 8f, 300f, 24f), "Pared: " + WallNames[wall]);
+        GUI.Label(new Rect(10f, 28f, 420f, 24f),
+            $"Inspección Yaw ±{maxLocalYaw:0}° Pitch ±{maxLocalPitch:0}°  |  Borde: {edgeFraction:P0}, {edgeHoldTime:0.00}s");
+        int pct = Mathf.RoundToInt(edgeFraction * 100f);
+        var center = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold };
+        GUI.Label(new Rect(0f, 56f, edge, 40f), $"GIRO ◀\n0–{pct}%", center);
+        GUI.Label(new Rect(edge, 56f, w - 2f * edge, 40f), $"INSPECCIÓN\n{pct}–{100 - pct}%", center);
+        GUI.Label(new Rect(w - edge, 56f, edge, 40f), $"▶ GIRO\n{100 - pct}–100%", center);
+        GUI.color = old;
     }
 }

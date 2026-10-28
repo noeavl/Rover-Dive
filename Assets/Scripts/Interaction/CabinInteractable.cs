@@ -63,6 +63,14 @@ public class CabinInteractable : MonoBehaviour
         transform.localPosition = startLocalPosition + dragAxis * offset;
     }
 
+    /// <summary>Configura el drag por código (objetos creados en runtime). Llamar justo tras AddComponent.</summary>
+    public void ConfigureDrag(Vector3 axis, float min, float max)
+    {
+        dragAxis = axis.sqrMagnitude > 0f ? axis.normalized : Vector3.up;
+        minOffset = min;
+        maxOffset = max;
+    }
+
     public void SetHighlighted(bool highlighted)
     {
         block.SetColor(EmissionColorId, highlighted ? highlightColor : Color.black);
