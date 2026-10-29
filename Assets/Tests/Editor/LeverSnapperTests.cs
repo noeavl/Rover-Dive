@@ -27,4 +27,11 @@ public class LeverSnapperTests
     {
         Assert.AreEqual(2, LeverSnapper.FindNearestNotch(0f, FiveNotches));
     }
+
+    [Test]
+    public void ReturnsZeroOnNullOrEmpty()
+    {
+        Assert.AreEqual(0, LeverSnapper.FindNearestNotch(0.5f, null));
+        Assert.AreEqual(0, LeverSnapper.FindNearestNotch(0.5f, new float[0]));
+    }
 }

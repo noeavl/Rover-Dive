@@ -77,6 +77,13 @@ public class CabinInteractable : MonoBehaviour
         maxOffset = max;
     }
 
+    /// <summary>Establece y sincroniza el offset y posición local (usado por LeverSnapper).</summary>
+    public void SetOffset(float newOffset)
+    {
+        offset = Mathf.Clamp(newOffset, minOffset, maxOffset);
+        transform.localPosition = startLocalPosition + dragAxis * offset;
+    }
+
     public void SetHighlighted(bool highlighted)
     {
         block.SetColor(EmissionColorId, highlighted ? highlightColor : Color.black);

@@ -19,14 +19,18 @@ public class LeverSnapper : MonoBehaviour
     public event Action<int> OnLeverChanged;
 
     private CabinInteractable interactable;
-    private Vector3 startLocalPosition;
-    private Vector3 dragAxis;
 
     private void Awake()
     {
         interactable = GetComponent<CabinInteractable>();
-        startLocalPosition = transform.localPosition;
-        dragAxis = interactable.DragAxis;
+    }
+
+    private void Start()
+    {
+        if (notchOffsets != null && notchOffsets.Length > 0)
+        {
+            CurrentNotch = FindNearestNotch(interactable.CurrentOffset, notchOffsets);
+        }
     }
 
     /// <summary>
@@ -39,7 +43,7 @@ public class LeverSnapper : MonoBehaviour
         if (notchOffsets == null || notchOffsets.Length == 0) return;
 
         int best = FindNearestNotch(interactable.CurrentOffset, notchOffsets);
-        transform.localPosition = startLocalPosition + dragAxis * notchOffsets[best];
+        interactable.SetOffset(notchOffsets[best]);
 
         if (best != CurrentNotch)
         {
@@ -50,10 +54,12 @@ public class LeverSnapper : MonoBehaviour
 
     /// <summary>
     /// Devuelve el índice de la muesca en <paramref name="notches"/> más cercana a <paramref name="current"/>.
-    /// En caso de empate devuelve el índice más bajo.
+    /// En caso de empate devuelve el índice más bajo. Si el arreglo es nulo o vacío devuelve 0.
     /// </summary>
     public static int FindNearestNotch(float current, float[] notches)
     {
+        if (notches == null || notches.Length == 0) return 0;
+
         int best = 0;
         float bestDist = Mathf.Abs(current - notches[0]);
         for (int i = 1; i < notches.Length; i++)
