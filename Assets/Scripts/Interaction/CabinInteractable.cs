@@ -84,6 +84,15 @@ public class CabinInteractable : MonoBehaviour
         transform.localPosition = startLocalPosition + dragAxis * offset;
     }
 
+    /// <summary>Configura las muescas por código si el objeto tiene LeverSnapper.</summary>
+    public void ConfigureNotches(float[] notches)
+    {
+        if (TryGetComponent<LeverSnapper>(out var snapper))
+        {
+            snapper.ConfigureNotches(notches);
+        }
+    }
+
     public void SetHighlighted(bool highlighted)
     {
         block.SetColor(EmissionColorId, highlighted ? highlightColor : Color.black);

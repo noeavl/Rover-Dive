@@ -13,6 +13,8 @@ public class LeverSnapper : MonoBehaviour
              "Deben estar dentro del rango [minOffset, maxOffset] del CabinInteractable.")]
     [SerializeField] private float[] notchOffsets = { -0.1f, 0f, 0.1f };
 
+    public float[] NotchOffsets => notchOffsets;
+
     public int CurrentNotch { get; private set; }
 
     /// <summary>Se dispara con el índice de la nueva muesca cada vez que cambia la posición.</summary>
@@ -29,7 +31,24 @@ public class LeverSnapper : MonoBehaviour
     {
         if (notchOffsets != null && notchOffsets.Length > 0)
         {
+            interactable = interactable != null ? interactable : GetComponent<CabinInteractable>();
+            if (interactable != null)
+                CurrentNotch = FindNearestNotch(interactable.CurrentOffset, notchOffsets);
+        }
+    }
+
+    /// <summary>Configura las muescas por código (objetos creados en runtime). Recalcula CurrentNotch.</summary>
+    public void ConfigureNotches(float[] notches)
+    {
+        notchOffsets = notches;
+        interactable = interactable != null ? interactable : GetComponent<CabinInteractable>();
+        if (interactable != null && notchOffsets != null && notchOffsets.Length > 0)
+        {
             CurrentNotch = FindNearestNotch(interactable.CurrentOffset, notchOffsets);
+        }
+        else
+        {
+            CurrentNotch = 0;
         }
     }
 

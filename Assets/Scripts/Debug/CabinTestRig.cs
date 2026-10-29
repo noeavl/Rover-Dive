@@ -67,5 +67,11 @@ public static class CabinTestRig
         go.GetComponent<Renderer>().sharedMaterial = mat;
         CabinInteractable interactable = go.AddComponent<CabinInteractable>();
         interactable.ConfigureDrag(axis, -0.3f, 0.3f);
+
+        if (name.StartsWith("Horizontal"))
+        {
+            LeverSnapper snapper = go.AddComponent<LeverSnapper>();
+            snapper.ConfigureNotches(new float[] { -0.15f, -0.05f, 0.05f, 0.15f });
+        }
     }
 }
