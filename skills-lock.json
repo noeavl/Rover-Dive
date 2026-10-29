@@ -84,6 +84,12 @@
       "sourceType": "github",
       "skillPath": "skills/urp-postprocessing/SKILL.md",
       "computedHash": "02feef4f9660dc380cfbfaff8826cbe11307e5c911e304f4eb92d774a3ec4838"
+    },
+    "writing-plans": {
+      "source": "obra/superpowers",
+      "sourceType": "github",
+      "skillPath": "skills/writing-plans/SKILL.md",
+      "computedHash": "c2647b5bf067be353a893e5a39a632cbbeb7ad81e61fa5ae227ece5490029073"
     }
   }
 }
