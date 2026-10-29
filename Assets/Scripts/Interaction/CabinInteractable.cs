@@ -22,6 +22,9 @@ public class CabinInteractable : MonoBehaviour
     [Tooltip("Metros de desplazamiento por píxel de movimiento del mouse a lo largo del eje en pantalla.")]
     [SerializeField] private float dragSensitivity = 0.002f;
 
+    [Tooltip("Desplazamiento inicial sobre el eje (metros) respecto a la posición base.")]
+    [SerializeField] private float initialOffset = 0f;
+
     private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
     private Renderer[] renderers;
@@ -32,13 +35,21 @@ public class CabinInteractable : MonoBehaviour
     /// <summary>Desplazamiento actual sobre el eje (metros). Solo lectura.</summary>
     public float CurrentOffset => offset;
 
+    /// <summary>Desplazamiento inicial sobre el eje.</summary>
+    public float InitialOffset
+    {
+        get => initialOffset;
+        set => initialOffset = value;
+    }
+
     /// <summary>Eje de arrastre normalizado (espacio local del padre). Solo lectura.</summary>
     public Vector3 DragAxis => dragAxis.sqrMagnitude > 0f ? dragAxis.normalized : Vector3.up;
 
     private void Awake()
     {
-        startLocalPosition = transform.localPosition;
         dragAxis = dragAxis.sqrMagnitude > 0f ? dragAxis.normalized : Vector3.up;
+        startLocalPosition = transform.localPosition - dragAxis * initialOffset;
+        offset = initialOffset;
 
         renderers = GetComponentsInChildren<Renderer>();
         block = new MaterialPropertyBlock();
@@ -46,7 +57,8 @@ public class CabinInteractable : MonoBehaviour
         // La emisión en URP Lit requiere la keyword activa; con color negro no cambia el aspecto.
         foreach (Renderer r in renderers)
             foreach (Material m in r.sharedMaterials)
-                m.EnableKeyword("_EMISSION");
+                if (m != null)
+                    m.EnableKeyword("_EMISSION");
     }
 
     /// <summary>
@@ -70,11 +82,20 @@ public class CabinInteractable : MonoBehaviour
     }
 
     /// <summary>Configura el drag por código (objetos creados en runtime). Llamar justo tras AddComponent.</summary>
-    public void ConfigureDrag(Vector3 axis, float min, float max)
+    public void ConfigureDrag(Vector3 axis, float min, float max, float startOffset = 0f)
     {
         dragAxis = axis.sqrMagnitude > 0f ? axis.normalized : Vector3.up;
         minOffset = min;
         maxOffset = max;
+        initialOffset = startOffset;
+        offset = startOffset;
+        startLocalPosition = transform.localPosition - dragAxis * initialOffset;
+    }
+
+    /// <summary>Configura el color de resaltado de emisión.</summary>
+    public void SetHighlightColor(Color color)
+    {
+        highlightColor = color;
     }
 
     /// <summary>Establece y sincroniza el offset y posición local (usado por LeverSnapper).</summary>
