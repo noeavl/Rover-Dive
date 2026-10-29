@@ -37,6 +37,12 @@
       "skillPath": "skills/new-unity-project/SKILL.md",
       "computedHash": "a83484e42015b345a0aaf0b7c9eec68128be3742388cee60539d8ca9afbaea45"
     },
+    "subagent-driven-development": {
+      "source": "obra/superpowers",
+      "sourceType": "github",
+      "skillPath": "skills/subagent-driven-development/SKILL.md",
+      "computedHash": "92a9fefb8e11bfc77e95bb1557a1b01b390261a53fa71b3aa773a5c8aa2cf3a9"
+    },
     "ui": {
       "source": "unity-technologies/skills",
       "sourceType": "github",
