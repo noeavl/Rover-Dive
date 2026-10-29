@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// Conecta la palanca de marchas con el sistema de audio de la cabina.
-/// Mapeo de muesca a Marcha: 0=N, 1=Reversa, 2=Uno, 3=Dos, 4=Tres.
+/// Mapeo de muesca a Marcha en orden físico: 0=Reversa, 1=N, 2=Uno, 3=Dos, 4=Tres.
 /// Solo debe adjuntarse a la palanca de Aceleración, no a la de Dirección.
 /// </summary>
 public class GearLeverController : MonoBehaviour
@@ -12,7 +12,7 @@ public class GearLeverController : MonoBehaviour
 
     private static readonly Marcha[] IndexToMarcha =
     {
-        Marcha.N, Marcha.Reversa, Marcha.Uno, Marcha.Dos, Marcha.Tres
+        Marcha.Reversa, Marcha.N, Marcha.Uno, Marcha.Dos, Marcha.Tres
     };
 
     /// <summary>Referencia a la palanca de marchas asociada.</summary>
@@ -45,13 +45,12 @@ public class GearLeverController : MonoBehaviour
     }
 
     /// <summary>
-    /// Mapea un índice de muesca a Marcha con control seguro de límites.
-    /// 0 -> N, 1 -> Reversa, 2 -> Uno, 3 -> Dos, 4 -> Tres.
-    /// Valores menores o iguales a 0 devuelven N; valores mayores o iguales a 4 devuelven Tres.
+    /// Mapea un índice de muesca a Marcha en orden físico (de menor a mayor desplazamiento):
+    /// 0 -> Reversa (R), 1 -> Neutral (N), 2 -> Uno (1), 3 -> Dos (2), 4 -> Tres (3).
     /// </summary>
     public static Marcha GetMarchaForIndex(int notchIndex)
     {
-        if (notchIndex <= 0) return Marcha.N;
+        if (notchIndex <= 0) return Marcha.Reversa;
         if (notchIndex >= IndexToMarcha.Length) return IndexToMarcha[IndexToMarcha.Length - 1];
         return IndexToMarcha[notchIndex];
     }
