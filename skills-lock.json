@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "skills": {
+    "2d-pixel-perfect": {
+      "source": "unity-technologies/skills",
+      "sourceType": "github",
+      "skillPath": "skills/2d-pixel-perfect/SKILL.md",
+      "computedHash": "cfa21f7a5c027212d8c65d569247d79717b6686ce7bb267ea3de56aa523842fa"
+    },
+    "build-live-game": {
+      "source": "unity-technologies/skills",
+      "sourceType": "github",
+      "skillPath": "skills/build-live-game/SKILL.md",
+      "computedHash": "61e16bd2782de8d91a7db9a0ff05c369007e34e641c5d63d8879b76eeedc5f17"
+    },
+    "executing-plans": {
+      "source": "obra/superpowers",
+      "sourceType": "github",
+      "skillPath": "skills/executing-plans/SKILL.md",
+      "computedHash": "cc778643e7d4cf455da8fab2d435d6ba26e59c0fc4aef29d892540185a54ff60"
+    },
+    "implement-in-app-purchases": {
+      "source": "unity-technologies/skills",
+      "sourceType": "github",
+      "skillPath": "skills/implement-in-app-purchases/SKILL.md",
+      "computedHash": "791474c1cbc3402dea0625c8dedbe533930f3cded65b5608f6a34e7e9bff9341"
+    },
+    "levelplay-unity-integration": {
+      "source": "unity-technologies/skills",
+      "sourceType": "github",
+      "skillPath": "skills/levelplay-unity-integration/SKILL.md",
+      "computedHash": "761fb7e95b5d85ba860c4f94c4a5848e06e3df94b2cc650da4e85ab8c8a32db4"
+    },
+    "new-unity-project": {
+      "source": "unity-technologies/skills",
+      "sourceType": "github",
+      "skillPath": "skills/new-unity-project/SKILL.md",
+      "computedHash": "a83484e42015b345a0aaf0b7c9eec68128be3742388cee60539d8ca9afbaea45"
+    },
+    "ui": {
+      "source": "unity-technologies/skills",
+      "sourceType": "github",
+      "skillPath": "skills/ui/SKILL.md",
+      "computedHash": "928988d966ce770b4bc497c142b6157bcea0a209af2afc99fdcbb2a2352e0d68"
+    },
+    "ui-ugui": {
+      "source": "unity-technologies/skills",
+      "sourceType": "github",
+      "skillPath": "skills/ui-ugui/SKILL.md",
+      "computedHash": "f1f37ee90215335cf4211e54a68653ad366e911eddfc041758bcae3060e7dd0b"
+    },
+    "ui-uitk": {
+      "source": "unity-technologies/skills",
+      "sourceType": "github",
+      "skillPath": "skills/ui-uitk/SKILL.md",
+      "computedHash": "24015badf3e7c0440d40cc1400592b63ee8bbcecd2af0dc956a86499028ff53d"
+    },
+    "unity-cli": {
+      "source": "unity-technologies/skills",
+      "sourceType": "github",
+      "skillPath": "skills/unity-cli/SKILL.md",
+      "computedHash": "828cad66e61d6d3ac5acf6c68d3cc68d887a8e5ce0f05952a1107cabb70820e2"
+    },
+    "unity-ecs-patterns": {
+      "source": "wshobson/agents",
+      "sourceType": "github",
+      "skillPath": "plugins/game-development/skills/unity-ecs-patterns/SKILL.md",
+      "computedHash": "e54a4f529fada156d3d82e42dcfc76674913eea9fb0bb292ca0323f8866c6ce9"
+    },
+    "unity-package-management": {
+      "source": "unity-technologies/skills",
+      "sourceType": "github",
+      "skillPath": "skills/unity-package-management/SKILL.md",
+      "computedHash": "715007ef48af56420c754688d75190188e81581327e7eb88819399e9fa531d27"
+    },
+    "unity-scriptableobjects": {
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/unity/unity-scriptableobjects/SKILL.md",
+      "computedHash": "ccb6164c1afc85421bcdea87278727aaf3bfab19c03844f718e1bf99cd476d13"
+    },
+    "urp-postprocessing": {
+      "source": "unity-technologies/skills",
+      "sourceType": "github",
+      "skillPath": "skills/urp-postprocessing/SKILL.md",
+      "computedHash": "02feef4f9660dc380cfbfaff8826cbe11307e5c911e304f4eb92d774a3ec4838"
+    }
+  }
+}
