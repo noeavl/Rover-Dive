@@ -1,0 +1,66 @@
+using System;
+using UnityEngine;
+
+/// <summary>
+/// Añade posiciones fijas (muescas) a un CabinInteractable.
+/// Llamar SnapOnRelease() al soltar el drag para que la palanca salte a la muesca
+/// más cercana y dispare OnLeverChanged con el índice de la nueva muesca.
+/// </summary>
+[RequireComponent(typeof(CabinInteractable))]
+public class LeverSnapper : MonoBehaviour
+{
+    [Tooltip("Desplazamientos (metros) de cada muesca, en orden ascendente. " +
+             "Deben estar dentro del rango [minOffset, maxOffset] del CabinInteractable.")]
+    [SerializeField] private float[] notchOffsets = { -0.1f, 0f, 0.1f };
+
+    public int CurrentNotch { get; private set; }
+
+    /// <summary>Se dispara con el índice de la nueva muesca cada vez que cambia la posición.</summary>
+    public event Action<int> OnLeverChanged;
+
+    private CabinInteractable interactable;
+    private Vector3 startLocalPosition;
+    private Vector3 dragAxis;
+
+    private void Awake()
+    {
+        interactable = GetComponent<CabinInteractable>();
+        startLocalPosition = transform.localPosition;
+        dragAxis = interactable.DragAxis;
+    }
+
+    /// <summary>
+    /// Selecciona la muesca más cercana al offset actual, mueve la palanca y,
+    /// si la muesca cambió, dispara OnLeverChanged. Llamar desde CabinCameraLook al soltar el clic.
+    /// En caso de empate exacto se elige la muesca de índice más bajo.
+    /// </summary>
+    public void SnapOnRelease()
+    {
+        if (notchOffsets == null || notchOffsets.Length == 0) return;
+
+        int best = FindNearestNotch(interactable.CurrentOffset, notchOffsets);
+        transform.localPosition = startLocalPosition + dragAxis * notchOffsets[best];
+
+        if (best != CurrentNotch)
+        {
+            CurrentNotch = best;
+            OnLeverChanged?.Invoke(CurrentNotch);
+        }
+    }
+
+    /// <summary>
+    /// Devuelve el índice de la muesca en <paramref name="notches"/> más cercana a <paramref name="current"/>.
+    /// En caso de empate devuelve el índice más bajo.
+    /// </summary>
+    public static int FindNearestNotch(float current, float[] notches)
+    {
+        int best = 0;
+        float bestDist = Mathf.Abs(current - notches[0]);
+        for (int i = 1; i < notches.Length; i++)
+        {
+            float d = Mathf.Abs(current - notches[i]);
+            if (d < bestDist) { bestDist = d; best = i; }
+        }
+        return best;
+    }
+}

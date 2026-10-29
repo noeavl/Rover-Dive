@@ -29,6 +29,12 @@ public class CabinInteractable : MonoBehaviour
     private Vector3 startLocalPosition;
     private float offset;
 
+    /// <summary>Desplazamiento actual sobre el eje (metros). Solo lectura.</summary>
+    public float CurrentOffset => offset;
+
+    /// <summary>Eje de arrastre normalizado (espacio local del padre). Solo lectura.</summary>
+    public Vector3 DragAxis => dragAxis.sqrMagnitude > 0f ? dragAxis.normalized : Vector3.up;
+
     private void Awake()
     {
         startLocalPosition = transform.localPosition;
