@@ -18,6 +18,7 @@ public static class GearLeverBuilder
     private const string MatHandlePath = "Assets/Materials/Lever/M_Lever_Handle.mat";
     private const string MatSlotPath = "Assets/Materials/Lever/M_Lever_Slot.mat";
     private const string MatLabelsPath = "Assets/Materials/Lever/M_Lever_Labels.mat";
+    private const string TexLabelsPath = "Assets/Materials/Lever/T_GearLever_Labels.png";
 
     private static readonly float[] NotchOffsets = { -0.16f, -0.08f, 0.00f, 0.08f, 0.16f };
     private static readonly string[] NotchLabels = { "R", "N", "1", "2", "3" };
@@ -116,6 +117,7 @@ public static class GearLeverBuilder
         baseHousing.name = "Base_Housing";
         baseHousing.transform.SetParent(consoleRoot.transform, false);
         baseHousing.transform.localPosition = new Vector3(0f, -0.02f, 0f);
+        baseHousing.transform.localRotation = Quaternion.identity;
         baseHousing.transform.localScale = new Vector3(0.18f, 0.08f, 0.44f);
         baseHousing.GetComponent<Renderer>().sharedMaterial = matHousing;
         SafeDestroyCollider(baseHousing);
@@ -129,6 +131,7 @@ public static class GearLeverBuilder
         GameObject bezelTop = new GameObject("Bezel_Top");
         bezelTop.transform.SetParent(consoleRoot.transform, false);
         bezelTop.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+        bezelTop.transform.localRotation = Quaternion.identity;
 
         CreateSubPlate(bezelTop.transform, "Plate_Left", new Vector3(-0.055f, 0f, 0f), new Vector3(0.07f, 0.01f, 0.42f), matBezel);
         CreateSubPlate(bezelTop.transform, "Plate_Right", new Vector3(0.055f, 0f, 0f), new Vector3(0.07f, 0.01f, 0.42f), matBezel);
@@ -143,48 +146,33 @@ public static class GearLeverBuilder
         slotRecess.name = "Slot_Recess";
         slotRecess.transform.SetParent(consoleRoot.transform, false);
         slotRecess.transform.localPosition = new Vector3(0f, 0.012f, 0f);
+        slotRecess.transform.localRotation = Quaternion.identity;
         slotRecess.transform.localScale = new Vector3(0.035f, 0.01f, 0.38f);
         slotRecess.GetComponent<Renderer>().sharedMaterial = matSlot;
         SafeDestroyCollider(slotRecess);
 
-        // 5. Markings_Panel (Panel con marcas de posición y etiquetas de texto 3D)
+        // 5. Markings_Panel (Panel con marcas de posición y textura de marchas)
         GameObject markingsPanel = new GameObject("Markings_Panel");
         markingsPanel.transform.SetParent(consoleRoot.transform, false);
         markingsPanel.transform.localPosition = new Vector3(-0.055f, 0.026f, 0f);
+        markingsPanel.transform.localRotation = Quaternion.identity;
 
-        CreateSubPlate(markingsPanel.transform, "Panel_Base", Vector3.zero, new Vector3(0.045f, 0.002f, 0.36f), matHousing);
+        CreateSubPlate(markingsPanel.transform, "Panel_Base", Vector3.zero, new Vector3(0.045f, 0.002f, 0.40f), matLabels);
 
         for (int i = 0; i < NotchOffsets.Length; i++)
         {
             float z = NotchOffsets[i];
             string label = NotchLabels[i];
 
-            // Marca/Tick
+            // Marca/Tick físico como acento 3D alineado con la muesca
             GameObject tick = GameObject.CreatePrimitive(PrimitiveType.Cube);
             tick.name = $"Tick_{label}";
             tick.transform.SetParent(markingsPanel.transform, false);
-            tick.transform.localPosition = new Vector3(0.012f, 0.002f, z);
-            tick.transform.localScale = new Vector3(0.014f, 0.003f, 0.003f);
-            tick.GetComponent<Renderer>().sharedMaterial = matLabels;
+            tick.transform.localPosition = new Vector3(0.016f, 0.002f, z);
+            tick.transform.localRotation = Quaternion.identity;
+            tick.transform.localScale = new Vector3(0.008f, 0.003f, 0.004f);
+            tick.GetComponent<Renderer>().sharedMaterial = matBezel;
             SafeDestroyCollider(tick);
-
-            // Texto 3D
-            GameObject labelObj = new GameObject($"Label_{label}");
-            labelObj.transform.SetParent(markingsPanel.transform, false);
-            labelObj.transform.localPosition = new Vector3(-0.008f, 0.003f, z);
-            labelObj.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-
-            TextMesh textMesh = labelObj.AddComponent<TextMesh>();
-            textMesh.text = label;
-            textMesh.fontSize = 44;
-            textMesh.characterSize = 0.003f;
-            textMesh.alignment = TextAlignment.Center;
-            textMesh.anchor = TextAnchor.MiddleCenter;
-            textMesh.color = Color.white;
-
-            MeshRenderer mr = labelObj.GetComponent<MeshRenderer>();
-            if (mr != null)
-                mr.sharedMaterial = matLabels;
         }
 
         // 6. Moving_Lever (Objeto interactuable que se desliza sobre el eje Z)
@@ -337,7 +325,16 @@ public static class GearLeverBuilder
         GetOrCreateMaterial(MatBezelPath, new Color(0.82f, 0.82f, 0.84f, 1f), 0.85f, 0.70f);
         GetOrCreateMaterial(MatHandlePath, new Color(0.90f, 0.90f, 0.92f, 1f), 0.90f, 0.80f, emission: true);
         GetOrCreateMaterial(MatSlotPath, new Color(0.03f, 0.03f, 0.04f, 1f), 0.00f, 0.10f);
-        GetOrCreateMaterial(MatLabelsPath, new Color(0.95f, 0.95f, 0.95f, 1f), 0.00f, 0.50f);
+        Material matLabels = GetOrCreateMaterial(MatLabelsPath, Color.white, 0.00f, 0.50f);
+
+        Texture2D texLabels = AssetDatabase.LoadAssetAtPath<Texture2D>(TexLabelsPath);
+        if (texLabels != null && matLabels != null)
+        {
+            matLabels.SetTexture("_BaseMap", texLabels);
+            matLabels.SetTexture("_MainTex", texLabels);
+            matLabels.SetColor("_BaseColor", Color.white);
+            matLabels.SetColor("_Color", Color.white);
+        }
     }
 
     private static Material GetOrCreateMaterial(string path, Color baseColor, float metallic, float smoothness, bool emission = false)
