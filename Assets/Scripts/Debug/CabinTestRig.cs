@@ -24,8 +24,10 @@ public static class CabinTestRig
             return;
 
         Transform seat = look.transform.parent != null ? look.transform.parent : look.transform;
-        Material interactMat = template.GetComponent<Renderer>()?.sharedMaterial 
-            ?? template.GetComponentInChildren<Renderer>()?.sharedMaterial;
+        Renderer rend = template.GetComponent<Renderer>();
+        if (rend == null)
+            rend = template.GetComponentInChildren<Renderer>();
+        Material interactMat = rend != null ? rend.sharedMaterial : null;
         Vector3 origin = seat.position;
         Vector3 up = Vector3.up;
         Vector3[] forward = { Vector3.forward, Vector3.right, Vector3.back, Vector3.left };
