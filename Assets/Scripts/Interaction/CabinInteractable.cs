@@ -62,21 +62,31 @@ public class CabinInteractable : MonoBehaviour
     }
 
     /// <summary>
-    /// Mueve el objeto a lo largo de su eje según el delta del mouse (en píxeles). El signo se obtiene
-    /// proyectando el eje a pantalla, así "arrastrar hacia donde apunta el eje" siempre lo avanza.
+    /// Mueve el objeto a lo largo de su eje según el delta del mouse (en píxeles).
+    /// Convierte el eje al espacio de la cámara para que los ejes con componente en profundidad (+Z hacia la escena)
+    /// respondan intuitivamente al movimiento vertical del mouse (empujar el mouse adelante avanza el objeto).
     /// </summary>
     public void Drag(Vector2 mouseDelta, Camera cam)
     {
         Transform parent = transform.parent;
         Vector3 worldAxis = parent != null ? parent.TransformDirection(dragAxis) : dragAxis;
 
-        Vector3 a = cam.WorldToScreenPoint(transform.position);
-        Vector3 b = cam.WorldToScreenPoint(transform.position + worldAxis);
-        Vector2 screenAxis = new Vector2(b.x - a.x, b.y - a.y);
-        if (screenAxis.sqrMagnitude < 1e-6f)
-            return; // Eje apuntando a la cámara: sin dirección en pantalla.
+        Vector3 camAxis = cam.transform.InverseTransformDirection(worldAxis);
 
-        float pixels = Vector2.Dot(mouseDelta, screenAxis.normalized);
+        Vector2 screenDir;
+        if (Mathf.Abs(camAxis.z) > Mathf.Abs(camAxis.y))
+        {
+            screenDir = new Vector2(camAxis.x, Mathf.Sign(camAxis.z) * Mathf.Abs(camAxis.z) + camAxis.y);
+        }
+        else
+        {
+            screenDir = new Vector2(camAxis.x, camAxis.y);
+        }
+
+        if (screenDir.sqrMagnitude < 1e-6f)
+            return;
+
+        float pixels = Vector2.Dot(mouseDelta, screenDir.normalized);
         offset = Mathf.Clamp(offset + pixels * dragSensitivity, minOffset, maxOffset);
         transform.localPosition = startLocalPosition + dragAxis * offset;
     }
