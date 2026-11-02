@@ -1,9 +1,11 @@
 using UnityEngine;
 
 /// <summary>
-/// Solo para pruebas: al iniciar crea un panel de color por pared e interactuables con distintos ejes de drag
-/// (horizontal, vertical) en las paredes Derecha, Atrás e Izquierda, copiando el material del primer
-/// CabinInteractable de la escena. Se puede borrar cuando exista la cabina real.
+/// Solo para pruebas: al iniciar crea un panel de color por pared, piso interior, techo
+/// e interactuables con distintos ejes de drag (horizontal, vertical) en las paredes,
+/// copiando el material del primer CabinInteractable de la escena.
+/// Todos los elementos se emparentan de forma rígida a PlayerSeat para acompañar el movimiento del vehículo.
+/// Se puede borrar cuando exista el modelo de cabina definitivo.
 /// </summary>
 public static class CabinTestRig
 {
@@ -28,9 +30,24 @@ public static class CabinTestRig
         if (rend == null)
             rend = template.GetComponentInChildren<Renderer>();
         Material interactMat = rend != null ? rend.sharedMaterial : null;
+
+        BuildTestCabin(seat, interactMat);
+    }
+
+    /// <summary>
+    /// Construye una cabina de pruebas compuesta por 4 paredes, piso interior, techo
+    /// y elementos interactuables en cada pared, emparentando todo de forma sólida a <paramref name="seat"/>.
+    /// </summary>
+    /// <param name="seat">Transform raíz del asiento o cabina al que se anclan rígidamente todos los elementos.</param>
+    /// <param name="interactMat">Material opcional para los objetos interactuables de prueba.</param>
+    public static void BuildTestCabin(Transform seat, Material interactMat)
+    {
+        if (seat == null)
+            return;
+
         Vector3 origin = seat.position;
-        Vector3 up = Vector3.up;
-        Vector3[] forward = { Vector3.forward, Vector3.right, Vector3.back, Vector3.left };
+        Vector3 up = seat.up;
+        Vector3[] forward = { seat.forward, seat.right, -seat.forward, -seat.right };
 
         for (int i = 0; i < 4; i++)
         {
@@ -40,10 +57,12 @@ public static class CabinTestRig
             // Panel de fondo para distinguir cada pared a simple vista.
             GameObject panel = GameObject.CreatePrimitive(PrimitiveType.Cube);
             panel.name = "TestWall_" + i;
-            Object.Destroy(panel.GetComponent<Collider>());
+            DestroyCollider(panel);
             panel.transform.position = origin + f * 3.5f;
-            panel.transform.rotation = Quaternion.LookRotation(f);
+            panel.transform.rotation = Quaternion.LookRotation(f, up);
             panel.transform.localScale = new Vector3(6f, 4f, 0.05f);
+            panel.transform.SetParent(seat, true);
+
             var block = new MaterialPropertyBlock();
             block.SetColor("_BaseColor", WallColors[i] * 0.6f);
             panel.GetComponent<Renderer>().SetPropertyBlock(block);
@@ -51,17 +70,43 @@ public static class CabinTestRig
             // Frente ya tiene su interactuable vertical; el resto recibe horizontal y/o vertical.
             if (i != 0)
             {
-                Spawn(interactMat, origin + f * 2f - right * 0.8f, right, "Horizontal_" + i);
-                Spawn(interactMat, origin + f * 2f + right * 0.8f, up, "Vertical_" + i);
+                Spawn(seat, interactMat, origin + f * 2f - right * 0.8f, right, "Horizontal_" + i);
+                Spawn(seat, interactMat, origin + f * 2f + right * 0.8f, up, "Vertical_" + i);
             }
             else
             {
-                Spawn(interactMat, origin + f * 2f + right * 0.8f, right, "Horizontal_" + i);
+                Spawn(seat, interactMat, origin + f * 2f + right * 0.8f, right, "Horizontal_" + i);
             }
         }
+
+        // Piso interior para evitar la sensación de vacío o caída al mirar hacia abajo en la cabina.
+        GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        floor.name = "TestCabin_Floor";
+        DestroyCollider(floor);
+        floor.transform.position = origin - up * 2f;
+        floor.transform.rotation = seat.rotation;
+        floor.transform.localScale = new Vector3(7f, 0.05f, 7f);
+        floor.transform.SetParent(seat, true);
+
+        var floorBlock = new MaterialPropertyBlock();
+        floorBlock.SetColor("_BaseColor", new Color(0.18f, 0.18f, 0.2f));
+        floor.GetComponent<Renderer>().SetPropertyBlock(floorBlock);
+
+        // Techo interior para cerrar visualmente la caja de la cabina.
+        GameObject ceiling = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        ceiling.name = "TestCabin_Ceiling";
+        DestroyCollider(ceiling);
+        ceiling.transform.position = origin + up * 2f;
+        ceiling.transform.rotation = seat.rotation;
+        ceiling.transform.localScale = new Vector3(7f, 0.05f, 7f);
+        ceiling.transform.SetParent(seat, true);
+
+        var ceilingBlock = new MaterialPropertyBlock();
+        ceilingBlock.SetColor("_BaseColor", new Color(0.22f, 0.22f, 0.25f));
+        ceiling.GetComponent<Renderer>().SetPropertyBlock(ceilingBlock);
     }
 
-    private static void Spawn(Material mat, Vector3 position, Vector3 axis, string name)
+    private static void Spawn(Transform seat, Material mat, Vector3 position, Vector3 axis, string name)
     {
         GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
         go.name = name;
@@ -69,13 +114,29 @@ public static class CabinTestRig
         go.transform.localScale = Vector3.one * 0.3f;
         if (mat != null)
             go.GetComponent<Renderer>().sharedMaterial = mat;
+        go.transform.SetParent(seat, true);
+
+        Vector3 localAxis = seat != null ? seat.InverseTransformDirection(axis) : axis;
         CabinInteractable interactable = go.AddComponent<CabinInteractable>();
-        interactable.ConfigureDrag(axis, -0.3f, 0.3f);
+        interactable.ConfigureDrag(localAxis, -0.3f, 0.3f);
 
         if (name.StartsWith("Horizontal"))
         {
             LeverSnapper snapper = go.AddComponent<LeverSnapper>();
             snapper.ConfigureNotches(new float[] { -0.15f, -0.05f, 0.05f, 0.15f });
+        }
+    }
+
+    private static void DestroyCollider(GameObject go)
+    {
+        if (go == null) return;
+        Collider col = go.GetComponent<Collider>();
+        if (col != null)
+        {
+            if (Application.isPlaying)
+                Object.Destroy(col);
+            else
+                Object.DestroyImmediate(col);
         }
     }
 }
