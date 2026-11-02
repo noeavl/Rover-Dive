@@ -371,4 +371,31 @@ public class CabinInteractableDragTests
             Object.DestroyImmediate(parentGo);
         }
     }
+
+    [Test]
+    public void CalculateDragPixels3D_WithRearWallConsole180Deg_ProducesPositiveDragWhenFacingWall()
+    {
+        // Consola montada en pared posterior (rotación 180° en Yaw e inclinación 15° en Pitch)
+        // con la cámara también girada hacia la pared posterior (rotación 180° en Yaw).
+        GameObject rearCameraGo = new GameObject("RearCamera");
+        Camera rearCamera = rearCameraGo.AddComponent<Camera>();
+        rearCameraGo.transform.position = new Vector3(0f, 1f, -10f);
+        rearCameraGo.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+
+        try
+        {
+            Quaternion consoleRot = Quaternion.Euler(15f, 180f, 0f);
+            Vector3 trackDirection = consoleRot * Vector3.forward;
+
+            // Desde la perspectiva del jugador mirando a la pared trasera, empujar el mouse hacia adelante (+Y)
+            // debe empujar la palanca hacia adelante a lo largo del riel físico
+            float pixels = CabinInteractable.CalculateDragPixels3D(new Vector2(0f, 10f), rearCamera, trackDirection);
+
+            Assert.Greater(pixels, 0f);
+        }
+        finally
+        {
+            Object.DestroyImmediate(rearCameraGo);
+        }
+    }
 }
