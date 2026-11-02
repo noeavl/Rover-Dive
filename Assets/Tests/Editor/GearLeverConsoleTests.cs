@@ -354,4 +354,24 @@ public class GearLeverConsoleTests
             console.OnDrawGizmosSelected();
         }, "OnDrawGizmosSelected no debe lanzar excepciones si movingLever es nulo.");
     }
+
+    [Test]
+    public void EnforceHierarchicalLock_ClampsZToRailBounds()
+    {
+        if (console == null)
+        {
+            Assert.Inconclusive("Requiere el runtime nativo de Unity Editor.");
+            return;
+        }
+
+        // Intento de desplazar Z más allá del riel positivo (+0.50m)
+        leverObject.transform.localPosition = new Vector3(0f, 0.05f, 0.50f);
+        console.EnforceHierarchicalLock();
+        Assert.AreEqual(0.18f, leverObject.transform.localPosition.z, 1e-4f, "Z debe quedar limitado al tope superior del riel (+0.18m).");
+
+        // Intento de desplazar Z más allá del riel negativo (-0.50m)
+        leverObject.transform.localPosition = new Vector3(0f, 0.05f, -0.50f);
+        console.EnforceHierarchicalLock();
+        Assert.AreEqual(-0.18f, leverObject.transform.localPosition.z, 1e-4f, "Z debe quedar limitado al tope inferior del riel (-0.18m).");
+    }
 }
