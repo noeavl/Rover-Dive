@@ -9,6 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1000000002}
+  - component: {fileID: 1000000127}
   m_Layer: 0
   m_Name: GearLeverConsole
   m_TagString: Untagged
@@ -1680,6 +1681,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   highlightColor: {r: 0.4, g: 1.2, b: 1.6, a: 1.0}
+  anchorLocalPosition: {x: 0, y: 0.05, z: 0}
   dragAxis: {x: 0, y: 0, z: 1}
   minOffset: -0.18
   maxOffset: 0.18
@@ -2165,3 +2167,22 @@ MeshRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &1000000127
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0fcc7ba1e01449ef8e84da11dc2898fa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  movingLever: {fileID: 1000000102}
+  notchOffsets:
+  - -0.16
+  - -0.08
+  - 0
+  - 0.08
+  - 0.16

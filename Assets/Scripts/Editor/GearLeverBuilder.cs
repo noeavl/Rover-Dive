@@ -242,6 +242,7 @@ public static class GearLeverBuilder
         // Configuración de componentes interactuables
         CabinInteractable interactable = movingLever.AddComponent<CabinInteractable>();
         SerializedObject soInteractable = new SerializedObject(interactable);
+        soInteractable.FindProperty("anchorLocalPosition").vector3Value = new Vector3(0f, 0.05f, 0f);
         soInteractable.FindProperty("dragAxis").vector3Value = Vector3.forward;
         soInteractable.FindProperty("minOffset").floatValue = -0.18f;
         soInteractable.FindProperty("maxOffset").floatValue = 0.18f;
@@ -249,6 +250,7 @@ public static class GearLeverBuilder
         soInteractable.FindProperty("highlightColor").colorValue = new Color(0.4f, 1.2f, 1.6f, 1f);
         soInteractable.FindProperty("initialOffset").floatValue = -0.08f;
         soInteractable.ApplyModifiedPropertiesWithoutUndo();
+        interactable.AnchorLocalPosition = new Vector3(0f, 0.05f, 0f);
 
         LeverSnapper snapper = movingLever.AddComponent<LeverSnapper>();
         SerializedObject soSnapper = new SerializedObject(snapper);
@@ -264,6 +266,22 @@ public static class GearLeverBuilder
         SerializedObject soController = new SerializedObject(controller);
         soController.FindProperty("gearLever").objectReferenceValue = snapper;
         soController.ApplyModifiedPropertiesWithoutUndo();
+
+        // 7. Componente raíz GearLeverConsole
+        GearLeverConsole consoleComponent = consoleRoot.AddComponent<GearLeverConsole>();
+        SerializedObject soConsole = new SerializedObject(consoleComponent);
+        soConsole.FindProperty("movingLever").objectReferenceValue = interactable;
+        SerializedProperty consoleNotchesProp = soConsole.FindProperty("notchOffsets");
+        consoleNotchesProp.arraySize = NotchOffsets.Length;
+        for (int i = 0; i < NotchOffsets.Length; i++)
+        {
+            consoleNotchesProp.GetArrayElementAtIndex(i).floatValue = NotchOffsets[i];
+        }
+        soConsole.ApplyModifiedPropertiesWithoutUndo();
+        consoleComponent.MovingLever = interactable;
+        consoleComponent.OnValidate();
+
+        movingLever.transform.localPosition = new Vector3(0f, 0.05f, -0.08f);
 
         return consoleRoot;
     }
