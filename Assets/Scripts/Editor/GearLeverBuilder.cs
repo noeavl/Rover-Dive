@@ -20,8 +20,12 @@ public static class GearLeverBuilder
     private const string MatLabelsPath = "Assets/Materials/Lever/M_Lever_Labels.mat";
     private const string TexLabelsPath = "Assets/Materials/Lever/T_GearLever_Labels.png";
 
+    // Muescas en orden físico de desplazamiento local Z.
+    // Con dragAxis = Vector3.back, empujar el mouse hacia adelante (+Y) disminuye el offset
+    // → la palanca se mueve hacia z negativos → hacia "3" (más alejado de la cámara del jugador).
+    // Ticks en el panel: Tick_3 en z=-0.16 (tope "empujado"), Tick_R en z=+0.16 (tope "tirado").
     private static readonly float[] NotchOffsets = { -0.16f, -0.08f, 0.00f, 0.08f, 0.16f };
-    private static readonly string[] NotchLabels = { "R", "N", "1", "2", "3" };
+    private static readonly string[] NotchLabels = { "3", "2", "1", "N", "R" };
 
     [MenuItem("Tools/Rover-Dive/Generate Gear Lever Prefab")]
     public static GameObject BuildGearLeverPrefab()
@@ -253,12 +257,14 @@ public static class GearLeverBuilder
         CabinInteractable interactable = movingLever.AddComponent<CabinInteractable>();
         SerializedObject soInteractable = new SerializedObject(interactable);
         soInteractable.FindProperty("anchorLocalPosition").vector3Value = new Vector3(0f, 0.05f, 0f);
-        soInteractable.FindProperty("dragAxis").vector3Value = Vector3.forward;
+        // dragAxis = back: empujar el mouse adelante reduce el offset → mueve la palanca hacia z=-0.16 (marcha 3).
+        soInteractable.FindProperty("dragAxis").vector3Value = Vector3.back;
         soInteractable.FindProperty("minOffset").floatValue = -0.18f;
         soInteractable.FindProperty("maxOffset").floatValue = 0.18f;
         soInteractable.FindProperty("dragSensitivity").floatValue = 0.002f;
         soInteractable.FindProperty("highlightColor").colorValue = new Color(0.4f, 1.2f, 1.6f, 1f);
-        soInteractable.FindProperty("initialOffset").floatValue = -0.08f;
+        // initialOffset = +0.08: con dragAxis=back → localPos = anchor + back*0.08 = (0,0.05,-0.08) = Neutral (N). ✓
+        soInteractable.FindProperty("initialOffset").floatValue = 0.08f;
         soInteractable.ApplyModifiedPropertiesWithoutUndo();
         interactable.AnchorLocalPosition = new Vector3(0f, 0.05f, 0f);
 

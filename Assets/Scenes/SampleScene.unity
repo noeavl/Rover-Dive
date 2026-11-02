@@ -2269,7 +2269,7 @@ GameObject:
   - component: {fileID: 1400000061}
   - component: {fileID: 1400000062}
   m_Layer: 0
-  m_Name: Tick_R
+  m_Name: Tick_3
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2352,7 +2352,7 @@ GameObject:
   - component: {fileID: 1400000069}
   - component: {fileID: 1400000070}
   m_Layer: 0
-  m_Name: Tick_N
+  m_Name: Tick_2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2518,7 +2518,7 @@ GameObject:
   - component: {fileID: 1400000085}
   - component: {fileID: 1400000086}
   m_Layer: 0
-  m_Name: Tick_2
+  m_Name: Tick_N
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2601,7 +2601,7 @@ GameObject:
   - component: {fileID: 1400000093}
   - component: {fileID: 1400000094}
   m_Layer: 0
-  m_Name: Tick_3
+  m_Name: Tick_R
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2745,11 +2745,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   highlightColor: {r: 0.4, g: 1.2, b: 1.6, a: 1.0}
   anchorLocalPosition: {x: 0, y: 0.05, z: 0}
-  dragAxis: {x: 0, y: 0, z: 1}
+  dragAxis: {x: 0, y: 0, z: -1}
   minOffset: -0.18
   maxOffset: 0.18
   dragSensitivity: 0.002
-  initialOffset: -0.08
+  initialOffset: 0.08
 --- !u!114 &1400000103
 MonoBehaviour:
   m_ObjectHideFlags: 0
