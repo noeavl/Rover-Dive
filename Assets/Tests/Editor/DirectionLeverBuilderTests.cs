@@ -117,6 +117,8 @@ public class DirectionLeverBuilderTests
         }
         finally
         {
+            var terrain = GameObject.Find("Ground_Terrain");
+            if (terrain != null) Object.DestroyImmediate(terrain);
             if (vehicle != null) Object.DestroyImmediate(vehicle);
         }
     }
@@ -138,10 +140,88 @@ public class DirectionLeverBuilderTests
         }
         finally
         {
+            var terrain = GameObject.Find("Ground_Terrain");
+            if (terrain != null) Object.DestroyImmediate(terrain);
             if (seat != null) Object.DestroyImmediate(seat);
             if (gearConsole != null) Object.DestroyImmediate(gearConsole);
             if (dirConsole != null) Object.DestroyImmediate(dirConsole);
             if (vehicle != null) Object.DestroyImmediate(vehicle);
+        }
+    }
+
+    [Test]
+    public void SetupVehicleRootInSceneCreatesGroundTerrainWithSolidCollider()
+    {
+        GameObject vehicle = null;
+        GameObject terrain = null;
+        try
+        {
+            vehicle = DirectionLeverBuilder.SetupVehicleRootInScene();
+            terrain = GameObject.Find("Ground_Terrain");
+
+            Assert.IsNotNull(terrain, "Ground_Terrain must be created");
+            var col = terrain.GetComponent<BoxCollider>();
+            Assert.IsNotNull(col, "Ground_Terrain must have BoxCollider");
+            Assert.IsFalse(col.isTrigger, "Ground_Terrain collider must be solid");
+            Assert.GreaterOrEqual(terrain.transform.localScale.x, 100f);
+            Assert.GreaterOrEqual(terrain.transform.localScale.z, 100f);
+        }
+        finally
+        {
+            if (terrain != null) Object.DestroyImmediate(terrain);
+            if (vehicle != null) Object.DestroyImmediate(vehicle);
+        }
+    }
+
+    [Test]
+    public void SetupVehicleRootInScenePlacesDirectionLeverSymmetricallyToGearLever()
+    {
+        var seat = new GameObject("PlayerSeat");
+        var gearConsole = new GameObject("GearLeverConsole");
+        gearConsole.transform.localPosition = new Vector3(0.32f, 0.68f, -8.85f);
+
+        GameObject vehicle = null;
+        try
+        {
+            vehicle = DirectionLeverBuilder.SetupVehicleRootInScene();
+            var dirConsole = vehicle.transform.Find("DirectionLeverConsole");
+
+            Assert.IsNotNull(dirConsole, "DirectionLeverConsole must be child of vehicle");
+            Assert.AreEqual(-0.32f, dirConsole.localPosition.x, 0.05f);
+        }
+        finally
+        {
+            var terrain = GameObject.Find("Ground_Terrain");
+            if (terrain != null) Object.DestroyImmediate(terrain);
+            if (seat != null) Object.DestroyImmediate(seat);
+            if (gearConsole != null) Object.DestroyImmediate(gearConsole);
+            if (vehicle != null) Object.DestroyImmediate(vehicle);
+        }
+    }
+
+    [Test]
+    public void CreateOrGetGroundTerrainCreatesSolidGroundWithTopAtZero()
+    {
+        GameObject terrain = null;
+        try
+        {
+            terrain = DirectionLeverBuilder.CreateOrGetGroundTerrain();
+            Assert.IsNotNull(terrain, "Ground_Terrain must be created");
+            Assert.AreEqual("Ground_Terrain", terrain.name);
+
+            var col = terrain.GetComponent<BoxCollider>();
+            Assert.IsNotNull(col, "Ground_Terrain must have BoxCollider");
+            Assert.IsFalse(col.isTrigger, "Collider must be solid");
+
+            Assert.GreaterOrEqual(terrain.transform.localScale.x, 300f);
+            Assert.GreaterOrEqual(terrain.transform.localScale.z, 300f);
+
+            float topY = terrain.transform.position.y + (terrain.transform.localScale.y * 0.5f);
+            Assert.AreEqual(0f, topY, 1e-4f, "Top surface of Ground_Terrain must be at Y = 0");
+        }
+        finally
+        {
+            if (terrain != null) Object.DestroyImmediate(terrain);
         }
     }
 }

@@ -18,6 +18,7 @@ public static class DirectionLeverBuilder
     private const string MatHandlePath = "Assets/Materials/Lever/M_Lever_Handle.mat";
     private const string MatSlotPath = "Assets/Materials/Lever/M_Lever_Slot.mat";
     private const string MatLabelsPath = "Assets/Materials/Lever/M_Lever_Labels.mat";
+    private const string MatTerrainPath = "Assets/Materials/M_Ground_Terrain.mat";
 
     // Muescas ordenadas para coincidir exactamente con el enum DireccionPalanca:
     // 0 = Ninguna (0.00f, centro/reposo)
@@ -61,14 +62,82 @@ public static class DirectionLeverBuilder
     }
 
     /// <summary>
+    /// Genera o localiza el objeto de terreno exterior Ground_Terrain con BoxCollider sólido
+    /// (dimensiones mínimas de 300 x 1 x 300 m) y sitúa su superficie superior exactamente en Y = 0.
+    /// </summary>
+    /// <param name="scene">Escena donde buscar o crear el terreno exterior.</param>
+    /// <returns>El GameObject Ground_Terrain configurado.</returns>
+    public static GameObject CreateOrGetGroundTerrain(Scene scene = default)
+    {
+        GameObject terrain = null;
+        if (scene.IsValid() && scene.isLoaded)
+        {
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (root.name == "Ground_Terrain")
+                {
+                    terrain = root;
+                    break;
+                }
+            }
+        }
+
+        if (terrain == null)
+        {
+            terrain = GameObject.Find("Ground_Terrain");
+        }
+
+        if (terrain == null)
+        {
+            terrain = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            terrain.name = "Ground_Terrain";
+            terrain.transform.position = new Vector3(0f, -0.5f, 0f);
+            terrain.transform.localScale = new Vector3(300f, 1f, 300f);
+
+            if (scene.IsValid() && scene.isLoaded)
+            {
+                SceneManager.MoveGameObjectToScene(terrain, scene);
+            }
+            Undo.RegisterCreatedObjectUndo(terrain, "Create Ground_Terrain");
+        }
+
+        // Asegurar BoxCollider sólido
+        BoxCollider col = terrain.GetComponent<BoxCollider>();
+        if (col == null)
+        {
+            col = terrain.AddComponent<BoxCollider>();
+        }
+        col.isTrigger = false;
+
+        // Asegurar dimensiones mínimas y posición para que la superficie superior esté en Y = 0
+        if (terrain.transform.localScale.x < 100f || terrain.transform.localScale.z < 100f)
+        {
+            terrain.transform.localScale = new Vector3(300f, 1f, 300f);
+        }
+        terrain.transform.position = new Vector3(terrain.transform.position.x, -terrain.transform.localScale.y * 0.5f, terrain.transform.position.z);
+
+        // Asignar material URP Lit oscuro/texturizado si tiene Renderer
+        Renderer rend = terrain.GetComponent<Renderer>();
+        if (rend != null)
+        {
+            rend.sharedMaterial = GetOrCreateTerrainMaterial();
+        }
+
+        return terrain;
+    }
+
+    /// <summary>
     /// Configura o instancia la raíz Rover_Vehicle en la escena especificada (o activa por defecto),
-    /// asegurando Rigidbody físico con masa y amortiguación, BoxCollider sólido, emparentado de cabina/consolas
-    /// y VehicleMovementController con palancas vinculadas.
+    /// asegurando Rigidbody físico con masa y amortiguación, BoxCollider sólido, terreno exterior Ground_Terrain,
+    /// emparentado rígido de cabina/consolas en disposición simétrica y VehicleMovementController con palancas vinculadas.
     /// </summary>
     /// <param name="scene">Escena donde buscar o crear el vehículo.</param>
     /// <returns>El GameObject raíz Rover_Vehicle configurado.</returns>
     public static GameObject SetupVehicleRootInScene(Scene scene = default)
     {
+        // 0. Asegurar terreno exterior
+        CreateOrGetGroundTerrain(scene);
+
         // 1. Buscar o crear el objeto raíz Rover_Vehicle
         GameObject vehicleRoot = null;
         if (scene.IsValid() && scene.isLoaded)
@@ -98,6 +167,9 @@ public static class DirectionLeverBuilder
             Undo.RegisterCreatedObjectUndo(vehicleRoot, "Create Rover_Vehicle");
         }
 
+        // Configurar posición del vehículo
+        vehicleRoot.transform.position = new Vector3(0f, 0f, -10f);
+
         // 2. Configurar Rigidbody
         Rigidbody rb = vehicleRoot.GetComponent<Rigidbody>();
         if (rb == null) rb = vehicleRoot.AddComponent<Rigidbody>();
@@ -108,38 +180,103 @@ public static class DirectionLeverBuilder
         rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
 
-        // 3. Configurar BoxCollider físico para colisiones contra obstáculos
+        // 3. Configurar BoxCollider físico para colisiones contra obstáculos y apoyo sobre terreno
         BoxCollider col = vehicleRoot.GetComponent<BoxCollider>();
         if (col == null) col = vehicleRoot.AddComponent<BoxCollider>();
         col.isTrigger = false;
         col.center = new Vector3(0f, 1f, 0f);
         col.size = new Vector3(2.4f, 2.0f, 3.5f);
 
-        // 4. Emparentar PlayerSeat y Consolas bajo Rover_Vehicle si están en la raíz
+        // 4. Emparentar PlayerSeat y Consolas bajo Rover_Vehicle
         GameObject seat = GameObject.Find("PlayerSeat");
-        if (seat != null && seat.transform.parent != vehicleRoot.transform)
+        if (seat == null)
         {
-            Undo.SetTransformParent(seat.transform, vehicleRoot.transform, "Parent PlayerSeat to Vehicle");
+            Transform t = vehicleRoot.transform.Find("PlayerSeat");
+            if (t != null) seat = t.gameObject;
+        }
+        if (seat != null)
+        {
+            if (seat.transform.parent != vehicleRoot.transform)
+            {
+                Undo.SetTransformParent(seat.transform, vehicleRoot.transform, "Parent PlayerSeat to Vehicle");
+            }
+            seat.transform.localPosition = new Vector3(0f, 1f, 0f);
+            seat.transform.localRotation = Quaternion.identity;
         }
 
         GameObject gearConsole = GameObject.Find("GearLeverConsole");
-        if (gearConsole != null && gearConsole.transform.parent != vehicleRoot.transform)
+        if (gearConsole == null)
         {
-            Undo.SetTransformParent(gearConsole.transform, vehicleRoot.transform, "Parent GearLeverConsole to Vehicle");
+            Transform t = vehicleRoot.transform.Find("GearLeverConsole");
+            if (t != null) gearConsole = t.gameObject;
+        }
+        if (gearConsole != null)
+        {
+            if (gearConsole.transform.parent != vehicleRoot.transform)
+            {
+                Undo.SetTransformParent(gearConsole.transform, vehicleRoot.transform, "Parent GearLeverConsole to Vehicle");
+            }
+            gearConsole.transform.localPosition = new Vector3(0.32f, 0.68f, 1.15f);
+            gearConsole.transform.localRotation = Quaternion.Euler(15f, 0f, 0f);
         }
 
-        GameObject dirConsole = GameObject.Find("DirectionLeverConsole");
-        if (dirConsole != null && dirConsole.transform.parent != vehicleRoot.transform)
+        GameObject dirConsole = null;
+        if (scene.IsValid() && scene.isLoaded)
+        {
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (root.name == "DirectionLeverConsole")
+                {
+                    dirConsole = root;
+                    break;
+                }
+            }
+        }
+        if (dirConsole == null)
+        {
+            Transform t = vehicleRoot.transform.Find("DirectionLeverConsole");
+            if (t != null) dirConsole = t.gameObject;
+        }
+        if (dirConsole == null)
+        {
+            dirConsole = GameObject.Find("DirectionLeverConsole");
+        }
+        if (dirConsole == null)
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            if (prefab != null)
+            {
+                dirConsole = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            }
+            else
+            {
+                dirConsole = BuildDirectionLeverHierarchy();
+            }
+            if (scene.IsValid() && scene.isLoaded)
+            {
+                SceneManager.MoveGameObjectToScene(dirConsole, scene);
+            }
+            Undo.RegisterCreatedObjectUndo(dirConsole, "Create DirectionLeverConsole");
+        }
+
+        if (dirConsole.transform.parent != vehicleRoot.transform)
         {
             Undo.SetTransformParent(dirConsole.transform, vehicleRoot.transform, "Parent DirectionLeverConsole to Vehicle");
         }
+        dirConsole.transform.localPosition = new Vector3(-0.32f, 0.68f, 1.15f);
+        dirConsole.transform.localRotation = Quaternion.Euler(15f, 0f, 0f);
 
         // 5. Configurar VehicleMovementController
         VehicleMovementController movement = vehicleRoot.GetComponent<VehicleMovementController>();
         if (movement == null) movement = vehicleRoot.AddComponent<VehicleMovementController>();
 
         GearLeverController gearController = Object.FindFirstObjectByType<GearLeverController>();
+        if (gearController == null)
+            gearController = vehicleRoot.GetComponentInChildren<GearLeverController>(true);
+
         DirectionLeverController dirController = Object.FindFirstObjectByType<DirectionLeverController>();
+        if (dirController == null)
+            dirController = vehicleRoot.GetComponentInChildren<DirectionLeverController>(true);
 
         movement.BindLevers(gearController, dirController);
         movement.EnforceRigidbodySetup();
@@ -232,6 +369,32 @@ public static class DirectionLeverBuilder
     private static void EnsureMaterialsExist()
     {
         GearLeverBuilder.EnsureMaterialsExist();
+    }
+
+    private static Material GetOrCreateTerrainMaterial()
+    {
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(MatTerrainPath);
+        if (mat == null)
+        {
+            Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
+            if (litShader == null) litShader = Shader.Find("Standard");
+
+            mat = new Material(litShader)
+            {
+                name = "M_Ground_Terrain"
+            };
+            mat.SetColor("_BaseColor", new Color(0.12f, 0.12f, 0.14f, 1f));
+            mat.SetColor("_Color", new Color(0.12f, 0.12f, 0.14f, 1f));
+            mat.SetFloat("_Metallic", 0.05f);
+            mat.SetFloat("_Smoothness", 0.20f);
+
+            if (!Directory.Exists("Assets/Materials"))
+            {
+                Directory.CreateDirectory("Assets/Materials");
+            }
+            AssetDatabase.CreateAsset(mat, MatTerrainPath);
+        }
+        return mat;
     }
 
     private static void SafeDestroyCollider(GameObject go)
