@@ -88,11 +88,12 @@ public class GearLeverConsole : MonoBehaviour
             }
 
             float preservedZ = movingLever.transform.localPosition.z;
+            float clampedZ = Mathf.Clamp(preservedZ, RailMinOffset, RailMaxOffset);
 
             movingLever.AnchorLocalPosition = SlotLocalAnchor;
             movingLever.transform.localRotation = Quaternion.identity;
             movingLever.transform.localScale = Vector3.one;
-            movingLever.transform.localPosition = new Vector3(SlotLocalAnchor.x, SlotLocalAnchor.y, preservedZ);
+            movingLever.transform.localPosition = new Vector3(SlotLocalAnchor.x, SlotLocalAnchor.y, clampedZ);
         }
     }
 
