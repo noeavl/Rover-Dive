@@ -1,0 +1,220 @@
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+/// <summary>
+/// Generador de la consola de palanca de dirección (DirectionLeverConsole) y ensamblador
+/// de la jerarquía motriz del vehículo rover en escena.
+/// </summary>
+public static class DirectionLeverBuilder
+{
+    private const string PrefabsDirectory = "Assets/Prefabs";
+    private const string PrefabPath = "Assets/Prefabs/DirectionLeverConsole.prefab";
+    private const string MaterialsDirectory = "Assets/Materials/Lever";
+
+    private const string MatHousingPath = "Assets/Materials/Lever/M_Lever_Housing.mat";
+    private const string MatBezelPath = "Assets/Materials/Lever/M_Lever_Bezel.mat";
+    private const string MatHandlePath = "Assets/Materials/Lever/M_Lever_Handle.mat";
+    private const string MatSlotPath = "Assets/Materials/Lever/M_Lever_Slot.mat";
+    private const string MatLabelsPath = "Assets/Materials/Lever/M_Lever_Labels.mat";
+
+    // 5 Muescas: 0=Ninguna (centro 0.0), 1=Derecha (0.08), 2=Izquierda (-0.08), 3=Frente (0.16), 4=Detrás (-0.16)
+    // O riel transversal:
+    private static readonly float[] NotchOffsets = { -0.16f, -0.08f, 0.00f, 0.08f, 0.16f };
+
+    [MenuItem("Tools/Rover-Dive/Generate Direction Lever Prefab")]
+    public static GameObject BuildDirectionLeverPrefab()
+    {
+        if (!Directory.Exists(PrefabsDirectory))
+        {
+            Directory.CreateDirectory(PrefabsDirectory);
+            AssetDatabase.Refresh();
+        }
+
+        GameObject console = BuildDirectionLeverHierarchy();
+        GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(console, PrefabPath);
+        Object.DestroyImmediate(console);
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+
+        Debug.Log($"[DirectionLeverBuilder] Prefab generado en '{PrefabPath}'.");
+        return savedPrefab;
+    }
+
+    [MenuItem("Tools/Rover-Dive/Setup Vehicle Root and Movement in Active Scene")]
+    public static void SetupVehicleInActiveScene()
+    {
+        SetupVehicleRootInScene(SceneManager.GetActiveScene());
+    }
+
+    public static GameObject SetupVehicleRootInScene(Scene scene = default)
+    {
+        // 1. Buscar o crear el objeto raíz Rover_Vehicle
+        GameObject vehicleRoot = null;
+        if (scene.IsValid() && scene.isLoaded)
+        {
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (root.name == "Rover_Vehicle")
+                {
+                    vehicleRoot = root;
+                    break;
+                }
+            }
+        }
+
+        if (vehicleRoot == null)
+        {
+            vehicleRoot = GameObject.Find("Rover_Vehicle");
+        }
+
+        if (vehicleRoot == null)
+        {
+            vehicleRoot = new GameObject("Rover_Vehicle");
+            if (scene.IsValid() && scene.isLoaded)
+            {
+                SceneManager.MoveGameObjectToScene(vehicleRoot, scene);
+            }
+            Undo.RegisterCreatedObjectUndo(vehicleRoot, "Create Rover_Vehicle");
+        }
+
+        // 2. Configurar Rigidbody
+        Rigidbody rb = vehicleRoot.GetComponent<Rigidbody>();
+        if (rb == null) rb = vehicleRoot.AddComponent<Rigidbody>();
+        rb.mass = 800f;
+        rb.linearDamping = 1.5f;
+        rb.angularDamping = 3.0f;
+        rb.isKinematic = false;
+        rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+        rb.interpolation = RigidbodyInterpolation.Interpolate;
+
+        // 3. Configurar BoxCollider físico para colisiones contra obstáculos
+        BoxCollider col = vehicleRoot.GetComponent<BoxCollider>();
+        if (col == null) col = vehicleRoot.AddComponent<BoxCollider>();
+        col.isTrigger = false;
+        col.center = new Vector3(0f, 1f, 0f);
+        col.size = new Vector3(2.4f, 2.0f, 3.5f);
+
+        // 4. Emparentar PlayerSeat y Consolas bajo Rover_Vehicle si están en la raíz
+        GameObject seat = GameObject.Find("PlayerSeat");
+        if (seat != null && seat.transform.parent != vehicleRoot.transform)
+        {
+            Undo.SetTransformParent(seat.transform, vehicleRoot.transform, "Parent PlayerSeat to Vehicle");
+        }
+
+        GameObject gearConsole = GameObject.Find("GearLeverConsole");
+        if (gearConsole != null && gearConsole.transform.parent != vehicleRoot.transform)
+        {
+            Undo.SetTransformParent(gearConsole.transform, vehicleRoot.transform, "Parent GearLeverConsole to Vehicle");
+        }
+
+        GameObject dirConsole = GameObject.Find("DirectionLeverConsole");
+        if (dirConsole != null && dirConsole.transform.parent != vehicleRoot.transform)
+        {
+            Undo.SetTransformParent(dirConsole.transform, vehicleRoot.transform, "Parent DirectionLeverConsole to Vehicle");
+        }
+
+        // 5. Configurar VehicleMovementController
+        VehicleMovementController movement = vehicleRoot.GetComponent<VehicleMovementController>();
+        if (movement == null) movement = vehicleRoot.AddComponent<VehicleMovementController>();
+
+        GearLeverController gearController = Object.FindFirstObjectByType<GearLeverController>();
+        DirectionLeverController dirController = Object.FindFirstObjectByType<DirectionLeverController>();
+
+        movement.BindLevers(gearController, dirController);
+        movement.EnforceRigidbodySetup();
+
+        Debug.Log("[DirectionLeverBuilder] Rover_Vehicle configurado con éxito en la escena activa.");
+        return vehicleRoot;
+    }
+
+    public static GameObject BuildDirectionLeverHierarchy()
+    {
+        EnsureMaterialsExist();
+
+        Material matHousing = AssetDatabase.LoadAssetAtPath<Material>(MatHousingPath);
+        Material matBezel = AssetDatabase.LoadAssetAtPath<Material>(MatBezelPath);
+        Material matHandle = AssetDatabase.LoadAssetAtPath<Material>(MatHandlePath);
+        Material matSlot = AssetDatabase.LoadAssetAtPath<Material>(MatSlotPath);
+
+        GameObject root = new GameObject("DirectionLeverConsole");
+
+        // Base Housing
+        GameObject baseHousing = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        baseHousing.name = "Base_Housing";
+        baseHousing.transform.SetParent(root.transform, false);
+        baseHousing.transform.localPosition = new Vector3(0f, -0.02f, 0f);
+        baseHousing.transform.localScale = new Vector3(0.18f, 0.08f, 0.44f);
+        if (matHousing != null) baseHousing.GetComponent<Renderer>().sharedMaterial = matHousing;
+
+        // Slot Recess
+        GameObject slotRecess = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        slotRecess.name = "Slot_Recess";
+        slotRecess.transform.SetParent(root.transform, false);
+        slotRecess.transform.localPosition = new Vector3(0f, 0.012f, 0f);
+        slotRecess.transform.localScale = new Vector3(0.035f, 0.01f, 0.38f);
+        if (matSlot != null) slotRecess.GetComponent<Renderer>().sharedMaterial = matSlot;
+        SafeDestroyCollider(slotRecess);
+
+        // Moving Lever
+        GameObject movingLever = new GameObject("Moving_Direction_Lever");
+        movingLever.transform.SetParent(root.transform, false);
+        movingLever.transform.localPosition = new Vector3(0f, 0.05f, 0f);
+
+        GameObject shaft = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        shaft.name = "Lever_Shaft";
+        shaft.transform.SetParent(movingLever.transform, false);
+        shaft.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+        shaft.transform.localScale = new Vector3(0.018f, 0.16f, 0.018f);
+        if (matHandle != null) shaft.GetComponent<Renderer>().sharedMaterial = matHandle;
+        SafeDestroyCollider(shaft);
+
+        BoxCollider boxCol = movingLever.AddComponent<BoxCollider>();
+        boxCol.center = new Vector3(0f, 0.07f, 0f);
+        boxCol.size = new Vector3(0.16f, 0.16f, 0.08f);
+
+        CabinInteractable interactable = movingLever.AddComponent<CabinInteractable>();
+        SerializedObject soInteractable = new SerializedObject(interactable);
+        soInteractable.FindProperty("anchorLocalPosition").vector3Value = new Vector3(0f, 0.05f, 0f);
+        soInteractable.FindProperty("dragAxis").vector3Value = Vector3.forward;
+        soInteractable.FindProperty("minOffset").floatValue = -0.18f;
+        soInteractable.FindProperty("maxOffset").floatValue = 0.18f;
+        soInteractable.FindProperty("dragSensitivity").floatValue = 0.002f;
+        soInteractable.FindProperty("highlightColor").colorValue = new Color(0.4f, 1.2f, 1.6f, 1f);
+        soInteractable.ApplyModifiedPropertiesWithoutUndo();
+        interactable.AnchorLocalPosition = new Vector3(0f, 0.05f, 0f);
+
+        LeverSnapper snapper = movingLever.AddComponent<LeverSnapper>();
+        SerializedObject soSnapper = new SerializedObject(snapper);
+        SerializedProperty notchesProp = soSnapper.FindProperty("notchOffsets");
+        notchesProp.arraySize = NotchOffsets.Length;
+        for (int i = 0; i < NotchOffsets.Length; i++)
+        {
+            notchesProp.GetArrayElementAtIndex(i).floatValue = NotchOffsets[i];
+        }
+        soSnapper.ApplyModifiedPropertiesWithoutUndo();
+        snapper.ConfigureNotches(NotchOffsets);
+
+        DirectionLeverController dirController = movingLever.AddComponent<DirectionLeverController>();
+        SerializedObject soDir = new SerializedObject(dirController);
+        soDir.FindProperty("directionLever").objectReferenceValue = snapper;
+        soDir.ApplyModifiedPropertiesWithoutUndo();
+        dirController.ConfigureDirectionLever(snapper);
+
+        return root;
+    }
+
+    private static void EnsureMaterialsExist()
+    {
+        GearLeverBuilder.EnsureMaterialsExist();
+    }
+
+    private static void SafeDestroyCollider(GameObject go)
+    {
+        Collider col = go.GetComponent<Collider>();
+        if (col != null)
+            Object.DestroyImmediate(col);
+    }
+}
