@@ -24,7 +24,10 @@ public static class CabinTestRig
             return;
 
         Transform seat = look.transform.parent != null ? look.transform.parent : look.transform;
-        Material interactMat = template.GetComponent<Renderer>().sharedMaterial;
+        Renderer rend = template.GetComponent<Renderer>();
+        if (rend == null)
+            rend = template.GetComponentInChildren<Renderer>();
+        Material interactMat = rend != null ? rend.sharedMaterial : null;
         Vector3 origin = seat.position;
         Vector3 up = Vector3.up;
         Vector3[] forward = { Vector3.forward, Vector3.right, Vector3.back, Vector3.left };
@@ -64,8 +67,15 @@ public static class CabinTestRig
         go.name = name;
         go.transform.position = position;
         go.transform.localScale = Vector3.one * 0.3f;
-        go.GetComponent<Renderer>().sharedMaterial = mat;
+        if (mat != null)
+            go.GetComponent<Renderer>().sharedMaterial = mat;
         CabinInteractable interactable = go.AddComponent<CabinInteractable>();
         interactable.ConfigureDrag(axis, -0.3f, 0.3f);
+
+        if (name.StartsWith("Horizontal"))
+        {
+            LeverSnapper snapper = go.AddComponent<LeverSnapper>();
+            snapper.ConfigureNotches(new float[] { -0.15f, -0.05f, 0.05f, 0.15f });
+        }
     }
 }

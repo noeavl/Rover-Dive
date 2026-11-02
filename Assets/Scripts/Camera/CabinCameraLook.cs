@@ -95,6 +95,7 @@ public class CabinCameraLook : MonoBehaviour
                 dragged.Drag(mouse.delta.ReadValue(), cam);
                 return; // Cámara, cursor y hover congelados durante el drag.
             }
+            dragged.GetComponent<LeverSnapper>()?.SnapOnRelease();
             dragged = null; // Soltó el clic: la cámara responde de inmediato en este mismo frame.
         }
 
