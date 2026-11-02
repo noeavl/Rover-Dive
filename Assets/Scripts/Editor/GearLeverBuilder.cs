@@ -120,7 +120,17 @@ public static class GearLeverBuilder
         baseHousing.transform.localRotation = Quaternion.identity;
         baseHousing.transform.localScale = new Vector3(0.18f, 0.08f, 0.44f);
         baseHousing.GetComponent<Renderer>().sharedMaterial = matHousing;
-        SafeDestroyCollider(baseHousing);
+        
+        // Conservar BoxCollider en Base_Housing para permitir la selección de la consola completa
+        // en Scene View y definir el volumen físico de la base (isTrigger = false, tamaño físico = 0.18 x 0.08 x 0.44).
+        BoxCollider housingCollider = baseHousing.GetComponent<BoxCollider>();
+        if (housingCollider == null)
+        {
+            housingCollider = baseHousing.AddComponent<BoxCollider>();
+        }
+        housingCollider.isTrigger = false;
+        housingCollider.center = Vector3.zero;
+        housingCollider.size = Vector3.one;
 
         CreateSideBolt(baseHousing.transform, new Vector3(-0.092f, 0.01f, 0.16f), matBezel, "Bolt_FL");
         CreateSideBolt(baseHousing.transform, new Vector3(0.092f, 0.01f, 0.16f), matBezel, "Bolt_FR");
