@@ -12,6 +12,9 @@ public class CabinInteractable : MonoBehaviour
     [SerializeField, ColorUsage(false, true)] private Color highlightColor = new Color(0.4f, 1.2f, 1.6f);
 
     [Header("Drag")]
+    [Tooltip("Punto de anclaje base en espacio local del padre.")]
+    [SerializeField] private Vector3 anchorLocalPosition = new Vector3(0f, 0.05f, 0f);
+
     [Tooltip("Eje local (respecto al padre) sobre el que se mueve el objeto al arrastrarlo.")]
     [SerializeField] private Vector3 dragAxis = Vector3.up;
 
@@ -42,53 +45,125 @@ public class CabinInteractable : MonoBehaviour
         set => initialOffset = value;
     }
 
+    /// <summary>Punto de anclaje base en espacio local del padre.</summary>
+    public Vector3 AnchorLocalPosition
+    {
+        get => anchorLocalPosition;
+        set
+        {
+            anchorLocalPosition = value;
+            startLocalPosition = value;
+            if (transform != null)
+            {
+                transform.localPosition = anchorLocalPosition + DragAxis * offset;
+            }
+        }
+    }
+
     /// <summary>Eje de arrastre normalizado (espacio local del padre). Solo lectura.</summary>
     public Vector3 DragAxis => dragAxis.sqrMagnitude > 0f ? dragAxis.normalized : Vector3.up;
 
     private void Awake()
     {
         dragAxis = dragAxis.sqrMagnitude > 0f ? dragAxis.normalized : Vector3.up;
-        startLocalPosition = transform.localPosition - dragAxis * initialOffset;
+
+        if (anchorLocalPosition == Vector3.zero && transform.localPosition != Vector3.zero)
+        {
+            anchorLocalPosition = transform.localPosition - dragAxis * initialOffset;
+        }
+
+        startLocalPosition = anchorLocalPosition;
         offset = initialOffset;
+        transform.localPosition = anchorLocalPosition + dragAxis * offset;
 
         renderers = GetComponentsInChildren<Renderer>();
         block = new MaterialPropertyBlock();
 
         // La emisión en URP Lit requiere la keyword activa; con color negro no cambia el aspecto.
-        foreach (Renderer r in renderers)
-            foreach (Material m in r.sharedMaterials)
-                if (m != null)
-                    m.EnableKeyword("_EMISSION");
+        if (renderers != null)
+        {
+            foreach (Renderer r in renderers)
+            {
+                if (r == null || r.sharedMaterials == null) continue;
+                foreach (Material m in r.sharedMaterials)
+                {
+                    if (m != null)
+                        m.EnableKeyword("_EMISSION");
+                }
+            }
+        }
+    }
+
+    /// <summary>Establece el punto de anclaje base en espacio local del padre.</summary>
+    public void SetAnchorLocalPosition(Vector3 anchor)
+    {
+        AnchorLocalPosition = anchor;
     }
 
     /// <summary>
-    /// Mueve el objeto a lo largo de su eje según el delta del mouse (en píxeles).
-    /// Convierte el eje al espacio de la cámara para que los ejes con componente en profundidad (+Z hacia la escena)
-    /// respondan intuitivamente al movimiento vertical del mouse (empujar el mouse adelante avanza el objeto).
+    /// Proyecta el delta del mouse sobre la dirección normalizada de la guía en pantalla.
+    /// </summary>
+    /// <param name="mouseDelta">Delta de movimiento del cursor (píxeles).</param>
+    /// <param name="screenDirNormalized">Dirección normalizada del riel en espacio de pantalla.</param>
+    /// <returns>Desplazamiento en píxeles a lo largo del riel en pantalla.</returns>
+    public static float CalculateDragPixels(Vector2 mouseDelta, Vector2 screenDirNormalized)
+    {
+        if (screenDirNormalized.sqrMagnitude < 1e-6f)
+            return 0f;
+
+        return Vector2.Dot(mouseDelta, screenDirNormalized.normalized);
+    }
+
+    /// <summary>
+    /// Proyecta un segmento del riel en espacio de mundo a espacio de pantalla usando la cámara.
+    /// </summary>
+    /// <param name="cam">Cámara utilizada para la proyección.</param>
+    /// <param name="trackOrigin">Punto de origen del riel en espacio de mundo.</param>
+    /// <param name="trackDirection">Dirección del riel en espacio de mundo.</param>
+    /// <param name="sampleDistance">Distancia en metros para muestrear el vector en pantalla.</param>
+    /// <returns>Vector en píxeles de pantalla que representa el recorrido del riel.</returns>
+    public static Vector2 ProjectWorldTrackToScreen(Camera cam, Vector3 trackOrigin, Vector3 trackDirection, float sampleDistance = 0.1f)
+    {
+        if (cam == null || trackDirection.sqrMagnitude < 1e-6f)
+            return Vector2.zero;
+
+        Vector3 p0 = trackOrigin;
+        Vector3 p1 = trackOrigin + trackDirection.normalized * sampleDistance;
+
+        Vector3 s0 = cam.WorldToScreenPoint(p0);
+        Vector3 s1 = cam.WorldToScreenPoint(p1);
+
+        return new Vector2(s1.x - s0.x, s1.y - s0.y);
+    }
+
+    /// <summary>
+    /// Mueve el objeto a lo largo de su riel según el delta del mouse proyectado en pantalla.
+    /// Si el riel es perpendicular a la pantalla, recurre a la componente en profundidad en espacio de cámara.
     /// </summary>
     public void Drag(Vector2 mouseDelta, Camera cam)
     {
+        if (cam == null)
+            return;
+
         Transform parent = transform.parent;
-        Vector3 worldAxis = parent != null ? parent.TransformDirection(dragAxis) : dragAxis;
+        Vector3 worldAxis = (parent != null ? parent.TransformDirection(DragAxis) : DragAxis).normalized;
+        Vector3 p0 = transform.position;
 
-        Vector3 camAxis = cam.transform.InverseTransformDirection(worldAxis);
+        Vector2 screenVector = ProjectWorldTrackToScreen(cam, p0, worldAxis);
 
-        Vector2 screenDir;
-        if (Mathf.Abs(camAxis.z) > Mathf.Abs(camAxis.y))
+        float pixels;
+        if (screenVector.sqrMagnitude > 1e-4f)
         {
-            screenDir = new Vector2(camAxis.x, Mathf.Sign(camAxis.z) * Mathf.Abs(camAxis.z) + camAxis.y);
+            pixels = CalculateDragPixels(mouseDelta, screenVector.normalized);
         }
         else
         {
-            screenDir = new Vector2(camAxis.x, camAxis.y);
+            Vector3 camAxis = cam.transform.InverseTransformDirection(worldAxis);
+            pixels = mouseDelta.y * Mathf.Sign(camAxis.z);
         }
 
-        if (screenDir.sqrMagnitude < 1e-6f)
-            return;
-
-        float pixels = Vector2.Dot(mouseDelta, screenDir.normalized);
         offset = Mathf.Clamp(offset + pixels * dragSensitivity, minOffset, maxOffset);
-        transform.localPosition = startLocalPosition + dragAxis * offset;
+        transform.localPosition = anchorLocalPosition + DragAxis * offset;
     }
 
     /// <summary>Configura el drag por código (objetos creados en runtime). Llamar justo tras AddComponent.</summary>
@@ -99,7 +174,9 @@ public class CabinInteractable : MonoBehaviour
         maxOffset = max;
         initialOffset = startOffset;
         offset = startOffset;
-        startLocalPosition = transform.localPosition - dragAxis * initialOffset;
+        anchorLocalPosition = transform.localPosition - dragAxis * startOffset;
+        startLocalPosition = anchorLocalPosition;
+        transform.localPosition = anchorLocalPosition + DragAxis * offset;
     }
 
     /// <summary>Configura el color de resaltado de emisión.</summary>
@@ -112,7 +189,7 @@ public class CabinInteractable : MonoBehaviour
     public void SetOffset(float newOffset)
     {
         offset = Mathf.Clamp(newOffset, minOffset, maxOffset);
-        transform.localPosition = startLocalPosition + dragAxis * offset;
+        transform.localPosition = anchorLocalPosition + DragAxis * offset;
     }
 
     /// <summary>Configura las muescas por código si el objeto tiene LeverSnapper.</summary>
@@ -126,9 +203,18 @@ public class CabinInteractable : MonoBehaviour
 
     public void SetHighlighted(bool highlighted)
     {
+        if (block == null)
+            block = new MaterialPropertyBlock();
+
         block.SetColor(EmissionColorId, highlighted ? highlightColor : Color.black);
 
-        foreach (Renderer r in renderers)
-            r.SetPropertyBlock(block);
+        if (renderers != null)
+        {
+            foreach (Renderer r in renderers)
+            {
+                if (r != null)
+                    r.SetPropertyBlock(block);
+            }
+        }
     }
 }
