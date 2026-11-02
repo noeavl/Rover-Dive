@@ -5,10 +5,11 @@ using UnityEditor;
 
 /// <summary>
 /// Componente raíz de la consola de palanca de cambios (GearLeverConsole).
-/// Decora la consola con [SelectionBase] para evitar desarmar las piezas hijas al hacer clic en Scene View,
+/// Decora la consola con [ExecuteAlways] y [SelectionBase] para evitar desarmar las piezas hijas al hacer clic en Scene View,
 /// bloquea la palanca móvil rígidamente dentro de su riel físico (0, 0.05, z) y dibuja la guía visual
 /// y las muescas de marcha mediante Gizmos.
 /// </summary>
+[ExecuteAlways]
 [SelectionBase]
 [DisallowMultipleComponent]
 public class GearLeverConsole : MonoBehaviour
@@ -51,10 +52,28 @@ public class GearLeverConsole : MonoBehaviour
     public float[] NotchOffsets => notchOffsets;
 
     /// <summary>
+    /// Asegura el bloqueo jerárquico, rotación identidad, escala unitaria y anclaje al riel
+    /// de la palanca móvil en cada frame (tanto en modo edición como en ejecución).
+    /// </summary>
+    public void LateUpdate()
+    {
+        EnforceHierarchicalLock();
+    }
+
+    /// <summary>
     /// Valida y asegura en el editor que la palanca móvil permanezca perfectamente
-    /// alineada y anclada a la ranura física de la consola.
+    /// emparentada, alineada y anclada a la ranura física de la consola.
     /// </summary>
     public void OnValidate()
+    {
+        EnforceHierarchicalLock();
+    }
+
+    /// <summary>
+    /// Aplica estrictamente las restricciones físicas y jerárquicas: emparentamiento a la consola,
+    /// rotación identidad, escala unitaria, alineación en X e Y al riel y preservación del eje Z de marchas.
+    /// </summary>
+    public void EnforceHierarchicalLock()
     {
         if (movingLever == null)
         {
@@ -63,13 +82,16 @@ public class GearLeverConsole : MonoBehaviour
 
         if (movingLever != null)
         {
-            Vector3 currentLocal = movingLever.transform.localPosition;
-            float preservedZ = currentLocal.z;
+            if (movingLever.transform.parent != this.transform)
+            {
+                movingLever.transform.SetParent(this.transform, false);
+            }
 
-            // Forzar el anclaje base al centro de la ranura
+            float preservedZ = movingLever.transform.localPosition.z;
+
             movingLever.AnchorLocalPosition = SlotLocalAnchor;
-
-            // Bloquear estrictamente los ejes X e Y locales para evitar que la palanca se salga de la ranura
+            movingLever.transform.localRotation = Quaternion.identity;
+            movingLever.transform.localScale = Vector3.one;
             movingLever.transform.localPosition = new Vector3(SlotLocalAnchor.x, SlotLocalAnchor.y, preservedZ);
         }
     }
