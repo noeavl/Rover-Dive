@@ -7,10 +7,14 @@ public class VehicleMovementControllerTests
     private Rigidbody rb;
     private VehicleMovementController controller;
     private VehicleMovementSettings settings;
+    private SimulationMode prevSimulationMode;
 
     [SetUp]
     public void SetUp()
     {
+        prevSimulationMode = Physics.simulationMode;
+        Physics.simulationMode = SimulationMode.Script;
+
         roverGO = new GameObject("Rover_TestRoot");
         rb = roverGO.AddComponent<Rigidbody>();
         controller = roverGO.AddComponent<VehicleMovementController>();
@@ -21,6 +25,8 @@ public class VehicleMovementControllerTests
     [TearDown]
     public void TearDown()
     {
+        Physics.simulationMode = prevSimulationMode;
+
         Object.DestroyImmediate(settings);
         Object.DestroyImmediate(roverGO);
     }
@@ -44,6 +50,7 @@ public class VehicleMovementControllerTests
         controller.CurrentDirection = DireccionPalanca.Frente;
 
         controller.ApplyMovementStep(0.02f);
+        Physics.Simulate(0.02f);
 
         Assert.Greater(rb.linearVelocity.z, 0f);
         Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f);
@@ -56,6 +63,7 @@ public class VehicleMovementControllerTests
         controller.CurrentDirection = DireccionPalanca.Detras;
 
         controller.ApplyMovementStep(0.02f);
+        Physics.Simulate(0.02f);
 
         Assert.Less(rb.linearVelocity.z, 0f);
         Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f);
@@ -68,6 +76,7 @@ public class VehicleMovementControllerTests
         controller.CurrentDirection = DireccionPalanca.Derecha;
 
         controller.ApplyMovementStep(0.02f);
+        Physics.Simulate(0.02f);
 
         Assert.Greater(rb.angularVelocity.y, 0f);
         Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f);
@@ -80,6 +89,7 @@ public class VehicleMovementControllerTests
         controller.CurrentDirection = DireccionPalanca.Izquierda;
 
         controller.ApplyMovementStep(0.02f);
+        Physics.Simulate(0.02f);
 
         Assert.Less(rb.angularVelocity.y, 0f);
         Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f);
@@ -92,6 +102,7 @@ public class VehicleMovementControllerTests
         controller.CurrentDirection = DireccionPalanca.Frente;
 
         controller.ApplyMovementStep(0.02f);
+        Physics.Simulate(0.02f);
 
         Assert.Less(rb.linearVelocity.z, 0f);
         Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f);
@@ -104,6 +115,7 @@ public class VehicleMovementControllerTests
         controller.CurrentDirection = DireccionPalanca.Frente;
 
         controller.ApplyMovementStep(0.02f);
+        Physics.Simulate(0.02f);
 
         Assert.AreEqual(0f, rb.linearVelocity.sqrMagnitude, 1e-4f);
         Assert.AreEqual(0f, rb.angularVelocity.sqrMagnitude, 1e-4f);
@@ -117,6 +129,7 @@ public class VehicleMovementControllerTests
         rb.linearVelocity = new Vector3(5f, 0f, 0f); // Lateral velocity to be damped
 
         controller.ApplyMovementStep(0.02f);
+        Physics.Simulate(0.02f);
 
         Assert.Less(Mathf.Abs(rb.linearVelocity.x), 5f);
     }
