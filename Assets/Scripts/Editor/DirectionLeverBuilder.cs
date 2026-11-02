@@ -19,10 +19,18 @@ public static class DirectionLeverBuilder
     private const string MatSlotPath = "Assets/Materials/Lever/M_Lever_Slot.mat";
     private const string MatLabelsPath = "Assets/Materials/Lever/M_Lever_Labels.mat";
 
-    // 5 Muescas: 0=Ninguna (centro 0.0), 1=Derecha (0.08), 2=Izquierda (-0.08), 3=Frente (0.16), 4=Detrás (-0.16)
-    // O riel transversal:
-    private static readonly float[] NotchOffsets = { -0.16f, -0.08f, 0.00f, 0.08f, 0.16f };
+    // Muescas ordenadas para coincidir exactamente con el enum DireccionPalanca:
+    // 0 = Ninguna (0.00f, centro/reposo)
+    // 1 = Derecha (0.08f)
+    // 2 = Izquierda (-0.08f)
+    // 3 = Frente (0.16f)
+    // 4 = Detras (-0.16f)
+    private static readonly float[] NotchOffsets = { 0.00f, 0.08f, -0.08f, 0.16f, -0.16f };
 
+    /// <summary>
+    /// Genera y guarda el prefab modular de la consola de dirección en 'Assets/Prefabs/DirectionLeverConsole.prefab'.
+    /// </summary>
+    /// <returns>El prefab creado en el proyecto.</returns>
     [MenuItem("Tools/Rover-Dive/Generate Direction Lever Prefab")]
     public static GameObject BuildDirectionLeverPrefab()
     {
@@ -43,12 +51,22 @@ public static class DirectionLeverBuilder
         return savedPrefab;
     }
 
+    /// <summary>
+    /// Configura el objeto raíz Rover_Vehicle y la motricidad física en la escena activa.
+    /// </summary>
     [MenuItem("Tools/Rover-Dive/Setup Vehicle Root and Movement in Active Scene")]
     public static void SetupVehicleInActiveScene()
     {
         SetupVehicleRootInScene(SceneManager.GetActiveScene());
     }
 
+    /// <summary>
+    /// Configura o instancia la raíz Rover_Vehicle en la escena especificada (o activa por defecto),
+    /// asegurando Rigidbody físico con masa y amortiguación, BoxCollider sólido, emparentado de cabina/consolas
+    /// y VehicleMovementController con palancas vinculadas.
+    /// </summary>
+    /// <param name="scene">Escena donde buscar o crear el vehículo.</param>
+    /// <returns>El GameObject raíz Rover_Vehicle configurado.</returns>
     public static GameObject SetupVehicleRootInScene(Scene scene = default)
     {
         // 1. Buscar o crear el objeto raíz Rover_Vehicle
@@ -130,6 +148,11 @@ public static class DirectionLeverBuilder
         return vehicleRoot;
     }
 
+    /// <summary>
+    /// Construye la jerarquía GameObject completa de la consola de palanca de dirección (DirectionLeverConsole)
+    /// en memoria, incluyendo base, riel, vástago móvil, colisionadores y componentes interactuables y controladores.
+    /// </summary>
+    /// <returns>El GameObject raíz de la consola creada.</returns>
     public static GameObject BuildDirectionLeverHierarchy()
     {
         EnsureMaterialsExist();

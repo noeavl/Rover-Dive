@@ -7,23 +7,84 @@ public class DirectionLeverBuilderTests
     [Test]
     public void BuildDirectionLeverHierarchyHasRequiredComponents()
     {
-        GameObject console = DirectionLeverBuilder.BuildDirectionLeverHierarchy();
-        Assert.IsNotNull(console);
+        GameObject console = null;
+        try
+        {
+            console = DirectionLeverBuilder.BuildDirectionLeverHierarchy();
+            Assert.IsNotNull(console);
 
-        var movingLever = console.transform.Find("Moving_Direction_Lever");
-        Assert.IsNotNull(movingLever, "Moving_Direction_Lever child must exist");
+            var movingLever = console.transform.Find("Moving_Direction_Lever");
+            Assert.IsNotNull(movingLever, "Moving_Direction_Lever child must exist");
 
-        var interactable = movingLever.GetComponent<CabinInteractable>();
-        Assert.IsNotNull(interactable, "Must have CabinInteractable");
+            var interactable = movingLever.GetComponent<CabinInteractable>();
+            Assert.IsNotNull(interactable, "Must have CabinInteractable");
 
-        var snapper = movingLever.GetComponent<LeverSnapper>();
-        Assert.IsNotNull(snapper, "Must have LeverSnapper");
-        Assert.AreEqual(5, snapper.NotchOffsets.Length, "Must have 5 notches: None, Right, Left, Front, Back");
+            var snapper = movingLever.GetComponent<LeverSnapper>();
+            Assert.IsNotNull(snapper, "Must have LeverSnapper");
+            Assert.AreEqual(5, snapper.NotchOffsets.Length, "Must have 5 notches: None, Right, Left, Front, Back");
 
-        var controller = movingLever.GetComponent<DirectionLeverController>();
-        Assert.IsNotNull(controller, "Must have DirectionLeverController");
+            var controller = movingLever.GetComponent<DirectionLeverController>();
+            Assert.IsNotNull(controller, "Must have DirectionLeverController");
+        }
+        finally
+        {
+            if (console != null)
+                Object.DestroyImmediate(console);
+        }
+    }
 
-        Object.DestroyImmediate(console);
+    [Test]
+    public void BuildDirectionLeverHierarchyNotchOffsetsMatchDireccionPalancaEnum()
+    {
+        GameObject console = null;
+        try
+        {
+            console = DirectionLeverBuilder.BuildDirectionLeverHierarchy();
+            var movingLever = console.transform.Find("Moving_Direction_Lever");
+            var snapper = movingLever.GetComponent<LeverSnapper>();
+
+            float[] notches = snapper.NotchOffsets;
+            Assert.AreEqual(5, notches.Length);
+
+            // Verificar valores de offset exactos por índice
+            Assert.AreEqual(0.00f, notches[0], 1e-4f, "Index 0 must be 0.00f (Ninguna/reposo)");
+            Assert.AreEqual(0.08f, notches[1], 1e-4f, "Index 1 must be 0.08f (Derecha)");
+            Assert.AreEqual(-0.08f, notches[2], 1e-4f, "Index 2 must be -0.08f (Izquierda)");
+            Assert.AreEqual(0.16f, notches[3], 1e-4f, "Index 3 must be 0.16f (Frente)");
+            Assert.AreEqual(-0.16f, notches[4], 1e-4f, "Index 4 must be -0.16f (Detras)");
+
+            // Verificar mapeo con DirectionLeverController.GetDireccionForIndex
+            Assert.AreEqual(DireccionPalanca.Ninguna, DirectionLeverController.GetDireccionForIndex(0));
+            Assert.AreEqual(DireccionPalanca.Derecha, DirectionLeverController.GetDireccionForIndex(1));
+            Assert.AreEqual(DireccionPalanca.Izquierda, DirectionLeverController.GetDireccionForIndex(2));
+            Assert.AreEqual(DireccionPalanca.Frente, DirectionLeverController.GetDireccionForIndex(3));
+            Assert.AreEqual(DireccionPalanca.Detras, DirectionLeverController.GetDireccionForIndex(4));
+
+            // Verificar que FindNearestNotch en reposo (0.0f) devuelve Ninguna (índice 0)
+            Assert.AreEqual(0, LeverSnapper.FindNearestNotch(0.00f, notches));
+            Assert.AreEqual(DireccionPalanca.Ninguna, DirectionLeverController.GetDireccionForIndex(LeverSnapper.FindNearestNotch(0.00f, notches)));
+
+            // Verificar que arrastrar hacia la derecha (0.08f) devuelve Derecha (índice 1)
+            Assert.AreEqual(1, LeverSnapper.FindNearestNotch(0.08f, notches));
+            Assert.AreEqual(DireccionPalanca.Derecha, DirectionLeverController.GetDireccionForIndex(LeverSnapper.FindNearestNotch(0.08f, notches)));
+
+            // Verificar que arrastrar hacia la izquierda (-0.08f) devuelve Izquierda (índice 2)
+            Assert.AreEqual(2, LeverSnapper.FindNearestNotch(-0.08f, notches));
+            Assert.AreEqual(DireccionPalanca.Izquierda, DirectionLeverController.GetDireccionForIndex(LeverSnapper.FindNearestNotch(-0.08f, notches)));
+
+            // Verificar que arrastrar al frente (0.16f) devuelve Frente (índice 3)
+            Assert.AreEqual(3, LeverSnapper.FindNearestNotch(0.16f, notches));
+            Assert.AreEqual(DireccionPalanca.Frente, DirectionLeverController.GetDireccionForIndex(LeverSnapper.FindNearestNotch(0.16f, notches)));
+
+            // Verificar que arrastrar hacia atrás (-0.16f) devuelve Detras (índice 4)
+            Assert.AreEqual(4, LeverSnapper.FindNearestNotch(-0.16f, notches));
+            Assert.AreEqual(DireccionPalanca.Detras, DirectionLeverController.GetDireccionForIndex(LeverSnapper.FindNearestNotch(-0.16f, notches)));
+        }
+        finally
+        {
+            if (console != null)
+                Object.DestroyImmediate(console);
+        }
     }
 
     [Test]
