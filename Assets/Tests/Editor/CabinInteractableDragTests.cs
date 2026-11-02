@@ -240,4 +240,135 @@ public class CabinInteractableDragTests
             Object.DestroyImmediate(parentGo);
         }
     }
+
+    [Test]
+    public void CalculateDragPixels3D_WithStandardForwardConsole_MouseUp_ProducesPositiveDrag()
+    {
+        Quaternion consoleRotation = Quaternion.Euler(15f, 0f, 0f);
+        Vector3 trackWorldDir = consoleRotation * Vector3.forward;
+
+        Vector2 mouseUp = new Vector2(0f, 10f);
+        float drag = CabinInteractable.CalculateDragPixels3D(mouseUp, testCamera, trackWorldDir);
+
+        Assert.Greater(drag, 0f);
+    }
+
+    [Test]
+    public void CalculateDragPixels3D_WithAngledConsole_MouseUpAndMouseLeft_ProducePositiveDrag()
+    {
+        Quaternion consoleRotation = Quaternion.Euler(15f, -45f, 0f);
+        Vector3 trackWorldDir = consoleRotation * Vector3.forward;
+
+        Vector2 mouseUp = new Vector2(0f, 10f);
+        float dragUp = CabinInteractable.CalculateDragPixels3D(mouseUp, testCamera, trackWorldDir);
+        Assert.Greater(dragUp, 0f);
+
+        Vector2 mouseLeft = new Vector2(-10f, 0f);
+        float dragLeft = CabinInteractable.CalculateDragPixels3D(mouseLeft, testCamera, trackWorldDir);
+        Assert.Greater(dragLeft, 0f);
+    }
+
+    [Test]
+    public void CalculateDragPixels3D_WithSideConsole_MouseRight_ProducesPositiveDrag()
+    {
+        Quaternion consoleRotation = Quaternion.Euler(0f, 90f, 0f);
+        Vector3 trackWorldDir = consoleRotation * Vector3.forward;
+
+        Vector2 mouseRight = new Vector2(10f, 0f);
+        float drag = CabinInteractable.CalculateDragPixels3D(mouseRight, testCamera, trackWorldDir);
+
+        Assert.Greater(drag, 0f);
+    }
+
+    [Test]
+    public void CalculateDragPixels3D_WithOppositeDelta_ProducesNegativeDrag()
+    {
+        Quaternion consoleRotation = Quaternion.Euler(15f, 0f, 0f);
+        Vector3 trackWorldDir = consoleRotation * Vector3.forward;
+
+        Vector2 mouseDown = new Vector2(0f, -10f);
+        float drag = CabinInteractable.CalculateDragPixels3D(mouseDown, testCamera, trackWorldDir);
+
+        Assert.Less(drag, 0f);
+    }
+
+    [Test]
+    public void CalculateDragPixels3D_WithNullCameraOrZeroTrack_ReturnsZero()
+    {
+        Vector2 mouseDelta = new Vector2(0f, 10f);
+        float dragNullCam = CabinInteractable.CalculateDragPixels3D(mouseDelta, null, Vector3.forward);
+        float dragZeroTrack = CabinInteractable.CalculateDragPixels3D(mouseDelta, testCamera, Vector3.zero);
+
+        Assert.AreEqual(0f, dragNullCam);
+        Assert.AreEqual(0f, dragZeroTrack);
+    }
+
+    [Test]
+    public void LocalRotation_IsLockedToIdentity_WhenSetOffsetOrLateUpdateCalled()
+    {
+        GameObject parentGo = new GameObject("TestParent");
+        GameObject leverGo = new GameObject("TestLever");
+        try
+        {
+            leverGo.transform.SetParent(parentGo.transform, false);
+            CabinInteractable interactable = leverGo.AddComponent<CabinInteractable>();
+
+            // Forzar una rotación espuria
+            leverGo.transform.localRotation = Quaternion.Euler(25f, 50f, 75f);
+            Assert.AreNotEqual(Quaternion.identity, leverGo.transform.localRotation);
+
+            // SetOffset debe forzar Quaternion.identity
+            interactable.SetOffset(0.04f);
+            Assert.AreEqual(Quaternion.identity, leverGo.transform.localRotation);
+
+            // Volver a perturbar la rotación
+            leverGo.transform.localRotation = Quaternion.Euler(10f, 20f, 30f);
+
+            // Drag debe forzar Quaternion.identity
+            interactable.Drag(new Vector2(0f, 10f), testCamera);
+            Assert.AreEqual(Quaternion.identity, leverGo.transform.localRotation);
+
+            // Perturbar y llamar LateUpdate vía Reflection
+            leverGo.transform.localRotation = Quaternion.Euler(15f, 30f, 45f);
+            var lateUpdateMethod = typeof(CabinInteractable).GetMethod("LateUpdate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            lateUpdateMethod.Invoke(interactable, null);
+            Assert.AreEqual(Quaternion.identity, leverGo.transform.localRotation);
+        }
+        finally
+        {
+            Object.DestroyImmediate(leverGo);
+            Object.DestroyImmediate(parentGo);
+        }
+    }
+
+    [Test]
+    public void Drag_WithRotatedConsoleParent_UpdatesOffsetPositivelyAndKeepsRotationLocked()
+    {
+        GameObject parentGo = new GameObject("TestParentConsole");
+        GameObject leverGo = new GameObject("TestLever");
+        try
+        {
+            parentGo.transform.rotation = Quaternion.Euler(15f, -45f, 0f);
+            leverGo.transform.SetParent(parentGo.transform, false);
+
+            CabinInteractable interactable = leverGo.AddComponent<CabinInteractable>();
+            Vector3 anchor = new Vector3(0f, 0.05f, 0f);
+            interactable.SetAnchorLocalPosition(anchor);
+            interactable.ConfigureDrag(Vector3.forward, -0.1f, 0.1f, 0f);
+
+            // Empujar el mouse hacia arriba (+Y)
+            interactable.Drag(new Vector2(0f, 50f), testCamera);
+
+            Assert.Greater(interactable.CurrentOffset, 0f);
+            Assert.AreEqual(anchor.x, leverGo.transform.localPosition.x, 1e-4f);
+            Assert.AreEqual(anchor.y, leverGo.transform.localPosition.y, 1e-4f);
+            Assert.AreEqual(anchor.z + interactable.CurrentOffset, leverGo.transform.localPosition.z, 1e-4f);
+            Assert.AreEqual(Quaternion.identity, leverGo.transform.localRotation);
+        }
+        finally
+        {
+            Object.DestroyImmediate(leverGo);
+            Object.DestroyImmediate(parentGo);
+        }
+    }
 }

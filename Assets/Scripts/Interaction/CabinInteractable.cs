@@ -56,6 +56,7 @@ public class CabinInteractable : MonoBehaviour
             if (transform != null)
             {
                 transform.localPosition = anchorLocalPosition + DragAxis * offset;
+                transform.localRotation = Quaternion.identity;
             }
         }
     }
@@ -75,6 +76,7 @@ public class CabinInteractable : MonoBehaviour
         startLocalPosition = anchorLocalPosition;
         offset = initialOffset;
         transform.localPosition = anchorLocalPosition + dragAxis * offset;
+        transform.localRotation = Quaternion.identity;
 
         renderers = GetComponentsInChildren<Renderer>();
         block = new MaterialPropertyBlock();
@@ -94,10 +96,38 @@ public class CabinInteractable : MonoBehaviour
         }
     }
 
+    private void LateUpdate()
+    {
+        transform.localPosition = anchorLocalPosition + DragAxis * offset;
+        transform.localRotation = Quaternion.identity;
+    }
+
     /// <summary>Establece el punto de anclaje base en espacio local del padre.</summary>
     public void SetAnchorLocalPosition(Vector3 anchor)
     {
         AnchorLocalPosition = anchor;
+    }
+
+    /// <summary>
+    /// Calcula el desplazamiento en píxeles proyectando la intención del mouse en espacio 3D
+    /// sobre el eje de mundo del riel físico, garantizando que empujar el mouse adelante (+Y)
+    /// desplace la palanca hacia adelante en su ranura sin importar la orientación o posición de la consola.
+    /// </summary>
+    public static float CalculateDragPixels3D(Vector2 mouseDelta, Camera cam, Vector3 trackDirectionWorld)
+    {
+        if (cam == null || trackDirectionWorld.sqrMagnitude < 1e-6f)
+            return 0f;
+
+        Vector3 trackDir = trackDirectionWorld.normalized;
+        Vector3 camRight = cam.transform.right;
+        Vector3 camUp = cam.transform.up;
+        Vector3 camFwd = cam.transform.forward;
+
+        // El movimiento vertical del mouse (+Y) representa empuje hacia adelante en la cabina (camFwd + componente camUp).
+        // El movimiento horizontal (+X) representa desplazamiento lateral (camRight).
+        Vector3 mouseIntent = camRight * mouseDelta.x + (camUp * 0.5f + camFwd) * mouseDelta.y;
+
+        return Vector3.Dot(mouseIntent, trackDir);
     }
 
     /// <summary>
@@ -137,8 +167,7 @@ public class CabinInteractable : MonoBehaviour
     }
 
     /// <summary>
-    /// Mueve el objeto a lo largo de su riel según el delta del mouse proyectado en pantalla.
-    /// Si el riel es perpendicular a la pantalla, recurre a la componente en profundidad en espacio de cámara.
+    /// Mueve el objeto a lo largo de su riel según la proyección de intención 3D del mouse.
     /// </summary>
     public void Drag(Vector2 mouseDelta, Camera cam)
     {
@@ -147,23 +176,12 @@ public class CabinInteractable : MonoBehaviour
 
         Transform parent = transform.parent;
         Vector3 worldAxis = (parent != null ? parent.TransformDirection(DragAxis) : DragAxis).normalized;
-        Vector3 p0 = transform.position;
 
-        Vector2 screenVector = ProjectWorldTrackToScreen(cam, p0, worldAxis);
-
-        float pixels;
-        if (screenVector.sqrMagnitude > 1e-4f)
-        {
-            pixels = CalculateDragPixels(mouseDelta, screenVector.normalized);
-        }
-        else
-        {
-            Vector3 camAxis = cam.transform.InverseTransformDirection(worldAxis);
-            pixels = mouseDelta.y * Mathf.Sign(camAxis.z);
-        }
+        float pixels = CalculateDragPixels3D(mouseDelta, cam, worldAxis);
 
         offset = Mathf.Clamp(offset + pixels * dragSensitivity, minOffset, maxOffset);
         transform.localPosition = anchorLocalPosition + DragAxis * offset;
+        transform.localRotation = Quaternion.identity;
     }
 
     /// <summary>Configura el drag por código (objetos creados en runtime). Llamar justo tras AddComponent.</summary>
@@ -177,6 +195,7 @@ public class CabinInteractable : MonoBehaviour
         anchorLocalPosition = transform.localPosition - dragAxis * startOffset;
         startLocalPosition = anchorLocalPosition;
         transform.localPosition = anchorLocalPosition + DragAxis * offset;
+        transform.localRotation = Quaternion.identity;
     }
 
     /// <summary>Configura el color de resaltado de emisión.</summary>
@@ -190,6 +209,7 @@ public class CabinInteractable : MonoBehaviour
     {
         offset = Mathf.Clamp(newOffset, minOffset, maxOffset);
         transform.localPosition = anchorLocalPosition + DragAxis * offset;
+        transform.localRotation = Quaternion.identity;
     }
 
     /// <summary>Configura las muescas por código si el objeto tiene LeverSnapper.</summary>
