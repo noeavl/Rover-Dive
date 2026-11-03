@@ -61,6 +61,11 @@ public class LeverSnapper : MonoBehaviour
     {
         if (notchOffsets == null || notchOffsets.Length == 0) return;
 
+        // Scene-loaded objects can be invoked before Unity has populated the cached
+        // reference through Awake. Resolve it defensively without changing valid behavior.
+        interactable = interactable != null ? interactable : GetComponent<CabinInteractable>();
+        if (interactable == null) return;
+
         int best = FindNearestNotch(interactable.CurrentOffset, notchOffsets);
         interactable.SetOffset(notchOffsets[best]);
 

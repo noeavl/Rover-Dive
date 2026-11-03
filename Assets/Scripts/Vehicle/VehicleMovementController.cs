@@ -241,9 +241,9 @@ public class VehicleMovementController : MonoBehaviour
     }
 
     /// <summary>
-    /// Ejecuta un paso de simulación motriz aplicando velocidades directas sobre el Rigidbody
-    /// según la marcha y dirección seleccionadas, preservando la gravedad en Y y amortiguando
-    /// la velocidad lateral en X para un comportamiento de tanque estable.
+    /// Ejecuta un paso de simulación motriz según la marcha y dirección seleccionadas,
+    /// suavizando el eje activo, preservando la gravedad en Y y amortiguando la velocidad
+    /// lateral para un comportamiento de tanque estable.
     /// </summary>
     public void ApplyMovementStep(float fixedDeltaTime)
     {
@@ -259,16 +259,44 @@ public class VehicleMovementController : MonoBehaviour
         // combinar una orden nueva con la anterior. La componente vertical queda intacta
         // para que la gravedad y las colisiones sigan actuando con normalidad.
         Vector3 forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+        Vector3 right = Vector3.ProjectOnPlane(transform.right, Vector3.up).normalized;
         float currentY = rb.linearVelocity.y;
         bool hasLinearAction = !Mathf.Approximately(targetSpeed, 0f);
         bool hasTurnAction = !Mathf.Approximately(targetAngularDeg, 0f);
 
-        Vector3 planarVelocity = hasLinearAction ? forward * targetSpeed : Vector3.zero;
-        rb.linearVelocity = planarVelocity + Vector3.up * currentY;
+        if (hasLinearAction)
+        {
+            float currentForward = Vector3.Dot(rb.linearVelocity, forward);
+            float currentRight = Vector3.Dot(rb.linearVelocity, right);
+            float accelerationStep = settings.Acceleration * fixedDeltaTime;
+            float lateralDampingStep = settings.LateralDamping * fixedDeltaTime;
+            float newForward = Mathf.MoveTowards(currentForward, targetSpeed, accelerationStep);
+            float newRight = Mathf.MoveTowards(currentRight, 0f, lateralDampingStep);
 
-        // El yaw también se establece de forma exclusiva e inmediata; no queda giro
-        // residual al volver a avance, retroceso o neutral.
-        float targetYawRadians = hasTurnAction ? targetAngularDeg * Mathf.Deg2Rad : 0f;
-        rb.angularVelocity = new Vector3(0f, targetYawRadians, 0f);
+            rb.linearVelocity = forward * newForward + right * newRight + Vector3.up * currentY;
+
+            // Una traslación cancela el yaw residual inmediatamente.
+            rb.angularVelocity = Vector3.zero;
+        }
+        else
+        {
+            // N y los estados sin traslación dejan el plano lineal inmóvil. Un giro
+            // también debe cancelar toda la velocidad lineal antes de suavizar su yaw.
+            rb.linearVelocity = Vector3.up * currentY;
+
+            if (hasTurnAction)
+            {
+                float currentYawDeg = rb.angularVelocity.y * Mathf.Rad2Deg;
+                float newYawSpeed = Mathf.MoveTowards(
+                    currentYawDeg,
+                    targetAngularDeg,
+                    settings.AngularAcceleration * fixedDeltaTime);
+                rb.angularVelocity = new Vector3(0f, newYawSpeed * Mathf.Deg2Rad, 0f);
+            }
+            else
+            {
+                rb.angularVelocity = Vector3.zero;
+            }
+        }
     }
 }
