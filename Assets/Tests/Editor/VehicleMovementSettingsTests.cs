@@ -180,13 +180,13 @@ public class VehicleMovementSettingsTests
     }
 
     [Test]
-    public void CalculateTargetSpeeds_ApplyMovementPrecedenceForEveryMarchAndDirection()
+    public void CalcularVelocidades_AplicaPrecedenciaDeMovimientoParaCadaMarchaYDireccion()
     {
         foreach (Marcha marcha in MarchasValidas)
         {
             foreach (DireccionPalanca direccion in DireccionesValidas)
             {
-                float expectedLinear = marcha switch
+                float velocidadLinealEsperada = marcha switch
                 {
                     Marcha.N => 0f,
                     Marcha.Reversa => -3.0f,
@@ -194,7 +194,7 @@ public class VehicleMovementSettingsTests
                     _ when direccion == DireccionPalanca.Detras => -settings.BaseSpeed * settings.GetSpeedMultiplier(marcha),
                     _ => 0f
                 };
-                float expectedAngular = marcha switch
+                float velocidadAngularEsperada = marcha switch
                 {
                     Marcha.N or Marcha.Reversa => 0f,
                     _ when direccion == DireccionPalanca.Derecha => settings.BaseTurnSpeed * settings.GetSpeedMultiplier(marcha),
@@ -202,9 +202,9 @@ public class VehicleMovementSettingsTests
                     _ => 0f
                 };
 
-                Assert.AreEqual(expectedLinear, settings.CalculateTargetLinearSpeed(marcha, direccion), 1e-4f,
+                Assert.AreEqual(velocidadLinealEsperada, settings.CalculateTargetLinearSpeed(marcha, direccion), 1e-4f,
                     $"Velocidad lineal inesperada para {marcha}/{direccion}");
-                Assert.AreEqual(expectedAngular, settings.CalculateTargetAngularSpeed(marcha, direccion), 1e-4f,
+                Assert.AreEqual(velocidadAngularEsperada, settings.CalculateTargetAngularSpeed(marcha, direccion), 1e-4f,
                     $"Velocidad angular inesperada para {marcha}/{direccion}");
             }
         }
