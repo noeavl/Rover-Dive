@@ -3,16 +3,16 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// Verifies the scene hierarchy of SampleScene to ensure Rover_Vehicle is properly
-/// set up with Ground_Terrain, Rigidbody, and solidary child components (PlayerSeat,
-/// GearLeverConsole, and DirectionLeverConsole).
+/// Verifica la jerarquía de la escena SampleScene para garantizar que Rover_Vehicle esté
+/// correctamente configurado con Ground_Terrain, Rigidbody y componentes hijos solidarios (PlayerSeat,
+/// GearLeverConsole y DirectionLeverConsole).
 /// </summary>
 public class SampleSceneHierarchyTests
 {
     /// <summary>
-    /// Tests that opening SampleScene reveals the Rover_Vehicle root holding
-    /// PlayerSeat, GearLeverConsole, DirectionLeverConsole as children,
-    /// an active non-kinematic Rigidbody, and Ground_Terrain with a solid BoxCollider.
+    /// Comprueba que al abrir SampleScene exista la raíz Rover_Vehicle conteniendo
+    /// a PlayerSeat, GearLeverConsole y DirectionLeverConsole como hijos,
+    /// un Rigidbody activo no cinemático y Ground_Terrain con un BoxCollider sólido.
     /// </summary>
     [Test]
     public void SampleScene_ContainsRoverVehicleWithGroundAndParentedChildren()
@@ -23,24 +23,24 @@ public class SampleSceneHierarchyTests
             var vehicle = GameObject.Find("Rover_Vehicle");
             var ground = GameObject.Find("Ground_Terrain");
 
-            Assert.IsNotNull(vehicle, "Rover_Vehicle must exist in SampleScene");
-            Assert.IsNotNull(ground, "Ground_Terrain must exist in SampleScene");
+            Assert.IsNotNull(vehicle, "Rover_Vehicle debe existir en SampleScene");
+            Assert.IsNotNull(ground, "Ground_Terrain debe existir en SampleScene");
 
             var seat = vehicle.transform.Find("PlayerSeat");
             var gear = vehicle.transform.Find("GearLeverConsole");
             var dir = vehicle.transform.Find("DirectionLeverConsole");
 
-            Assert.IsNotNull(seat, "PlayerSeat must be child of Rover_Vehicle");
-            Assert.IsNotNull(gear, "GearLeverConsole must be child of Rover_Vehicle");
-            Assert.IsNotNull(dir, "DirectionLeverConsole must be child of Rover_Vehicle");
+            Assert.IsNotNull(seat, "PlayerSeat debe ser hijo directo de Rover_Vehicle");
+            Assert.IsNotNull(gear, "GearLeverConsole debe ser hijo directo de Rover_Vehicle");
+            Assert.IsNotNull(dir, "DirectionLeverConsole debe ser hijo directo de Rover_Vehicle");
 
             var rb = vehicle.GetComponent<Rigidbody>();
-            Assert.IsNotNull(rb, "Rover_Vehicle must have Rigidbody");
-            Assert.IsFalse(rb.isKinematic);
+            Assert.IsNotNull(rb, "Rover_Vehicle debe tener un componente Rigidbody");
+            Assert.IsFalse(rb.isKinematic, "El Rigidbody de Rover_Vehicle no debe ser cinemático");
 
             var col = ground.GetComponent<BoxCollider>();
-            Assert.IsNotNull(col, "Ground_Terrain must have BoxCollider");
-            Assert.IsFalse(col.isTrigger);
+            Assert.IsNotNull(col, "Ground_Terrain debe tener un BoxCollider");
+            Assert.IsFalse(col.isTrigger, "El BoxCollider de Ground_Terrain debe ser sólido (isTrigger = false)");
         }
         finally
         {
@@ -49,8 +49,8 @@ public class SampleSceneHierarchyTests
     }
 
     /// <summary>
-    /// Validates that when forces or displacements affect Rover_Vehicle, the local positions
-    /// and rotations of PlayerSeat, GearLeverConsole, and DirectionLeverConsole remain strictly invariant.
+    /// Valida que cuando fuerzas o desplazamientos afectan a Rover_Vehicle, las posiciones y rotaciones
+    /// locales de PlayerSeat, GearLeverConsole y DirectionLeverConsole se mantengan estrictamente invariantes.
     /// </summary>
     [Test]
     public void SampleScene_ApplyingForcesToRoverVehicle_PreservesLocalOffsetsOfCabinAndLevers()
@@ -59,15 +59,15 @@ public class SampleSceneHierarchyTests
         try
         {
             var vehicle = GameObject.Find("Rover_Vehicle");
-            Assert.IsNotNull(vehicle, "Rover_Vehicle must exist in SampleScene");
+            Assert.IsNotNull(vehicle, "Rover_Vehicle debe existir en SampleScene");
 
             var seat = vehicle.transform.Find("PlayerSeat");
             var gear = vehicle.transform.Find("GearLeverConsole");
             var dir = vehicle.transform.Find("DirectionLeverConsole");
 
-            Assert.IsNotNull(seat, "PlayerSeat must be child of Rover_Vehicle");
-            Assert.IsNotNull(gear, "GearLeverConsole must be child of Rover_Vehicle");
-            Assert.IsNotNull(dir, "DirectionLeverConsole must be child of Rover_Vehicle");
+            Assert.IsNotNull(seat, "PlayerSeat debe ser hijo directo de Rover_Vehicle");
+            Assert.IsNotNull(gear, "GearLeverConsole debe ser hijo directo de Rover_Vehicle");
+            Assert.IsNotNull(dir, "DirectionLeverConsole debe ser hijo directo de Rover_Vehicle");
 
             Vector3 initialSeatLocal = seat.localPosition;
             Vector3 initialGearLocal = gear.localPosition;
@@ -76,16 +76,16 @@ public class SampleSceneHierarchyTests
             Quaternion initialGearRot = gear.localRotation;
             Quaternion initialDirRot = dir.localRotation;
 
-            // Apply displacement and rotation to vehicle root (simulating physical vehicle movement)
+            // Aplica desplazamiento y rotación a la raíz del vehículo (simulando movimiento físico)
             vehicle.transform.position += new Vector3(50f, 2f, 100f);
             vehicle.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
 
-            Assert.AreEqual(initialSeatLocal, seat.localPosition, "PlayerSeat local position must remain invariant when vehicle moves");
-            Assert.AreEqual(initialGearLocal, gear.localPosition, "GearLeverConsole local position must remain invariant when vehicle moves");
-            Assert.AreEqual(initialDirLocal, dir.localPosition, "DirectionLeverConsole local position must remain invariant when vehicle moves");
-            Assert.AreEqual(initialSeatRot, seat.localRotation, "PlayerSeat local rotation must remain invariant when vehicle rotates");
-            Assert.AreEqual(initialGearRot, gear.localRotation, "GearLeverConsole local rotation must remain invariant when vehicle rotates");
-            Assert.AreEqual(initialDirRot, dir.localRotation, "DirectionLeverConsole local rotation must remain invariant when vehicle rotates");
+            Assert.AreEqual(initialSeatLocal, seat.localPosition, "La posición local de PlayerSeat debe permanecer invariante cuando el vehículo se mueve");
+            Assert.AreEqual(initialGearLocal, gear.localPosition, "La posición local de GearLeverConsole debe permanecer invariante cuando el vehículo se mueve");
+            Assert.AreEqual(initialDirLocal, dir.localPosition, "La posición local de DirectionLeverConsole debe permanecer invariante cuando el vehículo se mueve");
+            Assert.AreEqual(initialSeatRot, seat.localRotation, "La rotación local de PlayerSeat debe permanecer invariante cuando el vehículo rota");
+            Assert.AreEqual(initialGearRot, gear.localRotation, "La rotación local de GearLeverConsole debe permanecer invariante cuando el vehículo rota");
+            Assert.AreEqual(initialDirRot, dir.localRotation, "La rotación local de DirectionLeverConsole debe permanecer invariante cuando el vehículo rota");
         }
         finally
         {
@@ -94,8 +94,8 @@ public class SampleSceneHierarchyTests
     }
 
     /// <summary>
-    /// Validates that Ground_Terrain and Rover_Vehicle colliders are configured to physically
-    /// support the vehicle above ground level (Y = 0) preventing it from falling through floor.
+    /// Valida que los colisionadores de Ground_Terrain y Rover_Vehicle estén configurados para sostener
+    /// físicamente el vehículo sobre el nivel del suelo (Y = 0), evitando que caiga al vacío.
     /// </summary>
     [Test]
     public void SampleScene_GroundTerrainAndVehicleCollider_PreventRoverFromFallingThroughFloor()
@@ -105,21 +105,21 @@ public class SampleSceneHierarchyTests
         {
             var vehicle = GameObject.Find("Rover_Vehicle");
             var ground = GameObject.Find("Ground_Terrain");
-            Assert.IsNotNull(vehicle, "Rover_Vehicle must exist in SampleScene");
-            Assert.IsNotNull(ground, "Ground_Terrain must exist in SampleScene");
+            Assert.IsNotNull(vehicle, "Rover_Vehicle debe existir en SampleScene");
+            Assert.IsNotNull(ground, "Ground_Terrain debe existir en SampleScene");
 
             var groundCol = ground.GetComponent<BoxCollider>();
             var vehicleCol = vehicle.GetComponent<BoxCollider>();
-            Assert.IsNotNull(groundCol, "Ground_Terrain must have BoxCollider");
-            Assert.IsNotNull(vehicleCol, "Rover_Vehicle must have BoxCollider");
-            Assert.IsFalse(groundCol.isTrigger, "Ground collider must be non-trigger");
-            Assert.IsFalse(vehicleCol.isTrigger, "Vehicle collider must be non-trigger");
+            Assert.IsNotNull(groundCol, "Ground_Terrain debe tener un BoxCollider");
+            Assert.IsNotNull(vehicleCol, "Rover_Vehicle debe tener un BoxCollider");
+            Assert.IsFalse(groundCol.isTrigger, "El colisionador de Ground_Terrain debe ser sólido (isTrigger = false)");
+            Assert.IsFalse(vehicleCol.isTrigger, "El colisionador de Rover_Vehicle debe ser sólido (isTrigger = false)");
 
             float groundTopY = ground.transform.position.y + (ground.transform.lossyScale.y * 0.5f);
-            Assert.AreEqual(0f, groundTopY, 1e-4f, "Ground_Terrain top surface must be exactly at Y=0");
+            Assert.AreEqual(0f, groundTopY, 1e-4f, "La superficie superior de Ground_Terrain debe estar exactamente en Y = 0");
 
             float vehicleBottomY = vehicle.transform.position.y + vehicleCol.center.y - (vehicleCol.size.y * 0.5f);
-            Assert.GreaterOrEqual(vehicleBottomY, groundTopY, "Vehicle collider bottom must rest at or above ground top surface");
+            Assert.GreaterOrEqual(vehicleBottomY, groundTopY, "La base del colisionador del vehículo debe apoyarse en o por encima de la superficie superior del suelo");
         }
         finally
         {
