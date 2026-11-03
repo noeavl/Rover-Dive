@@ -20,6 +20,8 @@ public class VehicleMovementControllerTests
         controller = roverGO.AddComponent<VehicleMovementController>();
         settings = ScriptableObject.CreateInstance<VehicleMovementSettings>();
         controller.Settings = settings;
+        controller.EnforceRigidbodySetup();
+        rb.useGravity = false;
     }
 
     [TearDown]
@@ -139,6 +141,7 @@ public class VehicleMovementControllerTests
     {
         var gearGO = new GameObject("GearLeverGO");
         var interactable = gearGO.AddComponent<CabinInteractable>();
+        interactable.ConfigureDrag(Vector3.forward, -0.2f, 0.2f, 0f);
         var gearSnapper = gearGO.AddComponent<LeverSnapper>();
         gearSnapper.ConfigureNotches(new float[] { -0.2f, -0.1f, 0f, 0.1f, 0.2f });
         var gearCtrl = gearGO.AddComponent<GearLeverController>();

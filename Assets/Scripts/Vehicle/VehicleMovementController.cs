@@ -140,6 +140,7 @@ public class VehicleMovementController : MonoBehaviour
     /// </summary>
     public void ApplyMovementStep(float fixedDeltaTime)
     {
+        if (rb == null) rb = GetComponent<Rigidbody>();
         if (rb == null || settings == null) return;
 
         // 1. Supresión estricta de deriva lateral (Control de Tanque)

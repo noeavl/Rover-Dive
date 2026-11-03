@@ -48,7 +48,7 @@ public class VehicleMovementSettingsTests
     {
         Vector3 forward = Vector3.forward;
         Vector3 force = settings.CalculateLinearForce(Marcha.Uno, DireccionPalanca.Frente, forward);
-        Assert.AreEqual(forward * 30f, force);
+        Assert.AreEqual(0f, Vector3.Distance(forward * 30f, force), 1e-4f);
     }
 
     [Test]
@@ -56,7 +56,7 @@ public class VehicleMovementSettingsTests
     {
         Vector3 forward = Vector3.forward;
         Vector3 force = settings.CalculateLinearForce(Marcha.Tres, DireccionPalanca.Frente, forward);
-        Assert.AreEqual(forward * 97.5f, force);
+        Assert.AreEqual(0f, Vector3.Distance(forward * 97.5f, force), 1e-4f);
     }
 
     [Test]
@@ -65,11 +65,11 @@ public class VehicleMovementSettingsTests
         Vector3 forward = Vector3.forward;
         Vector3 expectedBackward = -forward * 30f;
 
-        Assert.AreEqual(expectedBackward, settings.CalculateLinearForce(Marcha.Reversa, DireccionPalanca.Ninguna, forward));
-        Assert.AreEqual(expectedBackward, settings.CalculateLinearForce(Marcha.Reversa, DireccionPalanca.Frente, forward));
-        Assert.AreEqual(expectedBackward, settings.CalculateLinearForce(Marcha.Reversa, DireccionPalanca.Derecha, forward));
-        Assert.AreEqual(expectedBackward, settings.CalculateLinearForce(Marcha.Reversa, DireccionPalanca.Izquierda, forward));
-        Assert.AreEqual(expectedBackward, settings.CalculateLinearForce(Marcha.Reversa, DireccionPalanca.Detras, forward));
+        Assert.AreEqual(0f, Vector3.Distance(expectedBackward, settings.CalculateLinearForce(Marcha.Reversa, DireccionPalanca.Ninguna, forward)), 1e-4f);
+        Assert.AreEqual(0f, Vector3.Distance(expectedBackward, settings.CalculateLinearForce(Marcha.Reversa, DireccionPalanca.Frente, forward)), 1e-4f);
+        Assert.AreEqual(0f, Vector3.Distance(expectedBackward, settings.CalculateLinearForce(Marcha.Reversa, DireccionPalanca.Derecha, forward)), 1e-4f);
+        Assert.AreEqual(0f, Vector3.Distance(expectedBackward, settings.CalculateLinearForce(Marcha.Reversa, DireccionPalanca.Izquierda, forward)), 1e-4f);
+        Assert.AreEqual(0f, Vector3.Distance(expectedBackward, settings.CalculateLinearForce(Marcha.Reversa, DireccionPalanca.Detras, forward)), 1e-4f);
     }
 
     [Test]
