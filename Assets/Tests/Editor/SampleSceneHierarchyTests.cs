@@ -1,3 +1,4 @@
+using System.IO;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -9,6 +10,29 @@ using UnityEngine;
 /// </summary>
 public class SampleSceneHierarchyTests
 {
+    /// <summary>
+    /// Evita que un merge deje la consola de marchas en las raíces mientras el vehículo aún la
+    /// declara como hija; ese estado inconsistente provoca que Unity restaure padres nulos al abrir la escena.
+    /// </summary>
+    [Test]
+    public void SampleScene_SerializedVehicleControlsHaveConsistentParents()
+    {
+        string sceneYaml = File.ReadAllText("Assets/Scenes/SampleScene.unity");
+        const string gearTransformHeader = "--- !u!4 &1400000002\n";
+        int start = sceneYaml.IndexOf(gearTransformHeader, System.StringComparison.Ordinal);
+        Assert.GreaterOrEqual(start, 0, "Debe existir el Transform serializado de GearLeverConsole");
+
+        int end = sceneYaml.IndexOf("--- ", start + gearTransformHeader.Length, System.StringComparison.Ordinal);
+        string gearTransform = end < 0 ? sceneYaml.Substring(start) : sceneYaml.Substring(start, end - start);
+
+        Assert.That(gearTransform, Does.Contain("m_Father: {fileID: 783399355}"),
+            "GearLeverConsole debe conservar a Rover_Vehicle como padre serializado.");
+        Assert.That(gearTransform, Does.Contain("m_LocalPosition: {x: 0.32, y: 0.68, z: 1.15}"),
+            "GearLeverConsole debe conservar su desplazamiento local dentro de la cabina.");
+        Assert.That(sceneYaml, Does.Contain("m_TransformParent: {fileID: 783399355}"),
+            "La instancia de DirectionLeverConsole debe ser hija de Rover_Vehicle en el archivo de escena.");
+    }
+
     /// <summary>
     /// Comprueba que al abrir SampleScene exista la raíz Rover_Vehicle conteniendo
     /// a PlayerSeat, GearLeverConsole y DirectionLeverConsole como hijos,
