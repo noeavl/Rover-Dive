@@ -30,6 +30,8 @@ public class DirectionLeverController : MonoBehaviour
     {
         if (directionLever == null)
             TryGetComponent(out directionLever);
+
+        ConfigurePlanarDirection();
     }
 
     private void OnEnable()
@@ -72,5 +74,32 @@ public class DirectionLeverController : MonoBehaviour
 
         if (directionLever != null && isActiveAndEnabled)
             directionLever.OnLeverChanged += HandleNotchChanged;
+
+        ConfigurePlanarDirection();
+    }
+
+    private void ConfigurePlanarDirection()
+    {
+        if (directionLever == null)
+            return;
+
+        CabinInteractable interactable = directionLever.GetComponent<CabinInteractable>();
+        if (interactable != null)
+        {
+            interactable.ConfigurePlanarDrag(
+                Vector3.right,
+                Vector3.forward,
+                new Vector2(-0.18f, -0.18f),
+                new Vector2(0.18f, 0.18f));
+        }
+
+        directionLever.ConfigurePlanarNotches(new[]
+        {
+            new Vector2(0f, 0f),
+            new Vector2(0.08f, 0f),
+            new Vector2(-0.08f, 0f),
+            new Vector2(0f, 0.16f),
+            new Vector2(0f, -0.16f)
+        });
     }
 }

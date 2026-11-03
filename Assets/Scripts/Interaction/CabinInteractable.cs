@@ -28,6 +28,14 @@ public class CabinInteractable : MonoBehaviour
     [Tooltip("Desplazamiento inicial sobre el eje (metros) respecto a la posición base.")]
     [SerializeField] private float initialOffset = 0f;
 
+    [Header("Arrastre planar opcional")]
+    [SerializeField] private bool planarDrag;
+    [SerializeField] private Vector3 planarAxisX = Vector3.right;
+    [SerializeField] private Vector3 planarAxisY = Vector3.forward;
+    [SerializeField] private Vector2 planarMin = new Vector2(-0.1f, -0.1f);
+    [SerializeField] private Vector2 planarMax = new Vector2(0.1f, 0.1f);
+    [SerializeField] private Vector2 initialPlanarOffset;
+
     private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
     private Renderer[] renderers;
@@ -37,6 +45,8 @@ public class CabinInteractable : MonoBehaviour
 
     /// <summary>Desplazamiento actual sobre el eje (metros). Solo lectura.</summary>
     public float CurrentOffset => offset;
+    public Vector2 CurrentPlanarOffset => initialPlanarOffset;
+    public bool UsesPlanarDrag => planarDrag;
 
     /// <summary>Desplazamiento inicial sobre el eje.</summary>
     public float InitialOffset
@@ -98,7 +108,11 @@ public class CabinInteractable : MonoBehaviour
 
     private void LateUpdate()
     {
-        transform.localPosition = anchorLocalPosition + DragAxis * offset;
+        transform.localPosition = planarDrag
+            ? anchorLocalPosition
+                + planarAxisX.normalized * initialPlanarOffset.x
+                + planarAxisY.normalized * initialPlanarOffset.y
+            : anchorLocalPosition + DragAxis * offset;
         transform.localRotation = Quaternion.identity;
     }
 
@@ -174,6 +188,12 @@ public class CabinInteractable : MonoBehaviour
         if (cam == null)
             return;
 
+        if (planarDrag)
+        {
+            DragPlanar(mouseDelta, cam);
+            return;
+        }
+
         Transform parent = transform.parent;
         Vector3 worldAxis = (parent != null ? parent.TransformDirection(DragAxis) : DragAxis).normalized;
 
@@ -181,6 +201,49 @@ public class CabinInteractable : MonoBehaviour
 
         offset = Mathf.Clamp(offset + pixels * dragSensitivity, minOffset, maxOffset);
         transform.localPosition = anchorLocalPosition + DragAxis * offset;
+        transform.localRotation = Quaternion.identity;
+    }
+
+    private void DragPlanar(Vector2 mouseDelta, Camera cam)
+    {
+        Transform parent = transform.parent;
+        Vector3 axisXWorld = (parent != null ? parent.TransformDirection(planarAxisX) : planarAxisX).normalized;
+        Vector3 axisYWorld = (parent != null ? parent.TransformDirection(planarAxisY) : planarAxisY).normalized;
+        Vector3 mouseIntent = cam.transform.right * mouseDelta.x
+            + (cam.transform.up * 0.5f + cam.transform.forward) * mouseDelta.y;
+
+        Vector2 delta = new Vector2(
+            Vector3.Dot(mouseIntent, axisXWorld),
+            Vector3.Dot(mouseIntent, axisYWorld));
+        initialPlanarOffset = new Vector2(
+            Mathf.Clamp(initialPlanarOffset.x + delta.x * dragSensitivity, planarMin.x, planarMax.x),
+            Mathf.Clamp(initialPlanarOffset.y + delta.y * dragSensitivity, planarMin.y, planarMax.y));
+        transform.localPosition = anchorLocalPosition
+            + planarAxisX.normalized * initialPlanarOffset.x
+            + planarAxisY.normalized * initialPlanarOffset.y;
+        transform.localRotation = Quaternion.identity;
+    }
+
+    public void ConfigurePlanarDrag(
+        Vector3 axisX,
+        Vector3 axisY,
+        Vector2 min,
+        Vector2 max,
+        Vector2 startOffset = default)
+    {
+        planarDrag = true;
+        planarAxisX = axisX.sqrMagnitude > 0f ? axisX.normalized : Vector3.right;
+        planarAxisY = axisY.sqrMagnitude > 0f ? axisY.normalized : Vector3.forward;
+        planarMin = min;
+        planarMax = max;
+        initialPlanarOffset = startOffset;
+        offset = 0f;
+        anchorLocalPosition = transform.localPosition
+            - planarAxisX * initialPlanarOffset.x
+            - planarAxisY * initialPlanarOffset.y;
+        transform.localPosition = anchorLocalPosition
+            + planarAxisX * initialPlanarOffset.x
+            + planarAxisY * initialPlanarOffset.y;
         transform.localRotation = Quaternion.identity;
     }
 
@@ -207,8 +270,21 @@ public class CabinInteractable : MonoBehaviour
     /// <summary>Establece y sincroniza el offset y posición local (usado por LeverSnapper).</summary>
     public void SetOffset(float newOffset)
     {
+        planarDrag = false;
         offset = Mathf.Clamp(newOffset, minOffset, maxOffset);
         transform.localPosition = anchorLocalPosition + DragAxis * offset;
+        transform.localRotation = Quaternion.identity;
+    }
+
+    public void SetPlanarOffset(Vector2 newOffset)
+    {
+        planarDrag = true;
+        initialPlanarOffset = new Vector2(
+            Mathf.Clamp(newOffset.x, planarMin.x, planarMax.x),
+            Mathf.Clamp(newOffset.y, planarMin.y, planarMax.y));
+        transform.localPosition = anchorLocalPosition
+            + planarAxisX.normalized * initialPlanarOffset.x
+            + planarAxisY.normalized * initialPlanarOffset.y;
         transform.localRotation = Quaternion.identity;
     }
 

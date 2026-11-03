@@ -143,6 +143,111 @@ public class VehicleMovementControllerTests
     }
 
     [Test]
+    public void MarchaNStopsResidualPlanarAndAngularVelocityImmediately()
+    {
+        controller.CurrentMarcha = Marcha.N;
+        controller.CurrentDirection = DireccionPalanca.Frente;
+        rb.linearVelocity = new Vector3(3f, -2f, 4f);
+        rb.angularVelocity = new Vector3(0f, 2f, 0f);
+
+        controller.ApplyMovementStep(0.02f);
+
+        Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f);
+        Assert.AreEqual(-2f, rb.linearVelocity.y, 1e-4f);
+        Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f);
+        Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f);
+    }
+
+    [Test]
+    public void MarchaReversaReplacesResidualForwardVelocityImmediately()
+    {
+        controller.CurrentMarcha = Marcha.Reversa;
+        controller.CurrentDirection = DireccionPalanca.Frente;
+        rb.linearVelocity = new Vector3(0f, -1f, 4f);
+
+        controller.ApplyMovementStep(0.02f);
+
+        Assert.Less(rb.linearVelocity.z, 0f);
+        Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f);
+        Assert.AreEqual(-1f, rb.linearVelocity.y, 1e-4f);
+    }
+
+    [Test]
+    public void ChangingFromForwardToTurnClearsResidualLinearVelocity()
+    {
+        controller.CurrentMarcha = Marcha.Dos;
+        controller.CurrentDirection = DireccionPalanca.Derecha;
+        rb.linearVelocity = new Vector3(2f, -1f, 4f);
+
+        controller.ApplyMovementStep(0.02f);
+
+        Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f);
+        Assert.AreEqual(-1f, rb.linearVelocity.y, 1e-4f);
+        Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f);
+        Assert.Greater(rb.angularVelocity.y, 0f);
+    }
+
+    [Test]
+    public void ChangingFromTurnToForwardClearsResidualAngularVelocity()
+    {
+        controller.CurrentMarcha = Marcha.Dos;
+        controller.CurrentDirection = DireccionPalanca.Frente;
+        rb.angularVelocity = new Vector3(0f, 2f, 0f);
+
+        controller.ApplyMovementStep(0.02f);
+
+        Assert.Greater(rb.linearVelocity.z, 0f);
+        Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f);
+        Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f);
+    }
+
+    [Test]
+    public void TranslationUsesAccelerationAndFixedDeltaTimeToApproachTarget()
+    {
+        controller.CurrentMarcha = Marcha.Dos;
+        controller.CurrentDirection = DireccionPalanca.Frente;
+        rb.linearVelocity = Vector3.zero;
+
+        controller.ApplyMovementStep(0.02f);
+
+        Assert.AreEqual(0.24f, rb.linearVelocity.z, 1e-4f,
+            "La traslación debe avanzar con Acceleration * fixedDeltaTime, no saltar a la velocidad objetivo");
+    }
+
+    [Test]
+    public void TurnUsesAngularAccelerationAndFixedDeltaTimeToApproachTarget()
+    {
+        controller.CurrentMarcha = Marcha.Dos;
+        controller.CurrentDirection = DireccionPalanca.Derecha;
+        rb.angularVelocity = Vector3.zero;
+
+        controller.ApplyMovementStep(0.02f);
+
+        Assert.AreEqual(1.8f * Mathf.Deg2Rad, rb.angularVelocity.y, 1e-4f,
+            "El giro debe avanzar con AngularAcceleration * fixedDeltaTime, no saltar a la velocidad objetivo");
+    }
+
+    [Test]
+    public void TranslationUsesLocalAxesAndPreservesWorldVerticalVelocity()
+    {
+        roverGO.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+        controller.CurrentMarcha = Marcha.Dos;
+        controller.CurrentDirection = DireccionPalanca.Frente;
+        Vector3 forward = roverGO.transform.forward;
+        Vector3 right = roverGO.transform.right;
+        rb.linearVelocity = forward * 1f + right * 2f + Vector3.up * -3f;
+
+        controller.ApplyMovementStep(0.02f);
+
+        Assert.AreEqual(1.24f, Vector3.Dot(rb.linearVelocity, forward), 1e-4f,
+            "La aceleración debe aplicarse sobre el forward local");
+        Assert.AreEqual(1.6f, Vector3.Dot(rb.linearVelocity, right), 1e-4f,
+            "La velocidad lateral debe amortiguarse con LateralDamping * fixedDeltaTime");
+        Assert.AreEqual(-3f, rb.linearVelocity.y, 1e-4f,
+            "La componente vertical mundial debe preservarse");
+    }
+
+    [Test]
     public void PreservesVerticalVelocity_WhenApplyingLocomotion()
     {
         controller.CurrentMarcha = Marcha.Dos;

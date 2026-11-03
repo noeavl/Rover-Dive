@@ -241,9 +241,9 @@ public class VehicleMovementController : MonoBehaviour
     }
 
     /// <summary>
-    /// Ejecuta un paso de simulación motriz aplicando velocidades directas sobre el Rigidbody
-    /// según la marcha y dirección seleccionadas, preservando la gravedad en Y y amortiguando
-    /// la velocidad lateral en X para un comportamiento de tanque estable.
+    /// Ejecuta un paso de simulación motriz según la marcha y dirección seleccionadas,
+    /// suavizando el eje activo, preservando la gravedad en Y y amortiguando la velocidad
+    /// lateral para un comportamiento de tanque estable.
     /// </summary>
     public void ApplyMovementStep(float fixedDeltaTime)
     {
@@ -255,21 +255,48 @@ public class VehicleMovementController : MonoBehaviour
         float targetSpeed = settings.CalculateTargetLinearSpeed(currentMarcha, currentDirection);
         float targetAngularDeg = settings.CalculateTargetAngularSpeed(currentMarcha, currentDirection);
 
-        // 2. Descomposición de la velocidad lineal actual
-        float currentFwd = Vector3.Dot(rb.linearVelocity, transform.forward);
-        float currentLat = Vector3.Dot(rb.linearVelocity, transform.right);
-        float currentY = rb.linearVelocity.y; // Se preserva intacta para que la gravedad actúe con naturalidad
+        // Resolver cada paso como una única acción: las velocidades residuales no pueden
+        // combinar una orden nueva con la anterior. La componente vertical queda intacta
+        // para que la gravedad y las colisiones sigan actuando con normalidad.
+        Vector3 forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+        Vector3 right = Vector3.ProjectOnPlane(transform.right, Vector3.up).normalized;
+        float currentY = rb.linearVelocity.y;
+        bool hasLinearAction = !Mathf.Approximately(targetSpeed, 0f);
+        bool hasTurnAction = !Mathf.Approximately(targetAngularDeg, 0f);
 
-        // 3. Suavizado de velocidad longitudinal y supresión de deriva lateral de tanque
-        float newFwd = Mathf.MoveTowards(currentFwd, targetSpeed, settings.Acceleration * fixedDeltaTime);
-        float newLat = Mathf.MoveTowards(currentLat, 0f, settings.LateralDamping * fixedDeltaTime);
+        if (hasLinearAction)
+        {
+            float currentForward = Vector3.Dot(rb.linearVelocity, forward);
+            float currentRight = Vector3.Dot(rb.linearVelocity, right);
+            float accelerationStep = settings.Acceleration * fixedDeltaTime;
+            float lateralDampingStep = settings.LateralDamping * fixedDeltaTime;
+            float newForward = Mathf.MoveTowards(currentForward, targetSpeed, accelerationStep);
+            float newRight = Mathf.MoveTowards(currentRight, 0f, lateralDampingStep);
 
-        // 4. Asignación directa de la nueva velocidad lineal conservando la componente vertical
-        rb.linearVelocity = transform.forward * newFwd + transform.right * newLat + Vector3.up * currentY;
+            rb.linearVelocity = forward * newForward + right * newRight + Vector3.up * currentY;
 
-        // 5. Suavizado de la velocidad angular en el eje Yaw (rotación sobre Y en grados/s convertida a radianes/s)
-        float currentYawDeg = rb.angularVelocity.y * Mathf.Rad2Deg;
-        float newYawSpeed = Mathf.MoveTowards(currentYawDeg, targetAngularDeg, settings.AngularAcceleration * fixedDeltaTime);
-        rb.angularVelocity = new Vector3(0f, newYawSpeed * Mathf.Deg2Rad, 0f);
+            // Una traslación cancela el yaw residual inmediatamente.
+            rb.angularVelocity = Vector3.zero;
+        }
+        else
+        {
+            // N y los estados sin traslación dejan el plano lineal inmóvil. Un giro
+            // también debe cancelar toda la velocidad lineal antes de suavizar su yaw.
+            rb.linearVelocity = Vector3.up * currentY;
+
+            if (hasTurnAction)
+            {
+                float currentYawDeg = rb.angularVelocity.y * Mathf.Rad2Deg;
+                float newYawSpeed = Mathf.MoveTowards(
+                    currentYawDeg,
+                    targetAngularDeg,
+                    settings.AngularAcceleration * fixedDeltaTime);
+                rb.angularVelocity = new Vector3(0f, newYawSpeed * Mathf.Deg2Rad, 0f);
+            }
+            else
+            {
+                rb.angularVelocity = Vector3.zero;
+            }
+        }
     }
 }

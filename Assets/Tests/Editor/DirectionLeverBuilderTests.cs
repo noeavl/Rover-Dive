@@ -89,6 +89,38 @@ public class DirectionLeverBuilderTests
     }
 
     [Test]
+    public void BuildDirectionLeverHierarchyUsesPlanarCrossMovement()
+    {
+        GameObject console = null;
+        try
+        {
+            console = DirectionLeverBuilder.BuildDirectionLeverHierarchy();
+            var movingLever = console.transform.Find("Moving_Direction_Lever");
+            var interactable = movingLever.GetComponent<CabinInteractable>();
+            var snapper = movingLever.GetComponent<LeverSnapper>();
+
+            Assert.IsTrue(interactable.UsesPlanarDrag,
+                "La palanca de dirección debe poder moverse en dos ejes locales");
+            Assert.IsNotNull(snapper.PlanarNotchOffsets,
+                "La palanca de dirección debe tener muescas 2D");
+            Assert.AreEqual(5, snapper.PlanarNotchOffsets.Length);
+            Assert.AreEqual(new Vector2(0f, 0f), snapper.PlanarNotchOffsets[0]);
+            Assert.AreEqual(new Vector2(0.08f, 0f), snapper.PlanarNotchOffsets[1]);
+            Assert.AreEqual(new Vector2(-0.08f, 0f), snapper.PlanarNotchOffsets[2]);
+            Assert.AreEqual(new Vector2(0f, 0.16f), snapper.PlanarNotchOffsets[3]);
+            Assert.AreEqual(new Vector2(0f, -0.16f), snapper.PlanarNotchOffsets[4]);
+
+            Assert.IsNotNull(movingLever.Find("Lever_Grip"),
+                "La palanca debe tener un agarre visible separado del vástago");
+        }
+        finally
+        {
+            if (console != null)
+                Object.DestroyImmediate(console);
+        }
+    }
+
+    [Test]
     public void SetupVehicleRootInSceneConfiguresComponentsAndRigidbody()
     {
         GameObject vehicle = DirectionLeverBuilder.SetupVehicleRootInScene();

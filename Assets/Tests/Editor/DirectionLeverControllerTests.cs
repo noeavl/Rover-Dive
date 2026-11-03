@@ -41,4 +41,25 @@ public class DirectionLeverControllerTests
 
         UnityEngine.Object.DestroyImmediate(go);
     }
+
+    [Test]
+    public void DirectionLeverConfiguresPlanarMovementAndFivePositions()
+    {
+        var go = new UnityEngine.GameObject("TestDirectionLever");
+        go.AddComponent<UnityEngine.BoxCollider>();
+        var interactable = go.AddComponent<CabinInteractable>();
+        var snapper = go.AddComponent<LeverSnapper>();
+        var controller = go.AddComponent<DirectionLeverController>();
+
+        controller.ConfigureDirectionLever(snapper);
+
+        Assert.IsTrue(interactable.UsesPlanarDrag);
+        Assert.AreEqual(5, snapper.PlanarNotchOffsets.Length);
+        Assert.AreEqual(new UnityEngine.Vector2(0.08f, 0f), snapper.PlanarNotchOffsets[1]);
+        Assert.AreEqual(new UnityEngine.Vector2(-0.08f, 0f), snapper.PlanarNotchOffsets[2]);
+        Assert.AreEqual(new UnityEngine.Vector2(0f, 0.16f), snapper.PlanarNotchOffsets[3]);
+        Assert.AreEqual(new UnityEngine.Vector2(0f, -0.16f), snapper.PlanarNotchOffsets[4]);
+
+        UnityEngine.Object.DestroyImmediate(go);
+    }
 }

@@ -12,8 +12,10 @@ public class LeverSnapper : MonoBehaviour
     [Tooltip("Desplazamientos (metros) de cada muesca, en orden ascendente. " +
              "Deben estar dentro del rango [minOffset, maxOffset] del CabinInteractable.")]
     [SerializeField] private float[] notchOffsets = { -0.1f, 0f, 0.1f };
+    [SerializeField] private Vector2[] planarNotchOffsets;
 
     public float[] NotchOffsets => notchOffsets;
+    public Vector2[] PlanarNotchOffsets => planarNotchOffsets;
 
     public int CurrentNotch { get; private set; }
 
@@ -33,7 +35,11 @@ public class LeverSnapper : MonoBehaviour
         {
             interactable = interactable != null ? interactable : GetComponent<CabinInteractable>();
             if (interactable != null)
-                CurrentNotch = FindNearestNotch(interactable.CurrentOffset, notchOffsets);
+            {
+                CurrentNotch = planarNotchOffsets != null && planarNotchOffsets.Length > 0
+                    ? FindNearestNotch(interactable.CurrentPlanarOffset, planarNotchOffsets)
+                    : FindNearestNotch(interactable.CurrentOffset, notchOffsets);
+            }
         }
     }
 
@@ -59,7 +65,27 @@ public class LeverSnapper : MonoBehaviour
     /// </summary>
     public void SnapOnRelease()
     {
+        if (planarNotchOffsets != null && planarNotchOffsets.Length > 0)
+        {
+            interactable = interactable != null ? interactable : GetComponent<CabinInteractable>();
+            if (interactable == null) return;
+
+            int planarBest = FindNearestNotch(interactable.CurrentPlanarOffset, planarNotchOffsets);
+            interactable.SetPlanarOffset(planarNotchOffsets[planarBest]);
+            if (planarBest != CurrentNotch)
+            {
+                CurrentNotch = planarBest;
+                OnLeverChanged?.Invoke(CurrentNotch);
+            }
+            return;
+        }
+
         if (notchOffsets == null || notchOffsets.Length == 0) return;
+
+        // Scene-loaded objects can be invoked before Unity has populated the cached
+        // reference through Awake. Resolve it defensively without changing valid behavior.
+        interactable = interactable != null ? interactable : GetComponent<CabinInteractable>();
+        if (interactable == null) return;
 
         int best = FindNearestNotch(interactable.CurrentOffset, notchOffsets);
         interactable.SetOffset(notchOffsets[best]);
@@ -69,6 +95,15 @@ public class LeverSnapper : MonoBehaviour
             CurrentNotch = best;
             OnLeverChanged?.Invoke(CurrentNotch);
         }
+    }
+
+    public void ConfigurePlanarNotches(Vector2[] notches)
+    {
+        planarNotchOffsets = notches;
+        CurrentNotch = 0;
+        interactable = interactable != null ? interactable : GetComponent<CabinInteractable>();
+        if (interactable != null && notches != null && notches.Length > 0)
+            CurrentNotch = FindNearestNotch(interactable.CurrentPlanarOffset, notches);
     }
 
     /// <summary>
@@ -85,6 +120,24 @@ public class LeverSnapper : MonoBehaviour
         {
             float d = Mathf.Abs(current - notches[i]);
             if (d < bestDist) { bestDist = d; best = i; }
+        }
+        return best;
+    }
+
+    public static int FindNearestNotch(Vector2 current, Vector2[] notches)
+    {
+        if (notches == null || notches.Length == 0) return 0;
+
+        int best = 0;
+        float bestDist = (current - notches[0]).sqrMagnitude;
+        for (int i = 1; i < notches.Length; i++)
+        {
+            float distance = (current - notches[i]).sqrMagnitude;
+            if (distance < bestDist)
+            {
+                bestDist = distance;
+                best = i;
+            }
         }
         return best;
     }

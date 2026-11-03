@@ -8,6 +8,15 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "VehicleMovementSettings", menuName = "Rover-Dive/Vehicle/Movement Settings")]
 public class VehicleMovementSettings : ScriptableObject
 {
+    private enum MovimientoObjetivo
+    {
+        Ninguno,
+        Avance,
+        Retroceso,
+        GiroDerecha,
+        GiroIzquierda
+    }
+
     [Header("Velocidades y Aceleraciones Base")]
     [Tooltip("Velocidad lineal base alcanzada en Marcha 2 (m/s).")]
     [SerializeField] private float baseSpeed = 5.0f;
@@ -58,21 +67,11 @@ public class VehicleMovementSettings : ScriptableObject
     /// </summary>
     public float CalculateTargetLinearSpeed(Marcha marcha, DireccionPalanca direccion)
     {
-        if (marcha == Marcha.Reversa)
-        {
-            return -baseSpeed * GetSpeedMultiplier(Marcha.Reversa);
-        }
-
-        if (marcha == Marcha.N)
-        {
-            return 0f;
-        }
-
         float mult = GetSpeedMultiplier(marcha);
-        return direccion switch
+        return ResolveMovement(marcha, direccion) switch
         {
-            DireccionPalanca.Frente => baseSpeed * mult,
-            DireccionPalanca.Detras => -baseSpeed * mult,
+            MovimientoObjetivo.Avance => baseSpeed * mult,
+            MovimientoObjetivo.Retroceso => -baseSpeed * mult,
             _ => 0f
         };
     }
@@ -83,54 +82,56 @@ public class VehicleMovementSettings : ScriptableObject
     /// </summary>
     public float CalculateTargetAngularSpeed(Marcha marcha, DireccionPalanca direccion)
     {
-        if (marcha == Marcha.Reversa || marcha == Marcha.N)
-        {
-            return 0f;
-        }
-
         float mult = GetSpeedMultiplier(marcha);
-        return direccion switch
+        return ResolveMovement(marcha, direccion) switch
         {
-            DireccionPalanca.Derecha => baseTurnSpeed * mult,
-            DireccionPalanca.Izquierda => -baseTurnSpeed * mult,
+            MovimientoObjetivo.GiroDerecha => baseTurnSpeed * mult,
+            MovimientoObjetivo.GiroIzquierda => -baseTurnSpeed * mult,
             _ => 0f
         };
     }
 
     public Vector3 CalculateLinearForce(Marcha marcha, DireccionPalanca direccion, Vector3 forward)
     {
-        if (marcha == Marcha.Reversa)
-        {
-            return -forward * (baseForce * GetSpeedMultiplier(Marcha.Reversa));
-        }
-
-        if (marcha == Marcha.N)
-        {
-            return Vector3.zero;
-        }
-
         float mult = GetSpeedMultiplier(marcha);
-        return direccion switch
+        return ResolveMovement(marcha, direccion) switch
         {
-            DireccionPalanca.Frente => forward * (baseForce * mult),
-            DireccionPalanca.Detras => -forward * (baseForce * mult),
+            MovimientoObjetivo.Avance => forward * (baseForce * mult),
+            MovimientoObjetivo.Retroceso => -forward * (baseForce * mult),
             _ => Vector3.zero
         };
     }
 
     public Vector3 CalculateAngularTorque(Marcha marcha, DireccionPalanca direccion, Vector3 up)
     {
-        if (marcha == Marcha.Reversa || marcha == Marcha.N)
+        float mult = GetSpeedMultiplier(marcha);
+        return ResolveMovement(marcha, direccion) switch
         {
-            return Vector3.zero;
+            MovimientoObjetivo.GiroDerecha => up * (baseTorque * mult),
+            MovimientoObjetivo.GiroIzquierda => -up * (baseTorque * mult),
+            _ => Vector3.zero
+        };
+    }
+
+    private MovimientoObjetivo ResolveMovement(Marcha marcha, DireccionPalanca direccion)
+    {
+        if (marcha == Marcha.N)
+        {
+            return MovimientoObjetivo.Ninguno;
         }
 
-        float mult = GetSpeedMultiplier(marcha);
+        if (marcha == Marcha.Reversa)
+        {
+            return MovimientoObjetivo.Retroceso;
+        }
+
         return direccion switch
         {
-            DireccionPalanca.Derecha => up * (baseTorque * mult),
-            DireccionPalanca.Izquierda => -up * (baseTorque * mult),
-            _ => Vector3.zero
+            DireccionPalanca.Frente => MovimientoObjetivo.Avance,
+            DireccionPalanca.Detras => MovimientoObjetivo.Retroceso,
+            DireccionPalanca.Derecha => MovimientoObjetivo.GiroDerecha,
+            DireccionPalanca.Izquierda => MovimientoObjetivo.GiroIzquierda,
+            _ => MovimientoObjetivo.Ninguno
         };
     }
 }
