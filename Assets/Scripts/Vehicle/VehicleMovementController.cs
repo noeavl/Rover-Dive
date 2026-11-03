@@ -34,7 +34,7 @@ public class VehicleMovementController : MonoBehaviour
 
     public VehicleMovementSettings Settings
     {
-        get => settings;
+        get => settings != null ? settings : (settings = ScriptableObject.CreateInstance<VehicleMovementSettings>());
         set => settings = value;
     }
 
@@ -248,6 +248,7 @@ public class VehicleMovementController : MonoBehaviour
     public void ApplyMovementStep(float fixedDeltaTime)
     {
         if (rb == null) rb = GetComponent<Rigidbody>();
+        if (settings == null) settings = Settings;
         if (rb == null || settings == null) return;
 
         // 1. Obtener velocidades objetivo lineal (longitudinal) y angular (yaw) según la calibración de marcha y dirección

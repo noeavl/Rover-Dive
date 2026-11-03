@@ -98,6 +98,30 @@ public static class DirectionLeverBuilder
     }
 
     /// <summary>
+    /// Abre 'Assets/Scenes/SampleScene.unity', sincroniza la jerarquía de Rover_Vehicle, colisionador
+    /// con material antifricción, inclinación de consolas Euler(15, 0, 0) y enlaces de palancas,
+    /// guardando los cambios en disco.
+    /// </summary>
+    [MenuItem("Tools/Rover-Dive/Synchronize SampleScene")]
+    public static void SynchronizeSampleScene()
+    {
+        string scenePath = "Assets/Scenes/SampleScene.unity";
+        Scene scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(scenePath, UnityEditor.SceneManagement.OpenSceneMode.Single);
+        if (!scene.IsValid())
+        {
+            Debug.LogError($"[DirectionLeverBuilder] No se pudo abrir la escena en '{scenePath}'.");
+            return;
+        }
+
+        SetupVehicleRootInScene(scene);
+
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+        UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
+        AssetDatabase.SaveAssets();
+        Debug.Log($"[DirectionLeverBuilder] Escena '{scenePath}' sincronizada y guardada exitosamente.");
+    }
+
+    /// <summary>
     /// Ejecuta la suite de pruebas unitarias de DirectionLeverBuilderTests en el entorno del Editor y reporta el resultado en consola.
     /// </summary>
     [MenuItem("Tools/Rover-Dive/Run Direction Lever Tests")]
@@ -268,7 +292,12 @@ public static class DirectionLeverBuilder
         if (vehicleMat != null)
         {
             col.sharedMaterial = vehicleMat;
+            SerializedObject soCol = new SerializedObject(col);
+            SerializedProperty matProp = soCol.FindProperty("m_Material");
+            if (matProp != null) matProp.objectReferenceValue = vehicleMat;
+            soCol.ApplyModifiedPropertiesWithoutUndo();
         }
+        EditorUtility.SetDirty(col);
 
         // 4. Emparentar PlayerSeat y Consolas bajo Rover_Vehicle
         GameObject seat = GameObject.Find("PlayerSeat");
@@ -285,6 +314,7 @@ public static class DirectionLeverBuilder
             }
             seat.transform.localPosition = new Vector3(0f, 1f, 0f);
             seat.transform.localRotation = Quaternion.identity;
+            EditorUtility.SetDirty(seat.transform);
         }
 
         GameObject gearConsole = GameObject.Find("GearLeverConsole");
@@ -301,6 +331,16 @@ public static class DirectionLeverBuilder
             }
             gearConsole.transform.localPosition = new Vector3(0.32f, 0.68f, 1.15f);
             gearConsole.transform.localRotation = Quaternion.Euler(15f, 0f, 0f);
+
+            SerializedObject soGearTrans = new SerializedObject(gearConsole.transform);
+            SerializedProperty posProp = soGearTrans.FindProperty("m_LocalPosition");
+            if (posProp != null) posProp.vector3Value = new Vector3(0.32f, 0.68f, 1.15f);
+            SerializedProperty rotProp = soGearTrans.FindProperty("m_LocalRotation");
+            if (rotProp != null) rotProp.quaternionValue = Quaternion.Euler(15f, 0f, 0f);
+            SerializedProperty eulerProp = soGearTrans.FindProperty("m_LocalEulerAnglesHint");
+            if (eulerProp != null) eulerProp.vector3Value = new Vector3(15f, 0f, 0f);
+            soGearTrans.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(gearConsole.transform);
         }
 
         GameObject dirConsole = null;
@@ -349,6 +389,18 @@ public static class DirectionLeverBuilder
         dirConsole.transform.localPosition = new Vector3(-0.32f, 0.68f, 1.15f);
         dirConsole.transform.localRotation = Quaternion.Euler(15f, 0f, 0f);
 
+        SerializedObject soDirTrans = new SerializedObject(dirConsole.transform);
+        SerializedProperty dirPosProp = soDirTrans.FindProperty("m_LocalPosition");
+        if (dirPosProp != null) dirPosProp.vector3Value = new Vector3(-0.32f, 0.68f, 1.15f);
+        SerializedProperty dirRotProp = soDirTrans.FindProperty("m_LocalRotation");
+        if (dirRotProp != null) dirRotProp.quaternionValue = Quaternion.Euler(15f, 0f, 0f);
+        SerializedProperty dirEulerProp = soDirTrans.FindProperty("m_LocalEulerAnglesHint");
+        if (dirEulerProp != null) dirEulerProp.vector3Value = new Vector3(15f, 0f, 0f);
+        soDirTrans.ApplyModifiedPropertiesWithoutUndo();
+
+        PrefabUtility.RecordPrefabInstancePropertyModifications(dirConsole.transform);
+        EditorUtility.SetDirty(dirConsole.transform);
+
         // 5. Configurar VehicleMovementController
         VehicleMovementController movement = vehicleRoot.GetComponent<VehicleMovementController>();
         if (movement == null) movement = vehicleRoot.AddComponent<VehicleMovementController>();
@@ -361,8 +413,49 @@ public static class DirectionLeverBuilder
         if (dirController == null)
             dirController = vehicleRoot.GetComponentInChildren<DirectionLeverController>(true);
 
+        const string settingsPath = "Assets/Settings/VehicleMovementSettings.asset";
+        VehicleMovementSettings movementSettings = AssetDatabase.LoadAssetAtPath<VehicleMovementSettings>(settingsPath);
+        if (movementSettings == null)
+        {
+            movementSettings = ScriptableObject.CreateInstance<VehicleMovementSettings>();
+            if (!Directory.Exists("Assets/Settings"))
+            {
+                Directory.CreateDirectory("Assets/Settings");
+            }
+            AssetDatabase.CreateAsset(movementSettings, settingsPath);
+            AssetDatabase.SaveAssets();
+        }
+
+        SerializedObject soMovement = new SerializedObject(movement);
+        if (movementSettings != null)
+        {
+            SerializedProperty sProp = soMovement.FindProperty("settings");
+            if (sProp != null) sProp.objectReferenceValue = movementSettings;
+        }
+        if (gearController != null)
+        {
+            SerializedProperty gProp = soMovement.FindProperty("gearLever");
+            if (gProp != null) gProp.objectReferenceValue = gearController;
+        }
+        if (dirController != null)
+        {
+            SerializedProperty dProp = soMovement.FindProperty("directionLever");
+            if (dProp != null) dProp.objectReferenceValue = dirController;
+        }
+        if (vehicleMat != null)
+        {
+            SerializedProperty vMatProp = soMovement.FindProperty("vehiclePhysicMaterial");
+            if (vMatProp != null) vMatProp.objectReferenceValue = vehicleMat;
+        }
+        soMovement.ApplyModifiedPropertiesWithoutUndo();
+
+        movement.VehiclePhysicMaterial = vehicleMat;
         movement.BindLevers(gearController, dirController);
         movement.EnforceRigidbodySetup();
+
+        EditorUtility.SetDirty(movement);
+        EditorUtility.SetDirty(rb);
+        EditorUtility.SetDirty(vehicleRoot);
 
         Debug.Log("[DirectionLeverBuilder] Rover_Vehicle configurado con éxito en la escena activa.");
         return vehicleRoot;
