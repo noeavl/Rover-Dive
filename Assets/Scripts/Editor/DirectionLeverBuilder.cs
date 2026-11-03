@@ -26,10 +26,13 @@ public static class DirectionLeverBuilder
     public const string PhysicMaterialPath = "Assets/Materials/Physics/PM_Rover_Vehicle.physicMaterial";
 
     public const string BellowsBootName = "Bellows_Boot";
+    public const string BootNeckName = "Boot_Neck";
     public const string JoystickShaftName = "Joystick_Shaft";
     public const string JoystickGripName = "Joystick_Grip";
+    public const string JoystickTriggerName = "Joystick_Trigger";
     public const string JoystickHeadName = "Joystick_Head";
     public const string ButtonAccentName = "Button_Accent";
+    public const string ButtonCoreName = "Button_Core";
 
     public const string BadgeFrontName = "Badge_3_Frente";
     public const string BadgeBackName = "Badge_4_Detras";
@@ -102,7 +105,7 @@ public static class DirectionLeverBuilder
             else
             {
                 GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
-                if (existing == null || existing.transform.Find(BellowsBootName) == null)
+                if (existing == null || existing.transform.Find(BellowsBootName) == null || existing.transform.Find("Moving_Direction_Lever/" + BootNeckName) == null)
                 {
                     needsGeneration = true;
                 }
@@ -391,10 +394,10 @@ public static class DirectionLeverBuilder
             dirConsole = GameObject.Find("DirectionLeverConsole");
         }
 
-        // Si existe una instancia previa pero no cuenta con el fuelle corrugado o es obsoleta, reemplazarla
-        if (dirConsole != null && dirConsole.transform.Find(BellowsBootName) == null)
+        // Si existe una instancia previa pero no cuenta con el fuelle corrugado o carece del nuevo vástago/cuello, reemplazarla
+        if (dirConsole != null && (dirConsole.transform.Find(BellowsBootName) == null || dirConsole.transform.Find("Moving_Direction_Lever/" + BootNeckName) == null))
         {
-            Debug.Log("[DirectionLeverBuilder] Instancia previa de DirectionLeverConsole no posee Bellows_Boot. Reemplazando con instancia de prefab...");
+            Debug.Log("[DirectionLeverBuilder] Instancia previa de DirectionLeverConsole no posee Bellows_Boot o Boot_Neck. Reemplazando con instancia de prefab...");
             Object.DestroyImmediate(dirConsole);
             dirConsole = null;
         }
@@ -567,18 +570,28 @@ public static class DirectionLeverBuilder
         CreateCardinalBadge(root.transform, BadgeRightName, new Vector3(0.085f, 0.025f, 0f), new Vector3(0.008f, 0.003f, 0f), new Vector3(0.016f, 0.002f, 0.012f), matYellowBadge, matHousing);
         CreateCardinalBadge(root.transform, BadgeLeftName, new Vector3(-0.085f, 0.025f, 0f), new Vector3(-0.008f, 0.003f, 0f), new Vector3(0.016f, 0.002f, 0.012f), matYellowBadge, matHousing);
 
-        // 5. Palanca Móvil (Moving_Direction_Lever) y Mango Ergonómico con botón superior
+        // 5. Palanca Móvil (Moving_Direction_Lever) y Mango Ergonómico Industrial Conectado
         GameObject movingLever = new GameObject("Moving_Direction_Lever");
         movingLever.transform.SetParent(root.transform, false);
         movingLever.transform.localPosition = new Vector3(0f, 0.05f, 0f);
 
-        // Vástago inferior curvado (Joystick_Shaft y alias Lever_Shaft)
+        // Cuello de inserción en el fuelle (Boot_Neck)
+        GameObject bootNeck = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        bootNeck.name = BootNeckName;
+        bootNeck.transform.SetParent(movingLever.transform, false);
+        bootNeck.transform.localPosition = new Vector3(0f, 0.015f, 0f);
+        bootNeck.transform.localRotation = Quaternion.identity;
+        bootNeck.transform.localScale = new Vector3(0.026f, 0.020f, 0.026f);
+        if (matBoot != null) bootNeck.GetComponent<Renderer>().sharedMaterial = matBoot;
+        SafeDestroyCollider(bootNeck);
+
+        // Vástago cilíndrico continuo oscuro (Joystick_Shaft y alias Lever_Shaft)
         GameObject shaft = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         shaft.name = JoystickShaftName;
         shaft.transform.SetParent(movingLever.transform, false);
-        shaft.transform.localPosition = new Vector3(0f, 0.05f, 0.015f);
-        shaft.transform.localRotation = Quaternion.Euler(-15f, 0f, 0f);
-        shaft.transform.localScale = new Vector3(0.018f, 0.055f, 0.018f);
+        shaft.transform.localPosition = new Vector3(0f, 0.055f, 0.008f);
+        shaft.transform.localRotation = Quaternion.Euler(-8f, 0f, 0f);
+        shaft.transform.localScale = new Vector3(0.022f, 0.045f, 0.022f);
         if (matHandle != null) shaft.GetComponent<Renderer>().sharedMaterial = matHandle;
         SafeDestroyCollider(shaft);
 
@@ -587,14 +600,14 @@ public static class DirectionLeverBuilder
         legacyShaft.transform.localPosition = shaft.transform.localPosition;
         legacyShaft.transform.localRotation = shaft.transform.localRotation;
 
-        // Empuñadura anatómica ergonómica (Joystick_Grip y alias Lever_Grip)
-        GameObject grip = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        // Empuñadura ergonómica anatómica (Joystick_Grip y alias Lever_Grip)
+        GameObject grip = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         grip.name = JoystickGripName;
         grip.transform.SetParent(movingLever.transform, false);
-        grip.transform.localPosition = new Vector3(0f, 0.13f, 0.035f);
-        grip.transform.localRotation = Quaternion.Euler(-10f, 0f, 0f);
-        grip.transform.localScale = new Vector3(0.046f, 0.065f, 0.052f);
-        if (matHandle != null) grip.GetComponent<Renderer>().sharedMaterial = matHandle;
+        grip.transform.localPosition = new Vector3(0f, 0.115f, 0.022f);
+        grip.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
+        grip.transform.localScale = new Vector3(0.040f, 0.045f, 0.044f);
+        if (matHousing != null) grip.GetComponent<Renderer>().sharedMaterial = matHousing;
         SafeDestroyCollider(grip);
 
         GameObject legacyGrip = new GameObject("Lever_Grip");
@@ -602,30 +615,50 @@ public static class DirectionLeverBuilder
         legacyGrip.transform.localPosition = grip.transform.localPosition;
         legacyGrip.transform.localRotation = grip.transform.localRotation;
 
-        // Cabezal superior biselado (Joystick_Head)
+        // Gatillo frontal amarillo de inserción (Joystick_Trigger)
+        GameObject trigger = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        trigger.name = JoystickTriggerName;
+        trigger.transform.SetParent(movingLever.transform, false);
+        trigger.transform.localPosition = new Vector3(0f, 0.100f, 0.042f);
+        trigger.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
+        trigger.transform.localScale = new Vector3(0.018f, 0.016f, 0.008f);
+        if (matYellowBadge != null) trigger.GetComponent<Renderer>().sharedMaterial = matYellowBadge;
+        SafeDestroyCollider(trigger);
+
+        // Cabezal superior biselado continuo (Joystick_Head)
         GameObject head = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         head.name = JoystickHeadName;
         head.transform.SetParent(movingLever.transform, false);
-        head.transform.localPosition = new Vector3(0f, 0.185f, 0.045f);
-        head.transform.localRotation = Quaternion.Euler(15f, 0f, 0f);
-        head.transform.localScale = new Vector3(0.050f, 0.020f, 0.050f);
+        head.transform.localPosition = new Vector3(0f, 0.155f, 0.032f);
+        head.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
+        head.transform.localScale = new Vector3(0.042f, 0.015f, 0.042f);
         if (matHousing != null) head.GetComponent<Renderer>().sharedMaterial = matHousing;
         SafeDestroyCollider(head);
 
-        // Botón/Acento superior plateado (Button_Accent)
-        GameObject button = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        button.name = ButtonAccentName;
-        button.transform.SetParent(movingLever.transform, false);
-        button.transform.localPosition = new Vector3(0f, 0.202f, 0.050f);
-        button.transform.localRotation = Quaternion.Euler(15f, 0f, 0f);
-        button.transform.localScale = new Vector3(0.024f, 0.005f, 0.024f);
-        if (matBezel != null) button.GetComponent<Renderer>().sharedMaterial = matBezel;
-        SafeDestroyCollider(button);
+        // Anillo bisel plateado del botón superior (Button_Accent)
+        GameObject buttonAccent = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        buttonAccent.name = ButtonAccentName;
+        buttonAccent.transform.SetParent(movingLever.transform, false);
+        buttonAccent.transform.localPosition = new Vector3(0f, 0.168f, 0.035f);
+        buttonAccent.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
+        buttonAccent.transform.localScale = new Vector3(0.026f, 0.004f, 0.026f);
+        if (matBezel != null) buttonAccent.GetComponent<Renderer>().sharedMaterial = matBezel;
+        SafeDestroyCollider(buttonAccent);
 
-        // BoxCollider de interacción centrado para abarcar todo el mango y cabezal
+        // Núcleo central del botón superior (Button_Core)
+        GameObject buttonCore = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        buttonCore.name = ButtonCoreName;
+        buttonCore.transform.SetParent(movingLever.transform, false);
+        buttonCore.transform.localPosition = new Vector3(0f, 0.170f, 0.035f);
+        buttonCore.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
+        buttonCore.transform.localScale = new Vector3(0.016f, 0.003f, 0.016f);
+        if (matHousing != null) buttonCore.GetComponent<Renderer>().sharedMaterial = matHousing;
+        SafeDestroyCollider(buttonCore);
+
+        // BoxCollider de interacción centrado para abarcar todo el mango, gatillo y cabezal
         BoxCollider boxCol = movingLever.AddComponent<BoxCollider>();
-        boxCol.center = new Vector3(0f, 0.14f, 0.03f);
-        boxCol.size = new Vector3(0.14f, 0.18f, 0.14f);
+        boxCol.center = new Vector3(0f, 0.12f, 0.025f);
+        boxCol.size = new Vector3(0.12f, 0.20f, 0.12f);
 
         // CabinInteractable con arrastre planar
         CabinInteractable interactable = movingLever.AddComponent<CabinInteractable>();

@@ -104,7 +104,7 @@
 - Modify: [Assets/Scripts/Editor/DirectionLeverBuilder.cs](file:///Users/torres/Documents/UTT/4to/Juegos/Rover-Dive/Assets/Scripts/Editor/DirectionLeverBuilder.cs)
 - Test: [Assets/Tests/Editor/DirectionLeverBuilderTests.cs](file:///Users/torres/Documents/UTT/4to/Juegos/Rover-Dive/Assets/Tests/Editor/DirectionLeverBuilderTests.cs)
 
-- [ ] **Paso 3.1: Escribir pruebas unitarias para la jerarquía del joystick y continuidad geométrica**
+- [x] **Paso 3.1: Escribir pruebas unitarias para la jerarquía del joystick y continuidad geométrica**
   - En `DirectionLeverBuilderTests.cs`, verificar que `Moving_Direction_Lever` contenga:
     - `Boot_Neck`: anillo/cuello de inserción que entra al fuelle.
     - `Joystick_Shaft` (y alias `Lever_Shaft`): vástago cilíndrico continuo negro.
@@ -113,7 +113,7 @@
     - `Joystick_Head`: cabezal biselado negro que remata la empuñadura.
     - `Button_Accent` y `Button_Core`: botón superior concéntrico plateado/oscuro.
   - Verificar que las distancias relativas entre los centros de las primitivas garanticen solapamiento físico positivo (sin huecos de aire).
-- [ ] **Paso 3.2: Reimplementar `BuildDirectionLeverHierarchy()` en `DirectionLeverBuilder.cs`**
+- [x] **Paso 3.2: Reimplementar `BuildDirectionLeverHierarchy()` en `DirectionLeverBuilder.cs`**
   - Modelar una estructura ergonómica industrial fiel a la imagen de referencia:
     - El punto de pivote de `Moving_Direction_Lever` se sitúa en `(0, 0.05, 0)` (salida superior del fuelle).
     - `Boot_Neck`: cilindro de base `(0f, 0.015f, 0f)`, escala `(0.026f, 0.020f, 0.026f)`, material `matBoot`.
@@ -124,9 +124,9 @@
     - `Button_Accent`: anillo bisel plateado `(0f, 0.168f, 0.035f)`, rotación `Euler(-12f, 0f, 0f)`, escala `(0.026f, 0.004f, 0.026f)`, material `matBezel`.
     - `Button_Core`: botón central `(0f, 0.170f, 0.035f)`, rotación `Euler(-12f, 0f, 0f)`, escala `(0.016f, 0.003f, 0.016f)`, material `matHousing`.
   - Asegurar la preservación de colisionadores y aliases heredados (`Lever_Shaft`, `Lever_Grip`) para retrocompatibilidad de tests previos.
-- [ ] **Paso 3.3: Compilar y verificar tests**
+- [x] **Paso 3.3: Compilar y verificar tests**
   - `dotnet build Assembly-CSharp-Editor.csproj`.
-- [ ] **Paso 3.4: Commit git de Tarea 3**
+- [x] **Paso 3.4: Commit git de Tarea 3**
   - `git commit -m "feat(joystick): redesign direction lever into a solid connected industrial ergonomic joystick"`
 
 ---
