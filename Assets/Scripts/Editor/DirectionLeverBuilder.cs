@@ -20,6 +20,21 @@ public static class DirectionLeverBuilder
     private const string MatLabelsPath = "Assets/Materials/Lever/M_Lever_Labels.mat";
     private const string MatTerrainPath = "Assets/Materials/M_Ground_Terrain.mat";
     private const string TexGridPath = "Assets/Materials/T_Ground_Grid.png";
+    public const string PhysicMaterialPath = "Assets/Materials/Physics/PM_Rover_Vehicle.physicMaterial";
+
+    public const string MarkingsPanelName = "Markings_Panel";
+    public const string PanelBaseName = "Panel_Base";
+    public const string PositionPointerName = "Position_Pointer";
+
+    /// <summary>
+    /// Nombres de los ticks físicos 3D correspondientes a los 5 índices del enum DireccionPalanca y muescas:
+    /// Index 0: 0.00f -> Tick_0 (Centro / Reposo)
+    /// Index 1: 0.08f -> Tick_1 (Derecha)
+    /// Index 2: -0.08f -> Tick_2 (Izquierda)
+    /// Index 3: 0.16f -> Tick_3 (Frente)
+    /// Index 4: -0.16f -> Tick_4 (Detras)
+    /// </summary>
+    public static readonly string[] DirectionTickNames = { "Tick_0", "Tick_1", "Tick_2", "Tick_3", "Tick_4" };
 
     // Muescas ordenadas para coincidir exactamente con el enum DireccionPalanca:
     // 0 = Ninguna (0.00f, centro/reposo)
@@ -36,6 +51,8 @@ public static class DirectionLeverBuilder
     [MenuItem("Tools/Rover-Dive/Generate Direction Lever Prefab")]
     public static GameObject BuildDirectionLeverPrefab()
     {
+        EnsureMaterialsExist();
+
         if (!Directory.Exists(PrefabsDirectory))
         {
             Directory.CreateDirectory(PrefabsDirectory);
@@ -51,6 +68,65 @@ public static class DirectionLeverBuilder
 
         Debug.Log($"[DirectionLeverBuilder] Prefab generado en '{PrefabPath}'.");
         return savedPrefab;
+    }
+
+    [InitializeOnLoadMethod]
+    private static void AutoSyncPrefabOnLoad()
+    {
+        EditorApplication.delayCall += () =>
+        {
+            bool needsGeneration = false;
+            if (!File.Exists(PrefabPath))
+            {
+                needsGeneration = true;
+            }
+            else
+            {
+                GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+                if (existing == null || existing.transform.Find(MarkingsPanelName) == null)
+                {
+                    needsGeneration = true;
+                }
+            }
+
+            if (needsGeneration)
+            {
+                Debug.Log("[DirectionLeverBuilder] Generando o actualizando prefab DirectionLeverConsole.prefab...");
+                BuildDirectionLeverPrefab();
+            }
+        };
+    }
+
+    /// <summary>
+    /// Ejecuta la suite de pruebas unitarias de DirectionLeverBuilderTests en el entorno del Editor y reporta el resultado en consola.
+    /// </summary>
+    [MenuItem("Tools/Rover-Dive/Run Direction Lever Tests")]
+    public static void RunTests()
+    {
+        var testSuite = new DirectionLeverBuilderTests();
+        var methods = typeof(DirectionLeverBuilderTests).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+        int passed = 0;
+        int failed = 0;
+
+        foreach (var m in methods)
+        {
+            if (m.GetCustomAttributes(typeof(NUnit.Framework.TestAttribute), false).Length > 0)
+            {
+                try
+                {
+                    m.Invoke(testSuite, null);
+                    Debug.Log($"[DirectionLeverBuilderTests - PASS] {m.Name}");
+                    passed++;
+                }
+                catch (System.Exception ex)
+                {
+                    Debug.LogError($"[DirectionLeverBuilderTests - FAIL] {m.Name}: {ex.InnerException?.Message ?? ex.Message}");
+                    failed++;
+                }
+            }
+        }
+
+        Debug.Log($"[DirectionLeverBuilderTests - SUMMARY] Total: {passed + failed}, Pasadas: {passed}, Fallidas: {failed}");
     }
 
     /// <summary>
@@ -188,6 +264,12 @@ public static class DirectionLeverBuilder
         col.center = new Vector3(0f, 1f, 0f);
         col.size = new Vector3(2.4f, 2.0f, 3.5f);
 
+        PhysicsMaterial vehicleMat = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(PhysicMaterialPath);
+        if (vehicleMat != null)
+        {
+            col.sharedMaterial = vehicleMat;
+        }
+
         // 4. Emparentar PlayerSeat y Consolas bajo Rover_Vehicle
         GameObject seat = GameObject.Find("PlayerSeat");
         if (seat == null)
@@ -299,6 +381,7 @@ public static class DirectionLeverBuilder
         Material matBezel = AssetDatabase.LoadAssetAtPath<Material>(MatBezelPath);
         Material matHandle = AssetDatabase.LoadAssetAtPath<Material>(MatHandlePath);
         Material matSlot = AssetDatabase.LoadAssetAtPath<Material>(MatSlotPath);
+        Material matLabels = AssetDatabase.LoadAssetAtPath<Material>(MatLabelsPath);
 
         GameObject root = new GameObject("DirectionLeverConsole");
 
@@ -319,6 +402,43 @@ public static class DirectionLeverBuilder
         if (matSlot != null) slotRecess.GetComponent<Renderer>().sharedMaterial = matSlot;
         SafeDestroyCollider(slotRecess);
 
+        // Markings_Panel (Panel lateral con marcas de muescas y ticks 3D)
+        GameObject markingsPanel = new GameObject(MarkingsPanelName);
+        markingsPanel.transform.SetParent(root.transform, false);
+        markingsPanel.transform.localPosition = new Vector3(0.055f, 0.026f, 0f);
+        markingsPanel.transform.localRotation = Quaternion.identity;
+
+        // Panel_Base con matLabels (M_Lever_Labels.mat)
+        GameObject panelBase = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        panelBase.name = PanelBaseName;
+        panelBase.transform.SetParent(markingsPanel.transform, false);
+        panelBase.transform.localPosition = Vector3.zero;
+        panelBase.transform.localRotation = Quaternion.identity;
+        panelBase.transform.localScale = new Vector3(0.045f, 0.002f, 0.40f);
+        if (matLabels != null) panelBase.GetComponent<Renderer>().sharedMaterial = matLabels;
+        SafeDestroyCollider(panelBase);
+
+        // 5 Ticks físicos 3D alineados con las muescas de dirección:
+        // Index 0: 0.00f -> Tick_0 (Centro / Reposo)
+        // Index 1: 0.08f -> Tick_1 (Derecha)
+        // Index 2: -0.08f -> Tick_2 (Izquierda)
+        // Index 3: 0.16f -> Tick_3 (Frente)
+        // Index 4: -0.16f -> Tick_4 (Detras)
+        for (int i = 0; i < NotchOffsets.Length; i++)
+        {
+            float z = NotchOffsets[i];
+            string tickName = DirectionTickNames[i];
+
+            GameObject tick = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            tick.name = tickName;
+            tick.transform.SetParent(markingsPanel.transform, false);
+            tick.transform.localPosition = new Vector3(-0.016f, 0.002f, z);
+            tick.transform.localRotation = Quaternion.identity;
+            tick.transform.localScale = new Vector3(0.008f, 0.003f, 0.004f);
+            if (matBezel != null) tick.GetComponent<Renderer>().sharedMaterial = matBezel;
+            SafeDestroyCollider(tick);
+        }
+
         // Moving Lever
         GameObject movingLever = new GameObject("Moving_Direction_Lever");
         movingLever.transform.SetParent(root.transform, false);
@@ -331,6 +451,16 @@ public static class DirectionLeverBuilder
         shaft.transform.localScale = new Vector3(0.018f, 0.16f, 0.018f);
         if (matHandle != null) shaft.GetComponent<Renderer>().sharedMaterial = matHandle;
         SafeDestroyCollider(shaft);
+
+        // Position_Pointer (Puntero indicador solidario a la palanca orientado hacia Markings_Panel)
+        GameObject pointer = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        pointer.name = PositionPointerName;
+        pointer.transform.SetParent(movingLever.transform, false);
+        pointer.transform.localPosition = new Vector3(0.025f, -0.022f, 0f);
+        pointer.transform.localRotation = Quaternion.identity;
+        pointer.transform.localScale = new Vector3(0.020f, 0.004f, 0.006f);
+        if (matLabels != null) pointer.GetComponent<Renderer>().sharedMaterial = matLabels;
+        SafeDestroyCollider(pointer);
 
         BoxCollider boxCol = movingLever.AddComponent<BoxCollider>();
         boxCol.center = new Vector3(0f, 0.07f, 0f);

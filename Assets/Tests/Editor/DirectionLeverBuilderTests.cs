@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -188,6 +189,8 @@ public class DirectionLeverBuilderTests
 
             Assert.IsNotNull(dirConsole, "DirectionLeverConsole must be child of vehicle");
             Assert.AreEqual(-0.32f, dirConsole.localPosition.x, 0.05f);
+            Assert.AreEqual(new Vector3(-0.32f, 0.68f, 1.15f), dirConsole.localPosition, "DirectionLeverConsole debe estar en localPosition (-0.32, 0.68, 1.15)");
+            Assert.AreEqual(15f, dirConsole.localEulerAngles.x, 0.1f, "DirectionLeverConsole debe tener rotación local de 15 grados en X");
         }
         finally
         {
@@ -195,6 +198,128 @@ public class DirectionLeverBuilderTests
             if (terrain != null) Object.DestroyImmediate(terrain);
             if (seat != null) Object.DestroyImmediate(seat);
             if (gearConsole != null) Object.DestroyImmediate(gearConsole);
+            if (vehicle != null) Object.DestroyImmediate(vehicle);
+        }
+    }
+
+    /// <summary>
+    /// Verifica que BuildDirectionLeverHierarchy cree el objeto Markings_Panel con su placa
+    /// base Panel_Base (con material M_Lever_Labels) y los 5 ticks físicos 3D sin colisionadores.
+    /// </summary>
+    [Test]
+    public void BuildDirectionLeverHierarchy_CreatesMarkingsPanelWithPanelBaseAndFiveTicks()
+    {
+        GameObject console = null;
+        try
+        {
+            console = DirectionLeverBuilder.BuildDirectionLeverHierarchy();
+            Assert.IsNotNull(console, "La consola no debe ser nula");
+
+            var markingsPanel = console.transform.Find(DirectionLeverBuilder.MarkingsPanelName);
+            Assert.IsNotNull(markingsPanel, "DirectionLeverConsole debe contener el panel de marcas Markings_Panel");
+
+            var panelBase = markingsPanel.Find(DirectionLeverBuilder.PanelBaseName);
+            Assert.IsNotNull(panelBase, "Markings_Panel debe contener la placa base Panel_Base");
+            Assert.IsNull(panelBase.GetComponent<Collider>(), "Panel_Base no debe tener Collider para no interferir con interacción");
+
+            var baseRend = panelBase.GetComponent<Renderer>();
+            Assert.IsNotNull(baseRend, "Panel_Base debe poseer un componente Renderer");
+            Assert.IsNotNull(baseRend.sharedMaterial, "Panel_Base debe tener un material asignado");
+            Assert.AreEqual("M_Lever_Labels", baseRend.sharedMaterial.name, "Panel_Base debe tener asignado M_Lever_Labels");
+
+            // Muescas esperadas según la especificación:
+            // Tick_3 -> Frente (0.16f)
+            // Tick_1 -> Derecha (0.08f)
+            // Tick_0 -> Centro / Reposo (0.00f)
+            // Tick_2 -> Izquierda (-0.08f)
+            // Tick_4 -> Detras (-0.16f)
+            string[] expectedTickNames = DirectionLeverBuilder.DirectionTickNames;
+            Assert.AreEqual(5, expectedTickNames.Length, "Deben definirse 5 nombres de ticks de dirección");
+
+            var tick3 = markingsPanel.Find("Tick_3");
+            Assert.IsNotNull(tick3, "Tick_3 (Frente) debe existir en Markings_Panel");
+            Assert.AreEqual(0.16f, tick3.localPosition.z, 1e-4f, "Tick_3 debe estar en Z = 0.16f (Frente)");
+            Assert.IsNull(tick3.GetComponent<Collider>(), "Tick_3 no debe tener Collider");
+
+            var tick1 = markingsPanel.Find("Tick_1");
+            Assert.IsNotNull(tick1, "Tick_1 (Derecha) debe existir en Markings_Panel");
+            Assert.AreEqual(0.08f, tick1.localPosition.z, 1e-4f, "Tick_1 debe estar en Z = 0.08f (Derecha)");
+            Assert.IsNull(tick1.GetComponent<Collider>(), "Tick_1 no debe tener Collider");
+
+            var tick0 = markingsPanel.Find("Tick_0");
+            Assert.IsNotNull(tick0, "Tick_0 (Centro / Reposo) debe existir en Markings_Panel");
+            Assert.AreEqual(0.00f, tick0.localPosition.z, 1e-4f, "Tick_0 debe estar en Z = 0.00f (Centro/Reposo)");
+            Assert.IsNull(tick0.GetComponent<Collider>(), "Tick_0 no debe tener Collider");
+
+            var tick2 = markingsPanel.Find("Tick_2");
+            Assert.IsNotNull(tick2, "Tick_2 (Izquierda) debe existir en Markings_Panel");
+            Assert.AreEqual(-0.08f, tick2.localPosition.z, 1e-4f, "Tick_2 debe estar en Z = -0.08f (Izquierda)");
+            Assert.IsNull(tick2.GetComponent<Collider>(), "Tick_2 no debe tener Collider");
+
+            var tick4 = markingsPanel.Find("Tick_4");
+            Assert.IsNotNull(tick4, "Tick_4 (Detras) debe existir en Markings_Panel");
+            Assert.AreEqual(-0.16f, tick4.localPosition.z, 1e-4f, "Tick_4 debe estar en Z = -0.16f (Detras)");
+            Assert.IsNull(tick4.GetComponent<Collider>(), "Tick_4 no debe tener Collider");
+        }
+        finally
+        {
+            if (console != null) Object.DestroyImmediate(console);
+        }
+    }
+
+    /// <summary>
+    /// Verifica que Moving_Direction_Lever contenga el objeto Position_Pointer orientado hacia
+    /// el panel de marcas y sin colisionador físico.
+    /// </summary>
+    [Test]
+    public void BuildDirectionLeverHierarchy_CreatesPositionPointerOnMovingLever()
+    {
+        GameObject console = null;
+        try
+        {
+            console = DirectionLeverBuilder.BuildDirectionLeverHierarchy();
+            var movingLever = console.transform.Find("Moving_Direction_Lever");
+            Assert.IsNotNull(movingLever, "Moving_Direction_Lever debe existir");
+
+            var pointer = movingLever.Find(DirectionLeverBuilder.PositionPointerName);
+            Assert.IsNotNull(pointer, "Moving_Direction_Lever debe poseer Position_Pointer");
+            Assert.IsNull(pointer.GetComponent<Collider>(), "Position_Pointer no debe poseer Collider");
+
+            var rend = pointer.GetComponent<Renderer>();
+            Assert.IsNotNull(rend, "Position_Pointer debe tener Renderer");
+            Assert.IsNotNull(rend.sharedMaterial, "Position_Pointer debe tener sharedMaterial");
+
+            var markingsPanel = console.transform.Find(DirectionLeverBuilder.MarkingsPanelName);
+            Assert.IsNotNull(markingsPanel, "Markings_Panel debe existir");
+            Assert.AreEqual(Mathf.Sign(markingsPanel.localPosition.x), Mathf.Sign(pointer.localPosition.x),
+                "Position_Pointer debe estar orientado lateralmente hacia Markings_Panel");
+        }
+        finally
+        {
+            if (console != null) Object.DestroyImmediate(console);
+        }
+    }
+
+    /// <summary>
+    /// Verifica que SetupVehicleRootInScene asigne el PhysicsMaterial PM_Rover_Vehicle
+    /// al BoxCollider del GameObject raíz Rover_Vehicle.
+    /// </summary>
+    [Test]
+    public void SetupVehicleRootInScene_AssignsPhysicMaterialToBoxCollider()
+    {
+        GameObject vehicle = null;
+        try
+        {
+            vehicle = DirectionLeverBuilder.SetupVehicleRootInScene();
+            var col = vehicle.GetComponent<BoxCollider>();
+            Assert.IsNotNull(col, "Rover_Vehicle debe poseer BoxCollider");
+            Assert.IsNotNull(col.sharedMaterial, "BoxCollider debe tener sharedMaterial asignado");
+            Assert.AreEqual("PM_Rover_Vehicle", col.sharedMaterial.name, "El material físico asignado debe llamarse PM_Rover_Vehicle");
+        }
+        finally
+        {
+            var terrain = GameObject.Find("Ground_Terrain");
+            if (terrain != null) Object.DestroyImmediate(terrain);
             if (vehicle != null) Object.DestroyImmediate(vehicle);
         }
     }
