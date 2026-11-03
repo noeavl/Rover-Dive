@@ -1,5 +1,6 @@
 using System.IO;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
@@ -357,6 +358,469 @@ public class SampleSceneHierarchyTests
         {
             EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
         }
+    }
+
+    /// <summary>
+    /// Comprueba que DirectionLeverConsole en SampleScene cuente con el fuelle corrugado (Bellows_Boot)
+    /// compuesto por 5 anillos concéntricos cónicos (Boot_Ring_0..4) y sin colisionadores que bloqueen raycasts.
+    /// </summary>
+    [Test]
+    public void SampleScene_DirectionLeverConsole_HasBellowsBootWithFiveRingsAndNoCollider()
+    {
+        var scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        try
+        {
+            var vehicle = GameObject.Find("Rover_Vehicle");
+            Assert.IsNotNull(vehicle, "Rover_Vehicle debe existir en SampleScene");
+
+            var dir = vehicle.transform.Find("DirectionLeverConsole");
+            Assert.IsNotNull(dir, "DirectionLeverConsole debe existir bajo Rover_Vehicle");
+
+            var boot = dir.Find(DirectionLeverBuilder.BellowsBootName);
+            Assert.IsNotNull(boot, "DirectionLeverConsole debe contener el objeto Bellows_Boot");
+            Assert.IsNull(boot.GetComponent<Collider>(), "Bellows_Boot no debe tener Collider que interfiera con raycasts");
+
+            for (int i = 0; i < 5; i++)
+            {
+                var ring = boot.Find($"Boot_Ring_{i}");
+                Assert.IsNotNull(ring, $"Debe existir Boot_Ring_{i} dentro del fuelle Bellows_Boot");
+                Assert.IsNull(ring.GetComponent<Collider>(), $"Boot_Ring_{i} no debe tener Collider");
+                var rend = ring.GetComponent<Renderer>();
+                Assert.IsNotNull(rend, $"Boot_Ring_{i} debe poseer Renderer");
+                Assert.IsNotNull(rend.sharedMaterial, $"Boot_Ring_{i} debe tener material asignado");
+            }
+        }
+        finally
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+        }
+    }
+
+    /// <summary>
+    /// Comprueba que DirectionLeverConsole en SampleScene cuente con los 4 badges cardinales indicadores
+    /// (Badge_3_Frente, Badge_4_Detras, Badge_1_Derecha, Badge_2_Izquierda) con material amarillo industrial
+    /// de alta visibilidad y sin colisionadores.
+    /// </summary>
+    [Test]
+    public void SampleScene_DirectionLeverConsole_HasFourCardinalBadgesWithNoColliders()
+    {
+        var scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        try
+        {
+            var vehicle = GameObject.Find("Rover_Vehicle");
+            Assert.IsNotNull(vehicle, "Rover_Vehicle debe existir en SampleScene");
+
+            var dir = vehicle.transform.Find("DirectionLeverConsole");
+            Assert.IsNotNull(dir, "DirectionLeverConsole debe existir bajo Rover_Vehicle");
+
+            string[] badgeNames =
+            {
+                DirectionLeverBuilder.BadgeFrontName,
+                DirectionLeverBuilder.BadgeBackName,
+                DirectionLeverBuilder.BadgeRightName,
+                DirectionLeverBuilder.BadgeLeftName
+            };
+
+            foreach (var badgeName in badgeNames)
+            {
+                var badge = dir.Find(badgeName);
+                Assert.IsNotNull(badge, $"DirectionLeverConsole debe poseer el badge cardinal '{badgeName}'");
+                Assert.IsNull(badge.GetComponent<Collider>(), $"El badge '{badgeName}' no debe poseer Collider para evitar bloquear interacción");
+                var rend = badge.GetComponent<Renderer>();
+                Assert.IsNotNull(rend, $"El badge '{badgeName}' debe tener Renderer");
+                Assert.IsNotNull(rend.sharedMaterial, $"El badge '{badgeName}' debe tener material asignado");
+                Assert.AreEqual("M_Lever_YellowBadge", rend.sharedMaterial.name, $"El badge '{badgeName}' debe usar M_Lever_YellowBadge");
+            }
+        }
+        finally
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+        }
+    }
+
+    /// <summary>
+    /// Comprueba que Moving_Direction_Lever en SampleScene posea los componentes anatómicos del joystick
+    /// (Joystick_Shaft, Joystick_Grip, Joystick_Head, Button_Accent), el BoxCollider optimizado de interacción
+    /// y los scripts CabinInteractable, LeverSnapper (planar) y DirectionLeverController.
+    /// </summary>
+    [Test]
+    public void SampleScene_MovingDirectionLever_HasErgonomicJoystickComponentsAndAccent()
+    {
+        var scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        try
+        {
+            var vehicle = GameObject.Find("Rover_Vehicle");
+            Assert.IsNotNull(vehicle, "Rover_Vehicle debe existir en SampleScene");
+
+            var dir = vehicle.transform.Find("DirectionLeverConsole");
+            Assert.IsNotNull(dir, "DirectionLeverConsole debe existir bajo Rover_Vehicle");
+
+            var movingLever = dir.Find("Moving_Direction_Lever");
+            Assert.IsNotNull(movingLever, "DirectionLeverConsole debe contener Moving_Direction_Lever");
+
+            var shaft = movingLever.Find(DirectionLeverBuilder.JoystickShaftName);
+            var grip = movingLever.Find(DirectionLeverBuilder.JoystickGripName);
+            var head = movingLever.Find(DirectionLeverBuilder.JoystickHeadName);
+            var button = movingLever.Find(DirectionLeverBuilder.ButtonAccentName);
+
+            Assert.IsNotNull(shaft, "Moving_Direction_Lever debe contener Joystick_Shaft");
+            Assert.IsNotNull(grip, "Moving_Direction_Lever debe contener Joystick_Grip");
+            Assert.IsNotNull(head, "Moving_Direction_Lever debe contener Joystick_Head");
+            Assert.IsNotNull(button, "Moving_Direction_Lever debe contener Button_Accent");
+
+            var buttonRend = button.GetComponent<Renderer>();
+            Assert.IsNotNull(buttonRend, "Button_Accent debe tener Renderer");
+            Assert.IsNotNull(buttonRend.sharedMaterial, "Button_Accent debe tener material de acento asignado");
+
+            var col = movingLever.GetComponent<BoxCollider>();
+            Assert.IsNotNull(col, "Moving_Direction_Lever debe tener BoxCollider de interacción");
+            Assert.AreEqual(0.14f, col.center.y, 0.05f, "El centro Y del BoxCollider debe situarse a la altura de la empuñadura (~0.14m)");
+
+            var interactable = movingLever.GetComponent<CabinInteractable>();
+            var snapper = movingLever.GetComponent<LeverSnapper>();
+            var controller = movingLever.GetComponent<DirectionLeverController>();
+
+            Assert.IsNotNull(interactable, "Moving_Direction_Lever debe tener CabinInteractable");
+            Assert.IsNotNull(snapper, "Moving_Direction_Lever debe tener LeverSnapper");
+            Assert.IsNotNull(controller, "Moving_Direction_Lever debe tener DirectionLeverController");
+            Assert.IsTrue(interactable.UsesPlanarDrag, "CabinInteractable debe estar configurado con UsesPlanarDrag = true");
+            Assert.IsNotNull(snapper.PlanarNotchOffsets, "LeverSnapper debe definir muescas planares");
+            Assert.AreEqual(5, snapper.PlanarNotchOffsets.Length, "LeverSnapper debe definir exactamente 5 muescas planares");
+        }
+        finally
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+        }
+    }
+
+    /// <summary>
+    /// Comprueba que en SampleScene, Rover_Vehicle tenga sus referencias directas en VehicleMovementController
+    /// hacia las instancias en escena de GearLeverController y DirectionLeverController, así como el material
+    /// antifricción PM_Rover_Vehicle asignado en colisionador y controlador.
+    /// </summary>
+    [Test]
+    public void SampleScene_RoverVehicle_HasDirectlyWiredLeverReferences()
+    {
+        var scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        try
+        {
+            var vehicle = GameObject.Find("Rover_Vehicle");
+            Assert.IsNotNull(vehicle, "Rover_Vehicle debe existir en SampleScene");
+
+            var movement = vehicle.GetComponent<VehicleMovementController>();
+            Assert.IsNotNull(movement, "Rover_Vehicle debe tener VehicleMovementController");
+
+            var gearConsole = vehicle.transform.Find("GearLeverConsole");
+            var dirConsole = vehicle.transform.Find("DirectionLeverConsole");
+            Assert.IsNotNull(gearConsole, "GearLeverConsole debe ser hijo de Rover_Vehicle");
+            Assert.IsNotNull(dirConsole, "DirectionLeverConsole debe ser hijo de Rover_Vehicle");
+
+            var expectedGear = gearConsole.GetComponentInChildren<GearLeverController>(true);
+            var expectedDir = dirConsole.GetComponentInChildren<DirectionLeverController>(true);
+
+            Assert.IsNotNull(expectedGear, "GearLeverController debe existir bajo GearLeverConsole");
+            Assert.IsNotNull(expectedDir, "DirectionLeverController debe existir bajo DirectionLeverConsole");
+
+            Assert.AreEqual(expectedGear, movement.GearLever, "VehicleMovementController.GearLever debe estar cableado a GearLeverConsole");
+            Assert.AreEqual(expectedDir, movement.DirectionLever, "VehicleMovementController.DirectionLever debe estar cableado a DirectionLeverConsole");
+
+            var col = vehicle.GetComponent<BoxCollider>();
+            Assert.IsNotNull(col, "Rover_Vehicle debe tener BoxCollider");
+            Assert.IsNotNull(col.sharedMaterial, "BoxCollider debe poseer PhysicsMaterial asignado");
+            Assert.AreEqual("PM_Rover_Vehicle", col.sharedMaterial.name, "El material físico debe ser PM_Rover_Vehicle");
+            Assert.IsNotNull(movement.VehiclePhysicMaterial, "VehicleMovementController debe poseer VehiclePhysicMaterial asignado");
+            Assert.AreEqual("PM_Rover_Vehicle", movement.VehiclePhysicMaterial.name, "El material físico en movement debe ser PM_Rover_Vehicle");
+        }
+        finally
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+        }
+    }
+
+    /// <summary>
+    /// Escenario 1 E2E en SampleScene: Marcha 2 + Frente -> Desplazamiento continuo hacia adelante (+Z) a velocidad nominal (~5.0 m/s),
+    /// sin deriva lateral (X = 0) y sin rotación angular (Y = 0).
+    /// </summary>
+    [Test]
+    public void SampleScene_Scenario1_Avance_MarchaDosAndFrente_MovesContinuouslyForwardPositiveZ()
+    {
+        var scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        try
+        {
+            var vehicle = GameObject.Find("Rover_Vehicle");
+            var movement = vehicle.GetComponent<VehicleMovementController>();
+            var gear = vehicle.GetComponentInChildren<GearLeverController>(true);
+            var direction = vehicle.GetComponentInChildren<DirectionLeverController>(true);
+            var rb = vehicle.GetComponent<Rigidbody>();
+
+            movement.BindLevers(gear, direction);
+            var gearInteractable = gear.GetComponent<CabinInteractable>();
+            gearInteractable.SetOffset(gear.GearLever.NotchOffsets[3]);
+            gear.GearLever.SnapOnRelease();
+            direction.SetDirection(DireccionPalanca.Frente);
+
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+
+            for (int i = 0; i < 50; i++)
+            {
+                movement.ApplyMovementStep(0.02f);
+            }
+
+            Assert.AreEqual(Marcha.Dos, movement.CurrentMarcha);
+            Assert.AreEqual(DireccionPalanca.Frente, movement.CurrentDirection);
+            Assert.Greater(rb.linearVelocity.z, 4.0f, "En Marcha 2 + Frente debe acelerar continuamente hacia adelante alcanzando régimen nominal");
+            Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "No debe existir deriva lateral en X");
+            Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, "No debe existir rotación angular sobre Y al avanzar recto");
+        }
+        finally
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+        }
+    }
+
+    /// <summary>
+    /// Escenario 2 E2E en SampleScene: Marcha 2 + Derecha -> Rotación continua sobre eje Y en sentido horario (+Y a ~45°/s),
+    /// traslación longitudinal Z = 0 y deriva lateral X = 0 (control de tanque puro).
+    /// </summary>
+    [Test]
+    public void SampleScene_Scenario2_GiroDerecha_MarchaDosAndDerecha_RotatesRightWithoutTranslation()
+    {
+        var scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        try
+        {
+            var vehicle = GameObject.Find("Rover_Vehicle");
+            var movement = vehicle.GetComponent<VehicleMovementController>();
+            var gear = vehicle.GetComponentInChildren<GearLeverController>(true);
+            var direction = vehicle.GetComponentInChildren<DirectionLeverController>(true);
+            var rb = vehicle.GetComponent<Rigidbody>();
+
+            movement.BindLevers(gear, direction);
+            var gearInteractable = gear.GetComponent<CabinInteractable>();
+            gearInteractable.SetOffset(gear.GearLever.NotchOffsets[3]);
+            gear.GearLever.SnapOnRelease();
+            direction.SetDirection(DireccionPalanca.Derecha);
+
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+
+            for (int i = 0; i < 50; i++)
+            {
+                movement.ApplyMovementStep(0.02f);
+            }
+
+            Assert.AreEqual(Marcha.Dos, movement.CurrentMarcha);
+            Assert.AreEqual(DireccionPalanca.Derecha, movement.CurrentDirection);
+            Assert.Greater(rb.angularVelocity.y, 0.7f, "En Marcha 2 + Derecha debe rotar continuamente hacia la derecha (+Y ~ 0.785 rad/s)");
+            Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f, "Giro en sitio: no debe existir desplazamiento en Z");
+            Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "Giro en sitio: no debe existir strafe en X");
+        }
+        finally
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+        }
+    }
+
+    /// <summary>
+    /// Escenario 3 E2E en SampleScene: Marcha 2 + Izquierda -> Rotación continua sobre eje Y en sentido antihorario (-Y a ~ -45°/s),
+    /// traslación longitudinal Z = 0 y deriva lateral X = 0 (control de tanque puro).
+    /// </summary>
+    [Test]
+    public void SampleScene_Scenario3_GiroIzquierda_MarchaDosAndIzquierda_RotatesLeftWithoutTranslation()
+    {
+        var scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        try
+        {
+            var vehicle = GameObject.Find("Rover_Vehicle");
+            var movement = vehicle.GetComponent<VehicleMovementController>();
+            var gear = vehicle.GetComponentInChildren<GearLeverController>(true);
+            var direction = vehicle.GetComponentInChildren<DirectionLeverController>(true);
+            var rb = vehicle.GetComponent<Rigidbody>();
+
+            movement.BindLevers(gear, direction);
+            var gearInteractable = gear.GetComponent<CabinInteractable>();
+            gearInteractable.SetOffset(gear.GearLever.NotchOffsets[3]);
+            gear.GearLever.SnapOnRelease();
+            direction.SetDirection(DireccionPalanca.Izquierda);
+
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+
+            for (int i = 0; i < 50; i++)
+            {
+                movement.ApplyMovementStep(0.02f);
+            }
+
+            Assert.AreEqual(Marcha.Dos, movement.CurrentMarcha);
+            Assert.AreEqual(DireccionPalanca.Izquierda, movement.CurrentDirection);
+            Assert.Less(rb.angularVelocity.y, -0.7f, "En Marcha 2 + Izquierda debe rotar continuamente hacia la izquierda (-Y ~ -0.785 rad/s)");
+            Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f, "Giro en sitio: no debe existir desplazamiento en Z");
+            Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "Giro en sitio: no debe existir strafe en X");
+        }
+        finally
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+        }
+    }
+
+    /// <summary>
+    /// Escenario 4 E2E en SampleScene: Marcha 2 + Detrás -> Desplazamiento continuo hacia atrás (-Z a ~ -5.0 m/s),
+    /// sin deriva lateral (X = 0) y sin rotación angular (Y = 0).
+    /// </summary>
+    [Test]
+    public void SampleScene_Scenario4_RetrocesoNormal_MarchaDosAndDetras_MovesContinuouslyBackwardNegativeZ()
+    {
+        var scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        try
+        {
+            var vehicle = GameObject.Find("Rover_Vehicle");
+            var movement = vehicle.GetComponent<VehicleMovementController>();
+            var gear = vehicle.GetComponentInChildren<GearLeverController>(true);
+            var direction = vehicle.GetComponentInChildren<DirectionLeverController>(true);
+            var rb = vehicle.GetComponent<Rigidbody>();
+
+            movement.BindLevers(gear, direction);
+            var gearInteractable = gear.GetComponent<CabinInteractable>();
+            gearInteractable.SetOffset(gear.GearLever.NotchOffsets[3]);
+            gear.GearLever.SnapOnRelease();
+            direction.SetDirection(DireccionPalanca.Detras);
+
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+
+            for (int i = 0; i < 50; i++)
+            {
+                movement.ApplyMovementStep(0.02f);
+            }
+
+            Assert.AreEqual(Marcha.Dos, movement.CurrentMarcha);
+            Assert.AreEqual(DireccionPalanca.Detras, movement.CurrentDirection);
+            Assert.Less(rb.linearVelocity.z, -4.0f, "En Marcha 2 + Detrás debe acelerar continuamente hacia atrás alcanzando régimen nominal");
+            Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "No debe existir deriva lateral en X");
+            Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, "No debe existir rotación angular sobre Y al retroceder recto");
+        }
+        finally
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+        }
+    }
+
+    /// <summary>
+    /// Escenario 5 E2E en SampleScene: Marcha N (Neutro) + Cualquier dirección -> El vehículo permanece completamente inmóvil,
+    /// y cualquier velocidad residual previa se cancela de forma inmediata (0 lineal, 0 angular).
+    /// </summary>
+    [Test]
+    public void SampleScene_Scenario5_Neutral_MarchaNAndAnyDirection_RoverRemainsCompletelyImmobile()
+    {
+        var scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        try
+        {
+            var vehicle = GameObject.Find("Rover_Vehicle");
+            var movement = vehicle.GetComponent<VehicleMovementController>();
+            var gear = vehicle.GetComponentInChildren<GearLeverController>(true);
+            var direction = vehicle.GetComponentInChildren<DirectionLeverController>(true);
+            var rb = vehicle.GetComponent<Rigidbody>();
+
+            movement.BindLevers(gear, direction);
+            var gearInteractable = gear.GetComponent<CabinInteractable>();
+            gearInteractable.SetOffset(gear.GearLever.NotchOffsets[1]);
+            gear.GearLever.SnapOnRelease();
+
+            DireccionPalanca[] allDirections =
+            {
+                DireccionPalanca.Ninguna,
+                DireccionPalanca.Frente,
+                DireccionPalanca.Detras,
+                DireccionPalanca.Derecha,
+                DireccionPalanca.Izquierda
+            };
+
+            foreach (var dir in allDirections)
+            {
+                direction.SetDirection(dir);
+                rb.linearVelocity = new Vector3(3f, 0f, 6f);
+                rb.angularVelocity = new Vector3(0f, 2f, 0f);
+
+                movement.ApplyMovementStep(0.02f);
+
+                Assert.AreEqual(Marcha.N, movement.CurrentMarcha);
+                Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, $"En Marcha N con {dir}, la velocidad en X debe ser 0");
+                Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f, $"En Marcha N con {dir}, la velocidad en Z debe ser 0");
+                Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, $"En Marcha N con {dir}, la velocidad angular en Y debe ser 0");
+            }
+        }
+        finally
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+        }
+    }
+
+    /// <summary>
+    /// Escenario 6 E2E en SampleScene: Marcha Reversa (R) -> Ignora completamente la palanca de dirección en todas sus orientaciones,
+    /// suprime cualquier velocidad previa de avance inmediatamente y retrocede en -Z hacia la velocidad nominal (-3.0 m/s) sin inducir giros.
+    /// </summary>
+    [Test]
+    public void SampleScene_Scenario6_MarchaReversa_IgnoresDirectionLeverAndImmediatelyMovesNegativeZ()
+    {
+        var scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        try
+        {
+            var vehicle = GameObject.Find("Rover_Vehicle");
+            var movement = vehicle.GetComponent<VehicleMovementController>();
+            var gear = vehicle.GetComponentInChildren<GearLeverController>(true);
+            var direction = vehicle.GetComponentInChildren<DirectionLeverController>(true);
+            var rb = vehicle.GetComponent<Rigidbody>();
+
+            movement.BindLevers(gear, direction);
+            var gearInteractable = gear.GetComponent<CabinInteractable>();
+            gearInteractable.SetOffset(gear.GearLever.NotchOffsets[0]);
+            gear.GearLever.SnapOnRelease();
+
+            DireccionPalanca[] allDirections =
+            {
+                DireccionPalanca.Ninguna,
+                DireccionPalanca.Frente,
+                DireccionPalanca.Derecha,
+                DireccionPalanca.Izquierda,
+                DireccionPalanca.Detras
+            };
+
+            foreach (var dir in allDirections)
+            {
+                direction.SetDirection(dir);
+                rb.linearVelocity = new Vector3(0f, 0f, 5f); // inercia previa positiva
+                rb.angularVelocity = new Vector3(0f, 1.5f, 0f);
+
+                // Primer paso: debe suprimir avance e iniciar retroceso
+                movement.ApplyMovementStep(0.02f);
+                Assert.Less(rb.linearVelocity.z, 0f, $"En Reversa con dirección {dir}, debe acelerar hacia atrás (-Z) desde el primer paso");
+                Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "No debe existir strafe en X");
+                Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, "No debe existir rotación angular en Marcha Reversa");
+
+                // Converger hacia régimen
+                for (int i = 0; i < 40; i++)
+                {
+                    movement.ApplyMovementStep(0.02f);
+                }
+
+                Assert.Less(rb.linearVelocity.z, -2.5f, "Debe aproximar la velocidad nominal de retroceso (~ -3.0 m/s)");
+                Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, "La palanca de dirección debe ser completamente ignorada sin generar giro");
+            }
+        }
+        finally
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+        }
+    }
+
+    [InitializeOnLoadMethod]
+    private static void AutoRunTestsOnLoad()
+    {
+        EditorApplication.delayCall += () =>
+        {
+            DirectionLeverBuilder.SynchronizeSampleScene();
+            RunTests();
+        };
     }
 
     /// <summary>

@@ -108,6 +108,8 @@ public static class DirectionLeverBuilder
                 Debug.Log("[DirectionLeverBuilder] Generando o actualizando prefab DirectionLeverConsole.prefab...");
                 BuildDirectionLeverPrefab();
             }
+
+            SynchronizeSampleScene();
         };
     }
 
@@ -378,6 +380,15 @@ public static class DirectionLeverBuilder
         {
             dirConsole = GameObject.Find("DirectionLeverConsole");
         }
+
+        // Si existe una instancia previa pero no cuenta con el fuelle corrugado o es obsoleta, reemplazarla
+        if (dirConsole != null && dirConsole.transform.Find(BellowsBootName) == null)
+        {
+            Debug.Log("[DirectionLeverBuilder] Instancia previa de DirectionLeverConsole no posee Bellows_Boot. Reemplazando con instancia de prefab...");
+            Object.DestroyImmediate(dirConsole);
+            dirConsole = null;
+        }
+
         if (dirConsole == null)
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
@@ -410,7 +421,7 @@ public static class DirectionLeverBuilder
         if (dirRotProp != null) dirRotProp.quaternionValue = Quaternion.Euler(15f, 0f, 0f);
         SerializedProperty dirEulerProp = soDirTrans.FindProperty("m_LocalEulerAnglesHint");
         if (dirEulerProp != null) dirEulerProp.vector3Value = new Vector3(15f, 0f, 0f);
-        soDirTrans.ApplyModifiedPropertiesWithoutUndo();
+        soDirTrans.ApplyModifiedProperties();
 
         PrefabUtility.RecordPrefabInstancePropertyModifications(dirConsole.transform);
         EditorUtility.SetDirty(dirConsole.transform);
@@ -419,13 +430,17 @@ public static class DirectionLeverBuilder
         VehicleMovementController movement = vehicleRoot.GetComponent<VehicleMovementController>();
         if (movement == null) movement = vehicleRoot.AddComponent<VehicleMovementController>();
 
-        GearLeverController gearController = Object.FindFirstObjectByType<GearLeverController>();
+        GearLeverController gearController = gearConsole != null ? gearConsole.GetComponentInChildren<GearLeverController>(true) : null;
         if (gearController == null)
             gearController = vehicleRoot.GetComponentInChildren<GearLeverController>(true);
+        if (gearController == null)
+            gearController = Object.FindFirstObjectByType<GearLeverController>();
 
-        DirectionLeverController dirController = Object.FindFirstObjectByType<DirectionLeverController>();
+        DirectionLeverController dirController = dirConsole != null ? dirConsole.GetComponentInChildren<DirectionLeverController>(true) : null;
         if (dirController == null)
             dirController = vehicleRoot.GetComponentInChildren<DirectionLeverController>(true);
+        if (dirController == null)
+            dirController = Object.FindFirstObjectByType<DirectionLeverController>();
 
         const string settingsPath = "Assets/Settings/VehicleMovementSettings.asset";
         VehicleMovementSettings movementSettings = AssetDatabase.LoadAssetAtPath<VehicleMovementSettings>(settingsPath);
@@ -461,7 +476,7 @@ public static class DirectionLeverBuilder
             SerializedProperty vMatProp = soMovement.FindProperty("vehiclePhysicMaterial");
             if (vMatProp != null) vMatProp.objectReferenceValue = vehicleMat;
         }
-        soMovement.ApplyModifiedPropertiesWithoutUndo();
+        soMovement.ApplyModifiedProperties();
 
         movement.VehiclePhysicMaterial = vehicleMat;
         movement.BindLevers(gearController, dirController);
