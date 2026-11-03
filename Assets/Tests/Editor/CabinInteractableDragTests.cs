@@ -459,7 +459,7 @@ public class CabinInteractableDragTests
             Assert.AreEqual(anchor.x, leverGo.transform.localPosition.x, 1e-4f);
             Assert.AreEqual(anchor.y, leverGo.transform.localPosition.y, 1e-4f);
             Assert.AreEqual(anchor.z, leverGo.transform.localPosition.z, 1e-4f);
-            Assert.AreEqual(interactable.VisualRotation, leverGo.transform.localRotation);
+            Assert.Less(Quaternion.Angle(interactable.VisualRotation, leverGo.transform.localRotation), 0.2f, "La rotación visual debe preservarse");
         }
         finally
         {

@@ -95,6 +95,12 @@ public class DirectionLeverControllerTests
         Object.DestroyImmediate(go);
     }
 
+    private static void AssertQuaternionsEqual(Quaternion expected, Quaternion actual, string message = "")
+    {
+        float angle = Quaternion.Angle(expected, actual);
+        Assert.Less(angle, 0.2f, $"Quaternions differ by {angle} degrees. Expected: {expected.eulerAngles}, Actual: {actual.eulerAngles}. {message}");
+    }
+
     [Test]
     public void ApplyVisualTilt_RotatesTransformAndUpdatesCabinInteractable()
     {
@@ -103,16 +109,16 @@ public class DirectionLeverControllerTests
         var controller = go.AddComponent<DirectionLeverController>();
 
         controller.ApplyVisualTilt(DireccionPalanca.Frente);
-        Assert.AreEqual(Quaternion.Euler(20f, 0f, 0f), go.transform.localRotation);
-        Assert.AreEqual(Quaternion.Euler(20f, 0f, 0f), interactable.VisualRotation);
+        AssertQuaternionsEqual(Quaternion.Euler(20f, 0f, 0f), go.transform.localRotation);
+        AssertQuaternionsEqual(Quaternion.Euler(20f, 0f, 0f), interactable.VisualRotation);
 
         controller.ApplyVisualTilt(DireccionPalanca.Derecha);
-        Assert.AreEqual(Quaternion.Euler(0f, 0f, -20f), go.transform.localRotation);
-        Assert.AreEqual(Quaternion.Euler(0f, 0f, -20f), interactable.VisualRotation);
+        AssertQuaternionsEqual(Quaternion.Euler(0f, 0f, -20f), go.transform.localRotation);
+        AssertQuaternionsEqual(Quaternion.Euler(0f, 0f, -20f), interactable.VisualRotation);
 
         controller.ApplyVisualTilt(DireccionPalanca.Ninguna);
-        Assert.AreEqual(Quaternion.identity, go.transform.localRotation);
-        Assert.AreEqual(Quaternion.identity, interactable.VisualRotation);
+        AssertQuaternionsEqual(Quaternion.identity, go.transform.localRotation);
+        AssertQuaternionsEqual(Quaternion.identity, interactable.VisualRotation);
 
         Object.DestroyImmediate(go);
     }
@@ -129,12 +135,12 @@ public class DirectionLeverControllerTests
 
         controller.SetDirection(DireccionPalanca.Frente);
         Assert.AreEqual(DireccionPalanca.Frente, controller.CurrentDirection);
-        Assert.AreEqual(Quaternion.Euler(20f, 0f, 0f), go.transform.localRotation);
+        AssertQuaternionsEqual(Quaternion.Euler(20f, 0f, 0f), go.transform.localRotation);
         Assert.AreEqual(new Vector2(0f, 0.08f), interactable.CurrentPlanarOffset);
 
         controller.SetDirection(DireccionPalanca.Izquierda);
         Assert.AreEqual(DireccionPalanca.Izquierda, controller.CurrentDirection);
-        Assert.AreEqual(Quaternion.Euler(0f, 0f, 20f), go.transform.localRotation);
+        AssertQuaternionsEqual(Quaternion.Euler(0f, 0f, 20f), go.transform.localRotation);
         Assert.AreEqual(new Vector2(-0.08f, 0f), interactable.CurrentPlanarOffset);
 
         Object.DestroyImmediate(go);
@@ -156,7 +162,7 @@ public class DirectionLeverControllerTests
 
         Assert.AreEqual(DireccionPalanca.Frente, controller.CurrentDirection);
         Assert.AreEqual(new Vector2(0f, 0.08f), interactable.CurrentPlanarOffset);
-        Assert.AreEqual(Quaternion.Euler(20f, 0f, 0f), go.transform.localRotation);
+        AssertQuaternionsEqual(Quaternion.Euler(20f, 0f, 0f), go.transform.localRotation);
         Assert.AreEqual(interactable.AnchorLocalPosition, go.transform.localPosition);
 
         // Simular arrastre hacia la derecha (Derecha)
@@ -165,7 +171,7 @@ public class DirectionLeverControllerTests
 
         Assert.AreEqual(DireccionPalanca.Derecha, controller.CurrentDirection);
         Assert.AreEqual(new Vector2(0.08f, 0f), interactable.CurrentPlanarOffset);
-        Assert.AreEqual(Quaternion.Euler(0f, 0f, -20f), go.transform.localRotation);
+        AssertQuaternionsEqual(Quaternion.Euler(0f, 0f, -20f), go.transform.localRotation);
         Assert.AreEqual(interactable.AnchorLocalPosition, go.transform.localPosition);
 
         // Simular arrastre hacia atrás (Detrás)
@@ -174,7 +180,7 @@ public class DirectionLeverControllerTests
 
         Assert.AreEqual(DireccionPalanca.Detras, controller.CurrentDirection);
         Assert.AreEqual(new Vector2(0f, -0.08f), interactable.CurrentPlanarOffset);
-        Assert.AreEqual(Quaternion.Euler(-20f, 0f, 0f), go.transform.localRotation);
+        AssertQuaternionsEqual(Quaternion.Euler(-20f, 0f, 0f), go.transform.localRotation);
         Assert.AreEqual(interactable.AnchorLocalPosition, go.transform.localPosition);
 
         // Simular arrastre hacia la izquierda (Izquierda)
@@ -183,7 +189,7 @@ public class DirectionLeverControllerTests
 
         Assert.AreEqual(DireccionPalanca.Izquierda, controller.CurrentDirection);
         Assert.AreEqual(new Vector2(-0.08f, 0f), interactable.CurrentPlanarOffset);
-        Assert.AreEqual(Quaternion.Euler(0f, 0f, 20f), go.transform.localRotation);
+        AssertQuaternionsEqual(Quaternion.Euler(0f, 0f, 20f), go.transform.localRotation);
         Assert.AreEqual(interactable.AnchorLocalPosition, go.transform.localPosition);
 
         // Simular arrastre al centro (Ninguna)
@@ -192,13 +198,13 @@ public class DirectionLeverControllerTests
 
         Assert.AreEqual(DireccionPalanca.Ninguna, controller.CurrentDirection);
         Assert.AreEqual(Vector2.zero, interactable.CurrentPlanarOffset);
-        Assert.AreEqual(Quaternion.identity, go.transform.localRotation);
+        AssertQuaternionsEqual(Quaternion.identity, go.transform.localRotation);
         Assert.AreEqual(interactable.AnchorLocalPosition, go.transform.localPosition);
 
         // Verificar que LateUpdate preserva la inclinación y posición
         var lateUpdate = typeof(CabinInteractable).GetMethod("LateUpdate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
         lateUpdate.Invoke(interactable, null);
-        Assert.AreEqual(Quaternion.identity, go.transform.localRotation);
+        AssertQuaternionsEqual(Quaternion.identity, go.transform.localRotation);
         Assert.AreEqual(interactable.AnchorLocalPosition, go.transform.localPosition);
 
         Object.DestroyImmediate(go);
@@ -219,38 +225,38 @@ public class DirectionLeverControllerTests
         // Reposo (0)
         controller.SetDirection(DireccionPalanca.Ninguna);
         Assert.AreEqual(expectedAnchor, go.transform.localPosition);
-        Assert.AreEqual(Quaternion.identity, go.transform.localRotation);
+        AssertQuaternionsEqual(Quaternion.identity, go.transform.localRotation);
 
         // Frente (3): Pitch +20° en X
         controller.SetDirection(DireccionPalanca.Frente);
         Assert.AreEqual(expectedAnchor, go.transform.localPosition);
-        Assert.AreEqual(Quaternion.Euler(20f, 0f, 0f), go.transform.localRotation);
+        AssertQuaternionsEqual(Quaternion.Euler(20f, 0f, 0f), go.transform.localRotation);
 
         // Detrás (4): Pitch -20° en X
         controller.SetDirection(DireccionPalanca.Detras);
         Assert.AreEqual(expectedAnchor, go.transform.localPosition);
-        Assert.AreEqual(Quaternion.Euler(-20f, 0f, 0f), go.transform.localRotation);
+        AssertQuaternionsEqual(Quaternion.Euler(-20f, 0f, 0f), go.transform.localRotation);
 
         // Derecha (1): Roll -20° en Z
         controller.SetDirection(DireccionPalanca.Derecha);
         Assert.AreEqual(expectedAnchor, go.transform.localPosition);
-        Assert.AreEqual(Quaternion.Euler(0f, 0f, -20f), go.transform.localRotation);
+        AssertQuaternionsEqual(Quaternion.Euler(0f, 0f, -20f), go.transform.localRotation);
 
         // Izquierda (2): Roll +20° en Z
         controller.SetDirection(DireccionPalanca.Izquierda);
         Assert.AreEqual(expectedAnchor, go.transform.localPosition);
-        Assert.AreEqual(Quaternion.Euler(0f, 0f, 20f), go.transform.localRotation);
+        AssertQuaternionsEqual(Quaternion.Euler(0f, 0f, 20f), go.transform.localRotation);
 
         // Volver a Reposo (0): Identidad y anclaje preservado
         controller.SetDirection(DireccionPalanca.Ninguna);
         Assert.AreEqual(expectedAnchor, go.transform.localPosition);
-        Assert.AreEqual(Quaternion.identity, go.transform.localRotation);
+        AssertQuaternionsEqual(Quaternion.identity, go.transform.localRotation);
 
         // Preservación en LateUpdate
         var lateUpdate = typeof(CabinInteractable).GetMethod("LateUpdate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
         lateUpdate.Invoke(interactable, null);
         Assert.AreEqual(expectedAnchor, go.transform.localPosition);
-        Assert.AreEqual(Quaternion.identity, go.transform.localRotation);
+        AssertQuaternionsEqual(Quaternion.identity, go.transform.localRotation);
 
         Object.DestroyImmediate(go);
     }

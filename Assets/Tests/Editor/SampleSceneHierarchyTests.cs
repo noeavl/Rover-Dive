@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -462,11 +463,17 @@ public class SampleSceneHierarchyTests
             var grip = movingLever.Find(DirectionLeverBuilder.JoystickGripName);
             var head = movingLever.Find(DirectionLeverBuilder.JoystickHeadName);
             var button = movingLever.Find(DirectionLeverBuilder.ButtonAccentName);
+            var bootNeck = movingLever.Find(DirectionLeverBuilder.BootNeckName);
+            var trigger = movingLever.Find(DirectionLeverBuilder.JoystickTriggerName);
+            var buttonCore = movingLever.Find(DirectionLeverBuilder.ButtonCoreName);
 
             Assert.IsNotNull(shaft, "Moving_Direction_Lever debe contener Joystick_Shaft");
             Assert.IsNotNull(grip, "Moving_Direction_Lever debe contener Joystick_Grip");
             Assert.IsNotNull(head, "Moving_Direction_Lever debe contener Joystick_Head");
             Assert.IsNotNull(button, "Moving_Direction_Lever debe contener Button_Accent");
+            Assert.IsNotNull(bootNeck, "Moving_Direction_Lever debe contener Boot_Neck");
+            Assert.IsNotNull(trigger, "Moving_Direction_Lever debe contener Joystick_Trigger");
+            Assert.IsNotNull(buttonCore, "Moving_Direction_Lever debe contener Button_Core");
 
             var buttonRend = button.GetComponent<Renderer>();
             Assert.IsNotNull(buttonRend, "Button_Accent debe tener Renderer");
@@ -484,6 +491,9 @@ public class SampleSceneHierarchyTests
             Assert.IsNotNull(snapper, "Moving_Direction_Lever debe tener LeverSnapper");
             Assert.IsNotNull(controller, "Moving_Direction_Lever debe tener DirectionLeverController");
             Assert.IsTrue(interactable.UsesPlanarDrag, "CabinInteractable debe estar configurado con UsesPlanarDrag = true");
+            Assert.IsTrue(interactable.UsesPivotDrag, "CabinInteractable debe estar configurado con UsesPivotDrag = true");
+            Assert.AreEqual(new Vector3(0f, 0.05f, 0f), movingLever.localPosition, "Moving_Direction_Lever debe estar en reposo en su anclaje");
+            Assert.Less(Quaternion.Angle(movingLever.localRotation, Quaternion.identity), 0.1f, "Moving_Direction_Lever debe estar vertical en reposo");
             Assert.IsNotNull(snapper.PlanarNotchOffsets, "LeverSnapper debe definir muescas planares");
             Assert.AreEqual(5, snapper.PlanarNotchOffsets.Length, "LeverSnapper debe definir exactamente 5 muescas planares");
         }
@@ -491,6 +501,74 @@ public class SampleSceneHierarchyTests
         {
             EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
         }
+    }
+
+    /// <summary>
+    /// Comprueba que GearLeverConsole en SampleScene inicie en la posición física y offset de Neutral (-0.08f),
+    /// y que VehicleMovementController empiece en Marcha.N sin movimiento longitudinal o angular.
+    /// </summary>
+    [Test]
+    public void SampleScene_GearLeverConsole_StartsInNeutralPositionAndOffset()
+    {
+        var scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        try
+        {
+            var vehicle = GameObject.Find("Rover_Vehicle");
+            Assert.IsNotNull(vehicle, "Rover_Vehicle debe existir en SampleScene");
+
+            var gearConsole = vehicle.transform.Find("GearLeverConsole");
+            Assert.IsNotNull(gearConsole, "GearLeverConsole debe ser hijo de Rover_Vehicle");
+
+            var movingLever = gearConsole.Find("Moving_Lever");
+            Assert.IsNotNull(movingLever, "GearLeverConsole debe contener Moving_Lever");
+
+            var interactable = movingLever.GetComponent<CabinInteractable>();
+            Assert.IsNotNull(interactable, "Moving_Lever debe contener CabinInteractable");
+            Assert.AreEqual(-0.08f, interactable.CurrentOffset, 1e-4f, "La palanca de marchas debe iniciar en offset -0.08f (Neutral)");
+            Assert.AreEqual(-0.08f, movingLever.localPosition.z, 1e-4f, "Moving_Lever debe ubicarse en Z = -0.08f (Neutral)");
+
+            var movement = vehicle.GetComponent<VehicleMovementController>();
+            Assert.IsNotNull(movement, "Rover_Vehicle debe contener VehicleMovementController");
+            movement.EnsureLeversFound();
+            Assert.AreEqual(Marcha.N, movement.CurrentMarcha, "El vehículo debe iniciar en Marcha Neutral (N)");
+        }
+        finally
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+        }
+    }
+
+    /// <summary>
+    /// Comprueba que los prefabs de consola guardados en disco contengan la jerarquía requerida,
+    /// con DirectionLeverConsole configurado en modo pivote angular y GearLeverConsole calibrado en Neutral.
+    /// </summary>
+    [Test]
+    public void Prefabs_DirectionLeverConsoleAndGearLeverConsole_AreConsistentAndSavedOnDisk()
+    {
+        var dirPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/DirectionLeverConsole.prefab");
+        Assert.IsNotNull(dirPrefab, "El prefab DirectionLeverConsole.prefab debe existir en Assets/Prefabs");
+
+        var dirMoving = dirPrefab.transform.Find("Moving_Direction_Lever");
+        Assert.IsNotNull(dirMoving, "DirectionLeverConsole prefab debe contener Moving_Direction_Lever");
+
+        var dirInteractable = dirMoving.GetComponent<CabinInteractable>();
+        Assert.IsNotNull(dirInteractable, "DirectionLeverConsole prefab debe tener CabinInteractable");
+        Assert.IsTrue(dirInteractable.UsesPivotDrag, "DirectionLeverConsole prefab debe tener pivotDrag activado");
+        Assert.IsTrue(dirInteractable.UsesPlanarDrag, "DirectionLeverConsole prefab debe tener planarDrag activado");
+        Assert.IsNotNull(dirMoving.Find(DirectionLeverBuilder.BootNeckName), "Debe tener Boot_Neck");
+        Assert.IsNotNull(dirMoving.Find(DirectionLeverBuilder.JoystickTriggerName), "Debe tener Joystick_Trigger");
+        Assert.IsNotNull(dirMoving.Find(DirectionLeverBuilder.ButtonCoreName), "Debe tener Button_Core");
+
+        var gearPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/GearLeverConsole.prefab");
+        Assert.IsNotNull(gearPrefab, "El prefab GearLeverConsole.prefab debe existir en Assets/Prefabs");
+
+        var gearMoving = gearPrefab.transform.Find("Moving_Lever");
+        Assert.IsNotNull(gearMoving, "GearLeverConsole prefab debe contener Moving_Lever");
+
+        var gearInteractable = gearMoving.GetComponent<CabinInteractable>();
+        Assert.IsNotNull(gearInteractable, "GearLeverConsole prefab debe tener CabinInteractable");
+        Assert.AreEqual(-0.08f, gearInteractable.CurrentOffset, 1e-4f, "GearLeverConsole prefab debe tener initialOffset = -0.08f (Neutral)");
+        Assert.AreEqual(-0.08f, gearMoving.localPosition.z, 1e-4f, "GearLeverConsole prefab Moving_Lever debe iniciar en Z = -0.08f");
     }
 
     /// <summary>
@@ -818,9 +896,84 @@ public class SampleSceneHierarchyTests
     {
         EditorApplication.delayCall += () =>
         {
-            DirectionLeverBuilder.SynchronizeSampleScene();
-            RunTests();
+            RunAllProjectSuites();
         };
+    }
+
+    /// <summary>
+    /// Ejecuta todas las suites de pruebas del proyecto, regenerando los prefabs y sincronizando SampleScene.
+    /// </summary>
+    [UnityEditor.MenuItem("Tools/Rover-Dive/Run All Project Suites")]
+    public static void RunAllProjectSuites()
+    {
+        DirectionLeverBuilder.BuildDirectionLeverPrefab();
+        GearLeverBuilder.BuildGearLeverPrefab();
+        DirectionLeverBuilder.SynchronizeSampleScene();
+
+        System.Type[] suiteTypes = new[]
+        {
+            typeof(VehicleMovementControllerTests),
+            typeof(VehicleMovementSettingsTests),
+            typeof(DirectionLeverBuilderTests),
+            typeof(DirectionLeverControllerTests),
+            typeof(GearLeverControllerTests),
+            typeof(GearLeverConsoleTests),
+            typeof(CabinInteractableDragTests),
+            typeof(LeverSnapperTests),
+            typeof(SampleSceneHierarchyTests)
+        };
+
+        int totalPassed = 0;
+        int totalFailed = 0;
+
+        foreach (var type in suiteTypes)
+        {
+            var suite = System.Activator.CreateInstance(type);
+            var setUpMethods = type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Where(m => m.GetCustomAttributes(typeof(SetUpAttribute), false).Length > 0).ToArray();
+            var tearDownMethods = type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Where(m => m.GetCustomAttributes(typeof(TearDownAttribute), false).Length > 0).ToArray();
+            var testMethods = type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
+                .Where(m => m.GetCustomAttributes(typeof(TestAttribute), false).Length > 0).ToArray();
+
+            int suitePassed = 0;
+            int suiteFailed = 0;
+
+            foreach (var test in testMethods)
+            {
+                try
+                {
+                    foreach (var s in setUpMethods) s.Invoke(suite, null);
+                    test.Invoke(suite, null);
+                    suitePassed++;
+                    Debug.Log($"[{type.Name} - PASS] {test.Name}");
+                }
+                catch (System.Exception ex)
+                {
+                    suiteFailed++;
+                    var inner = ex.InnerException ?? ex;
+                    Debug.LogError($"[{type.Name} - FAIL] {test.Name}: {inner.Message}\n{inner.StackTrace}");
+                }
+                finally
+                {
+                    try
+                    {
+                        foreach (var t in tearDownMethods) t.Invoke(suite, null);
+                    }
+                    catch (System.Exception ex)
+                    {
+                        Debug.LogWarning($"[{type.Name} - TearDown Warning] {ex.InnerException?.Message ?? ex.Message}");
+                    }
+                }
+            }
+
+            Debug.Log($"[{type.Name} - SUMMARY] Total: {suitePassed + suiteFailed}, Pasadas: {suitePassed}, Fallidas: {suiteFailed}");
+            totalPassed += suitePassed;
+            totalFailed += suiteFailed;
+        }
+
+        Debug.Log($"[ALL SUITES - GRAND SUMMARY] Total: {totalPassed + totalFailed}, Pasadas: {totalPassed}, Fallidas: {totalFailed}");
+        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
     }
 
     /// <summary>

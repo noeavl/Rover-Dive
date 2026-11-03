@@ -97,26 +97,8 @@ public static class DirectionLeverBuilder
                 return;
             }
 
-            bool needsGeneration = false;
-            if (!File.Exists(PrefabPath))
-            {
-                needsGeneration = true;
-            }
-            else
-            {
-                GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
-                if (existing == null || existing.transform.Find(BellowsBootName) == null || existing.transform.Find("Moving_Direction_Lever/" + BootNeckName) == null)
-                {
-                    needsGeneration = true;
-                }
-            }
-
-            if (needsGeneration)
-            {
-                Debug.Log("[DirectionLeverBuilder] Generando o actualizando prefab DirectionLeverConsole.prefab...");
-                BuildDirectionLeverPrefab();
-            }
-
+            BuildDirectionLeverPrefab();
+            GearLeverBuilder.BuildGearLeverPrefab();
             SynchronizeSampleScene();
         };
     }
@@ -370,6 +352,35 @@ public static class DirectionLeverBuilder
             if (eulerProp != null) eulerProp.vector3Value = new Vector3(15f, 0f, 0f);
             soGearTrans.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(gearConsole.transform);
+
+            Transform gearMoving = gearConsole.transform.Find("Moving_Lever");
+            if (gearMoving != null)
+            {
+                gearMoving.localPosition = new Vector3(0f, 0.05f, -0.08f);
+                gearMoving.localRotation = Quaternion.identity;
+                EditorUtility.SetDirty(gearMoving);
+
+                CabinInteractable gearInteractable = gearMoving.GetComponent<CabinInteractable>();
+                if (gearInteractable != null)
+                {
+                    SerializedObject soGearInteractable = new SerializedObject(gearInteractable);
+                    SerializedProperty initOffsetProp = soGearInteractable.FindProperty("initialOffset");
+                    if (initOffsetProp != null) initOffsetProp.floatValue = -0.08f;
+                    SerializedProperty anchorProp = soGearInteractable.FindProperty("anchorLocalPosition");
+                    if (anchorProp != null) anchorProp.vector3Value = new Vector3(0f, 0.05f, 0f);
+                    soGearInteractable.ApplyModifiedPropertiesWithoutUndo();
+                    gearInteractable.AnchorLocalPosition = new Vector3(0f, 0.05f, 0f);
+                    gearInteractable.SetOffset(-0.08f);
+                    EditorUtility.SetDirty(gearInteractable);
+                }
+
+                LeverSnapper gearSnapper = gearMoving.GetComponent<LeverSnapper>();
+                if (gearSnapper != null)
+                {
+                    gearSnapper.SnapOnRelease();
+                    EditorUtility.SetDirty(gearSnapper);
+                }
+            }
         }
 
         GameObject dirConsole = null;
@@ -395,7 +406,8 @@ public static class DirectionLeverBuilder
         }
 
         // Si existe una instancia previa pero no cuenta con el fuelle corrugado o carece del nuevo vástago/cuello, reemplazarla
-        if (dirConsole != null && (dirConsole.transform.Find(BellowsBootName) == null || dirConsole.transform.Find("Moving_Direction_Lever/" + BootNeckName) == null))
+        if (dirConsole != null && dirConsole.transform.childCount > 0 &&
+            (dirConsole.transform.Find(BellowsBootName) == null || dirConsole.transform.Find("Moving_Direction_Lever/" + BootNeckName) == null))
         {
             Debug.Log("[DirectionLeverBuilder] Instancia previa de DirectionLeverConsole no posee Bellows_Boot o Boot_Neck. Reemplazando con instancia de prefab...");
             Object.DestroyImmediate(dirConsole);
@@ -435,6 +447,48 @@ public static class DirectionLeverBuilder
         SerializedProperty dirEulerProp = soDirTrans.FindProperty("m_LocalEulerAnglesHint");
         if (dirEulerProp != null) dirEulerProp.vector3Value = new Vector3(15f, 0f, 0f);
         soDirTrans.ApplyModifiedProperties();
+
+        Transform dirMoving = dirConsole.transform.Find("Moving_Direction_Lever");
+        if (dirMoving != null)
+        {
+            dirMoving.localPosition = new Vector3(0f, 0.05f, 0f);
+            dirMoving.localRotation = Quaternion.identity;
+            EditorUtility.SetDirty(dirMoving);
+
+            CabinInteractable dirInteractable = dirMoving.GetComponent<CabinInteractable>();
+            if (dirInteractable != null)
+            {
+                SerializedObject soDirInteractable = new SerializedObject(dirInteractable);
+                SerializedProperty pivotProp = soDirInteractable.FindProperty("pivotDrag");
+                if (pivotProp != null) pivotProp.boolValue = true;
+                SerializedProperty planarProp = soDirInteractable.FindProperty("planarDrag");
+                if (planarProp != null) planarProp.boolValue = true;
+                SerializedProperty anchorProp = soDirInteractable.FindProperty("anchorLocalPosition");
+                if (anchorProp != null) anchorProp.vector3Value = new Vector3(0f, 0.05f, 0f);
+                SerializedProperty initPlanarProp = soDirInteractable.FindProperty("initialPlanarOffset");
+                if (initPlanarProp != null) initPlanarProp.vector2Value = Vector2.zero;
+                SerializedProperty initOffsetProp = soDirInteractable.FindProperty("initialOffset");
+                if (initOffsetProp != null) initOffsetProp.floatValue = 0f;
+                SerializedProperty maxTiltProp = soDirInteractable.FindProperty("maxTiltAngle");
+                if (maxTiltProp != null) maxTiltProp.floatValue = 22f;
+                soDirInteractable.ApplyModifiedPropertiesWithoutUndo();
+
+                dirInteractable.AnchorLocalPosition = new Vector3(0f, 0.05f, 0f);
+                dirInteractable.ConfigurePivotDrag(
+                    Vector3.right,
+                    Vector3.forward,
+                    new Vector2(-0.18f, -0.18f),
+                    new Vector2(0.18f, 0.18f));
+                EditorUtility.SetDirty(dirInteractable);
+            }
+
+            DirectionLeverController dirControllerInstance = dirMoving.GetComponent<DirectionLeverController>();
+            if (dirControllerInstance != null)
+            {
+                dirControllerInstance.SetDirection(DireccionPalanca.Ninguna);
+                EditorUtility.SetDirty(dirControllerInstance);
+            }
+        }
 
         PrefabUtility.RecordPrefabInstancePropertyModifications(dirConsole.transform);
         EditorUtility.SetDirty(dirConsole.transform);
@@ -671,6 +725,22 @@ public static class DirectionLeverBuilder
         soInteractable.FindProperty("highlightColor").colorValue = new Color(0.4f, 1.2f, 1.6f, 1f);
         SerializedProperty pivotProp = soInteractable.FindProperty("pivotDrag");
         if (pivotProp != null) pivotProp.boolValue = true;
+        SerializedProperty planarProp = soInteractable.FindProperty("planarDrag");
+        if (planarProp != null) planarProp.boolValue = true;
+        SerializedProperty planarAxisXProp = soInteractable.FindProperty("planarAxisX");
+        if (planarAxisXProp != null) planarAxisXProp.vector3Value = Vector3.right;
+        SerializedProperty planarAxisYProp = soInteractable.FindProperty("planarAxisY");
+        if (planarAxisYProp != null) planarAxisYProp.vector3Value = Vector3.forward;
+        SerializedProperty planarMinProp = soInteractable.FindProperty("planarMin");
+        if (planarMinProp != null) planarMinProp.vector2Value = new Vector2(-0.18f, -0.18f);
+        SerializedProperty planarMaxProp = soInteractable.FindProperty("planarMax");
+        if (planarMaxProp != null) planarMaxProp.vector2Value = new Vector2(0.18f, 0.18f);
+        SerializedProperty maxTiltProp = soInteractable.FindProperty("maxTiltAngle");
+        if (maxTiltProp != null) maxTiltProp.floatValue = 22f;
+        SerializedProperty initPlanarProp = soInteractable.FindProperty("initialPlanarOffset");
+        if (initPlanarProp != null) initPlanarProp.vector2Value = Vector2.zero;
+        SerializedProperty initOffsetProp = soInteractable.FindProperty("initialOffset");
+        if (initOffsetProp != null) initOffsetProp.floatValue = 0f;
         soInteractable.ApplyModifiedPropertiesWithoutUndo();
         interactable.AnchorLocalPosition = new Vector3(0f, 0.05f, 0f);
         interactable.ConfigurePivotDrag(
@@ -687,6 +757,23 @@ public static class DirectionLeverBuilder
         for (int i = 0; i < NotchOffsets.Length; i++)
         {
             notchesProp.GetArrayElementAtIndex(i).floatValue = NotchOffsets[i];
+        }
+        SerializedProperty planarNotchesProp = soSnapper.FindProperty("planarNotchOffsets");
+        if (planarNotchesProp != null)
+        {
+            Vector2[] cardinalNotches = new[]
+            {
+                new Vector2(0f, 0f),
+                new Vector2(0.08f, 0f),
+                new Vector2(-0.08f, 0f),
+                new Vector2(0f, 0.08f),
+                new Vector2(0f, -0.08f)
+            };
+            planarNotchesProp.arraySize = cardinalNotches.Length;
+            for (int i = 0; i < cardinalNotches.Length; i++)
+            {
+                planarNotchesProp.GetArrayElementAtIndex(i).vector2Value = cardinalNotches[i];
+            }
         }
         soSnapper.ApplyModifiedPropertiesWithoutUndo();
         snapper.ConfigureNotches(NotchOffsets);
