@@ -660,7 +660,7 @@ public static class DirectionLeverBuilder
         boxCol.center = new Vector3(0f, 0.12f, 0.025f);
         boxCol.size = new Vector3(0.12f, 0.20f, 0.12f);
 
-        // CabinInteractable con arrastre planar
+        // CabinInteractable con arrastre planar y pivote angular fijo
         CabinInteractable interactable = movingLever.AddComponent<CabinInteractable>();
         SerializedObject soInteractable = new SerializedObject(interactable);
         soInteractable.FindProperty("anchorLocalPosition").vector3Value = new Vector3(0f, 0.05f, 0f);
@@ -669,9 +669,11 @@ public static class DirectionLeverBuilder
         soInteractable.FindProperty("maxOffset").floatValue = 0.18f;
         soInteractable.FindProperty("dragSensitivity").floatValue = 0.002f;
         soInteractable.FindProperty("highlightColor").colorValue = new Color(0.4f, 1.2f, 1.6f, 1f);
+        SerializedProperty pivotProp = soInteractable.FindProperty("pivotDrag");
+        if (pivotProp != null) pivotProp.boolValue = true;
         soInteractable.ApplyModifiedPropertiesWithoutUndo();
         interactable.AnchorLocalPosition = new Vector3(0f, 0.05f, 0f);
-        interactable.ConfigurePlanarDrag(
+        interactable.ConfigurePivotDrag(
             Vector3.right,
             Vector3.forward,
             new Vector2(-0.18f, -0.18f),

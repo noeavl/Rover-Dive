@@ -116,7 +116,16 @@ public class LeverSnapper : MonoBehaviour
             interactable = interactable != null ? interactable : GetComponent<CabinInteractable>();
             if (interactable == null) return;
 
-            int planarBest = FindNearestNotch(interactable.CurrentPlanarOffset, planarNotchOffsets);
+            int planarBest;
+            if (planarNotchOffsets.Length == 5 && (interactable.UsesPivotDrag || interactable.UsesPlanarDrag))
+            {
+                planarBest = FindNearestCardinalNotch(interactable.CurrentPlanarOffset);
+            }
+            else
+            {
+                planarBest = FindNearestNotch(interactable.CurrentPlanarOffset, planarNotchOffsets);
+            }
+
             interactable.SetPlanarOffset(planarNotchOffsets[planarBest]);
             if (planarBest != currentNotch)
             {
@@ -187,5 +196,24 @@ public class LeverSnapper : MonoBehaviour
             }
         }
         return best;
+    }
+
+    /// <summary>
+    /// Calcula la muesca cardinal más próxima (0=Reposo, 1=Derecha, 2=Izquierda, 3=Frente, 4=Detras)
+    /// a partir del vector de inclinación planar (u, v) o ángulo polar con zona muerta en reposo.
+    /// </summary>
+    public static int FindNearestCardinalNotch(Vector2 deflection, float deadzone = 0.035f)
+    {
+        if (deflection.magnitude < deadzone)
+            return 0; // Reposo / Ninguna
+
+        float angleDeg = Mathf.Atan2(deflection.y, deflection.x) * Mathf.Rad2Deg;
+        if (angleDeg >= -45f && angleDeg < 45f)
+            return 1; // Derecha (+X)
+        if (angleDeg >= 45f && angleDeg < 135f)
+            return 3; // Frente (+Y)
+        if (angleDeg <= -45f && angleDeg > -135f)
+            return 4; // Detrás (-Y)
+        return 2; // Izquierda (-X: >= 135 o < -135)
     }
 }

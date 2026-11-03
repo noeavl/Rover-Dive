@@ -71,4 +71,29 @@ public class LeverSnapperTests
         Assert.AreEqual(0, LeverSnapper.FindNearestNotch(new Vector2(0.5f, 0.5f), null));
         Assert.AreEqual(0, LeverSnapper.FindNearestNotch(new Vector2(0.5f, 0.5f), new Vector2[0]));
     }
+
+    [Test]
+    public void FindNearestCardinalNotch_PolarAnglesAndDeadzone_SelectsCorrectCardinalNotches()
+    {
+        // Centro (dentro de zona muerta)
+        Assert.AreEqual(0, LeverSnapper.FindNearestCardinalNotch(Vector2.zero));
+        Assert.AreEqual(0, LeverSnapper.FindNearestCardinalNotch(new Vector2(0.01f, 0.01f)));
+        Assert.AreEqual(0, LeverSnapper.FindNearestCardinalNotch(new Vector2(-0.02f, 0.02f)));
+
+        // Derecha (+X, ángulo cercano a 0°)
+        Assert.AreEqual(1, LeverSnapper.FindNearestCardinalNotch(new Vector2(0.08f, 0f)));
+        Assert.AreEqual(1, LeverSnapper.FindNearestCardinalNotch(new Vector2(0.15f, 0.05f)));
+
+        // Izquierda (-X, ángulo cercano a 180° / -180°)
+        Assert.AreEqual(2, LeverSnapper.FindNearestCardinalNotch(new Vector2(-0.08f, 0f)));
+        Assert.AreEqual(2, LeverSnapper.FindNearestCardinalNotch(new Vector2(-0.16f, 0.02f)));
+
+        // Frente (+Y, ángulo cercano a 90°)
+        Assert.AreEqual(3, LeverSnapper.FindNearestCardinalNotch(new Vector2(0f, 0.08f)));
+        Assert.AreEqual(3, LeverSnapper.FindNearestCardinalNotch(new Vector2(0.04f, 0.14f)));
+
+        // Detrás (-Y, ángulo cercano a -90°)
+        Assert.AreEqual(4, LeverSnapper.FindNearestCardinalNotch(new Vector2(0f, -0.08f)));
+        Assert.AreEqual(4, LeverSnapper.FindNearestCardinalNotch(new Vector2(-0.03f, -0.15f)));
+    }
 }

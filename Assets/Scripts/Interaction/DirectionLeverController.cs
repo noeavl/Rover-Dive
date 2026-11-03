@@ -153,7 +153,8 @@ public class DirectionLeverController : MonoBehaviour
 
     /// <summary>
     /// Aplica la inclinación visual al transform local y sincroniza la rotación visual
-    /// en el CabinInteractable para evitar sobreescritura durante el LateUpdate.
+    /// en el CabinInteractable para evitar sobreescritura durante el LateUpdate,
+    /// garantizando que la posición local permanezca anclada al pivote esférico.
     /// </summary>
     public void ApplyVisualTilt(DireccionPalanca direction)
     {
@@ -163,10 +164,18 @@ public class DirectionLeverController : MonoBehaviour
         if (directionLever != null && directionLever.TryGetComponent(out CabinInteractable interactable))
         {
             interactable.VisualRotation = targetTilt;
+            if (interactable.UsesPivotDrag)
+            {
+                interactable.transform.localPosition = interactable.AnchorLocalPosition;
+            }
         }
         else if (TryGetComponent(out CabinInteractable selfInteractable))
         {
             selfInteractable.VisualRotation = targetTilt;
+            if (selfInteractable.UsesPivotDrag)
+            {
+                selfInteractable.transform.localPosition = selfInteractable.AnchorLocalPosition;
+            }
         }
     }
 
@@ -204,7 +213,7 @@ public class DirectionLeverController : MonoBehaviour
         CabinInteractable interactable = directionLever.GetComponent<CabinInteractable>();
         if (interactable != null)
         {
-            interactable.ConfigurePlanarDrag(
+            interactable.ConfigurePivotDrag(
                 Vector3.right,
                 Vector3.forward,
                 new Vector2(-0.18f, -0.18f),
