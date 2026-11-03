@@ -73,6 +73,14 @@ public class CabinAudioController : MonoBehaviour
         StartLevelAudio();
     }
 
+    private void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+    }
+
     /// <summary>
     /// Inicia los loops de ambiente y cabina. El motor se mantiene apagado por defecto (Marcha N).
     /// </summary>

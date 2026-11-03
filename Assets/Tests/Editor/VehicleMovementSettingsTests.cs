@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using UnityEngine;
+using UnityEditor;
 
 public class VehicleMovementSettingsTests
 {
@@ -252,5 +253,94 @@ public class VehicleMovementSettingsTests
         Assert.AreEqual(0f, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Frente), 1e-4f);
         Assert.AreEqual(0f, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Detras), 1e-4f);
         Assert.AreEqual(0f, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Ninguna), 1e-4f);
+    }
+
+    [Test]
+    public void Marchas123_WhenDirectionIsNinguna_LinearAndAngularSpeedsAreZero()
+    {
+        Marcha[] marchas = { Marcha.Uno, Marcha.Dos, Marcha.Tres };
+        foreach (var m in marchas)
+        {
+            Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(m, DireccionPalanca.Ninguna), 1e-4f,
+                $"Marcha {m} con dirección Ninguna debe tener velocidad lineal 0");
+            Assert.AreEqual(0f, settings.CalculateTargetAngularSpeed(m, DireccionPalanca.Ninguna), 1e-4f,
+                $"Marcha {m} con dirección Ninguna debe tener velocidad angular 0");
+        }
+    }
+
+    [Test]
+    public void Calibrations_MatchExactPercentageFormulas()
+    {
+        // Base: speed = 5.0 m/s, turnSpeed = 45.0 °/s
+        // Marcha 3: 195% -> 9.75 m/s avance, 87.75 °/s rotación
+        Assert.AreEqual(9.75f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Frente), 1e-4f);
+        Assert.AreEqual(-9.75f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Detras), 1e-4f);
+        Assert.AreEqual(87.75f, settings.CalculateTargetAngularSpeed(Marcha.Tres, DireccionPalanca.Derecha), 1e-4f);
+        Assert.AreEqual(-87.75f, settings.CalculateTargetAngularSpeed(Marcha.Tres, DireccionPalanca.Izquierda), 1e-4f);
+
+        // Marcha 2: 100% -> 5.00 m/s avance, 45.00 °/s rotación
+        Assert.AreEqual(5.00f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Frente), 1e-4f);
+        Assert.AreEqual(-5.00f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Detras), 1e-4f);
+        Assert.AreEqual(45.00f, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Derecha), 1e-4f);
+        Assert.AreEqual(-45.00f, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Izquierda), 1e-4f);
+
+        // Marcha 1: 60% -> 3.00 m/s avance, 27.00 °/s rotación
+        Assert.AreEqual(3.00f, settings.CalculateTargetLinearSpeed(Marcha.Uno, DireccionPalanca.Frente), 1e-4f);
+        Assert.AreEqual(-3.00f, settings.CalculateTargetLinearSpeed(Marcha.Uno, DireccionPalanca.Detras), 1e-4f);
+        Assert.AreEqual(27.00f, settings.CalculateTargetAngularSpeed(Marcha.Uno, DireccionPalanca.Derecha), 1e-4f);
+        Assert.AreEqual(-27.00f, settings.CalculateTargetAngularSpeed(Marcha.Uno, DireccionPalanca.Izquierda), 1e-4f);
+
+        // Marcha N: 0% -> 0 m/s, 0 °/s
+        Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.N, DireccionPalanca.Frente), 1e-4f);
+        Assert.AreEqual(0f, settings.CalculateTargetAngularSpeed(Marcha.N, DireccionPalanca.Derecha), 1e-4f);
+
+        // Marcha R: 60% retroceso -> -3.00 m/s en -z, 0 °/s rotación
+        Assert.AreEqual(-3.00f, settings.CalculateTargetLinearSpeed(Marcha.Reversa, DireccionPalanca.Ninguna), 1e-4f);
+        Assert.AreEqual(-3.00f, settings.CalculateTargetLinearSpeed(Marcha.Reversa, DireccionPalanca.Frente), 1e-4f);
+        Assert.AreEqual(0f, settings.CalculateTargetAngularSpeed(Marcha.Reversa, DireccionPalanca.Derecha), 1e-4f);
+    }
+
+    /// <summary>
+    /// Ejecuta toda la suite de VehicleMovementSettingsTests en el Editor activo y reporta los resultados en consola.
+    /// </summary>
+    [MenuItem("Tools/Rover-Dive/Run Vehicle Movement Settings Tests")]
+    public static void RunTests()
+    {
+        var testSuite = new VehicleMovementSettingsTests();
+        var methods = typeof(VehicleMovementSettingsTests).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+        int passed = 0;
+        int failed = 0;
+
+        foreach (var m in methods)
+        {
+            if (m.GetCustomAttributes(typeof(TestAttribute), false).Length > 0)
+            {
+                try
+                {
+                    testSuite.SetUp();
+                    m.Invoke(testSuite, null);
+                    testSuite.TearDown();
+                    Debug.Log($"[VehicleMovementSettingsTests - PASS] {m.Name}");
+                    passed++;
+                }
+                catch (System.Exception ex)
+                {
+                    try { testSuite.TearDown(); } catch { }
+                    Debug.LogError($"[VehicleMovementSettingsTests - FAIL] {m.Name}: {ex.InnerException?.Message ?? ex.Message}");
+                    failed++;
+                }
+            }
+        }
+
+        Debug.Log($"[VehicleMovementSettingsTests - SUMMARY] Total: {passed + failed}, Pasadas: {passed}, Fallidas: {failed}");
+    }
+
+    [InitializeOnLoadMethod]
+    private static void AutoRunTestsOnLoad()
+    {
+        EditorApplication.delayCall += () =>
+        {
+            RunTests();
+        };
     }
 }

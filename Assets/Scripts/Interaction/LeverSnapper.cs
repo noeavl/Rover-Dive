@@ -17,7 +17,20 @@ public class LeverSnapper : MonoBehaviour
     public float[] NotchOffsets => notchOffsets;
     public Vector2[] PlanarNotchOffsets => planarNotchOffsets;
 
-    public int CurrentNotch { get; private set; }
+    private int currentNotch = -1;
+
+    public int CurrentNotch
+    {
+        get
+        {
+            if (currentNotch < 0 && ((notchOffsets != null && notchOffsets.Length > 0) || (planarNotchOffsets != null && planarNotchOffsets.Length > 0)))
+            {
+                InitializeCurrentNotch();
+            }
+            return currentNotch;
+        }
+        private set => currentNotch = value;
+    }
 
     /// <summary>Se dispara con el índice de la nueva muesca cada vez que cambia la posición.</summary>
     public event Action<int> OnLeverChanged;
@@ -27,19 +40,33 @@ public class LeverSnapper : MonoBehaviour
     private void Awake()
     {
         interactable = GetComponent<CabinInteractable>();
+        InitializeCurrentNotch();
     }
 
     private void Start()
     {
-        if ((notchOffsets != null && notchOffsets.Length > 0) || (planarNotchOffsets != null && planarNotchOffsets.Length > 0))
+        InitializeCurrentNotch();
+    }
+
+    /// <summary>
+    /// Inicializa CurrentNotch calculando la muesca más cercana a partir de la posición o desplazamiento inicial del interactuable.
+    /// </summary>
+    public void InitializeCurrentNotch()
+    {
+        interactable = interactable != null ? interactable : GetComponent<CabinInteractable>();
+        if (planarNotchOffsets != null && planarNotchOffsets.Length > 0)
         {
-            interactable = interactable != null ? interactable : GetComponent<CabinInteractable>();
-            if (interactable != null)
-            {
-                CurrentNotch = planarNotchOffsets != null && planarNotchOffsets.Length > 0
-                    ? FindNearestNotch(interactable.CurrentPlanarOffset, planarNotchOffsets)
-                    : FindNearestNotch(interactable.CurrentOffset, notchOffsets);
-            }
+            Vector2 currentPlanar = interactable != null ? interactable.CurrentPlanarOffset : Vector2.zero;
+            currentNotch = FindNearestNotch(currentPlanar, planarNotchOffsets);
+        }
+        else if (notchOffsets != null && notchOffsets.Length > 0)
+        {
+            float currentVal = interactable != null ? interactable.CurrentOffset : 0f;
+            currentNotch = FindNearestNotch(currentVal, notchOffsets);
+        }
+        else
+        {
+            currentNotch = -1;
         }
     }
 
@@ -48,14 +75,14 @@ public class LeverSnapper : MonoBehaviour
     {
         if (planarNotchOffsets != null && notchIndex >= 0 && notchIndex < planarNotchOffsets.Length)
         {
-            CurrentNotch = notchIndex;
+            currentNotch = notchIndex;
             interactable = interactable != null ? interactable : GetComponent<CabinInteractable>();
             if (interactable != null)
                 interactable.SetPlanarOffset(planarNotchOffsets[notchIndex]);
         }
         else if (notchOffsets != null && notchIndex >= 0 && notchIndex < notchOffsets.Length)
         {
-            CurrentNotch = notchIndex;
+            currentNotch = notchIndex;
             interactable = interactable != null ? interactable : GetComponent<CabinInteractable>();
             if (interactable != null)
                 interactable.SetOffset(notchOffsets[notchIndex]);
@@ -69,11 +96,11 @@ public class LeverSnapper : MonoBehaviour
         interactable = interactable != null ? interactable : GetComponent<CabinInteractable>();
         if (interactable != null && notchOffsets != null && notchOffsets.Length > 0)
         {
-            CurrentNotch = FindNearestNotch(interactable.CurrentOffset, notchOffsets);
+            currentNotch = FindNearestNotch(interactable.CurrentOffset, notchOffsets);
         }
         else
         {
-            CurrentNotch = 0;
+            currentNotch = -1;
         }
     }
 
@@ -91,10 +118,10 @@ public class LeverSnapper : MonoBehaviour
 
             int planarBest = FindNearestNotch(interactable.CurrentPlanarOffset, planarNotchOffsets);
             interactable.SetPlanarOffset(planarNotchOffsets[planarBest]);
-            if (planarBest != CurrentNotch)
+            if (planarBest != currentNotch)
             {
-                CurrentNotch = planarBest;
-                OnLeverChanged?.Invoke(CurrentNotch);
+                currentNotch = planarBest;
+                OnLeverChanged?.Invoke(currentNotch);
             }
             return;
         }
@@ -109,20 +136,21 @@ public class LeverSnapper : MonoBehaviour
         int best = FindNearestNotch(interactable.CurrentOffset, notchOffsets);
         interactable.SetOffset(notchOffsets[best]);
 
-        if (best != CurrentNotch)
+        if (best != currentNotch)
         {
-            CurrentNotch = best;
-            OnLeverChanged?.Invoke(CurrentNotch);
+            currentNotch = best;
+            OnLeverChanged?.Invoke(currentNotch);
         }
     }
 
     public void ConfigurePlanarNotches(Vector2[] notches)
     {
         planarNotchOffsets = notches;
-        CurrentNotch = 0;
         interactable = interactable != null ? interactable : GetComponent<CabinInteractable>();
         if (interactable != null && notches != null && notches.Length > 0)
-            CurrentNotch = FindNearestNotch(interactable.CurrentPlanarOffset, notches);
+            currentNotch = FindNearestNotch(interactable.CurrentPlanarOffset, notches);
+        else
+            currentNotch = -1;
     }
 
     /// <summary>

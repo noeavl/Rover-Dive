@@ -735,6 +735,155 @@ public class VehicleMovementControllerTests
         Object.DestroyImmediate(groundGO);
     }
 
+    #region Pruebas de Arranque en Marcha Neutral (N) y Calibración de Velocidades
+
+    [Test]
+    public void Startup_AlwaysInitializesInNeutral_Immobile()
+    {
+        var gearGO = new GameObject("GearLeverGO");
+        var interactable = gearGO.AddComponent<CabinInteractable>();
+        interactable.ConfigureDrag(Vector3.forward, -0.18f, 0.18f, -0.08f);
+        var gearSnapper = gearGO.AddComponent<LeverSnapper>();
+        gearSnapper.ConfigureNotches(new float[] { -0.16f, -0.08f, 0f, 0.08f, 0.16f });
+        var gearCtrl = gearGO.AddComponent<GearLeverController>();
+        gearCtrl.ConfigureGearLever(gearSnapper);
+
+        var dirGO = new GameObject("DirLeverGO");
+        var dirCtrl = dirGO.AddComponent<DirectionLeverController>();
+
+        // Al inicio, la muesca más cercana debe ser N (-0.08f, índice 1)
+        Assert.AreEqual(1, gearSnapper.CurrentNotch, "LeverSnapper debe evaluar inmediatamente la muesca 1 (-0.08f = N)");
+        Assert.AreEqual(Marcha.N, GearLeverController.GetMarchaForIndex(gearSnapper.CurrentNotch), "La palanca de marchas debe reportar Marcha.N");
+
+        controller.BindLevers(gearCtrl, dirCtrl);
+
+        Assert.AreEqual(Marcha.N, controller.CurrentMarcha, "El vehículo SIEMPRE debe iniciar en Marcha Neutral (N)");
+        Assert.AreEqual(DireccionPalanca.Ninguna, controller.CurrentDirection, "La dirección inicial debe ser Ninguna (reposo)");
+
+        rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
+
+        controller.ApplyMovementStep(0.02f);
+        Physics.Simulate(0.02f);
+
+        Assert.AreEqual(Vector3.zero, rb.linearVelocity, "El vehículo debe permanecer totalmente inmóvil en el arranque lineal");
+        Assert.AreEqual(Vector3.zero, rb.angularVelocity, "El vehículo debe permanecer totalmente inmóvil en el arranque angular");
+
+        Object.DestroyImmediate(gearGO);
+        Object.DestroyImmediate(dirGO);
+    }
+
+    [Test]
+    public void Startup_WhenLeversUnassignedOrNotchesEmpty_DefaultsSafelyToNeutral()
+    {
+        controller.BindLevers(null, null);
+        controller.SyncLeverStates();
+
+        Assert.AreEqual(Marcha.N, controller.CurrentMarcha, "Sin palanca de cambios asignada, debe permanecer en Marcha.N de forma segura");
+        Assert.AreEqual(DireccionPalanca.Ninguna, controller.CurrentDirection, "Sin palanca de dirección asignada, debe permanecer en DireccionPalanca.Ninguna");
+
+        controller.ApplyMovementStep(0.02f);
+        Assert.AreEqual(0f, rb.linearVelocity.sqrMagnitude, 1e-4f);
+        Assert.AreEqual(0f, rb.angularVelocity.sqrMagnitude, 1e-4f);
+    }
+
+    [Test]
+    public void Marchas123_WhenDirectionLeverAtRest_RemainCompletelyImmobile()
+    {
+        Marcha[] marchas = { Marcha.Uno, Marcha.Dos, Marcha.Tres };
+
+        foreach (var marcha in marchas)
+        {
+            controller.CurrentMarcha = marcha;
+            controller.CurrentDirection = DireccionPalanca.Ninguna;
+
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+
+            for (int i = 0; i < 20; i++)
+            {
+                controller.ApplyMovementStep(0.02f);
+                Physics.Simulate(0.02f);
+            }
+
+            Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, $"En {marcha} con dirección en reposo no debe haber strafe");
+            Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f, $"En {marcha} con dirección en reposo no debe haber avance ni retroceso");
+            Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, $"En {marcha} con dirección en reposo no debe haber rotación");
+        }
+    }
+
+    [Test]
+    public void CalibrateGearSpeeds_AllMarchas_VerifySpeedAndRotationConvergence()
+    {
+        // 1. Marcha 3: 195% velocidad base
+        // Avance: 9.75 m/s, Rotación: 87.75 °/s
+        controller.CurrentMarcha = Marcha.Tres;
+        controller.CurrentDirection = DireccionPalanca.Frente;
+        rb.linearVelocity = Vector3.zero;
+        for (int i = 0; i < 60; i++) controller.ApplyMovementStep(0.02f);
+        Assert.AreEqual(9.75f, rb.linearVelocity.z, 0.01f, "Marcha 3 Avance debe alcanzar 9.75 m/s");
+
+        controller.CurrentDirection = DireccionPalanca.Derecha;
+        rb.angularVelocity = Vector3.zero;
+        for (int i = 0; i < 60; i++) controller.ApplyMovementStep(0.02f);
+        Assert.AreEqual(87.75f * Mathf.Deg2Rad, rb.angularVelocity.y, 0.01f, "Marcha 3 Giro Derecha debe alcanzar 87.75 °/s");
+
+        controller.CurrentDirection = DireccionPalanca.Izquierda;
+        rb.angularVelocity = Vector3.zero;
+        for (int i = 0; i < 60; i++) controller.ApplyMovementStep(0.02f);
+        Assert.AreEqual(-87.75f * Mathf.Deg2Rad, rb.angularVelocity.y, 0.01f, "Marcha 3 Giro Izquierda debe alcanzar -87.75 °/s");
+
+        // 2. Marcha 2: 100% velocidad base
+        // Avance: 5.00 m/s, Rotación: 45.00 °/s
+        controller.CurrentMarcha = Marcha.Dos;
+        controller.CurrentDirection = DireccionPalanca.Frente;
+        rb.linearVelocity = Vector3.zero;
+        for (int i = 0; i < 60; i++) controller.ApplyMovementStep(0.02f);
+        Assert.AreEqual(5.00f, rb.linearVelocity.z, 0.01f, "Marcha 2 Avance debe alcanzar 5.00 m/s");
+
+        controller.CurrentDirection = DireccionPalanca.Derecha;
+        rb.angularVelocity = Vector3.zero;
+        for (int i = 0; i < 60; i++) controller.ApplyMovementStep(0.02f);
+        Assert.AreEqual(45.00f * Mathf.Deg2Rad, rb.angularVelocity.y, 0.01f, "Marcha 2 Giro Derecha debe alcanzar 45.00 °/s");
+
+        // 3. Marcha 1: 60% velocidad base
+        // Avance: 3.00 m/s, Rotación: 27.00 °/s
+        controller.CurrentMarcha = Marcha.Uno;
+        controller.CurrentDirection = DireccionPalanca.Frente;
+        rb.linearVelocity = Vector3.zero;
+        for (int i = 0; i < 60; i++) controller.ApplyMovementStep(0.02f);
+        Assert.AreEqual(3.00f, rb.linearVelocity.z, 0.01f, "Marcha 1 Avance debe alcanzar 3.00 m/s");
+
+        controller.CurrentDirection = DireccionPalanca.Derecha;
+        rb.angularVelocity = Vector3.zero;
+        for (int i = 0; i < 60; i++) controller.ApplyMovementStep(0.02f);
+        Assert.AreEqual(27.00f * Mathf.Deg2Rad, rb.angularVelocity.y, 0.01f, "Marcha 1 Giro Derecha debe alcanzar 27.00 °/s");
+
+        // 4. Marcha N: 0% velocidad (0 m/s, 0 °/s)
+        controller.CurrentMarcha = Marcha.N;
+        controller.CurrentDirection = DireccionPalanca.Frente;
+        rb.linearVelocity = new Vector3(2f, 0f, 5f);
+        rb.angularVelocity = new Vector3(0f, 1f, 0f);
+        controller.ApplyMovementStep(0.02f);
+        Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f, "Marcha N debe suprimir el avance inmediatamente");
+        Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, "Marcha N debe suprimir la rotación inmediatamente");
+
+        controller.CurrentDirection = DireccionPalanca.Derecha;
+        controller.ApplyMovementStep(0.02f);
+        Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, "Marcha N no permite rotación angular alguna");
+
+        // 5. Marcha R: 60% hacia atrás (-3.00 m/s), 0 °/s rotación
+        controller.CurrentMarcha = Marcha.Reversa;
+        controller.CurrentDirection = DireccionPalanca.Derecha;
+        rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
+        for (int i = 0; i < 50; i++) controller.ApplyMovementStep(0.02f);
+        Assert.AreEqual(-3.00f, rb.linearVelocity.z, 0.01f, "Marcha R debe retroceder a -3.00 m/s ignorando dirección Derecha");
+        Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, "Marcha R no debe rotar sobre Y");
+    }
+
+    #endregion
+
     /// <summary>
     /// Ejecuta toda la suite de VehicleMovementControllerTests en el Editor activo y reporta los resultados en consola.
     /// </summary>

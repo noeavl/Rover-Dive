@@ -42,10 +42,11 @@ public class CabinInteractable : MonoBehaviour
     private MaterialPropertyBlock block;
     private Vector3 startLocalPosition;
     private float offset;
+    private bool isOffsetInitialized;
     private Quaternion visualRotation = Quaternion.identity;
 
     /// <summary>Desplazamiento actual sobre el eje (metros). Solo lectura.</summary>
-    public float CurrentOffset => offset;
+    public float CurrentOffset => isOffsetInitialized ? offset : initialOffset;
     public Vector2 CurrentPlanarOffset => initialPlanarOffset;
     public bool UsesPlanarDrag => planarDrag;
 
@@ -65,7 +66,14 @@ public class CabinInteractable : MonoBehaviour
     public float InitialOffset
     {
         get => initialOffset;
-        set => initialOffset = value;
+        set
+        {
+            initialOffset = value;
+            if (!isOffsetInitialized)
+            {
+                offset = value;
+            }
+        }
     }
 
     /// <summary>Punto de anclaje base en espacio local del padre.</summary>
@@ -98,6 +106,7 @@ public class CabinInteractable : MonoBehaviour
 
         startLocalPosition = anchorLocalPosition;
         offset = initialOffset;
+        isOffsetInitialized = true;
         transform.localPosition = anchorLocalPosition + dragAxis * offset;
         transform.localRotation = visualRotation;
 
@@ -213,6 +222,7 @@ public class CabinInteractable : MonoBehaviour
         float pixels = CalculateDragPixels3D(mouseDelta, cam, worldAxis);
 
         offset = Mathf.Clamp(offset + pixels * dragSensitivity, minOffset, maxOffset);
+        isOffsetInitialized = true;
         transform.localPosition = anchorLocalPosition + DragAxis * offset;
         transform.localRotation = visualRotation;
     }
@@ -268,6 +278,7 @@ public class CabinInteractable : MonoBehaviour
         maxOffset = max;
         initialOffset = startOffset;
         offset = startOffset;
+        isOffsetInitialized = true;
         anchorLocalPosition = transform.localPosition - dragAxis * startOffset;
         startLocalPosition = anchorLocalPosition;
         transform.localPosition = anchorLocalPosition + DragAxis * offset;
@@ -285,6 +296,7 @@ public class CabinInteractable : MonoBehaviour
     {
         planarDrag = false;
         offset = Mathf.Clamp(newOffset, minOffset, maxOffset);
+        isOffsetInitialized = true;
         transform.localPosition = anchorLocalPosition + DragAxis * offset;
         transform.localRotation = visualRotation;
     }

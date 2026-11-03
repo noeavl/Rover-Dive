@@ -73,6 +73,9 @@ public class VehicleMovementController : MonoBehaviour
         rb = GetComponent<Rigidbody>();
         EnforceRigidbodySetup();
 
+        currentMarcha = Marcha.N;
+        currentDirection = DireccionPalanca.Ninguna;
+
         if (settings == null)
         {
             settings = ScriptableObject.CreateInstance<VehicleMovementSettings>();
@@ -152,6 +155,7 @@ public class VehicleMovementController : MonoBehaviour
 
     /// <summary>
     /// Sincroniza la marcha y dirección actuales según el estado reportado por las palancas.
+    /// Si las palancas no están asignadas o no definen muescas, garantiza Marcha.N y DireccionPalanca.Ninguna.
     /// </summary>
     public void SyncLeverStates()
     {
@@ -159,10 +163,18 @@ public class VehicleMovementController : MonoBehaviour
         {
             currentMarcha = GearLeverController.GetMarchaForIndex(gearLever.GearLever.CurrentNotch);
         }
+        else
+        {
+            currentMarcha = Marcha.N;
+        }
 
         if (directionLever != null)
         {
             currentDirection = directionLever.CurrentDirection;
+        }
+        else
+        {
+            currentDirection = DireccionPalanca.Ninguna;
         }
     }
 

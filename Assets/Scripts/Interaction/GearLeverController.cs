@@ -41,17 +41,24 @@ public class GearLeverController : MonoBehaviour
     private void HandleGearChanged(int notchIndex)
     {
         if (notchIndex < 0 || notchIndex >= IndexToMarcha.Length) return;
-        CabinAudioController.Instance?.SetMarcha(GetMarchaForIndex(notchIndex));
+        var audio = CabinAudioController.Instance;
+        if (audio != null)
+        {
+            audio.SetMarcha(GetMarchaForIndex(notchIndex));
+        }
     }
 
     /// <summary>
     /// Mapea un índice de muesca a Marcha en orden físico (de menor a mayor desplazamiento):
     /// 0 -> Reversa (R), 1 -> Neutral (N), 2 -> Uno (1), 3 -> Dos (2), 4 -> Tres (3).
+    /// Si el índice es menor a 0 o está fuera del rango conocido, devuelve de forma segura Marcha.N.
     /// </summary>
     public static Marcha GetMarchaForIndex(int notchIndex)
     {
-        if (notchIndex <= 0) return Marcha.Reversa;
-        if (notchIndex >= IndexToMarcha.Length) return IndexToMarcha[IndexToMarcha.Length - 1];
+        if (notchIndex < 0 || notchIndex >= IndexToMarcha.Length)
+        {
+            return Marcha.N;
+        }
         return IndexToMarcha[notchIndex];
     }
 

@@ -13,16 +13,11 @@ public class GearLeverControllerTests
     }
 
     [Test]
-    public void ClampsNegativeIndexToReversa()
+    public void OutOfRangeIndex_ReturnsNeutralSafely()
     {
-        Assert.AreEqual(Marcha.Reversa, GearLeverController.GetMarchaForIndex(-1));
-        Assert.AreEqual(Marcha.Reversa, GearLeverController.GetMarchaForIndex(-10));
-    }
-
-    [Test]
-    public void ClampsHighIndexToTres()
-    {
-        Assert.AreEqual(Marcha.Tres, GearLeverController.GetMarchaForIndex(5));
-        Assert.AreEqual(Marcha.Tres, GearLeverController.GetMarchaForIndex(99));
+        Assert.AreEqual(Marcha.N, GearLeverController.GetMarchaForIndex(-1));
+        Assert.AreEqual(Marcha.N, GearLeverController.GetMarchaForIndex(-10));
+        Assert.AreEqual(Marcha.N, GearLeverController.GetMarchaForIndex(5));
+        Assert.AreEqual(Marcha.N, GearLeverController.GetMarchaForIndex(99));
     }
 }
