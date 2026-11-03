@@ -107,10 +107,10 @@ public class DirectionLeverBuilderTests
             Assert.AreEqual(new Vector2(0f, 0f), snapper.PlanarNotchOffsets[0]);
             Assert.AreEqual(new Vector2(0.08f, 0f), snapper.PlanarNotchOffsets[1]);
             Assert.AreEqual(new Vector2(-0.08f, 0f), snapper.PlanarNotchOffsets[2]);
-            Assert.AreEqual(new Vector2(0f, 0.16f), snapper.PlanarNotchOffsets[3]);
-            Assert.AreEqual(new Vector2(0f, -0.16f), snapper.PlanarNotchOffsets[4]);
+            Assert.AreEqual(new Vector2(0f, 0.08f), snapper.PlanarNotchOffsets[3]);
+            Assert.AreEqual(new Vector2(0f, -0.08f), snapper.PlanarNotchOffsets[4]);
 
-            Assert.IsNotNull(movingLever.Find("Lever_Grip"),
+            Assert.IsNotNull(movingLever.Find(DirectionLeverBuilder.JoystickGripName) ?? movingLever.Find("Lever_Grip"),
                 "La palanca debe tener un agarre visible separado del vástago");
         }
         finally
@@ -235,11 +235,11 @@ public class DirectionLeverBuilderTests
     }
 
     /// <summary>
-    /// Verifica que BuildDirectionLeverHierarchy cree el objeto Markings_Panel con su placa
-    /// base Panel_Base (con material M_Lever_Labels) y los 5 ticks físicos 3D sin colisionadores.
+    /// Verifica que BuildDirectionLeverHierarchy cree el fuelle de goma escalonado (Bellows_Boot)
+    /// con múltiples pliegues/anillos concéntricos apilados con material M_Lever_Boot y sin colisionadores.
     /// </summary>
     [Test]
-    public void BuildDirectionLeverHierarchy_CreatesMarkingsPanelWithPanelBaseAndFiveTicks()
+    public void BuildDirectionLeverHierarchy_CreatesBellowsBootWithCorrugatedRings()
     {
         GameObject console = null;
         try
@@ -247,51 +247,20 @@ public class DirectionLeverBuilderTests
             console = DirectionLeverBuilder.BuildDirectionLeverHierarchy();
             Assert.IsNotNull(console, "La consola no debe ser nula");
 
-            var markingsPanel = console.transform.Find(DirectionLeverBuilder.MarkingsPanelName);
-            Assert.IsNotNull(markingsPanel, "DirectionLeverConsole debe contener el panel de marcas Markings_Panel");
+            var bellows = console.transform.Find(DirectionLeverBuilder.BellowsBootName);
+            Assert.IsNotNull(bellows, "DirectionLeverConsole debe contener el fuelle de goma Bellows_Boot");
+            Assert.GreaterOrEqual(bellows.childCount, 4, "Bellows_Boot debe tener al menos 4 anillos concéntricos escalonados");
 
-            var panelBase = markingsPanel.Find(DirectionLeverBuilder.PanelBaseName);
-            Assert.IsNotNull(panelBase, "Markings_Panel debe contener la placa base Panel_Base");
-            Assert.IsNull(panelBase.GetComponent<Collider>(), "Panel_Base no debe tener Collider para no interferir con interacción");
+            for (int i = 0; i < bellows.childCount; i++)
+            {
+                Transform ring = bellows.GetChild(i);
+                Assert.IsNull(ring.GetComponent<Collider>(), $"El anillo '{ring.name}' de Bellows_Boot no debe tener Collider");
 
-            var baseRend = panelBase.GetComponent<Renderer>();
-            Assert.IsNotNull(baseRend, "Panel_Base debe poseer un componente Renderer");
-            Assert.IsNotNull(baseRend.sharedMaterial, "Panel_Base debe tener un material asignado");
-            Assert.AreEqual("M_Lever_Labels", baseRend.sharedMaterial.name, "Panel_Base debe tener asignado M_Lever_Labels");
-
-            // Muescas esperadas según la especificación:
-            // Tick_3 -> Frente (0.16f)
-            // Tick_1 -> Derecha (0.08f)
-            // Tick_0 -> Centro / Reposo (0.00f)
-            // Tick_2 -> Izquierda (-0.08f)
-            // Tick_4 -> Detras (-0.16f)
-            string[] expectedTickNames = DirectionLeverBuilder.DirectionTickNames;
-            Assert.AreEqual(5, expectedTickNames.Length, "Deben definirse 5 nombres de ticks de dirección");
-
-            var tick3 = markingsPanel.Find("Tick_3");
-            Assert.IsNotNull(tick3, "Tick_3 (Frente) debe existir en Markings_Panel");
-            Assert.AreEqual(0.16f, tick3.localPosition.z, 1e-4f, "Tick_3 debe estar en Z = 0.16f (Frente)");
-            Assert.IsNull(tick3.GetComponent<Collider>(), "Tick_3 no debe tener Collider");
-
-            var tick1 = markingsPanel.Find("Tick_1");
-            Assert.IsNotNull(tick1, "Tick_1 (Derecha) debe existir en Markings_Panel");
-            Assert.AreEqual(0.08f, tick1.localPosition.z, 1e-4f, "Tick_1 debe estar en Z = 0.08f (Derecha)");
-            Assert.IsNull(tick1.GetComponent<Collider>(), "Tick_1 no debe tener Collider");
-
-            var tick0 = markingsPanel.Find("Tick_0");
-            Assert.IsNotNull(tick0, "Tick_0 (Centro / Reposo) debe existir en Markings_Panel");
-            Assert.AreEqual(0.00f, tick0.localPosition.z, 1e-4f, "Tick_0 debe estar en Z = 0.00f (Centro/Reposo)");
-            Assert.IsNull(tick0.GetComponent<Collider>(), "Tick_0 no debe tener Collider");
-
-            var tick2 = markingsPanel.Find("Tick_2");
-            Assert.IsNotNull(tick2, "Tick_2 (Izquierda) debe existir en Markings_Panel");
-            Assert.AreEqual(-0.08f, tick2.localPosition.z, 1e-4f, "Tick_2 debe estar en Z = -0.08f (Izquierda)");
-            Assert.IsNull(tick2.GetComponent<Collider>(), "Tick_2 no debe tener Collider");
-
-            var tick4 = markingsPanel.Find("Tick_4");
-            Assert.IsNotNull(tick4, "Tick_4 (Detras) debe existir en Markings_Panel");
-            Assert.AreEqual(-0.16f, tick4.localPosition.z, 1e-4f, "Tick_4 debe estar en Z = -0.16f (Detras)");
-            Assert.IsNull(tick4.GetComponent<Collider>(), "Tick_4 no debe tener Collider");
+                var rend = ring.GetComponent<Renderer>();
+                Assert.IsNotNull(rend, $"El anillo '{ring.name}' debe tener componente Renderer");
+                Assert.IsNotNull(rend.sharedMaterial, $"El anillo '{ring.name}' debe tener material asignado");
+                Assert.AreEqual("M_Lever_Boot", rend.sharedMaterial.name, $"El anillo '{ring.name}' debe tener material M_Lever_Boot");
+            }
         }
         finally
         {
@@ -300,11 +269,11 @@ public class DirectionLeverBuilderTests
     }
 
     /// <summary>
-    /// Verifica que Moving_Direction_Lever contenga el objeto Position_Pointer orientado hacia
-    /// el panel de marcas y sin colisionador físico.
+    /// Verifica que Moving_Direction_Lever contenga el mango anatómico ergonómico con cuello curvado,
+    /// empuñadura, cabeza biselada y botón superior plateado sin colisionadores parásitos.
     /// </summary>
     [Test]
-    public void BuildDirectionLeverHierarchy_CreatesPositionPointerOnMovingLever()
+    public void BuildDirectionLeverHierarchy_CreatesErgonomicHandleWithButton()
     {
         GameObject console = null;
         try
@@ -313,23 +282,130 @@ public class DirectionLeverBuilderTests
             var movingLever = console.transform.Find("Moving_Direction_Lever");
             Assert.IsNotNull(movingLever, "Moving_Direction_Lever debe existir");
 
-            var pointer = movingLever.Find(DirectionLeverBuilder.PositionPointerName);
-            Assert.IsNotNull(pointer, "Moving_Direction_Lever debe poseer Position_Pointer");
-            Assert.IsNull(pointer.GetComponent<Collider>(), "Position_Pointer no debe poseer Collider");
+            var shaft = movingLever.Find(DirectionLeverBuilder.JoystickShaftName);
+            Assert.IsNotNull(shaft, "Moving_Direction_Lever debe contener Joystick_Shaft");
+            Assert.IsNull(shaft.GetComponent<Collider>(), "Joystick_Shaft no debe poseer Collider");
 
-            var rend = pointer.GetComponent<Renderer>();
-            Assert.IsNotNull(rend, "Position_Pointer debe tener Renderer");
-            Assert.IsNotNull(rend.sharedMaterial, "Position_Pointer debe tener sharedMaterial");
+            var grip = movingLever.Find(DirectionLeverBuilder.JoystickGripName);
+            Assert.IsNotNull(grip, "Moving_Direction_Lever debe contener Joystick_Grip");
+            Assert.IsNull(grip.GetComponent<Collider>(), "Joystick_Grip no debe poseer Collider");
 
-            var markingsPanel = console.transform.Find(DirectionLeverBuilder.MarkingsPanelName);
-            Assert.IsNotNull(markingsPanel, "Markings_Panel debe existir");
-            Assert.AreEqual(Mathf.Sign(markingsPanel.localPosition.x), Mathf.Sign(pointer.localPosition.x),
-                "Position_Pointer debe estar orientado lateralmente hacia Markings_Panel");
+            var head = movingLever.Find(DirectionLeverBuilder.JoystickHeadName);
+            Assert.IsNotNull(head, "Moving_Direction_Lever debe contener Joystick_Head");
+            Assert.IsNull(head.GetComponent<Collider>(), "Joystick_Head no debe poseer Collider");
+
+            var button = movingLever.Find(DirectionLeverBuilder.ButtonAccentName);
+            Assert.IsNotNull(button, "Moving_Direction_Lever debe contener Button_Accent");
+            Assert.IsNull(button.GetComponent<Collider>(), "Button_Accent no debe poseer Collider");
+
+            var btnRend = button.GetComponent<Renderer>();
+            Assert.IsNotNull(btnRend, "Button_Accent debe tener componente Renderer");
+            Assert.IsNotNull(btnRend.sharedMaterial, "Button_Accent debe tener sharedMaterial");
+            Assert.AreEqual("M_Lever_Bezel", btnRend.sharedMaterial.name, "Button_Accent debe tener asignado M_Lever_Bezel");
         }
         finally
         {
             if (console != null) Object.DestroyImmediate(console);
         }
+    }
+
+    /// <summary>
+    /// Verifica que DirectionLeverConsole contenga los 4 badges cardinales amarillos con flechas
+    /// en las 4 direcciones correspondientes (3 Frente en +Z, 4 Detras en -Z, 1 Derecha en +X, 2 Izquierda en -X).
+    /// </summary>
+    [Test]
+    public void BuildDirectionLeverHierarchy_CreatesFourCardinalBadgesWithArrows()
+    {
+        GameObject console = null;
+        try
+        {
+            console = DirectionLeverBuilder.BuildDirectionLeverHierarchy();
+            Assert.IsNotNull(console, "La consola no debe ser nula");
+
+            var badgeFront = console.transform.Find(DirectionLeverBuilder.BadgeFrontName);
+            Assert.IsNotNull(badgeFront, "Badge_3_Frente debe existir en DirectionLeverConsole");
+            Assert.Greater(badgeFront.localPosition.z, 0.05f, "Badge_3_Frente debe situarse en +Z");
+            Assert.IsNull(badgeFront.GetComponent<Collider>(), "Badge_3_Frente no debe poseer Collider");
+
+            var badgeBack = console.transform.Find(DirectionLeverBuilder.BadgeBackName);
+            Assert.IsNotNull(badgeBack, "Badge_4_Detras debe existir en DirectionLeverConsole");
+            Assert.Less(badgeBack.localPosition.z, -0.05f, "Badge_4_Detras debe situarse en -Z");
+            Assert.IsNull(badgeBack.GetComponent<Collider>(), "Badge_4_Detras no debe poseer Collider");
+
+            var badgeRight = console.transform.Find(DirectionLeverBuilder.BadgeRightName);
+            Assert.IsNotNull(badgeRight, "Badge_1_Derecha debe existir en DirectionLeverConsole");
+            Assert.Greater(badgeRight.localPosition.x, 0.05f, "Badge_1_Derecha debe situarse en +X");
+            Assert.IsNull(badgeRight.GetComponent<Collider>(), "Badge_1_Derecha no debe poseer Collider");
+
+            var badgeLeft = console.transform.Find(DirectionLeverBuilder.BadgeLeftName);
+            Assert.IsNotNull(badgeLeft, "Badge_2_Izquierda debe existir en DirectionLeverConsole");
+            Assert.Less(badgeLeft.localPosition.x, -0.05f, "Badge_2_Izquierda debe situarse en -X");
+            Assert.IsNull(badgeLeft.GetComponent<Collider>(), "Badge_2_Izquierda no debe poseer Collider");
+
+            Transform[] badges = { badgeFront, badgeBack, badgeRight, badgeLeft };
+            foreach (var b in badges)
+            {
+                var rend = b.GetComponent<Renderer>();
+                Assert.IsNotNull(rend, $"Badge '{b.name}' debe poseer un Renderer");
+                Assert.IsNotNull(rend.sharedMaterial, $"Badge '{b.name}' debe poseer un sharedMaterial");
+                Assert.AreEqual("M_Lever_YellowBadge", rend.sharedMaterial.name, $"Badge '{b.name}' debe usar M_Lever_YellowBadge");
+
+                // Verificar que tenga flecha direccional decorativa
+                var arrow = b.Find("Arrow");
+                Assert.IsNotNull(arrow, $"Badge '{b.name}' debe poseer flecha direccional");
+                Assert.IsNull(arrow.GetComponent<Collider>(), $"La flecha de '{b.name}' no debe tener Collider");
+            }
+        }
+        finally
+        {
+            if (console != null) Object.DestroyImmediate(console);
+        }
+    }
+
+    /// <summary>
+    /// Verifica que el BoxCollider de interacción de Moving_Direction_Lever esté centrado y dimensionado
+    /// para abarcar ergonómicamente el cabezal del joystick y permitir clic y arrastre fluido.
+    /// </summary>
+    [Test]
+    public void BuildDirectionLeverHierarchy_OptimizesInteractionBoxCollider()
+    {
+        GameObject console = null;
+        try
+        {
+            console = DirectionLeverBuilder.BuildDirectionLeverHierarchy();
+            var movingLever = console.transform.Find("Moving_Direction_Lever");
+            var col = movingLever.GetComponent<BoxCollider>();
+
+            Assert.IsNotNull(col, "Moving_Direction_Lever debe tener BoxCollider de interacción");
+            Assert.GreaterOrEqual(col.center.y, 0.10f, "El centro del BoxCollider debe estar elevado hacia el cabezal del joystick");
+            Assert.GreaterOrEqual(col.size.y, 0.15f, "La altura del BoxCollider debe abarcar empuñadura y cabezal");
+            Assert.GreaterOrEqual(col.size.x, 0.10f, "El ancho X del BoxCollider debe permitir selección fluida");
+            Assert.GreaterOrEqual(col.size.z, 0.10f, "La profundidad Z del BoxCollider debe permitir selección fluida");
+        }
+        finally
+        {
+            if (console != null) Object.DestroyImmediate(console);
+        }
+    }
+
+    /// <summary>
+    /// Verifica que BuildDirectionLeverPrefab genere y guarde el asset DirectionLeverConsole.prefab
+    /// conteniendo el fuelle, la palanca móvil y los 4 badges cardinales.
+    /// </summary>
+    [Test]
+    public void BuildDirectionLeverPrefab_GeneratesAndSavesPrefab()
+    {
+        GameObject prefab = DirectionLeverBuilder.BuildDirectionLeverPrefab();
+        Assert.IsNotNull(prefab, "BuildDirectionLeverPrefab debe retornar el prefab generado");
+
+        GameObject loaded = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/DirectionLeverConsole.prefab");
+        Assert.IsNotNull(loaded, "El prefab debe existir en Assets/Prefabs/DirectionLeverConsole.prefab");
+        Assert.IsNotNull(loaded.transform.Find(DirectionLeverBuilder.BellowsBootName), "El prefab guardado debe contener Bellows_Boot");
+        Assert.IsNotNull(loaded.transform.Find("Moving_Direction_Lever"), "El prefab guardado debe contener Moving_Direction_Lever");
+        Assert.IsNotNull(loaded.transform.Find(DirectionLeverBuilder.BadgeFrontName), "El prefab guardado debe contener Badge_3_Frente");
+        Assert.IsNotNull(loaded.transform.Find(DirectionLeverBuilder.BadgeBackName), "El prefab guardado debe contener Badge_4_Detras");
+        Assert.IsNotNull(loaded.transform.Find(DirectionLeverBuilder.BadgeRightName), "El prefab guardado debe contener Badge_1_Derecha");
+        Assert.IsNotNull(loaded.transform.Find(DirectionLeverBuilder.BadgeLeftName), "El prefab guardado debe contener Badge_2_Izquierda");
     }
 
     /// <summary>
