@@ -259,7 +259,17 @@ public class VehicleMovementController : MonoBehaviour
         // combinar una orden nueva con la anterior. La componente vertical queda intacta
         // para que la gravedad y las colisiones sigan actuando con normalidad.
         Vector3 forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+        if (forward.sqrMagnitude < 0.0001f)
+        {
+            forward = Vector3.forward;
+        }
+
         Vector3 right = Vector3.ProjectOnPlane(transform.right, Vector3.up).normalized;
+        if (right.sqrMagnitude < 0.0001f)
+        {
+            right = Vector3.right;
+        }
+
         float currentY = rb.linearVelocity.y;
         bool hasLinearAction = !Mathf.Approximately(targetSpeed, 0f);
         bool hasTurnAction = !Mathf.Approximately(targetAngularDeg, 0f);
@@ -268,6 +278,15 @@ public class VehicleMovementController : MonoBehaviour
         {
             float currentForward = Vector3.Dot(rb.linearVelocity, forward);
             float currentRight = Vector3.Dot(rb.linearVelocity, right);
+
+            // Si la nueva orden lineal invierte el sentido respecto a la velocidad longitudinal residual
+            // (e.g. entrar a Marcha Reversa mientras había inercia hacia adelante), se suprime la inercia
+            // contraria de inmediato para que comience a retroceder/avanzar en el sentido ordenado.
+            if ((targetSpeed < 0f && currentForward > 0f) || (targetSpeed > 0f && currentForward < 0f))
+            {
+                currentForward = 0f;
+            }
+
             float accelerationStep = settings.Acceleration * fixedDeltaTime;
             float lateralDampingStep = settings.LateralDamping * fixedDeltaTime;
             float newForward = Mathf.MoveTowards(currentForward, targetSpeed, accelerationStep);
@@ -287,6 +306,14 @@ public class VehicleMovementController : MonoBehaviour
             if (hasTurnAction)
             {
                 float currentYawDeg = rb.angularVelocity.y * Mathf.Rad2Deg;
+
+                // Si la nueva orden angular invierte el sentido de giro, se suprime de inmediato
+                // el giro opuesto previo para acelerar en el sentido ordenado.
+                if ((targetAngularDeg < 0f && currentYawDeg > 0f) || (targetAngularDeg > 0f && currentYawDeg < 0f))
+                {
+                    currentYawDeg = 0f;
+                }
+
                 float newYawSpeed = Mathf.MoveTowards(
                     currentYawDeg,
                     targetAngularDeg,

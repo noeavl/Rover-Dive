@@ -1,10 +1,11 @@
 using NUnit.Framework;
 using UnityEngine;
+using UnityEditor;
 
 /// <summary>
 /// Pruebas unitarias para el controlador físico de locomoción VehicleMovementController (S2-02).
-/// Valida el modelo cinemático-dinámico, amortiguación lateral de tanque, preservación
-/// de gravedad vertical y enlace reactivo de palancas de mando.
+/// Valida los 6 Escenarios de Aceptación, el modelo cinemático-dinámico, escalado de marchas 1, 2 y 3,
+/// amortiguación lateral de tanque, preservación de gravedad vertical y enlace reactivo de palancas de mando.
 /// </summary>
 public class VehicleMovementControllerTests
 {
@@ -37,6 +38,360 @@ public class VehicleMovementControllerTests
         if (settings != null) Object.DestroyImmediate(settings);
         if (roverGO != null) Object.DestroyImmediate(roverGO);
     }
+
+    #region 6 Escenarios de Aceptación (S2-02)
+
+    /// <summary>
+    /// Escenario 1 (Avance): Dado que la palanca de aceleración está en Marcha 2,
+    /// cuando la palanca de dirección se coloca en la posición Frente (3),
+    /// entonces el vehículo debe desplazarse continuamente hacia adelante utilizando
+    /// su eje local Z positivo (+Z a ~5.0 m/s). No debe girar ni hacer strafe lateral.
+    /// </summary>
+    [Test]
+    public void Scenario1_Avance_MarchaDosAndFrente_MovesContinuouslyForwardPositiveZ()
+    {
+        controller.CurrentMarcha = Marcha.Dos;
+        controller.CurrentDirection = DireccionPalanca.Frente;
+        Vector3 initialPos = roverGO.transform.position;
+
+        // Simular aceleración progresiva hasta alcanzar régimen estacionario (50 pasos de 0.02s = 1.0s)
+        for (int i = 0; i < 50; i++)
+        {
+            controller.ApplyMovementStep(0.02f);
+            Physics.Simulate(0.02f);
+        }
+
+        // Velocidad lineal estacionaria en +Z debe alcanzar ~5.0 m/s
+        Assert.AreEqual(5.0f, rb.linearVelocity.z, 0.01f, "Marcha 2 + Frente debe alcanzar ~5.0 m/s en +Z");
+        Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "No debe haber strafe lateral en X");
+        Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, "No debe girar sobre el eje Y");
+
+        // Desplazamiento continuo hacia adelante en +Z
+        Assert.Greater(roverGO.transform.position.z, initialPos.z + 1.0f, "El vehículo debe desplazarse continuamente hacia adelante en +Z");
+        Assert.AreEqual(initialPos.x, roverGO.transform.position.x, 1e-4f, "No debe haber desviación lateral en posición X");
+    }
+
+    /// <summary>
+    /// Escenario 2 (Giro Derecha): Dado que la palanca de aceleración está en Marcha 2,
+    /// cuando la palanca de dirección se coloca en la posición Derecha (1),
+    /// entonces el vehículo debe rotar continuamente sobre su eje Y hacia la derecha
+    /// (+45°/s) sin avanzar, sin retroceder y sin strafe lateral.
+    /// </summary>
+    [Test]
+    public void Scenario2_GiroDerecha_MarchaDosAndDerecha_RotatesRightOnYWithoutLinearMovement()
+    {
+        controller.CurrentMarcha = Marcha.Dos;
+        controller.CurrentDirection = DireccionPalanca.Derecha;
+        Vector3 initialPos = roverGO.transform.position;
+
+        // Simular hasta régimen estacionario
+        for (int i = 0; i < 50; i++)
+        {
+            controller.ApplyMovementStep(0.02f);
+            Physics.Simulate(0.02f);
+        }
+
+        // Rotación continua a +45°/s (en radianes/s)
+        float expectedAngularRad = 45.0f * Mathf.Deg2Rad;
+        Assert.AreEqual(expectedAngularRad, rb.angularVelocity.y, 0.01f, "Marcha 2 + Derecha debe rotar a +45°/s en Y");
+        Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f, "No debe avanzar ni retroceder linealmente en Z");
+        Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "No debe haber strafe lateral en X");
+
+        // La posición lineal debe permanecer fija
+        Assert.AreEqual(initialPos.x, roverGO.transform.position.x, 1e-4f, "La posición X debe permanecer invariable");
+        Assert.AreEqual(initialPos.z, roverGO.transform.position.z, 1e-4f, "La posición Z debe permanecer invariable");
+        Assert.Greater(roverGO.transform.eulerAngles.y, 0f, "La orientación Y debe haber rotado en sentido horario");
+    }
+
+    /// <summary>
+    /// Escenario 3 (Giro Izquierda): Dado que la palanca de aceleración está en Marcha 2,
+    /// cuando la palanca de dirección se coloca en la posición Izquierda (2),
+    /// entonces el vehículo debe rotar continuamente sobre su eje Y hacia la izquierda
+    /// (-45°/s) sin avanzar, sin retroceder y sin strafe lateral.
+    /// </summary>
+    [Test]
+    public void Scenario3_GiroIzquierda_MarchaDosAndIzquierda_RotatesLeftOnYWithoutLinearMovement()
+    {
+        controller.CurrentMarcha = Marcha.Dos;
+        controller.CurrentDirection = DireccionPalanca.Izquierda;
+        Vector3 initialPos = roverGO.transform.position;
+
+        // Simular hasta régimen estacionario
+        for (int i = 0; i < 50; i++)
+        {
+            controller.ApplyMovementStep(0.02f);
+            Physics.Simulate(0.02f);
+        }
+
+        // Rotación continua a -45°/s (en radianes/s)
+        float expectedAngularRad = -45.0f * Mathf.Deg2Rad;
+        Assert.AreEqual(expectedAngularRad, rb.angularVelocity.y, 0.01f, "Marcha 2 + Izquierda debe rotar a -45°/s en Y");
+        Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f, "No debe avanzar ni retroceder linealmente en Z");
+        Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "No debe haber strafe lateral en X");
+
+        // La posición lineal debe permanecer fija
+        Assert.AreEqual(initialPos.x, roverGO.transform.position.x, 1e-4f, "La posición X debe permanecer invariable");
+        Assert.AreEqual(initialPos.z, roverGO.transform.position.z, 1e-4f, "La posición Z debe permanecer invariable");
+    }
+
+    /// <summary>
+    /// Escenario 4 (Retroceso Normal): Dado que la palanca de aceleración está en Marcha 2,
+    /// cuando la palanca de dirección se coloca en la posición Detrás (4),
+    /// entonces el vehículo debe desplazarse continuamente hacia atrás utilizando
+    /// su eje local Z negativo (-Z a ~-5.0 m/s). No debe girar ni hacer strafe lateral.
+    /// </summary>
+    [Test]
+    public void Scenario4_RetrocesoNormal_MarchaDosAndDetras_MovesContinuouslyBackwardNegativeZ()
+    {
+        controller.CurrentMarcha = Marcha.Dos;
+        controller.CurrentDirection = DireccionPalanca.Detras;
+        Vector3 initialPos = roverGO.transform.position;
+
+        // Simular hasta régimen estacionario
+        for (int i = 0; i < 50; i++)
+        {
+            controller.ApplyMovementStep(0.02f);
+            Physics.Simulate(0.02f);
+        }
+
+        // Velocidad lineal estacionaria en -Z debe alcanzar ~-5.0 m/s
+        Assert.AreEqual(-5.0f, rb.linearVelocity.z, 0.01f, "Marcha 2 + Detrás debe alcanzar ~-5.0 m/s en -Z");
+        Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "No debe haber strafe lateral en X");
+        Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, "No debe girar sobre el eje Y");
+
+        // Desplazamiento continuo hacia atrás en -Z
+        Assert.Less(roverGO.transform.position.z, initialPos.z - 1.0f, "El vehículo debe desplazarse continuamente hacia atrás en -Z");
+        Assert.AreEqual(initialPos.x, roverGO.transform.position.x, 1e-4f, "No debe haber desviación lateral en posición X");
+    }
+
+    /// <summary>
+    /// Escenario 5 (Neutral): Dado que la palanca de aceleración está en N,
+    /// cuando el jugador mueve la palanca de dirección a cualquier posición (1, 2, 3, 4, 0),
+    /// entonces el vehículo debe permanecer completamente inmóvil
+    /// (velocidad lineal = 0, velocidad angular = 0).
+    /// </summary>
+    [Test]
+    public void Scenario5_Neutral_MarchaNAndAnyDirection_RemainsCompletelyImmobile()
+    {
+        controller.CurrentMarcha = Marcha.N;
+
+        DireccionPalanca[] todasLasDirecciones = new[]
+        {
+            DireccionPalanca.Ninguna,
+            DireccionPalanca.Derecha,
+            DireccionPalanca.Izquierda,
+            DireccionPalanca.Frente,
+            DireccionPalanca.Detras
+        };
+
+        foreach (var dir in todasLasDirecciones)
+        {
+            controller.CurrentDirection = dir;
+
+            // Inyectar velocidades residuales previas para verificar que N las cancela completamente
+            rb.linearVelocity = new Vector3(3.0f, 0f, 4.0f);
+            rb.angularVelocity = new Vector3(0f, 2.0f, 0f);
+
+            controller.ApplyMovementStep(0.02f);
+            Physics.Simulate(0.02f);
+
+            Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, $"En N con dirección {dir}, velocidad lineal X debe ser 0");
+            Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f, $"En N con dirección {dir}, velocidad lineal Z debe ser 0");
+            Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, $"En N con dirección {dir}, velocidad angular Y debe ser 0");
+            Assert.AreEqual(0f, rb.angularVelocity.sqrMagnitude, 1e-4f, $"En N con dirección {dir}, velocidad angular total debe ser 0");
+        }
+    }
+
+    /// <summary>
+    /// Escenario 6 (Marcha Reversa): Dado que el jugador activa la marcha R,
+    /// cuando la palanca entra en dicha posición, entonces el vehículo debe comenzar
+    /// a retroceder inmediatamente en -Z (~-3.0 m/s), y la palanca de dirección
+    /// debe quedar ignorada hasta abandonar la marcha R.
+    /// </summary>
+    [Test]
+    public void Scenario6_MarchaReversa_IgnoresDirectionLeverAndImmediatelyMovesNegativeZ()
+    {
+        controller.CurrentMarcha = Marcha.Reversa;
+
+        DireccionPalanca[] todasLasDirecciones = new[]
+        {
+            DireccionPalanca.Frente,
+            DireccionPalanca.Detras,
+            DireccionPalanca.Derecha,
+            DireccionPalanca.Izquierda,
+            DireccionPalanca.Ninguna
+        };
+
+        foreach (var dir in todasLasDirecciones)
+        {
+            controller.CurrentDirection = dir;
+
+            // 1. Verificar inicio inmediato desde reposo
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+
+            controller.ApplyMovementStep(0.02f);
+            Physics.Simulate(0.02f);
+
+            Assert.Less(rb.linearVelocity.z, 0f, $"En Reversa con dirección {dir}, debe comenzar a retroceder inmediatamente en -Z en el primer paso");
+            Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, $"En Reversa con dirección {dir}, no debe haber strafe lateral");
+            Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, $"En Reversa con dirección {dir}, la palanca de dirección debe ser ignorada (sin rotación Y)");
+
+            // 2. Simular hasta régimen estacionario
+            for (int i = 0; i < 40; i++)
+            {
+                controller.ApplyMovementStep(0.02f);
+                Physics.Simulate(0.02f);
+            }
+
+            Assert.AreEqual(-3.0f, rb.linearVelocity.z, 0.01f, $"En Reversa con dirección {dir}, debe converger a ~-3.0 m/s (-5.0 * 0.60)");
+            Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f);
+            Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f);
+        }
+
+        // 3. Verificar que si el vehículo tenía velocidad de avance residual previa (+4 m/s),
+        // entrar a Marcha Reversa suprime de inmediato el avance y comienza a retroceder en el primer paso
+        rb.linearVelocity = new Vector3(0f, 0f, 4.0f);
+        controller.CurrentDirection = DireccionPalanca.Frente;
+
+        controller.ApplyMovementStep(0.02f);
+
+        Assert.Less(rb.linearVelocity.z, 0f, "Marcha Reversa debe reemplazar de inmediato la velocidad de avance residual y comenzar a retroceder");
+        Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f);
+    }
+
+    #endregion
+
+    #region Pruebas Adicionales: Escalado de Marchas 1, 2 y 3
+
+    [Test]
+    public void SpeedScaling_Marchas123_ScalesLinearSpeedCorrectly()
+    {
+        // Base Speed = 5.0 m/s
+        // Marcha 1 = 60%  -> 3.0 m/s (Frente), -3.0 m/s (Detrás)
+        // Marcha 2 = 100% -> 5.0 m/s (Frente), -5.0 m/s (Detrás)
+        // Marcha 3 = 195% -> 9.75 m/s (Frente), -9.75 m/s (Detrás)
+
+        Assert.AreEqual(3.0f, settings.CalculateTargetLinearSpeed(Marcha.Uno, DireccionPalanca.Frente), 1e-4f);
+        Assert.AreEqual(-3.0f, settings.CalculateTargetLinearSpeed(Marcha.Uno, DireccionPalanca.Detras), 1e-4f);
+
+        Assert.AreEqual(5.0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Frente), 1e-4f);
+        Assert.AreEqual(-5.0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Detras), 1e-4f);
+
+        Assert.AreEqual(9.75f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Frente), 1e-4f);
+        Assert.AreEqual(-9.75f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Detras), 1e-4f);
+
+        // Validar convergencia física en el controlador para cada marcha
+        (Marcha marcha, float expectedSpeed)[] testCases = new[]
+        {
+            (Marcha.Uno, 3.0f),
+            (Marcha.Dos, 5.0f),
+            (Marcha.Tres, 9.75f)
+        };
+
+        foreach (var (marcha, expectedSpeed) in testCases)
+        {
+            controller.CurrentMarcha = marcha;
+            controller.CurrentDirection = DireccionPalanca.Frente;
+            rb.linearVelocity = Vector3.zero;
+
+            for (int i = 0; i < 60; i++)
+            {
+                controller.ApplyMovementStep(0.02f);
+            }
+
+            Assert.AreEqual(expectedSpeed, rb.linearVelocity.z, 0.01f, $"Marcha {marcha} debe converger a {expectedSpeed} m/s");
+        }
+    }
+
+    [Test]
+    public void SpeedScaling_Marchas123_ScalesAngularSpeedCorrectly()
+    {
+        // Base Turn Speed = 45.0 °/s
+        // Marcha 1 = 60%  -> 27.0 °/s (Derecha), -27.0 °/s (Izquierda)
+        // Marcha 2 = 100% -> 45.0 °/s (Derecha), -45.0 °/s (Izquierda)
+        // Marcha 3 = 195% -> 87.75 °/s (Derecha), -87.75 °/s (Izquierda)
+
+        Assert.AreEqual(27.0f, settings.CalculateTargetAngularSpeed(Marcha.Uno, DireccionPalanca.Derecha), 1e-4f);
+        Assert.AreEqual(-27.0f, settings.CalculateTargetAngularSpeed(Marcha.Uno, DireccionPalanca.Izquierda), 1e-4f);
+
+        Assert.AreEqual(45.0f, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Derecha), 1e-4f);
+        Assert.AreEqual(-45.0f, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Izquierda), 1e-4f);
+
+        Assert.AreEqual(87.75f, settings.CalculateTargetAngularSpeed(Marcha.Tres, DireccionPalanca.Derecha), 1e-4f);
+        Assert.AreEqual(-87.75f, settings.CalculateTargetAngularSpeed(Marcha.Tres, DireccionPalanca.Izquierda), 1e-4f);
+
+        // Validar convergencia física en el controlador para cada marcha
+        (Marcha marcha, float expectedDeg)[] testCases = new[]
+        {
+            (Marcha.Uno, 27.0f),
+            (Marcha.Dos, 45.0f),
+            (Marcha.Tres, 87.75f)
+        };
+
+        foreach (var (marcha, expectedDeg) in testCases)
+        {
+            controller.CurrentMarcha = marcha;
+            controller.CurrentDirection = DireccionPalanca.Derecha;
+            rb.angularVelocity = Vector3.zero;
+
+            for (int i = 0; i < 60; i++)
+            {
+                controller.ApplyMovementStep(0.02f);
+            }
+
+            float expectedRad = expectedDeg * Mathf.Deg2Rad;
+            Assert.AreEqual(expectedRad, rb.angularVelocity.y, 0.01f, $"Marcha {marcha} debe converger a {expectedDeg} °/s");
+        }
+    }
+
+    [Test]
+    public void TankControl_LateralDriftDampedToZero_PreservesForwardVelocity()
+    {
+        controller.CurrentMarcha = Marcha.Dos;
+        controller.CurrentDirection = DireccionPalanca.Frente;
+
+        // Establecer velocidad de régimen hacia adelante con perturbación lateral significativa
+        rb.linearVelocity = new Vector3(4.0f, 0f, 5.0f);
+
+        // Aplicar varios pasos de amortiguación lateral
+        for (int i = 0; i < 20; i++)
+        {
+            controller.ApplyMovementStep(0.02f);
+        }
+
+        Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "La deriva lateral X debe amortiguarse a 0");
+        Assert.AreEqual(5.0f, rb.linearVelocity.z, 0.01f, "La velocidad longitudinal hacia adelante Z debe preservarse en 5.0 m/s");
+    }
+
+    [Test]
+    public void TankControl_PreservesNaturalVerticalGravity_InAllStates()
+    {
+        float gravityY = -9.81f;
+
+        (Marcha m, DireccionPalanca d)[] states = new[]
+        {
+            (Marcha.Dos, DireccionPalanca.Frente),
+            (Marcha.Dos, DireccionPalanca.Detras),
+            (Marcha.Dos, DireccionPalanca.Derecha),
+            (Marcha.Dos, DireccionPalanca.Izquierda),
+            (Marcha.N, DireccionPalanca.Frente),
+            (Marcha.Reversa, DireccionPalanca.Frente)
+        };
+
+        foreach (var (marcha, dir) in states)
+        {
+            controller.CurrentMarcha = marcha;
+            controller.CurrentDirection = dir;
+            rb.linearVelocity = new Vector3(0f, gravityY, 0f);
+
+            controller.ApplyMovementStep(0.02f);
+
+            Assert.AreEqual(gravityY, rb.linearVelocity.y, 1e-4f, $"En marcha {marcha} y dirección {dir}, la gravedad en Y debe preservarse");
+        }
+    }
+
+    #endregion
 
     [Test]
     public void AwakeEnforcesRotationConstraintsAndInterpolation()
@@ -378,5 +733,49 @@ public class VehicleMovementControllerTests
         Assert.Less(roverGO.transform.position.z, advancedZ, "El vehículo debe retroceder sobre el suelo al colocar Reversa");
 
         Object.DestroyImmediate(groundGO);
+    }
+
+    /// <summary>
+    /// Ejecuta toda la suite de VehicleMovementControllerTests en el Editor activo y reporta los resultados en consola.
+    /// </summary>
+    [MenuItem("Tools/Rover-Dive/Run Vehicle Movement Controller Tests")]
+    public static void RunTests()
+    {
+        var testSuite = new VehicleMovementControllerTests();
+        var methods = typeof(VehicleMovementControllerTests).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+        int passed = 0;
+        int failed = 0;
+
+        foreach (var m in methods)
+        {
+            if (m.GetCustomAttributes(typeof(TestAttribute), false).Length > 0)
+            {
+                try
+                {
+                    testSuite.SetUp();
+                    m.Invoke(testSuite, null);
+                    testSuite.TearDown();
+                    Debug.Log($"[VehicleMovementControllerTests - PASS] {m.Name}");
+                    passed++;
+                }
+                catch (System.Exception ex)
+                {
+                    try { testSuite.TearDown(); } catch { }
+                    Debug.LogError($"[VehicleMovementControllerTests - FAIL] {m.Name}: {ex.InnerException?.Message ?? ex.Message}");
+                    failed++;
+                }
+            }
+        }
+
+        Debug.Log($"[VehicleMovementControllerTests - SUMMARY] Total: {passed + failed}, Pasadas: {passed}, Fallidas: {failed}");
+    }
+
+    [InitializeOnLoadMethod]
+    private static void AutoRunTestsOnLoad()
+    {
+        EditorApplication.delayCall += () =>
+        {
+            RunTests();
+        };
     }
 }
