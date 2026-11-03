@@ -42,11 +42,24 @@ public class CabinInteractable : MonoBehaviour
     private MaterialPropertyBlock block;
     private Vector3 startLocalPosition;
     private float offset;
+    private Quaternion visualRotation = Quaternion.identity;
 
     /// <summary>Desplazamiento actual sobre el eje (metros). Solo lectura.</summary>
     public float CurrentOffset => offset;
     public Vector2 CurrentPlanarOffset => initialPlanarOffset;
     public bool UsesPlanarDrag => planarDrag;
+
+    /// <summary>Rotación visual local aplicada y preservada por el interactuable.</summary>
+    public Quaternion VisualRotation
+    {
+        get => visualRotation;
+        set
+        {
+            visualRotation = value;
+            if (transform != null)
+                transform.localRotation = visualRotation;
+        }
+    }
 
     /// <summary>Desplazamiento inicial sobre el eje.</summary>
     public float InitialOffset
@@ -66,7 +79,7 @@ public class CabinInteractable : MonoBehaviour
             if (transform != null)
             {
                 transform.localPosition = anchorLocalPosition + DragAxis * offset;
-                transform.localRotation = Quaternion.identity;
+                transform.localRotation = visualRotation;
             }
         }
     }
@@ -86,7 +99,7 @@ public class CabinInteractable : MonoBehaviour
         startLocalPosition = anchorLocalPosition;
         offset = initialOffset;
         transform.localPosition = anchorLocalPosition + dragAxis * offset;
-        transform.localRotation = Quaternion.identity;
+        transform.localRotation = visualRotation;
 
         renderers = GetComponentsInChildren<Renderer>();
         block = new MaterialPropertyBlock();
@@ -113,7 +126,7 @@ public class CabinInteractable : MonoBehaviour
                 + planarAxisX.normalized * initialPlanarOffset.x
                 + planarAxisY.normalized * initialPlanarOffset.y
             : anchorLocalPosition + DragAxis * offset;
-        transform.localRotation = Quaternion.identity;
+        transform.localRotation = visualRotation;
     }
 
     /// <summary>Establece el punto de anclaje base en espacio local del padre.</summary>
@@ -201,7 +214,7 @@ public class CabinInteractable : MonoBehaviour
 
         offset = Mathf.Clamp(offset + pixels * dragSensitivity, minOffset, maxOffset);
         transform.localPosition = anchorLocalPosition + DragAxis * offset;
-        transform.localRotation = Quaternion.identity;
+        transform.localRotation = visualRotation;
     }
 
     private void DragPlanar(Vector2 mouseDelta, Camera cam)
@@ -221,7 +234,7 @@ public class CabinInteractable : MonoBehaviour
         transform.localPosition = anchorLocalPosition
             + planarAxisX.normalized * initialPlanarOffset.x
             + planarAxisY.normalized * initialPlanarOffset.y;
-        transform.localRotation = Quaternion.identity;
+        transform.localRotation = visualRotation;
     }
 
     public void ConfigurePlanarDrag(
@@ -244,7 +257,7 @@ public class CabinInteractable : MonoBehaviour
         transform.localPosition = anchorLocalPosition
             + planarAxisX * initialPlanarOffset.x
             + planarAxisY * initialPlanarOffset.y;
-        transform.localRotation = Quaternion.identity;
+        transform.localRotation = visualRotation;
     }
 
     /// <summary>Configura el drag por código (objetos creados en runtime). Llamar justo tras AddComponent.</summary>
@@ -258,7 +271,7 @@ public class CabinInteractable : MonoBehaviour
         anchorLocalPosition = transform.localPosition - dragAxis * startOffset;
         startLocalPosition = anchorLocalPosition;
         transform.localPosition = anchorLocalPosition + DragAxis * offset;
-        transform.localRotation = Quaternion.identity;
+        transform.localRotation = visualRotation;
     }
 
     /// <summary>Configura el color de resaltado de emisión.</summary>
@@ -273,7 +286,7 @@ public class CabinInteractable : MonoBehaviour
         planarDrag = false;
         offset = Mathf.Clamp(newOffset, minOffset, maxOffset);
         transform.localPosition = anchorLocalPosition + DragAxis * offset;
-        transform.localRotation = Quaternion.identity;
+        transform.localRotation = visualRotation;
     }
 
     public void SetPlanarOffset(Vector2 newOffset)
@@ -285,7 +298,7 @@ public class CabinInteractable : MonoBehaviour
         transform.localPosition = anchorLocalPosition
             + planarAxisX.normalized * initialPlanarOffset.x
             + planarAxisY.normalized * initialPlanarOffset.y;
-        transform.localRotation = Quaternion.identity;
+        transform.localRotation = visualRotation;
     }
 
     /// <summary>Configura las muescas por código si el objeto tiene LeverSnapper.</summary>

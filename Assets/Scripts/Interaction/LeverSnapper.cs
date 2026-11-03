@@ -31,7 +31,7 @@ public class LeverSnapper : MonoBehaviour
 
     private void Start()
     {
-        if (notchOffsets != null && notchOffsets.Length > 0)
+        if ((notchOffsets != null && notchOffsets.Length > 0) || (planarNotchOffsets != null && planarNotchOffsets.Length > 0))
         {
             interactable = interactable != null ? interactable : GetComponent<CabinInteractable>();
             if (interactable != null)
@@ -40,6 +40,25 @@ public class LeverSnapper : MonoBehaviour
                     ? FindNearestNotch(interactable.CurrentPlanarOffset, planarNotchOffsets)
                     : FindNearestNotch(interactable.CurrentOffset, notchOffsets);
             }
+        }
+    }
+
+    /// <summary>Establece la muesca actual y sincroniza la posición física de la palanca.</summary>
+    public void SetNotch(int notchIndex)
+    {
+        if (planarNotchOffsets != null && notchIndex >= 0 && notchIndex < planarNotchOffsets.Length)
+        {
+            CurrentNotch = notchIndex;
+            interactable = interactable != null ? interactable : GetComponent<CabinInteractable>();
+            if (interactable != null)
+                interactable.SetPlanarOffset(planarNotchOffsets[notchIndex]);
+        }
+        else if (notchOffsets != null && notchIndex >= 0 && notchIndex < notchOffsets.Length)
+        {
+            CurrentNotch = notchIndex;
+            interactable = interactable != null ? interactable : GetComponent<CabinInteractable>();
+            if (interactable != null)
+                interactable.SetOffset(notchOffsets[notchIndex]);
         }
     }
 
