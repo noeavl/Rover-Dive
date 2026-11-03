@@ -89,6 +89,11 @@ public static class DirectionLeverBuilder
     {
         EditorApplication.delayCall += () =>
         {
+            if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isPlaying || EditorApplication.isPaused)
+            {
+                return;
+            }
+
             bool needsGeneration = false;
             if (!File.Exists(PrefabPath))
             {
@@ -121,6 +126,11 @@ public static class DirectionLeverBuilder
     [MenuItem("Tools/Rover-Dive/Synchronize SampleScene")]
     public static void SynchronizeSampleScene()
     {
+        if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isPlaying || EditorApplication.isPaused)
+        {
+            return;
+        }
+
         string scenePath = "Assets/Scenes/SampleScene.unity";
         Scene scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(scenePath, UnityEditor.SceneManagement.OpenSceneMode.Single);
         if (!scene.IsValid())

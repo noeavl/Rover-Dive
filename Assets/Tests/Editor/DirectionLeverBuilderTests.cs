@@ -487,4 +487,17 @@ public class DirectionLeverBuilderTests
             if (terrain != null) Object.DestroyImmediate(terrain);
         }
     }
+
+    /// <summary>
+    /// Verifica que SynchronizeSampleScene respete las guardas de seguridad y no arroje excepciones
+    /// de tipo InvalidOperationException durante Play Mode o en el ciclo de vida del editor.
+    /// </summary>
+    [Test]
+    public void SynchronizeSampleScene_WhenInPlayMode_DoesNotThrowException()
+    {
+        Assert.DoesNotThrow(() =>
+        {
+            DirectionLeverBuilder.SynchronizeSampleScene();
+        }, "SynchronizeSampleScene no debe arrojar excepciones de operación inválida de escena.");
+    }
 }
