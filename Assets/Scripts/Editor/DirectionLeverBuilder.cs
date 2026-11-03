@@ -495,6 +495,14 @@ public static class DirectionLeverBuilder
         if (matSlot != null) slotRecess.GetComponent<Renderer>().sharedMaterial = matSlot;
         SafeDestroyCollider(slotRecess);
 
+        GameObject lateralSlot = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        lateralSlot.name = "Slot_Recess_Lateral";
+        lateralSlot.transform.SetParent(root.transform, false);
+        lateralSlot.transform.localPosition = new Vector3(0f, 0.013f, 0f);
+        lateralSlot.transform.localScale = new Vector3(0.38f, 0.01f, 0.035f);
+        if (matSlot != null) lateralSlot.GetComponent<Renderer>().sharedMaterial = matSlot;
+        SafeDestroyCollider(lateralSlot);
+
         // Markings_Panel (Panel lateral con marcas de muescas y ticks 3D)
         GameObject markingsPanel = new GameObject(MarkingsPanelName);
         markingsPanel.transform.SetParent(root.transform, false);
@@ -540,10 +548,19 @@ public static class DirectionLeverBuilder
         GameObject shaft = GameObject.CreatePrimitive(PrimitiveType.Cube);
         shaft.name = "Lever_Shaft";
         shaft.transform.SetParent(movingLever.transform, false);
-        shaft.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+        shaft.transform.localPosition = new Vector3(0f, 0.035f, 0.025f);
+        shaft.transform.localRotation = Quaternion.Euler(-22f, 0f, 0f);
         shaft.transform.localScale = new Vector3(0.018f, 0.16f, 0.018f);
         if (matHandle != null) shaft.GetComponent<Renderer>().sharedMaterial = matHandle;
         SafeDestroyCollider(shaft);
+
+        GameObject grip = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        grip.name = "Lever_Grip";
+        grip.transform.SetParent(movingLever.transform, false);
+        grip.transform.localPosition = new Vector3(0f, 0.18f, 0.07f);
+        grip.transform.localScale = new Vector3(0.055f, 0.045f, 0.075f);
+        if (matHandle != null) grip.GetComponent<Renderer>().sharedMaterial = matHandle;
+        SafeDestroyCollider(grip);
 
         // Position_Pointer (Puntero indicador solidario a la palanca orientado hacia Markings_Panel)
         GameObject pointer = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -569,6 +586,11 @@ public static class DirectionLeverBuilder
         soInteractable.FindProperty("highlightColor").colorValue = new Color(0.4f, 1.2f, 1.6f, 1f);
         soInteractable.ApplyModifiedPropertiesWithoutUndo();
         interactable.AnchorLocalPosition = new Vector3(0f, 0.05f, 0f);
+        interactable.ConfigurePlanarDrag(
+            Vector3.right,
+            Vector3.forward,
+            new Vector2(-0.18f, -0.18f),
+            new Vector2(0.18f, 0.18f));
 
         LeverSnapper snapper = movingLever.AddComponent<LeverSnapper>();
         SerializedObject soSnapper = new SerializedObject(snapper);
@@ -580,6 +602,14 @@ public static class DirectionLeverBuilder
         }
         soSnapper.ApplyModifiedPropertiesWithoutUndo();
         snapper.ConfigureNotches(NotchOffsets);
+        snapper.ConfigurePlanarNotches(new[]
+        {
+            new Vector2(0f, 0f),
+            new Vector2(0.08f, 0f),
+            new Vector2(-0.08f, 0f),
+            new Vector2(0f, 0.16f),
+            new Vector2(0f, -0.16f)
+        });
 
         DirectionLeverController dirController = movingLever.AddComponent<DirectionLeverController>();
         SerializedObject soDir = new SerializedObject(dirController);
