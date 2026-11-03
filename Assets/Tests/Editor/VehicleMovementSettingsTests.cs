@@ -5,6 +5,20 @@ public class VehicleMovementSettingsTests
 {
     private VehicleMovementSettings settings;
 
+    private static readonly Marcha[] MarchasValidas =
+    {
+        Marcha.N, Marcha.Reversa, Marcha.Uno, Marcha.Dos, Marcha.Tres
+    };
+
+    private static readonly DireccionPalanca[] DireccionesValidas =
+    {
+        DireccionPalanca.Ninguna,
+        DireccionPalanca.Derecha,
+        DireccionPalanca.Izquierda,
+        DireccionPalanca.Frente,
+        DireccionPalanca.Detras
+    };
+
     [SetUp]
     public void SetUp()
     {
@@ -163,6 +177,37 @@ public class VehicleMovementSettingsTests
         Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Derecha), 1e-4f);
         Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Izquierda), 1e-4f);
         Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Ninguna), 1e-4f);
+    }
+
+    [Test]
+    public void CalculateTargetSpeeds_ApplyMovementPrecedenceForEveryMarchAndDirection()
+    {
+        foreach (Marcha marcha in MarchasValidas)
+        {
+            foreach (DireccionPalanca direccion in DireccionesValidas)
+            {
+                float expectedLinear = marcha switch
+                {
+                    Marcha.N => 0f,
+                    Marcha.Reversa => -3.0f,
+                    _ when direccion == DireccionPalanca.Frente => settings.BaseSpeed * settings.GetSpeedMultiplier(marcha),
+                    _ when direccion == DireccionPalanca.Detras => -settings.BaseSpeed * settings.GetSpeedMultiplier(marcha),
+                    _ => 0f
+                };
+                float expectedAngular = marcha switch
+                {
+                    Marcha.N or Marcha.Reversa => 0f,
+                    _ when direccion == DireccionPalanca.Derecha => settings.BaseTurnSpeed * settings.GetSpeedMultiplier(marcha),
+                    _ when direccion == DireccionPalanca.Izquierda => -settings.BaseTurnSpeed * settings.GetSpeedMultiplier(marcha),
+                    _ => 0f
+                };
+
+                Assert.AreEqual(expectedLinear, settings.CalculateTargetLinearSpeed(marcha, direccion), 1e-4f,
+                    $"Velocidad lineal inesperada para {marcha}/{direccion}");
+                Assert.AreEqual(expectedAngular, settings.CalculateTargetAngularSpeed(marcha, direccion), 1e-4f,
+                    $"Velocidad angular inesperada para {marcha}/{direccion}");
+            }
+        }
     }
 
     [Test]
