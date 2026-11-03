@@ -97,9 +97,11 @@ public static class DirectionLeverBuilder
                 return;
             }
 
-            BuildDirectionLeverPrefab();
-            GearLeverBuilder.BuildGearLeverPrefab();
-            SynchronizeSampleScene();
+            if (!File.Exists(PrefabPath))
+            {
+                Debug.Log("[DirectionLeverBuilder] Generando prefab faltante DirectionLeverConsole.prefab...");
+                BuildDirectionLeverPrefab();
+            }
         };
     }
 
@@ -317,15 +319,62 @@ public static class DirectionLeverBuilder
             Transform t = vehicleRoot.transform.Find("PlayerSeat");
             if (t != null) seat = t.gameObject;
         }
-        if (seat != null)
+        if (seat == null)
         {
-            if (seat.transform.parent != vehicleRoot.transform)
+            seat = new GameObject("PlayerSeat");
+            if (scene.IsValid() && scene.isLoaded)
             {
-                Undo.SetTransformParent(seat.transform, vehicleRoot.transform, "Parent PlayerSeat to Vehicle");
+                SceneManager.MoveGameObjectToScene(seat, scene);
             }
-            seat.transform.localPosition = new Vector3(0f, 1f, 0f);
-            seat.transform.localRotation = Quaternion.identity;
-            EditorUtility.SetDirty(seat.transform);
+            Undo.RegisterCreatedObjectUndo(seat, "Create PlayerSeat");
+        }
+
+        if (seat.transform.parent != vehicleRoot.transform)
+        {
+            Undo.SetTransformParent(seat.transform, vehicleRoot.transform, "Parent PlayerSeat to Vehicle");
+        }
+        seat.transform.localPosition = new Vector3(0f, 1f, 0f);
+        seat.transform.localRotation = Quaternion.identity;
+        EditorUtility.SetDirty(seat.transform);
+
+        // Asegurar Main Camera con AudioListener y CabinCameraLook bajo PlayerSeat
+        Camera mainCam = seat.GetComponentInChildren<Camera>(true);
+        if (mainCam == null)
+        {
+            GameObject camGo = GameObject.FindWithTag("MainCamera");
+            if (camGo == null)
+            {
+                camGo = new GameObject("Main Camera");
+                camGo.tag = "MainCamera";
+                if (scene.IsValid() && scene.isLoaded)
+                {
+                    SceneManager.MoveGameObjectToScene(camGo, scene);
+                }
+                Undo.RegisterCreatedObjectUndo(camGo, "Create Main Camera");
+            }
+            mainCam = camGo.GetComponent<Camera>();
+            if (mainCam == null)
+            {
+                mainCam = camGo.AddComponent<Camera>();
+            }
+            Undo.SetTransformParent(camGo.transform, seat.transform, "Parent Main Camera to PlayerSeat");
+            camGo.transform.localPosition = Vector3.zero;
+            camGo.transform.localRotation = Quaternion.identity;
+        }
+
+        if (mainCam != null)
+        {
+            mainCam.enabled = true;
+            mainCam.targetDisplay = 0;
+            if (mainCam.GetComponent<AudioListener>() == null)
+            {
+                mainCam.gameObject.AddComponent<AudioListener>();
+            }
+            if (mainCam.GetComponent<CabinCameraLook>() == null)
+            {
+                mainCam.gameObject.AddComponent<CabinCameraLook>();
+            }
+            EditorUtility.SetDirty(mainCam.gameObject);
         }
 
         GameObject gearConsole = GameObject.Find("GearLeverConsole");

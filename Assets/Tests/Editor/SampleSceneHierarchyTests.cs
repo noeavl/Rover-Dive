@@ -70,7 +70,7 @@ public class SampleSceneHierarchyTests
         }
         finally
         {
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            // Fin de prueba en SampleScene
         }
     }
 
@@ -115,7 +115,7 @@ public class SampleSceneHierarchyTests
         }
         finally
         {
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            // Fin de prueba en SampleScene
         }
     }
 
@@ -149,7 +149,7 @@ public class SampleSceneHierarchyTests
         }
         finally
         {
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            // Fin de prueba en SampleScene
         }
     }
 
@@ -180,7 +180,7 @@ public class SampleSceneHierarchyTests
         }
         finally
         {
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            // Fin de prueba en SampleScene
         }
     }
 
@@ -215,7 +215,7 @@ public class SampleSceneHierarchyTests
         }
         finally
         {
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            // Fin de prueba en SampleScene
         }
     }
 
@@ -241,7 +241,7 @@ public class SampleSceneHierarchyTests
         }
         finally
         {
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            // Fin de prueba en SampleScene
         }
     }
 
@@ -285,7 +285,7 @@ public class SampleSceneHierarchyTests
         }
         finally
         {
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            // Fin de prueba en SampleScene
         }
     }
 
@@ -321,7 +321,7 @@ public class SampleSceneHierarchyTests
         }
         finally
         {
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            // Fin de prueba en SampleScene
         }
     }
 
@@ -357,7 +357,7 @@ public class SampleSceneHierarchyTests
         }
         finally
         {
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            // Fin de prueba en SampleScene
         }
     }
 
@@ -393,7 +393,7 @@ public class SampleSceneHierarchyTests
         }
         finally
         {
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            // Fin de prueba en SampleScene
         }
     }
 
@@ -435,7 +435,7 @@ public class SampleSceneHierarchyTests
         }
         finally
         {
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            // Fin de prueba en SampleScene
         }
     }
 
@@ -499,7 +499,7 @@ public class SampleSceneHierarchyTests
         }
         finally
         {
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            // Fin de prueba en SampleScene
         }
     }
 
@@ -534,7 +534,7 @@ public class SampleSceneHierarchyTests
         }
         finally
         {
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            // Fin de prueba en SampleScene
         }
     }
 
@@ -611,7 +611,7 @@ public class SampleSceneHierarchyTests
         }
         finally
         {
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            // Fin de prueba en SampleScene
         }
     }
 
@@ -653,7 +653,7 @@ public class SampleSceneHierarchyTests
         }
         finally
         {
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            // Fin de prueba en SampleScene
         }
     }
 
@@ -695,7 +695,7 @@ public class SampleSceneHierarchyTests
         }
         finally
         {
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            // Fin de prueba en SampleScene
         }
     }
 
@@ -737,7 +737,7 @@ public class SampleSceneHierarchyTests
         }
         finally
         {
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            // Fin de prueba en SampleScene
         }
     }
 
@@ -779,7 +779,7 @@ public class SampleSceneHierarchyTests
         }
         finally
         {
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            // Fin de prueba en SampleScene
         }
     }
 
@@ -829,7 +829,7 @@ public class SampleSceneHierarchyTests
         }
         finally
         {
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            // Fin de prueba en SampleScene
         }
     }
 
@@ -887,21 +887,13 @@ public class SampleSceneHierarchyTests
         }
         finally
         {
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            // Fin de prueba en SampleScene
         }
     }
 
-    [InitializeOnLoadMethod]
-    private static void AutoRunTestsOnLoad()
-    {
-        EditorApplication.delayCall += () =>
-        {
-            RunAllProjectSuites();
-        };
-    }
-
     /// <summary>
-    /// Ejecuta todas las suites de pruebas del proyecto, regenerando los prefabs y sincronizando SampleScene.
+    /// Ejecuta todas las suites de pruebas del proyecto bajo demanda desde el menú de Unity.
+    /// No se ejecuta automáticamente en domain reload para no interrumpir el flujo interactivo ni modificar la escena activa.
     /// </summary>
     [UnityEditor.MenuItem("Tools/Rover-Dive/Run All Project Suites")]
     public static void RunAllProjectSuites()
@@ -973,7 +965,10 @@ public class SampleSceneHierarchyTests
         }
 
         Debug.Log($"[ALL SUITES - GRAND SUMMARY] Total: {totalPassed + totalFailed}, Pasadas: {totalPassed}, Fallidas: {totalFailed}");
-        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        if (!EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isPlaying && !EditorApplication.isPaused)
+        {
+            EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        }
     }
 
     /// <summary>

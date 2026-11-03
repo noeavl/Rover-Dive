@@ -918,13 +918,4 @@ public class VehicleMovementControllerTests
 
         Debug.Log($"[VehicleMovementControllerTests - SUMMARY] Total: {passed + failed}, Pasadas: {passed}, Fallidas: {failed}");
     }
-
-    [InitializeOnLoadMethod]
-    private static void AutoRunTestsOnLoad()
-    {
-        EditorApplication.delayCall += () =>
-        {
-            RunTests();
-        };
-    }
 }
