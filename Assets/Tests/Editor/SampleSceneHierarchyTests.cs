@@ -244,6 +244,50 @@ public class SampleSceneHierarchyTests
     }
 
     /// <summary>
+    /// Verifica la integración de las palancas reales de SampleScene usando únicamente sus APIs públicas:
+    /// cambiar la muesca de marcha y la dirección debe actualizar el estado persistente del controlador.
+    /// </summary>
+    [Test]
+    public void SampleScene_PublicLeverApis_UpdateVehicleMovementState()
+    {
+        var scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        try
+        {
+            var vehicle = GameObject.Find("Rover_Vehicle");
+            Assert.IsNotNull(vehicle, "Rover_Vehicle debe existir en SampleScene");
+
+            var movement = vehicle.GetComponent<VehicleMovementController>();
+            var gear = vehicle.GetComponentInChildren<GearLeverController>(true);
+            var direction = vehicle.GetComponentInChildren<DirectionLeverController>(true);
+            Assert.IsNotNull(movement, "Rover_Vehicle debe tener VehicleMovementController");
+            Assert.IsNotNull(gear, "Rover_Vehicle debe contener GearLeverController");
+            Assert.IsNotNull(direction, "Rover_Vehicle debe contener DirectionLeverController");
+            Assert.IsNotNull(gear.GearLever, "GearLeverController debe tener LeverSnapper");
+
+            movement.BindLevers(gear, direction);
+
+            var gearInteractable = gear.GetComponent<CabinInteractable>();
+            Assert.IsNotNull(gearInteractable, "La palanca de marchas debe tener CabinInteractable");
+            Assert.IsNotNull(gear.GearLever.NotchOffsets, "La palanca de marchas debe exponer sus muescas");
+            Assert.Greater(gear.GearLever.NotchOffsets.Length, 3,
+                "La palanca de marchas debe exponer al menos cuatro muescas");
+
+            gearInteractable.SetOffset(gear.GearLever.NotchOffsets[3]);
+            gear.GearLever.SnapOnRelease();
+            direction.SetDirection(DireccionPalanca.Frente);
+
+            Assert.AreEqual(Marcha.Dos, movement.CurrentMarcha,
+                "La muesca 3 debe persistir como Marcha.Dos en VehicleMovementController");
+            Assert.AreEqual(DireccionPalanca.Frente, movement.CurrentDirection,
+                "La API pública de dirección debe actualizar VehicleMovementController");
+        }
+        finally
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+        }
+    }
+
+    /// <summary>
     /// Valida que con Marcha.Dos y DireccionPalanca.Frente seleccionadas, una llamada a ApplyMovementStep
     /// acelere el vehículo hacia adelante (+Z) sin componente de deriva lateral (X = 0).
     /// </summary>
