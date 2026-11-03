@@ -224,4 +224,34 @@ public class DirectionLeverBuilderTests
             if (terrain != null) Object.DestroyImmediate(terrain);
         }
     }
+
+    /// <summary>
+    /// Verifica que CreateOrGetGroundTerrain configure el material con la textura de cuadrícula
+    /// repetida (tiling) para permitir visualizar el desplazamiento del jugador y vehículo.
+    /// </summary>
+    [Test]
+    public void CreateOrGetGroundTerrain_AssignsGridTextureWithTiling()
+    {
+        GameObject terrain = null;
+        try
+        {
+            terrain = DirectionLeverBuilder.CreateOrGetGroundTerrain();
+            var rend = terrain.GetComponent<Renderer>();
+            Assert.IsNotNull(rend, "Ground_Terrain debe tener un componente Renderer");
+            Assert.IsNotNull(rend.sharedMaterial, "Ground_Terrain debe tener un sharedMaterial asignado");
+
+            Material mat = rend.sharedMaterial;
+            Texture mainTex = mat.mainTexture != null ? mat.mainTexture : mat.GetTexture("_BaseMap");
+            Assert.IsNotNull(mainTex, "El material de Ground_Terrain debe tener la textura de cuadrícula asignada");
+            Assert.AreEqual("T_Ground_Grid", mainTex.name);
+
+            Vector2 scale = mat.mainTextureScale;
+            Assert.GreaterOrEqual(scale.x, 100f, "La textura de cuadrícula debe repetirse en X a lo largo del terreno");
+            Assert.GreaterOrEqual(scale.y, 100f, "La textura de cuadrícula debe repetirse en Y a lo largo del terreno");
+        }
+        finally
+        {
+            if (terrain != null) Object.DestroyImmediate(terrain);
+        }
+    }
 }

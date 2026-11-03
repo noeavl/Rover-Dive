@@ -19,6 +19,7 @@ public static class DirectionLeverBuilder
     private const string MatSlotPath = "Assets/Materials/Lever/M_Lever_Slot.mat";
     private const string MatLabelsPath = "Assets/Materials/Lever/M_Lever_Labels.mat";
     private const string MatTerrainPath = "Assets/Materials/M_Ground_Terrain.mat";
+    private const string TexGridPath = "Assets/Materials/T_Ground_Grid.png";
 
     // Muescas ordenadas para coincidir exactamente con el enum DireccionPalanca:
     // 0 = Ninguna (0.00f, centro/reposo)
@@ -371,6 +372,11 @@ public static class DirectionLeverBuilder
         GearLeverBuilder.EnsureMaterialsExist();
     }
 
+    /// <summary>
+    /// Obtiene o genera el material para el terreno base del vehículo, asignando la textura
+    /// de cuadrícula métrica repetida (tiling) para visualizar el movimiento y rotación.
+    /// </summary>
+    /// <returns>Material configurado para el suelo exterior.</returns>
     private static Material GetOrCreateTerrainMaterial()
     {
         Material mat = AssetDatabase.LoadAssetAtPath<Material>(MatTerrainPath);
@@ -383,8 +389,8 @@ public static class DirectionLeverBuilder
             {
                 name = "M_Ground_Terrain"
             };
-            mat.SetColor("_BaseColor", new Color(0.12f, 0.12f, 0.14f, 1f));
-            mat.SetColor("_Color", new Color(0.12f, 0.12f, 0.14f, 1f));
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetColor("_Color", Color.white);
             mat.SetFloat("_Metallic", 0.05f);
             mat.SetFloat("_Smoothness", 0.20f);
 
@@ -394,6 +400,19 @@ public static class DirectionLeverBuilder
             }
             AssetDatabase.CreateAsset(mat, MatTerrainPath);
         }
+
+        Texture2D texGrid = AssetDatabase.LoadAssetAtPath<Texture2D>(TexGridPath);
+        if (texGrid != null && mat != null)
+        {
+            mat.SetTexture("_BaseMap", texGrid);
+            mat.SetTexture("_MainTex", texGrid);
+            mat.SetTextureScale("_BaseMap", new Vector2(150f, 150f));
+            mat.SetTextureScale("_MainTex", new Vector2(150f, 150f));
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetColor("_Color", Color.white);
+            EditorUtility.SetDirty(mat);
+        }
+
         return mat;
     }
 
