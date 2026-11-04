@@ -742,11 +742,11 @@ public class SampleSceneHierarchyTests
     }
 
     /// <summary>
-    /// Escenario 4 E2E en SampleScene: Marcha 2 + Detrás -> Desplazamiento continuo hacia atrás (-Z a ~ -5.0 m/s),
-    /// sin deriva lateral (X = 0) y sin rotación angular (Y = 0).
+    /// Escenario 4 E2E en SampleScene: Marcha 2 + Detrás -> sin movimiento.
+    /// El retroceso solo aplica con marcha R.
     /// </summary>
     [Test]
-    public void SampleScene_Scenario4_RetrocesoNormal_MarchaDosAndDetras_MovesContinuouslyBackwardNegativeZ()
+    public void SampleScene_Scenario4_Detras_MarchaDos_RemainsImmobile()
     {
         var scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
         try
@@ -773,9 +773,9 @@ public class SampleSceneHierarchyTests
 
             Assert.AreEqual(Marcha.Dos, movement.CurrentMarcha);
             Assert.AreEqual(DireccionPalanca.Detras, movement.CurrentDirection);
-            Assert.Less(rb.linearVelocity.z, -4.0f, "En Marcha 2 + Detrás debe acelerar continuamente hacia atrás alcanzando régimen nominal");
+            Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f, "En Marcha 2 + Detrás no debe aplicar movimiento lineal");
             Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "No debe existir deriva lateral en X");
-            Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, "No debe existir rotación angular sobre Y al retroceder recto");
+            Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, "No debe existir rotación angular sobre Y");
         }
         finally
         {

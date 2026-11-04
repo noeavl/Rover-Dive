@@ -144,11 +144,11 @@ public class VehicleMovementSettingsTests
     }
 
     [Test]
-    public void CalculateTargetLinearSpeed_Detras_ReturnsNegativeSpeed()
+    public void CalculateTargetLinearSpeed_Detras_WithForwardGears_ReturnsZero()
     {
-        Assert.AreEqual(-3.0f, settings.CalculateTargetLinearSpeed(Marcha.Uno, DireccionPalanca.Detras), 1e-4f, "Marcha 1 detrás debe retornar -3.0 m/s");
-        Assert.AreEqual(-5.0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Detras), 1e-4f, "Marcha 2 detrás debe retornar -5.0 m/s");
-        Assert.AreEqual(-9.75f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Detras), 1e-4f, "Marcha 3 detrás debe retornar -9.75 m/s");
+        Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Uno, DireccionPalanca.Detras), 1e-4f, "Marcha 1 detrás no debe aplicar movimiento");
+        Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Detras), 1e-4f, "Marcha 2 detrás no debe aplicar movimiento");
+        Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Detras), 1e-4f, "Marcha 3 detrás no debe aplicar movimiento");
     }
 
     [Test]
@@ -192,7 +192,6 @@ public class VehicleMovementSettingsTests
                     Marcha.N => 0f,
                     Marcha.Reversa => -3.0f,
                     _ when direccion == DireccionPalanca.Frente => settings.BaseSpeed * settings.GetSpeedMultiplier(marcha),
-                    _ when direccion == DireccionPalanca.Detras => -settings.BaseSpeed * settings.GetSpeedMultiplier(marcha),
                     _ => 0f
                 };
                 float velocidadAngularEsperada = marcha switch
@@ -272,21 +271,21 @@ public class VehicleMovementSettingsTests
     public void Calibrations_MatchExactPercentageFormulas()
     {
         // Base: speed = 5.0 m/s, turnSpeed = 45.0 °/s
-        // Marcha 3: 195% -> 9.75 m/s avance, 87.75 °/s rotación
+        // Marcha 3: 195% -> 9.75 m/s avance, 87.75 °/s rotación; Detrás sin efecto
         Assert.AreEqual(9.75f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Frente), 1e-4f);
-        Assert.AreEqual(-9.75f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Detras), 1e-4f);
+        Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Detras), 1e-4f);
         Assert.AreEqual(87.75f, settings.CalculateTargetAngularSpeed(Marcha.Tres, DireccionPalanca.Derecha), 1e-4f);
         Assert.AreEqual(-87.75f, settings.CalculateTargetAngularSpeed(Marcha.Tres, DireccionPalanca.Izquierda), 1e-4f);
 
-        // Marcha 2: 100% -> 5.00 m/s avance, 45.00 °/s rotación
+        // Marcha 2: 100% -> 5.00 m/s avance, 45.00 °/s rotación; Detrás sin efecto
         Assert.AreEqual(5.00f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Frente), 1e-4f);
-        Assert.AreEqual(-5.00f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Detras), 1e-4f);
+        Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Detras), 1e-4f);
         Assert.AreEqual(45.00f, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Derecha), 1e-4f);
         Assert.AreEqual(-45.00f, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Izquierda), 1e-4f);
 
-        // Marcha 1: 60% -> 3.00 m/s avance, 27.00 °/s rotación
+        // Marcha 1: 60% -> 3.00 m/s avance, 27.00 °/s rotación; Detrás sin efecto
         Assert.AreEqual(3.00f, settings.CalculateTargetLinearSpeed(Marcha.Uno, DireccionPalanca.Frente), 1e-4f);
-        Assert.AreEqual(-3.00f, settings.CalculateTargetLinearSpeed(Marcha.Uno, DireccionPalanca.Detras), 1e-4f);
+        Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Uno, DireccionPalanca.Detras), 1e-4f);
         Assert.AreEqual(27.00f, settings.CalculateTargetAngularSpeed(Marcha.Uno, DireccionPalanca.Derecha), 1e-4f);
         Assert.AreEqual(-27.00f, settings.CalculateTargetAngularSpeed(Marcha.Uno, DireccionPalanca.Izquierda), 1e-4f);
 

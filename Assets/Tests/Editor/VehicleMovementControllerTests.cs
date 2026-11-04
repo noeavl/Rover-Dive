@@ -135,32 +135,30 @@ public class VehicleMovementControllerTests
     }
 
     /// <summary>
-    /// Escenario 4 (Retroceso Normal): Dado que la palanca de aceleración está en Marcha 2,
+    /// Escenario 4 (Detrás sin efecto): Dado que la palanca de aceleración está en Marcha 2,
     /// cuando la palanca de dirección se coloca en la posición Detrás (4),
-    /// entonces el vehículo debe desplazarse continuamente hacia atrás utilizando
-    /// su eje local Z negativo (-Z a ~-5.0 m/s). No debe girar ni hacer strafe lateral.
+    /// entonces el vehículo no debe moverse. El retroceso solo aplica con marcha R.
     /// </summary>
     [Test]
-    public void Scenario4_RetrocesoNormal_MarchaDosAndDetras_MovesContinuouslyBackwardNegativeZ()
+    public void Scenario4_Detras_MarchaDos_RemainsImmobile()
     {
         controller.CurrentMarcha = Marcha.Dos;
         controller.CurrentDirection = DireccionPalanca.Detras;
         Vector3 initialPos = roverGO.transform.position;
 
-        // Simular hasta régimen estacionario
+        rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
+
         for (int i = 0; i < 50; i++)
         {
             controller.ApplyMovementStep(0.02f);
             Physics.Simulate(0.02f);
         }
 
-        // Velocidad lineal estacionaria en -Z debe alcanzar ~-5.0 m/s
-        Assert.AreEqual(-5.0f, rb.linearVelocity.z, 0.01f, "Marcha 2 + Detrás debe alcanzar ~-5.0 m/s en -Z");
+        Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f, "Marcha 2 + Detrás no debe aplicar velocidad lineal");
         Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "No debe haber strafe lateral en X");
         Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, "No debe girar sobre el eje Y");
-
-        // Desplazamiento continuo hacia atrás en -Z
-        Assert.Less(roverGO.transform.position.z, initialPos.z - 1.0f, "El vehículo debe desplazarse continuamente hacia atrás en -Z");
+        Assert.AreEqual(initialPos.z, roverGO.transform.position.z, 1e-4f, "La posición Z debe permanecer invariable");
         Assert.AreEqual(initialPos.x, roverGO.transform.position.x, 1e-4f, "No debe haber desviación lateral en posición X");
     }
 
@@ -268,18 +266,18 @@ public class VehicleMovementControllerTests
     public void SpeedScaling_Marchas123_ScalesLinearSpeedCorrectly()
     {
         // Base Speed = 5.0 m/s
-        // Marcha 1 = 60%  -> 3.0 m/s (Frente), -3.0 m/s (Detrás)
-        // Marcha 2 = 100% -> 5.0 m/s (Frente), -5.0 m/s (Detrás)
-        // Marcha 3 = 195% -> 9.75 m/s (Frente), -9.75 m/s (Detrás)
+        // Marcha 1 = 60%  -> 3.0 m/s (Frente), 0 m/s (Detrás)
+        // Marcha 2 = 100% -> 5.0 m/s (Frente), 0 m/s (Detrás)
+        // Marcha 3 = 195% -> 9.75 m/s (Frente), 0 m/s (Detrás)
 
         Assert.AreEqual(3.0f, settings.CalculateTargetLinearSpeed(Marcha.Uno, DireccionPalanca.Frente), 1e-4f);
-        Assert.AreEqual(-3.0f, settings.CalculateTargetLinearSpeed(Marcha.Uno, DireccionPalanca.Detras), 1e-4f);
+        Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Uno, DireccionPalanca.Detras), 1e-4f);
 
         Assert.AreEqual(5.0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Frente), 1e-4f);
-        Assert.AreEqual(-5.0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Detras), 1e-4f);
+        Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Detras), 1e-4f);
 
         Assert.AreEqual(9.75f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Frente), 1e-4f);
-        Assert.AreEqual(-9.75f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Detras), 1e-4f);
+        Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Detras), 1e-4f);
 
         // Validar convergencia física en el controlador para cada marcha
         (Marcha marcha, float expectedSpeed)[] testCases = new[]
@@ -430,7 +428,7 @@ public class VehicleMovementControllerTests
     }
 
     [Test]
-    public void Scenario1_MarchaDosAndDetrasAcceleratesBackward()
+    public void Scenario1_MarchaDosAndDetrasRemainsImmobile()
     {
         controller.CurrentMarcha = Marcha.Dos;
         controller.CurrentDirection = DireccionPalanca.Detras;
@@ -438,7 +436,7 @@ public class VehicleMovementControllerTests
         controller.ApplyMovementStep(0.02f);
         Physics.Simulate(0.02f);
 
-        Assert.Less(rb.linearVelocity.z, 0f, "Marcha Dos + Detrás debe acelerar hacia atrás (-Z)");
+        Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f, "Marcha Dos + Detrás no debe aplicar movimiento lineal");
         Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "No debe haber deriva en el eje lateral X");
         Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, "No debe haber rotación angular en Y");
     }

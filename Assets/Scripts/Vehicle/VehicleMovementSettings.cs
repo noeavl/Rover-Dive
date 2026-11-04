@@ -128,7 +128,7 @@ public class VehicleMovementSettings : ScriptableObject
         return direccion switch
         {
             DireccionPalanca.Frente => MovimientoObjetivo.Avance,
-            DireccionPalanca.Detras => MovimientoObjetivo.Retroceso,
+            DireccionPalanca.Detras => MovimientoObjetivo.Ninguno,
             DireccionPalanca.Derecha => MovimientoObjetivo.GiroDerecha,
             DireccionPalanca.Izquierda => MovimientoObjetivo.GiroIzquierda,
             _ => MovimientoObjetivo.Ninguno
