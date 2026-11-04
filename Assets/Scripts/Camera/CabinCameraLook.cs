@@ -39,7 +39,7 @@ public class CabinCameraLook : MonoBehaviour
 
     [Header("Guías visuales")]
     [Tooltip("Dibuja las zonas de borde, la franja de inspección y el progreso del giro (ayuda de pruebas).")]
-    [SerializeField] private bool showGuides = true;
+    [SerializeField] private bool showGuides = false;
 
     [Header("Interacción")]
     [Tooltip("Distancia máxima (metros) a la que la retícula detecta objetos interactuables.")]
