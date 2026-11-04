@@ -799,6 +799,7 @@ GameObject:
   - component: {fileID: 783399354}
   - component: {fileID: 783399353}
   - component: {fileID: 783399352}
+  - component: {fileID: 783399356}
   m_Layer: 0
   m_Name: Rover_Vehicle
   m_TagString: Untagged
@@ -822,6 +823,20 @@ MonoBehaviour:
   vehiclePhysicMaterial: {fileID: 13400000, guid: e100c313c5624e9db359d11f67b565b8, type: 2}
   gearLever: {fileID: 1400000104}
   directionLever: {fileID: 1400000202}
+--- !u!114 &783399356
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 783399351}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b1256f622834bf8b2ea6219344da6c2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  settings: {fileID: 11400000, guid: c9fe107b59c145b1b435d87ea37d5cdb, type: 2}
+  movementController: {fileID: 783399352}
 --- !u!65 &783399353
 BoxCollider:
   m_ObjectHideFlags: 0

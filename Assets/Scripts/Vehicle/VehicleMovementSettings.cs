@@ -1,9 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// Configuración de parámetros físicos del vehículo y calibración de marchas
-/// según Vehiculo_Movimiento.cfg:
-/// Marcha 2 = 50 N/s base (100%), Marcha 1 = 60%, Marcha 3 = 195%, Marcha N = 0%, Marcha R = 60% reversa.
+/// Configuración de parámetros físicos del vehículo y calibración de marchas:
+/// Marcha 2 = velocidad normal base (100%), Marcha 1 = 50%, Marcha 3 = 160%, Marcha N = 0%, Marcha R = 50% reversa.
+/// Multiplicadores de rotación proporcionales a la velocidad: Marcha 1 = 50%, Marcha 2 = 100%, Marcha 3 = 160%.
 /// </summary>
 [CreateAssetMenu(fileName = "VehicleMovementSettings", menuName = "Rover-Dive/Vehicle/Movement Settings")]
 public class VehicleMovementSettings : ScriptableObject
@@ -40,15 +40,28 @@ public class VehicleMovementSettings : ScriptableObject
     [Tooltip("Factor de amortiguación para suprimir la velocidad lateral (control de tanque estricto).")]
     [SerializeField] private float lateralDamping = 20.0f;
 
+    [Header("Multiplicadores de Velocidad Lineal por Marcha")]
+    [Tooltip("Multiplicador de velocidad lineal en Marcha 1 (50%).")]
+    [SerializeField] private float speedMultiplierUno = 0.50f;
+
+    [Tooltip("Multiplicador de velocidad lineal en Marcha 2 (100%).")]
+    [SerializeField] private float speedMultiplierDos = 1.00f;
+
+    [Tooltip("Multiplicador de velocidad lineal en Marcha 3 (160%).")]
+    [SerializeField] private float speedMultiplierTres = 1.60f;
+
+    [Tooltip("Multiplicador de velocidad lineal en Marcha Reversa (50%).")]
+    [SerializeField] private float speedMultiplierReversa = 0.50f;
+
     [Header("Multiplicadores de Rotación por Marcha")]
-    [Tooltip("Multiplicador de velocidad angular en Marcha 1 (60%).")]
-    [SerializeField] private float turnMultiplierUno = 0.60f;
+    [Tooltip("Multiplicador de velocidad angular en Marcha 1 (50%).")]
+    [SerializeField] private float turnMultiplierUno = 0.50f;
 
     [Tooltip("Multiplicador de velocidad angular en Marcha 2 (100%).")]
     [SerializeField] private float turnMultiplierDos = 1.00f;
 
-    [Tooltip("Multiplicador de velocidad angular en Marcha 3 (195%).")]
-    [SerializeField] private float turnMultiplierTres = 1.95f;
+    [Tooltip("Multiplicador de velocidad angular en Marcha 3 (160%).")]
+    [SerializeField] private float turnMultiplierTres = 1.60f;
 
     public float BaseSpeed => baseSpeed;
     public float BaseTurnSpeed => baseTurnSpeed;
@@ -63,10 +76,10 @@ public class VehicleMovementSettings : ScriptableObject
         return marcha switch
         {
             Marcha.N => 0f,
-            Marcha.Uno => 0.60f,
-            Marcha.Dos => 1.00f,
-            Marcha.Tres => 1.95f,
-            Marcha.Reversa => 0.60f,
+            Marcha.Uno => speedMultiplierUno,
+            Marcha.Dos => speedMultiplierDos,
+            Marcha.Tres => speedMultiplierTres,
+            Marcha.Reversa => speedMultiplierReversa,
             _ => 0f
         };
     }
