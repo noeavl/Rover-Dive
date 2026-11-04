@@ -39,7 +39,7 @@ public class CabinCameraLook : MonoBehaviour
 
     [Header("Guías visuales")]
     [Tooltip("Dibuja las zonas de borde, la franja de inspección y el progreso del giro (ayuda de pruebas).")]
-    [SerializeField] private bool showGuides = false;
+    [SerializeField] private bool showGuides = true;
 
     [Header("Interacción")]
     [Tooltip("Distancia máxima (metros) a la que la retícula detecta objetos interactuables.")]
@@ -267,15 +267,11 @@ public class CabinCameraLook : MonoBehaviour
         GUI.DrawTexture(dot, Texture2D.whiteTexture);
     }
 
-    // Dibuja la franja central de inspección, los bordes laterales y el progreso del giro; también muestra información de depuración.
+    // Dibuja la franja central de inspección (sin tinte), los bordes laterales y el progreso del giro; también muestra información de depuración.
     private void DrawGuides()
     {
         float w = Screen.width, h = Screen.height, edge = w * edgeFraction;
         Color old = GUI.color;
-
-        // Franja central de inspección: tinte cian tenue.
-        GUI.color = new Color(0.2f, 0.9f, 1f, 0.06f);
-        GUI.DrawTexture(new Rect(edge, 0f, w - 2f * edge, h), Texture2D.whiteTexture);
 
         // Bordes laterales: se tiñen de ámbar y se intensifican con la presión sostenida.
         float progress = edgeDirection != 0 ? Mathf.Clamp01(edgeTimer / edgeHoldTime) : 0f;
