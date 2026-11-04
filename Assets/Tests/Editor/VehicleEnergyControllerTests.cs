@@ -226,4 +226,25 @@ public class VehicleEnergyControllerTests
         Assert.DoesNotThrow(() =>
             controller.ConsumeStep(Marcha.N, DireccionPalanca.Ninguna, 0.016f));
     }
+
+    // ── Logs & Debug Telemetry Toggle ────────────────────────────────────
+    [Test]
+    public void ToggleEnergyLogs_FlipsEnableState()
+    {
+        controller.EnableEnergyLogs = false;
+        controller.ToggleEnergyLogs();
+        Assert.IsTrue(controller.EnableEnergyLogs, "ToggleEnergyLogs debe cambiar de false a true");
+
+        controller.ToggleEnergyLogs();
+        Assert.IsFalse(controller.EnableEnergyLogs, "ToggleEnergyLogs debe cambiar de true a false");
+    }
+
+    [Test]
+    public void EnableEnergyLogs_PropertyCanBeSetDirectly()
+    {
+        controller.EnableEnergyLogs = true;
+        Assert.IsTrue(controller.EnableEnergyLogs);
+        controller.EnableEnergyLogs = false;
+        Assert.IsFalse(controller.EnableEnergyLogs);
+    }
 }
