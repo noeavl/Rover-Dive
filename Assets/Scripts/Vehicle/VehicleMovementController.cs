@@ -110,6 +110,16 @@ public class VehicleMovementController : MonoBehaviour
             isGearSubscribed = true;
             currentMarcha = GearLeverController.GetMarchaForIndex(gearLever.GearLever.CurrentNotch);
         }
+
+        // Diagnóstico: tecla 0 activa/desactiva logs de movimiento en consola
+        if (UnityEngine.InputSystem.Keyboard.current != null &&
+            (UnityEngine.InputSystem.Keyboard.current.digit0Key.wasPressedThisFrame ||
+             UnityEngine.InputSystem.Keyboard.current.numpad0Key.wasPressedThisFrame))
+        {
+            debugMovementLogs = !debugMovementLogs;
+            string estado = debugMovementLogs ? "<color=cyan>ACTIVADOS</color>" : "<color=grey>DESACTIVADOS</color>";
+            Debug.Log($"[MovDiag] Logs de diagnóstico de movimiento: {estado} (Tecla 0).");
+        }
     }
 
     private void FixedUpdate()
@@ -252,6 +262,11 @@ public class VehicleMovementController : MonoBehaviour
         }
     }
 
+    // Diagnóstico temporal: activa con la tecla 0 para imprimir los valores de marcha, dirección y velocidad objetivo.
+    private bool debugMovementLogs = false;
+    private float debugLogTimer = 0f;
+    private const float DebugLogInterval = 0.5f;
+
     /// <summary>
     /// Ejecuta un paso de simulación motriz según la marcha y dirección seleccionadas,
     /// suavizando el eje activo, preservando la gravedad en Y y amortiguando la velocidad
@@ -266,6 +281,17 @@ public class VehicleMovementController : MonoBehaviour
         // 1. Obtener velocidades objetivo lineal (longitudinal) y angular (yaw) según la calibración de marcha y dirección
         float targetSpeed = settings.CalculateTargetLinearSpeed(currentMarcha, currentDirection);
         float targetAngularDeg = settings.CalculateTargetAngularSpeed(currentMarcha, currentDirection);
+
+        // Diagnóstico: imprime marcha activa, multiplicadores y velocidades objetivo (Tecla 0)
+        if (debugMovementLogs)
+        {
+            debugLogTimer += fixedDeltaTime;
+            if (debugLogTimer >= DebugLogInterval)
+            {
+                debugLogTimer = 0f;
+                Debug.Log($"[MovDiag] Marcha={currentMarcha} Dir={currentDirection} | turnMult={settings.GetTurnSpeedMultiplier(currentMarcha):F2} speedMult={settings.GetSpeedMultiplier(currentMarcha):F2} | targetSpeed={targetSpeed:F2} targetAngDeg={targetAngularDeg:F2} | angVel.y={rb.angularVelocity.y * Mathf.Rad2Deg:F2}°/s");
+            }
+        }
 
         // Resolver cada paso como una única acción: las velocidades residuales no pueden
         // combinar una orden nueva con la anterior. La componente vertical queda intacta
