@@ -55,6 +55,32 @@ public class VehicleMovementSettingsTests
     }
 
     [Test]
+    public void TurnSpeedMultipliersMatchGDDParameters()
+    {
+        Assert.AreEqual(0f, settings.GetTurnSpeedMultiplier(Marcha.N), 1e-4f);
+        Assert.AreEqual(0f, settings.GetTurnSpeedMultiplier(Marcha.Reversa), 1e-4f);
+        Assert.AreEqual(0.60f, settings.GetTurnSpeedMultiplier(Marcha.Uno), 1e-4f);
+        Assert.AreEqual(1.00f, settings.GetTurnSpeedMultiplier(Marcha.Dos), 1e-4f);
+        Assert.AreEqual(1.95f, settings.GetTurnSpeedMultiplier(Marcha.Tres), 1e-4f);
+    }
+
+    [Test]
+    public void TurnMultiplierTres_DecoupledFromLinearMultiplier()
+    {
+        var serializedSettings = new SerializedObject(settings);
+        SerializedProperty turnMultiplierTres = serializedSettings.FindProperty("turnMultiplierTres");
+        Assert.IsNotNull(turnMultiplierTres, "El campo serializado turnMultiplierTres debe existir");
+
+        turnMultiplierTres.floatValue = 2.5f;
+        serializedSettings.ApplyModifiedPropertiesWithoutUndo();
+
+        Assert.AreEqual(112.5f, settings.CalculateTargetAngularSpeed(Marcha.Tres, DireccionPalanca.Derecha), 1e-4f,
+            "Cambiar solo turnMultiplierTres debe alterar la velocidad angular de Marcha 3");
+        Assert.AreEqual(9.75f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Frente), 1e-4f,
+            "La velocidad lineal de Marcha 3 debe permanecer en 9.75 m/s");
+    }
+
+    [Test]
     public void MarchaDosFrenteProducesBaseFiftyNewtonsForward()
     {
         Vector3 forward = Vector3.forward;
@@ -197,8 +223,8 @@ public class VehicleMovementSettingsTests
                 float velocidadAngularEsperada = marcha switch
                 {
                     Marcha.N or Marcha.Reversa => 0f,
-                    _ when direccion == DireccionPalanca.Derecha => settings.BaseTurnSpeed * settings.GetSpeedMultiplier(marcha),
-                    _ when direccion == DireccionPalanca.Izquierda => -settings.BaseTurnSpeed * settings.GetSpeedMultiplier(marcha),
+                    _ when direccion == DireccionPalanca.Derecha => settings.BaseTurnSpeed * settings.GetTurnSpeedMultiplier(marcha),
+                    _ when direccion == DireccionPalanca.Izquierda => -settings.BaseTurnSpeed * settings.GetTurnSpeedMultiplier(marcha),
                     _ => 0f
                 };
 

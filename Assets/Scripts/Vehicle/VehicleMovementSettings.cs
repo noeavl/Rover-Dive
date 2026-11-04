@@ -40,6 +40,16 @@ public class VehicleMovementSettings : ScriptableObject
     [Tooltip("Factor de amortiguación para suprimir la velocidad lateral (control de tanque estricto).")]
     [SerializeField] private float lateralDamping = 20.0f;
 
+    [Header("Multiplicadores de Rotación por Marcha")]
+    [Tooltip("Multiplicador de velocidad angular en Marcha 1 (60%).")]
+    [SerializeField] private float turnMultiplierUno = 0.60f;
+
+    [Tooltip("Multiplicador de velocidad angular en Marcha 2 (100%).")]
+    [SerializeField] private float turnMultiplierDos = 1.00f;
+
+    [Tooltip("Multiplicador de velocidad angular en Marcha 3 (195%).")]
+    [SerializeField] private float turnMultiplierTres = 1.95f;
+
     public float BaseSpeed => baseSpeed;
     public float BaseTurnSpeed => baseTurnSpeed;
     public float Acceleration => acceleration;
@@ -57,6 +67,19 @@ public class VehicleMovementSettings : ScriptableObject
             Marcha.Dos => 1.00f,
             Marcha.Tres => 1.95f,
             Marcha.Reversa => 0.60f,
+            _ => 0f
+        };
+    }
+
+    public float GetTurnSpeedMultiplier(Marcha marcha)
+    {
+        return marcha switch
+        {
+            Marcha.N => 0f,
+            Marcha.Uno => turnMultiplierUno,
+            Marcha.Dos => turnMultiplierDos,
+            Marcha.Tres => turnMultiplierTres,
+            Marcha.Reversa => 0f,
             _ => 0f
         };
     }
@@ -82,7 +105,7 @@ public class VehicleMovementSettings : ScriptableObject
     /// </summary>
     public float CalculateTargetAngularSpeed(Marcha marcha, DireccionPalanca direccion)
     {
-        float mult = GetSpeedMultiplier(marcha);
+        float mult = GetTurnSpeedMultiplier(marcha);
         return ResolveMovement(marcha, direccion) switch
         {
             MovimientoObjetivo.GiroDerecha => baseTurnSpeed * mult,
@@ -104,7 +127,7 @@ public class VehicleMovementSettings : ScriptableObject
 
     public Vector3 CalculateAngularTorque(Marcha marcha, DireccionPalanca direccion, Vector3 up)
     {
-        float mult = GetSpeedMultiplier(marcha);
+        float mult = GetTurnSpeedMultiplier(marcha);
         return ResolveMovement(marcha, direccion) switch
         {
             MovimientoObjetivo.GiroDerecha => up * (baseTorque * mult),
