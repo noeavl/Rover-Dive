@@ -398,4 +398,111 @@ public class CabinInteractableDragTests
             Object.DestroyImmediate(rearCameraGo);
         }
     }
+
+    [Test]
+    public void Drag_WhenPivotDragEnabled_KeepsLocalPositionStrictlyAtAnchorAndRotatesStickAccordingToMouseDelta()
+    {
+        GameObject parentGo = new GameObject("TestParent");
+        GameObject leverGo = new GameObject("TestPivotLever");
+        try
+        {
+            leverGo.transform.SetParent(parentGo.transform, false);
+            leverGo.transform.localPosition = new Vector3(0f, 0.05f, 0f);
+
+            CabinInteractable interactable = leverGo.AddComponent<CabinInteractable>();
+            Vector3 anchor = new Vector3(0f, 0.05f, 0f);
+            interactable.SetAnchorLocalPosition(anchor);
+            interactable.ConfigurePivotDrag(
+                Vector3.right,
+                Vector3.forward,
+                new Vector2(-0.18f, -0.18f),
+                new Vector2(0.18f, 0.18f));
+
+            Assert.IsTrue(interactable.UsesPivotDrag);
+            Assert.IsTrue(interactable.UsesPlanarDrag);
+            Assert.AreEqual(anchor, leverGo.transform.localPosition);
+            Assert.AreEqual(Quaternion.identity, leverGo.transform.localRotation);
+
+            // Arrastre hacia adelante (+Y del mouse): inclina el joystick al frente (+X en pitch)
+            interactable.Drag(new Vector2(0f, 25f), testCamera);
+            Assert.AreEqual(anchor.x, leverGo.transform.localPosition.x, 1e-4f);
+            Assert.AreEqual(anchor.y, leverGo.transform.localPosition.y, 1e-4f);
+            Assert.AreEqual(anchor.z, leverGo.transform.localPosition.z, 1e-4f);
+            Assert.Greater(leverGo.transform.localRotation.eulerAngles.x, 0f, "Debe tener pitch positivo al empujar al frente");
+            Assert.Less(leverGo.transform.localRotation.eulerAngles.x, 90f);
+
+            // Arrastre hacia atrás (-Y del mouse): inclina el joystick hacia atrás (-X en pitch)
+            interactable.Drag(new Vector2(0f, -50f), testCamera);
+            Assert.AreEqual(anchor.x, leverGo.transform.localPosition.x, 1e-4f);
+            Assert.AreEqual(anchor.y, leverGo.transform.localPosition.y, 1e-4f);
+            Assert.AreEqual(anchor.z, leverGo.transform.localPosition.z, 1e-4f);
+            Assert.Greater(leverGo.transform.localRotation.eulerAngles.x, 270f, "Debe tener pitch negativo al halar atrás");
+
+            // Arrastre hacia la derecha (+X del mouse): inclina a la derecha (-Z en roll)
+            interactable.Drag(new Vector2(40f, 25f), testCamera);
+            Assert.AreEqual(anchor.x, leverGo.transform.localPosition.x, 1e-4f);
+            Assert.AreEqual(anchor.y, leverGo.transform.localPosition.y, 1e-4f);
+            Assert.AreEqual(anchor.z, leverGo.transform.localPosition.z, 1e-4f);
+            Assert.Greater(leverGo.transform.localRotation.eulerAngles.z, 270f, "Debe tener roll negativo al mover a la derecha");
+
+            // Arrastre hacia la izquierda (-X del mouse): inclina a la izquierda (+Z en roll)
+            interactable.Drag(new Vector2(-80f, 0f), testCamera);
+            Assert.AreEqual(anchor.x, leverGo.transform.localPosition.x, 1e-4f);
+            Assert.AreEqual(anchor.y, leverGo.transform.localPosition.y, 1e-4f);
+            Assert.AreEqual(anchor.z, leverGo.transform.localPosition.z, 1e-4f);
+            Assert.Greater(leverGo.transform.localRotation.eulerAngles.z, 0f, "Debe tener roll positivo al mover a la izquierda");
+            Assert.Less(leverGo.transform.localRotation.eulerAngles.z, 90f);
+
+            // Verificar que LateUpdate preserva localPosition = anchor y la rotación visual
+            var lateUpdateMethod = typeof(CabinInteractable).GetMethod("LateUpdate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            lateUpdateMethod.Invoke(interactable, null);
+            Assert.AreEqual(anchor.x, leverGo.transform.localPosition.x, 1e-4f);
+            Assert.AreEqual(anchor.y, leverGo.transform.localPosition.y, 1e-4f);
+            Assert.AreEqual(anchor.z, leverGo.transform.localPosition.z, 1e-4f);
+            Assert.Less(Quaternion.Angle(interactable.VisualRotation, leverGo.transform.localRotation), 0.2f, "La rotación visual debe preservarse");
+        }
+        finally
+        {
+            Object.DestroyImmediate(leverGo);
+            Object.DestroyImmediate(parentGo);
+        }
+    }
+
+    [Test]
+    public void Drag_WhenPivotDragEnabled_ClampsTiltAngleToLimitAngle()
+    {
+        GameObject parentGo = new GameObject("TestParent");
+        GameObject leverGo = new GameObject("TestPivotLeverClamp");
+        try
+        {
+            leverGo.transform.SetParent(parentGo.transform, false);
+            CabinInteractable interactable = leverGo.AddComponent<CabinInteractable>();
+            Vector3 anchor = new Vector3(0f, 0.05f, 0f);
+            interactable.SetAnchorLocalPosition(anchor);
+            interactable.ConfigurePivotDrag(
+                Vector3.right,
+                Vector3.forward,
+                new Vector2(-0.18f, -0.18f),
+                new Vector2(0.18f, 0.18f),
+                Vector2.zero,
+                22f);
+
+            // Forzar un arrastre gigante al frente
+            interactable.Drag(new Vector2(0f, 1000f), testCamera);
+            Assert.AreEqual(anchor, leverGo.transform.localPosition, "No debe haber traslación");
+            float pitch = leverGo.transform.localRotation.eulerAngles.x;
+            Assert.LessOrEqual(pitch, 22.01f, "El ángulo de pitch no debe exceder el límite maxTiltAngle");
+
+            // Forzar un arrastre gigante a la izquierda
+            interactable.Drag(new Vector2(-1000f, 0f), testCamera);
+            Assert.AreEqual(anchor, leverGo.transform.localPosition);
+            float roll = leverGo.transform.localRotation.eulerAngles.z;
+            Assert.LessOrEqual(roll, 22.01f, "El ángulo de roll no debe exceder el límite maxTiltAngle");
+        }
+        finally
+        {
+            Object.DestroyImmediate(leverGo);
+            Object.DestroyImmediate(parentGo);
+        }
+    }
 }

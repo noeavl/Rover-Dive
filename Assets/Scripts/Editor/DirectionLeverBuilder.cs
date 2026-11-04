@@ -18,9 +18,26 @@ public static class DirectionLeverBuilder
     private const string MatHandlePath = "Assets/Materials/Lever/M_Lever_Handle.mat";
     private const string MatSlotPath = "Assets/Materials/Lever/M_Lever_Slot.mat";
     private const string MatLabelsPath = "Assets/Materials/Lever/M_Lever_Labels.mat";
+    private const string MatBootPath = "Assets/Materials/Lever/M_Lever_Boot.mat";
+    private const string MatYellowBadgePath = "Assets/Materials/Lever/M_Lever_YellowBadge.mat";
+    private const string TexDirectionBadgesPath = "Assets/Materials/Lever/T_Direction_Badges.png";
     private const string MatTerrainPath = "Assets/Materials/M_Ground_Terrain.mat";
     private const string TexGridPath = "Assets/Materials/T_Ground_Grid.png";
     public const string PhysicMaterialPath = "Assets/Materials/Physics/PM_Rover_Vehicle.physicMaterial";
+
+    public const string BellowsBootName = "Bellows_Boot";
+    public const string BootNeckName = "Boot_Neck";
+    public const string JoystickShaftName = "Joystick_Shaft";
+    public const string JoystickGripName = "Joystick_Grip";
+    public const string JoystickTriggerName = "Joystick_Trigger";
+    public const string JoystickHeadName = "Joystick_Head";
+    public const string ButtonAccentName = "Button_Accent";
+    public const string ButtonCoreName = "Button_Core";
+
+    public const string BadgeFrontName = "Badge_3_Frente";
+    public const string BadgeBackName = "Badge_4_Detras";
+    public const string BadgeRightName = "Badge_1_Derecha";
+    public const string BadgeLeftName = "Badge_2_Izquierda";
 
     public const string MarkingsPanelName = "Markings_Panel";
     public const string PanelBaseName = "Panel_Base";
@@ -75,23 +92,14 @@ public static class DirectionLeverBuilder
     {
         EditorApplication.delayCall += () =>
         {
-            bool needsGeneration = false;
-            if (!File.Exists(PrefabPath))
+            if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isPlaying || EditorApplication.isPaused)
             {
-                needsGeneration = true;
-            }
-            else
-            {
-                GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
-                if (existing == null || existing.transform.Find(MarkingsPanelName) == null)
-                {
-                    needsGeneration = true;
-                }
+                return;
             }
 
-            if (needsGeneration)
+            if (!File.Exists(PrefabPath))
             {
-                Debug.Log("[DirectionLeverBuilder] Generando o actualizando prefab DirectionLeverConsole.prefab...");
+                Debug.Log("[DirectionLeverBuilder] Generando prefab faltante DirectionLeverConsole.prefab...");
                 BuildDirectionLeverPrefab();
             }
         };
@@ -105,6 +113,11 @@ public static class DirectionLeverBuilder
     [MenuItem("Tools/Rover-Dive/Synchronize SampleScene")]
     public static void SynchronizeSampleScene()
     {
+        if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isPlaying || EditorApplication.isPaused)
+        {
+            return;
+        }
+
         string scenePath = "Assets/Scenes/SampleScene.unity";
         Scene scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(scenePath, UnityEditor.SceneManagement.OpenSceneMode.Single);
         if (!scene.IsValid())
@@ -306,15 +319,62 @@ public static class DirectionLeverBuilder
             Transform t = vehicleRoot.transform.Find("PlayerSeat");
             if (t != null) seat = t.gameObject;
         }
-        if (seat != null)
+        if (seat == null)
         {
-            if (seat.transform.parent != vehicleRoot.transform)
+            seat = new GameObject("PlayerSeat");
+            if (scene.IsValid() && scene.isLoaded)
             {
-                Undo.SetTransformParent(seat.transform, vehicleRoot.transform, "Parent PlayerSeat to Vehicle");
+                SceneManager.MoveGameObjectToScene(seat, scene);
             }
-            seat.transform.localPosition = new Vector3(0f, 1f, 0f);
-            seat.transform.localRotation = Quaternion.identity;
-            EditorUtility.SetDirty(seat.transform);
+            Undo.RegisterCreatedObjectUndo(seat, "Create PlayerSeat");
+        }
+
+        if (seat.transform.parent != vehicleRoot.transform)
+        {
+            Undo.SetTransformParent(seat.transform, vehicleRoot.transform, "Parent PlayerSeat to Vehicle");
+        }
+        seat.transform.localPosition = new Vector3(0f, 1f, 0f);
+        seat.transform.localRotation = Quaternion.identity;
+        EditorUtility.SetDirty(seat.transform);
+
+        // Asegurar Main Camera con AudioListener y CabinCameraLook bajo PlayerSeat
+        Camera mainCam = seat.GetComponentInChildren<Camera>(true);
+        if (mainCam == null)
+        {
+            GameObject camGo = GameObject.FindWithTag("MainCamera");
+            if (camGo == null)
+            {
+                camGo = new GameObject("Main Camera");
+                camGo.tag = "MainCamera";
+                if (scene.IsValid() && scene.isLoaded)
+                {
+                    SceneManager.MoveGameObjectToScene(camGo, scene);
+                }
+                Undo.RegisterCreatedObjectUndo(camGo, "Create Main Camera");
+            }
+            mainCam = camGo.GetComponent<Camera>();
+            if (mainCam == null)
+            {
+                mainCam = camGo.AddComponent<Camera>();
+            }
+            Undo.SetTransformParent(camGo.transform, seat.transform, "Parent Main Camera to PlayerSeat");
+            camGo.transform.localPosition = Vector3.zero;
+            camGo.transform.localRotation = Quaternion.identity;
+        }
+
+        if (mainCam != null)
+        {
+            mainCam.enabled = true;
+            mainCam.targetDisplay = 0;
+            if (mainCam.GetComponent<AudioListener>() == null)
+            {
+                mainCam.gameObject.AddComponent<AudioListener>();
+            }
+            if (mainCam.GetComponent<CabinCameraLook>() == null)
+            {
+                mainCam.gameObject.AddComponent<CabinCameraLook>();
+            }
+            EditorUtility.SetDirty(mainCam.gameObject);
         }
 
         GameObject gearConsole = GameObject.Find("GearLeverConsole");
@@ -341,6 +401,35 @@ public static class DirectionLeverBuilder
             if (eulerProp != null) eulerProp.vector3Value = new Vector3(15f, 0f, 0f);
             soGearTrans.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(gearConsole.transform);
+
+            Transform gearMoving = gearConsole.transform.Find("Moving_Lever");
+            if (gearMoving != null)
+            {
+                gearMoving.localPosition = new Vector3(0f, 0.05f, -0.08f);
+                gearMoving.localRotation = Quaternion.identity;
+                EditorUtility.SetDirty(gearMoving);
+
+                CabinInteractable gearInteractable = gearMoving.GetComponent<CabinInteractable>();
+                if (gearInteractable != null)
+                {
+                    SerializedObject soGearInteractable = new SerializedObject(gearInteractable);
+                    SerializedProperty initOffsetProp = soGearInteractable.FindProperty("initialOffset");
+                    if (initOffsetProp != null) initOffsetProp.floatValue = -0.08f;
+                    SerializedProperty anchorProp = soGearInteractable.FindProperty("anchorLocalPosition");
+                    if (anchorProp != null) anchorProp.vector3Value = new Vector3(0f, 0.05f, 0f);
+                    soGearInteractable.ApplyModifiedPropertiesWithoutUndo();
+                    gearInteractable.AnchorLocalPosition = new Vector3(0f, 0.05f, 0f);
+                    gearInteractable.SetOffset(-0.08f);
+                    EditorUtility.SetDirty(gearInteractable);
+                }
+
+                LeverSnapper gearSnapper = gearMoving.GetComponent<LeverSnapper>();
+                if (gearSnapper != null)
+                {
+                    gearSnapper.SnapOnRelease();
+                    EditorUtility.SetDirty(gearSnapper);
+                }
+            }
         }
 
         GameObject dirConsole = null;
@@ -364,6 +453,16 @@ public static class DirectionLeverBuilder
         {
             dirConsole = GameObject.Find("DirectionLeverConsole");
         }
+
+        // Si existe una instancia previa pero no cuenta con el fuelle corrugado o carece del nuevo vástago/cuello, reemplazarla
+        if (dirConsole != null && dirConsole.transform.childCount > 0 &&
+            (dirConsole.transform.Find(BellowsBootName) == null || dirConsole.transform.Find("Moving_Direction_Lever/" + BootNeckName) == null))
+        {
+            Debug.Log("[DirectionLeverBuilder] Instancia previa de DirectionLeverConsole no posee Bellows_Boot o Boot_Neck. Reemplazando con instancia de prefab...");
+            Object.DestroyImmediate(dirConsole);
+            dirConsole = null;
+        }
+
         if (dirConsole == null)
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
@@ -396,7 +495,49 @@ public static class DirectionLeverBuilder
         if (dirRotProp != null) dirRotProp.quaternionValue = Quaternion.Euler(15f, 0f, 0f);
         SerializedProperty dirEulerProp = soDirTrans.FindProperty("m_LocalEulerAnglesHint");
         if (dirEulerProp != null) dirEulerProp.vector3Value = new Vector3(15f, 0f, 0f);
-        soDirTrans.ApplyModifiedPropertiesWithoutUndo();
+        soDirTrans.ApplyModifiedProperties();
+
+        Transform dirMoving = dirConsole.transform.Find("Moving_Direction_Lever");
+        if (dirMoving != null)
+        {
+            dirMoving.localPosition = new Vector3(0f, 0.05f, 0f);
+            dirMoving.localRotation = Quaternion.identity;
+            EditorUtility.SetDirty(dirMoving);
+
+            CabinInteractable dirInteractable = dirMoving.GetComponent<CabinInteractable>();
+            if (dirInteractable != null)
+            {
+                SerializedObject soDirInteractable = new SerializedObject(dirInteractable);
+                SerializedProperty pivotProp = soDirInteractable.FindProperty("pivotDrag");
+                if (pivotProp != null) pivotProp.boolValue = true;
+                SerializedProperty planarProp = soDirInteractable.FindProperty("planarDrag");
+                if (planarProp != null) planarProp.boolValue = true;
+                SerializedProperty anchorProp = soDirInteractable.FindProperty("anchorLocalPosition");
+                if (anchorProp != null) anchorProp.vector3Value = new Vector3(0f, 0.05f, 0f);
+                SerializedProperty initPlanarProp = soDirInteractable.FindProperty("initialPlanarOffset");
+                if (initPlanarProp != null) initPlanarProp.vector2Value = Vector2.zero;
+                SerializedProperty initOffsetProp = soDirInteractable.FindProperty("initialOffset");
+                if (initOffsetProp != null) initOffsetProp.floatValue = 0f;
+                SerializedProperty maxTiltProp = soDirInteractable.FindProperty("maxTiltAngle");
+                if (maxTiltProp != null) maxTiltProp.floatValue = 22f;
+                soDirInteractable.ApplyModifiedPropertiesWithoutUndo();
+
+                dirInteractable.AnchorLocalPosition = new Vector3(0f, 0.05f, 0f);
+                dirInteractable.ConfigurePivotDrag(
+                    Vector3.right,
+                    Vector3.forward,
+                    new Vector2(-0.18f, -0.18f),
+                    new Vector2(0.18f, 0.18f));
+                EditorUtility.SetDirty(dirInteractable);
+            }
+
+            DirectionLeverController dirControllerInstance = dirMoving.GetComponent<DirectionLeverController>();
+            if (dirControllerInstance != null)
+            {
+                dirControllerInstance.SetDirection(DireccionPalanca.Ninguna);
+                EditorUtility.SetDirty(dirControllerInstance);
+            }
+        }
 
         PrefabUtility.RecordPrefabInstancePropertyModifications(dirConsole.transform);
         EditorUtility.SetDirty(dirConsole.transform);
@@ -405,13 +546,17 @@ public static class DirectionLeverBuilder
         VehicleMovementController movement = vehicleRoot.GetComponent<VehicleMovementController>();
         if (movement == null) movement = vehicleRoot.AddComponent<VehicleMovementController>();
 
-        GearLeverController gearController = Object.FindFirstObjectByType<GearLeverController>();
+        GearLeverController gearController = gearConsole != null ? gearConsole.GetComponentInChildren<GearLeverController>(true) : null;
         if (gearController == null)
             gearController = vehicleRoot.GetComponentInChildren<GearLeverController>(true);
+        if (gearController == null)
+            gearController = Object.FindFirstObjectByType<GearLeverController>();
 
-        DirectionLeverController dirController = Object.FindFirstObjectByType<DirectionLeverController>();
+        DirectionLeverController dirController = dirConsole != null ? dirConsole.GetComponentInChildren<DirectionLeverController>(true) : null;
         if (dirController == null)
             dirController = vehicleRoot.GetComponentInChildren<DirectionLeverController>(true);
+        if (dirController == null)
+            dirController = Object.FindFirstObjectByType<DirectionLeverController>();
 
         const string settingsPath = "Assets/Settings/VehicleMovementSettings.asset";
         VehicleMovementSettings movementSettings = AssetDatabase.LoadAssetAtPath<VehicleMovementSettings>(settingsPath);
@@ -447,7 +592,7 @@ public static class DirectionLeverBuilder
             SerializedProperty vMatProp = soMovement.FindProperty("vehiclePhysicMaterial");
             if (vMatProp != null) vMatProp.objectReferenceValue = vehicleMat;
         }
-        soMovement.ApplyModifiedPropertiesWithoutUndo();
+        soMovement.ApplyModifiedProperties();
 
         movement.VehiclePhysicMaterial = vehicleMat;
         movement.BindLevers(gearController, dirController);
@@ -463,7 +608,7 @@ public static class DirectionLeverBuilder
 
     /// <summary>
     /// Construye la jerarquía GameObject completa de la consola de palanca de dirección (DirectionLeverConsole)
-    /// en memoria, incluyendo base, riel, vástago móvil, colisionadores y componentes interactuables y controladores.
+    /// en memoria como joystick industrial con fuelle corrugado, mango ergonómico con botón y 4 badges cardinales.
     /// </summary>
     /// <returns>El GameObject raíz de la consola creada.</returns>
     public static GameObject BuildDirectionLeverHierarchy()
@@ -474,91 +619,151 @@ public static class DirectionLeverBuilder
         Material matBezel = AssetDatabase.LoadAssetAtPath<Material>(MatBezelPath);
         Material matHandle = AssetDatabase.LoadAssetAtPath<Material>(MatHandlePath);
         Material matSlot = AssetDatabase.LoadAssetAtPath<Material>(MatSlotPath);
-        Material matLabels = AssetDatabase.LoadAssetAtPath<Material>(MatLabelsPath);
+        Material matBoot = AssetDatabase.LoadAssetAtPath<Material>(MatBootPath);
+        Material matYellowBadge = AssetDatabase.LoadAssetAtPath<Material>(MatYellowBadgePath);
 
         GameObject root = new GameObject("DirectionLeverConsole");
 
-        // Base Housing
+        // 1. Base Housing (Cuerpo de consola oscuro con pernos de acento y biseles curvos)
         GameObject baseHousing = GameObject.CreatePrimitive(PrimitiveType.Cube);
         baseHousing.name = "Base_Housing";
         baseHousing.transform.SetParent(root.transform, false);
         baseHousing.transform.localPosition = new Vector3(0f, -0.02f, 0f);
-        baseHousing.transform.localScale = new Vector3(0.18f, 0.08f, 0.44f);
+        baseHousing.transform.localScale = new Vector3(0.24f, 0.08f, 0.26f);
         if (matHousing != null) baseHousing.GetComponent<Renderer>().sharedMaterial = matHousing;
 
-        // Slot Recess
-        GameObject slotRecess = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        CreateSideBolt(baseHousing.transform, new Vector3(-0.122f, 0.01f, 0.09f), matBezel, "Bolt_FL");
+        CreateSideBolt(baseHousing.transform, new Vector3(0.122f, 0.01f, 0.09f), matBezel, "Bolt_FR");
+        CreateSideBolt(baseHousing.transform, new Vector3(-0.122f, 0.01f, -0.09f), matBezel, "Bolt_RL");
+        CreateSideBolt(baseHousing.transform, new Vector3(0.122f, 0.01f, -0.09f), matBezel, "Bolt_RR");
+
+        CreateBevelCap(baseHousing.transform, "Bevel_Front", new Vector3(0f, 0.038f, 0.128f), matBezel);
+        CreateBevelCap(baseHousing.transform, "Bevel_Back", new Vector3(0f, 0.038f, -0.128f), matBezel);
+
+        // 2. Cavidad central / Ranura para el fuelle
+        GameObject slotRecess = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         slotRecess.name = "Slot_Recess";
         slotRecess.transform.SetParent(root.transform, false);
-        slotRecess.transform.localPosition = new Vector3(0f, 0.012f, 0f);
-        slotRecess.transform.localScale = new Vector3(0.035f, 0.01f, 0.38f);
+        slotRecess.transform.localPosition = new Vector3(0f, 0.021f, 0f);
+        slotRecess.transform.localScale = new Vector3(0.13f, 0.003f, 0.13f);
         if (matSlot != null) slotRecess.GetComponent<Renderer>().sharedMaterial = matSlot;
         SafeDestroyCollider(slotRecess);
 
-        // Markings_Panel (Panel lateral con marcas de muescas y ticks 3D)
-        GameObject markingsPanel = new GameObject(MarkingsPanelName);
-        markingsPanel.transform.SetParent(root.transform, false);
-        markingsPanel.transform.localPosition = new Vector3(0.055f, 0.026f, 0f);
-        markingsPanel.transform.localRotation = Quaternion.identity;
+        // 3. Fuelle de goma escalonado tipo acordeón (Bellows_Boot)
+        GameObject bellows = new GameObject(BellowsBootName);
+        bellows.transform.SetParent(root.transform, false);
+        bellows.transform.localPosition = new Vector3(0f, 0.02f, 0f);
 
-        // Panel_Base con matLabels (M_Lever_Labels.mat)
-        GameObject panelBase = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        panelBase.name = PanelBaseName;
-        panelBase.transform.SetParent(markingsPanel.transform, false);
-        panelBase.transform.localPosition = Vector3.zero;
-        panelBase.transform.localRotation = Quaternion.identity;
-        panelBase.transform.localScale = new Vector3(0.045f, 0.002f, 0.40f);
-        if (matLabels != null) panelBase.GetComponent<Renderer>().sharedMaterial = matLabels;
-        SafeDestroyCollider(panelBase);
-
-        // 5 Ticks físicos 3D alineados con las muescas de dirección:
-        // Index 0: 0.00f -> Tick_0 (Centro / Reposo)
-        // Index 1: 0.08f -> Tick_1 (Derecha)
-        // Index 2: -0.08f -> Tick_2 (Izquierda)
-        // Index 3: 0.16f -> Tick_3 (Frente)
-        // Index 4: -0.16f -> Tick_4 (Detras)
-        for (int i = 0; i < NotchOffsets.Length; i++)
+        float[] ringScales = { 0.115f, 0.100f, 0.085f, 0.070f, 0.055f };
+        float[] ringHeights = { 0.005f, 0.012f, 0.019f, 0.026f, 0.033f };
+        for (int i = 0; i < ringScales.Length; i++)
         {
-            float z = NotchOffsets[i];
-            string tickName = DirectionTickNames[i];
-
-            GameObject tick = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            tick.name = tickName;
-            tick.transform.SetParent(markingsPanel.transform, false);
-            tick.transform.localPosition = new Vector3(-0.016f, 0.002f, z);
-            tick.transform.localRotation = Quaternion.identity;
-            tick.transform.localScale = new Vector3(0.008f, 0.003f, 0.004f);
-            if (matBezel != null) tick.GetComponent<Renderer>().sharedMaterial = matBezel;
-            SafeDestroyCollider(tick);
+            GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            ring.name = $"Boot_Ring_{i}";
+            ring.transform.SetParent(bellows.transform, false);
+            ring.transform.localPosition = new Vector3(0f, ringHeights[i], 0f);
+            ring.transform.localScale = new Vector3(ringScales[i], 0.007f, ringScales[i]);
+            if (matBoot != null) ring.GetComponent<Renderer>().sharedMaterial = matBoot;
+            SafeDestroyCollider(ring);
         }
 
-        // Moving Lever
+        // 4. Badges / Marcas cardinales amarillas con flechas direccionales (3 Frente, 4 Detras, 1 Derecha, 2 Izquierda)
+        CreateCardinalBadge(root.transform, BadgeFrontName, new Vector3(0f, 0.025f, 0.095f), new Vector3(0f, 0.003f, 0.008f), new Vector3(0.012f, 0.002f, 0.016f), matYellowBadge, matHousing);
+        CreateCardinalBadge(root.transform, BadgeBackName, new Vector3(0f, 0.025f, -0.095f), new Vector3(0f, 0.003f, -0.008f), new Vector3(0.012f, 0.002f, 0.016f), matYellowBadge, matHousing);
+        CreateCardinalBadge(root.transform, BadgeRightName, new Vector3(0.085f, 0.025f, 0f), new Vector3(0.008f, 0.003f, 0f), new Vector3(0.016f, 0.002f, 0.012f), matYellowBadge, matHousing);
+        CreateCardinalBadge(root.transform, BadgeLeftName, new Vector3(-0.085f, 0.025f, 0f), new Vector3(-0.008f, 0.003f, 0f), new Vector3(0.016f, 0.002f, 0.012f), matYellowBadge, matHousing);
+
+        // 5. Palanca Móvil (Moving_Direction_Lever) y Mango Ergonómico Industrial Conectado
         GameObject movingLever = new GameObject("Moving_Direction_Lever");
         movingLever.transform.SetParent(root.transform, false);
         movingLever.transform.localPosition = new Vector3(0f, 0.05f, 0f);
 
-        GameObject shaft = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        shaft.name = "Lever_Shaft";
+        // Cuello de inserción en el fuelle (Boot_Neck)
+        GameObject bootNeck = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        bootNeck.name = BootNeckName;
+        bootNeck.transform.SetParent(movingLever.transform, false);
+        bootNeck.transform.localPosition = new Vector3(0f, 0.015f, 0f);
+        bootNeck.transform.localRotation = Quaternion.identity;
+        bootNeck.transform.localScale = new Vector3(0.026f, 0.020f, 0.026f);
+        if (matBoot != null) bootNeck.GetComponent<Renderer>().sharedMaterial = matBoot;
+        SafeDestroyCollider(bootNeck);
+
+        // Vástago cilíndrico continuo oscuro (Joystick_Shaft y alias Lever_Shaft)
+        GameObject shaft = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        shaft.name = JoystickShaftName;
         shaft.transform.SetParent(movingLever.transform, false);
-        shaft.transform.localPosition = new Vector3(0f, 0.02f, 0f);
-        shaft.transform.localScale = new Vector3(0.018f, 0.16f, 0.018f);
+        shaft.transform.localPosition = new Vector3(0f, 0.055f, 0.008f);
+        shaft.transform.localRotation = Quaternion.Euler(-8f, 0f, 0f);
+        shaft.transform.localScale = new Vector3(0.022f, 0.045f, 0.022f);
         if (matHandle != null) shaft.GetComponent<Renderer>().sharedMaterial = matHandle;
         SafeDestroyCollider(shaft);
 
-        // Position_Pointer (Puntero indicador solidario a la palanca orientado hacia Markings_Panel)
-        GameObject pointer = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        pointer.name = PositionPointerName;
-        pointer.transform.SetParent(movingLever.transform, false);
-        pointer.transform.localPosition = new Vector3(0.025f, -0.022f, 0f);
-        pointer.transform.localRotation = Quaternion.identity;
-        pointer.transform.localScale = new Vector3(0.020f, 0.004f, 0.006f);
-        if (matLabels != null) pointer.GetComponent<Renderer>().sharedMaterial = matLabels;
-        SafeDestroyCollider(pointer);
+        GameObject legacyShaft = new GameObject("Lever_Shaft");
+        legacyShaft.transform.SetParent(movingLever.transform, false);
+        legacyShaft.transform.localPosition = shaft.transform.localPosition;
+        legacyShaft.transform.localRotation = shaft.transform.localRotation;
 
+        // Empuñadura ergonómica anatómica (Joystick_Grip y alias Lever_Grip)
+        GameObject grip = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        grip.name = JoystickGripName;
+        grip.transform.SetParent(movingLever.transform, false);
+        grip.transform.localPosition = new Vector3(0f, 0.115f, 0.022f);
+        grip.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
+        grip.transform.localScale = new Vector3(0.040f, 0.045f, 0.044f);
+        if (matHousing != null) grip.GetComponent<Renderer>().sharedMaterial = matHousing;
+        SafeDestroyCollider(grip);
+
+        GameObject legacyGrip = new GameObject("Lever_Grip");
+        legacyGrip.transform.SetParent(movingLever.transform, false);
+        legacyGrip.transform.localPosition = grip.transform.localPosition;
+        legacyGrip.transform.localRotation = grip.transform.localRotation;
+
+        // Gatillo frontal amarillo de inserción (Joystick_Trigger)
+        GameObject trigger = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        trigger.name = JoystickTriggerName;
+        trigger.transform.SetParent(movingLever.transform, false);
+        trigger.transform.localPosition = new Vector3(0f, 0.100f, 0.042f);
+        trigger.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
+        trigger.transform.localScale = new Vector3(0.018f, 0.016f, 0.008f);
+        if (matYellowBadge != null) trigger.GetComponent<Renderer>().sharedMaterial = matYellowBadge;
+        SafeDestroyCollider(trigger);
+
+        // Cabezal superior biselado continuo (Joystick_Head)
+        GameObject head = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        head.name = JoystickHeadName;
+        head.transform.SetParent(movingLever.transform, false);
+        head.transform.localPosition = new Vector3(0f, 0.155f, 0.032f);
+        head.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
+        head.transform.localScale = new Vector3(0.042f, 0.015f, 0.042f);
+        if (matHousing != null) head.GetComponent<Renderer>().sharedMaterial = matHousing;
+        SafeDestroyCollider(head);
+
+        // Anillo bisel plateado del botón superior (Button_Accent)
+        GameObject buttonAccent = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        buttonAccent.name = ButtonAccentName;
+        buttonAccent.transform.SetParent(movingLever.transform, false);
+        buttonAccent.transform.localPosition = new Vector3(0f, 0.168f, 0.035f);
+        buttonAccent.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
+        buttonAccent.transform.localScale = new Vector3(0.026f, 0.004f, 0.026f);
+        if (matBezel != null) buttonAccent.GetComponent<Renderer>().sharedMaterial = matBezel;
+        SafeDestroyCollider(buttonAccent);
+
+        // Núcleo central del botón superior (Button_Core)
+        GameObject buttonCore = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        buttonCore.name = ButtonCoreName;
+        buttonCore.transform.SetParent(movingLever.transform, false);
+        buttonCore.transform.localPosition = new Vector3(0f, 0.170f, 0.035f);
+        buttonCore.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
+        buttonCore.transform.localScale = new Vector3(0.016f, 0.003f, 0.016f);
+        if (matHousing != null) buttonCore.GetComponent<Renderer>().sharedMaterial = matHousing;
+        SafeDestroyCollider(buttonCore);
+
+        // BoxCollider de interacción centrado para abarcar todo el mango, gatillo y cabezal
         BoxCollider boxCol = movingLever.AddComponent<BoxCollider>();
-        boxCol.center = new Vector3(0f, 0.07f, 0f);
-        boxCol.size = new Vector3(0.16f, 0.16f, 0.08f);
+        boxCol.center = new Vector3(0f, 0.12f, 0.025f);
+        boxCol.size = new Vector3(0.12f, 0.20f, 0.12f);
 
+        // CabinInteractable con arrastre planar y pivote angular fijo
         CabinInteractable interactable = movingLever.AddComponent<CabinInteractable>();
         SerializedObject soInteractable = new SerializedObject(interactable);
         soInteractable.FindProperty("anchorLocalPosition").vector3Value = new Vector3(0f, 0.05f, 0f);
@@ -567,9 +772,33 @@ public static class DirectionLeverBuilder
         soInteractable.FindProperty("maxOffset").floatValue = 0.18f;
         soInteractable.FindProperty("dragSensitivity").floatValue = 0.002f;
         soInteractable.FindProperty("highlightColor").colorValue = new Color(0.4f, 1.2f, 1.6f, 1f);
+        SerializedProperty pivotProp = soInteractable.FindProperty("pivotDrag");
+        if (pivotProp != null) pivotProp.boolValue = true;
+        SerializedProperty planarProp = soInteractable.FindProperty("planarDrag");
+        if (planarProp != null) planarProp.boolValue = true;
+        SerializedProperty planarAxisXProp = soInteractable.FindProperty("planarAxisX");
+        if (planarAxisXProp != null) planarAxisXProp.vector3Value = Vector3.right;
+        SerializedProperty planarAxisYProp = soInteractable.FindProperty("planarAxisY");
+        if (planarAxisYProp != null) planarAxisYProp.vector3Value = Vector3.forward;
+        SerializedProperty planarMinProp = soInteractable.FindProperty("planarMin");
+        if (planarMinProp != null) planarMinProp.vector2Value = new Vector2(-0.18f, -0.18f);
+        SerializedProperty planarMaxProp = soInteractable.FindProperty("planarMax");
+        if (planarMaxProp != null) planarMaxProp.vector2Value = new Vector2(0.18f, 0.18f);
+        SerializedProperty maxTiltProp = soInteractable.FindProperty("maxTiltAngle");
+        if (maxTiltProp != null) maxTiltProp.floatValue = 22f;
+        SerializedProperty initPlanarProp = soInteractable.FindProperty("initialPlanarOffset");
+        if (initPlanarProp != null) initPlanarProp.vector2Value = Vector2.zero;
+        SerializedProperty initOffsetProp = soInteractable.FindProperty("initialOffset");
+        if (initOffsetProp != null) initOffsetProp.floatValue = 0f;
         soInteractable.ApplyModifiedPropertiesWithoutUndo();
         interactable.AnchorLocalPosition = new Vector3(0f, 0.05f, 0f);
+        interactable.ConfigurePivotDrag(
+            Vector3.right,
+            Vector3.forward,
+            new Vector2(-0.18f, -0.18f),
+            new Vector2(0.18f, 0.18f));
 
+        // LeverSnapper con muescas cardinales 2D
         LeverSnapper snapper = movingLever.AddComponent<LeverSnapper>();
         SerializedObject soSnapper = new SerializedObject(snapper);
         SerializedProperty notchesProp = soSnapper.FindProperty("notchOffsets");
@@ -578,9 +807,35 @@ public static class DirectionLeverBuilder
         {
             notchesProp.GetArrayElementAtIndex(i).floatValue = NotchOffsets[i];
         }
+        SerializedProperty planarNotchesProp = soSnapper.FindProperty("planarNotchOffsets");
+        if (planarNotchesProp != null)
+        {
+            Vector2[] cardinalNotches = new[]
+            {
+                new Vector2(0f, 0f),
+                new Vector2(0.08f, 0f),
+                new Vector2(-0.08f, 0f),
+                new Vector2(0f, 0.08f),
+                new Vector2(0f, -0.08f)
+            };
+            planarNotchesProp.arraySize = cardinalNotches.Length;
+            for (int i = 0; i < cardinalNotches.Length; i++)
+            {
+                planarNotchesProp.GetArrayElementAtIndex(i).vector2Value = cardinalNotches[i];
+            }
+        }
         soSnapper.ApplyModifiedPropertiesWithoutUndo();
         snapper.ConfigureNotches(NotchOffsets);
+        snapper.ConfigurePlanarNotches(new[]
+        {
+            new Vector2(0f, 0f),
+            new Vector2(0.08f, 0f),
+            new Vector2(-0.08f, 0f),
+            new Vector2(0f, 0.08f),
+            new Vector2(0f, -0.08f)
+        });
 
+        // DirectionLeverController
         DirectionLeverController dirController = movingLever.AddComponent<DirectionLeverController>();
         SerializedObject soDir = new SerializedObject(dirController);
         soDir.FindProperty("directionLever").objectReferenceValue = snapper;
@@ -590,9 +845,100 @@ public static class DirectionLeverBuilder
         return root;
     }
 
-    private static void EnsureMaterialsExist()
+    private static GameObject CreateCardinalBadge(Transform parent, string name, Vector3 localPos, Vector3 arrowLocalPos, Vector3 arrowScale, Material matBadge, Material matArrow)
+    {
+        GameObject badge = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        badge.name = name;
+        badge.transform.SetParent(parent, false);
+        badge.transform.localPosition = localPos;
+        badge.transform.localRotation = Quaternion.identity;
+        badge.transform.localScale = new Vector3(0.038f, 0.004f, 0.038f);
+        if (matBadge != null) badge.GetComponent<Renderer>().sharedMaterial = matBadge;
+        SafeDestroyCollider(badge);
+
+        GameObject arrow = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        arrow.name = "Arrow";
+        arrow.transform.SetParent(badge.transform, false);
+        arrow.transform.localPosition = arrowLocalPos;
+        arrow.transform.localRotation = Quaternion.identity;
+        arrow.transform.localScale = arrowScale;
+        if (matArrow != null) arrow.GetComponent<Renderer>().sharedMaterial = matArrow;
+        SafeDestroyCollider(arrow);
+
+        return badge;
+    }
+
+    private static void CreateSideBolt(Transform parent, Vector3 localPos, Material mat, string name)
+    {
+        GameObject bolt = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        bolt.name = name;
+        bolt.transform.SetParent(parent, false);
+        bolt.transform.localPosition = localPos;
+        bolt.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+        bolt.transform.localScale = new Vector3(0.016f, 0.005f, 0.016f);
+        if (mat != null) bolt.GetComponent<Renderer>().sharedMaterial = mat;
+        SafeDestroyCollider(bolt);
+    }
+
+    private static void CreateBevelCap(Transform parent, string name, Vector3 localPos, Material mat)
+    {
+        GameObject cap = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        cap.name = name;
+        cap.transform.SetParent(parent, false);
+        cap.transform.localPosition = localPos;
+        cap.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+        cap.transform.localScale = new Vector3(0.012f, 0.09f, 0.012f);
+        if (mat != null) cap.GetComponent<Renderer>().sharedMaterial = mat;
+        SafeDestroyCollider(cap);
+    }
+
+    public static void EnsureMaterialsExist()
     {
         GearLeverBuilder.EnsureMaterialsExist();
+
+        GetOrCreateMaterial(MatBootPath, new Color(0.12f, 0.12f, 0.13f, 1f), 0.02f, 0.15f);
+        Material matYellow = GetOrCreateMaterial(MatYellowBadgePath, new Color(0.95f, 0.78f, 0.10f, 1f), 0.05f, 0.50f);
+
+        Texture2D texBadges = AssetDatabase.LoadAssetAtPath<Texture2D>(TexDirectionBadgesPath);
+        if (texBadges != null && matYellow != null)
+        {
+            matYellow.SetTexture("_BaseMap", texBadges);
+            matYellow.SetTexture("_MainTex", texBadges);
+            matYellow.SetColor("_BaseColor", new Color(0.95f, 0.78f, 0.10f, 1f));
+            matYellow.SetColor("_Color", new Color(0.95f, 0.78f, 0.10f, 1f));
+        }
+    }
+
+    private static Material GetOrCreateMaterial(string path, Color baseColor, float metallic, float smoothness, bool emission = false)
+    {
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (mat == null)
+        {
+            Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
+            if (litShader == null) litShader = Shader.Find("Standard");
+
+            mat = new Material(litShader)
+            {
+                name = Path.GetFileNameWithoutExtension(path)
+            };
+            mat.SetColor("_BaseColor", baseColor);
+            mat.SetColor("_Color", baseColor);
+            mat.SetFloat("_Metallic", metallic);
+            mat.SetFloat("_Smoothness", smoothness);
+
+            if (emission)
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", Color.black);
+            }
+
+            if (!Directory.Exists(MaterialsDirectory))
+            {
+                Directory.CreateDirectory(MaterialsDirectory);
+            }
+            AssetDatabase.CreateAsset(mat, path);
+        }
+        return mat;
     }
 
     /// <summary>

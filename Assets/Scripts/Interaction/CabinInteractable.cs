@@ -28,21 +28,85 @@ public class CabinInteractable : MonoBehaviour
     [Tooltip("Desplazamiento inicial sobre el eje (metros) respecto a la posición base.")]
     [SerializeField] private float initialOffset = 0f;
 
+    [Header("Arrastre planar opcional")]
+    [SerializeField] private bool planarDrag;
+    [SerializeField] private Vector3 planarAxisX = Vector3.right;
+    [SerializeField] private Vector3 planarAxisY = Vector3.forward;
+    [SerializeField] private Vector2 planarMin = new Vector2(-0.1f, -0.1f);
+    [SerializeField] private Vector2 planarMax = new Vector2(0.1f, 0.1f);
+    [SerializeField] private Vector2 initialPlanarOffset;
+
+    [Header("Arrastre de pivote angular (Joystick fijo a su base)")]
+    [Tooltip("Si es true, la posición local se mantiene bloqueada en anchorLocalPosition y el arrastre rota el objeto sobre su eje.")]
+    [SerializeField] private bool pivotDrag;
+    [Tooltip("Ángulo máximo de inclinación (grados) en torno al pivote.")]
+    [SerializeField] private float maxTiltAngle = 22f;
+
     private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
     private Renderer[] renderers;
     private MaterialPropertyBlock block;
     private Vector3 startLocalPosition;
     private float offset;
+    private bool isOffsetInitialized;
+    private Quaternion visualRotation = Quaternion.identity;
 
     /// <summary>Desplazamiento actual sobre el eje (metros). Solo lectura.</summary>
-    public float CurrentOffset => offset;
+    public float CurrentOffset => isOffsetInitialized ? offset : initialOffset;
+    public Vector2 CurrentPlanarOffset => initialPlanarOffset;
+    public bool UsesPlanarDrag => planarDrag;
+
+    /// <summary>Indica si el interactuable se comporta como una palanca fija sobre su eje esférico.</summary>
+    public bool UsesPivotDrag => pivotDrag;
+
+    /// <summary>Activa o desactiva el modo de palanca fija pivotante.</summary>
+    public bool PivotDrag
+    {
+        get => pivotDrag;
+        set
+        {
+            pivotDrag = value;
+            if (pivotDrag && transform != null)
+            {
+                transform.localPosition = anchorLocalPosition;
+                UpdatePivotRotationFromPlanarOffset();
+            }
+        }
+    }
+
+    /// <summary>Alias de compatibilidad para modo de pivote angular.</summary>
+    public bool IsPivotLever { get => pivotDrag; set => PivotDrag = value; }
+
+    /// <summary>Bloquea la posición local en el anclaje, permitiendo únicamente rotación angular.</summary>
+    public bool LockLocalPositionToAnchor { get => pivotDrag; set => PivotDrag = value; }
+
+    /// <summary>Ángulo límite máximo de inclinación en grados.</summary>
+    public float MaxTiltAngle { get => maxTiltAngle; set => maxTiltAngle = value; }
+
+    /// <summary>Rotación visual local aplicada y preservada por el interactuable.</summary>
+    public Quaternion VisualRotation
+    {
+        get => visualRotation;
+        set
+        {
+            visualRotation = value;
+            if (transform != null)
+                transform.localRotation = visualRotation;
+        }
+    }
 
     /// <summary>Desplazamiento inicial sobre el eje.</summary>
     public float InitialOffset
     {
         get => initialOffset;
-        set => initialOffset = value;
+        set
+        {
+            initialOffset = value;
+            if (!isOffsetInitialized)
+            {
+                offset = value;
+            }
+        }
     }
 
     /// <summary>Punto de anclaje base en espacio local del padre.</summary>
@@ -55,8 +119,19 @@ public class CabinInteractable : MonoBehaviour
             startLocalPosition = value;
             if (transform != null)
             {
-                transform.localPosition = anchorLocalPosition + DragAxis * offset;
-                transform.localRotation = Quaternion.identity;
+                if (pivotDrag)
+                {
+                    transform.localPosition = anchorLocalPosition;
+                }
+                else
+                {
+                    transform.localPosition = planarDrag
+                        ? anchorLocalPosition
+                            + planarAxisX.normalized * initialPlanarOffset.x
+                            + planarAxisY.normalized * initialPlanarOffset.y
+                        : anchorLocalPosition + DragAxis * offset;
+                }
+                transform.localRotation = visualRotation;
             }
         }
     }
@@ -75,8 +150,22 @@ public class CabinInteractable : MonoBehaviour
 
         startLocalPosition = anchorLocalPosition;
         offset = initialOffset;
-        transform.localPosition = anchorLocalPosition + dragAxis * offset;
-        transform.localRotation = Quaternion.identity;
+        isOffsetInitialized = true;
+
+        if (pivotDrag)
+        {
+            transform.localPosition = anchorLocalPosition;
+            UpdatePivotRotationFromPlanarOffset();
+        }
+        else
+        {
+            transform.localPosition = planarDrag
+                ? anchorLocalPosition
+                    + planarAxisX.normalized * initialPlanarOffset.x
+                    + planarAxisY.normalized * initialPlanarOffset.y
+                : anchorLocalPosition + dragAxis * offset;
+            transform.localRotation = visualRotation;
+        }
 
         renderers = GetComponentsInChildren<Renderer>();
         block = new MaterialPropertyBlock();
@@ -98,8 +187,19 @@ public class CabinInteractable : MonoBehaviour
 
     private void LateUpdate()
     {
-        transform.localPosition = anchorLocalPosition + DragAxis * offset;
-        transform.localRotation = Quaternion.identity;
+        if (pivotDrag)
+        {
+            transform.localPosition = anchorLocalPosition;
+        }
+        else
+        {
+            transform.localPosition = planarDrag
+                ? anchorLocalPosition
+                    + planarAxisX.normalized * initialPlanarOffset.x
+                    + planarAxisY.normalized * initialPlanarOffset.y
+                : anchorLocalPosition + DragAxis * offset;
+        }
+        transform.localRotation = visualRotation;
     }
 
     /// <summary>Establece el punto de anclaje base en espacio local del padre.</summary>
@@ -174,28 +274,138 @@ public class CabinInteractable : MonoBehaviour
         if (cam == null)
             return;
 
+        if (planarDrag)
+        {
+            DragPlanar(mouseDelta, cam);
+            return;
+        }
+
         Transform parent = transform.parent;
         Vector3 worldAxis = (parent != null ? parent.TransformDirection(DragAxis) : DragAxis).normalized;
 
         float pixels = CalculateDragPixels3D(mouseDelta, cam, worldAxis);
 
         offset = Mathf.Clamp(offset + pixels * dragSensitivity, minOffset, maxOffset);
+        isOffsetInitialized = true;
         transform.localPosition = anchorLocalPosition + DragAxis * offset;
-        transform.localRotation = Quaternion.identity;
+        transform.localRotation = visualRotation;
+    }
+
+    private void DragPlanar(Vector2 mouseDelta, Camera cam)
+    {
+        Transform parent = transform.parent;
+        Vector3 axisXWorld = (parent != null ? parent.TransformDirection(planarAxisX) : planarAxisX).normalized;
+        Vector3 axisYWorld = (parent != null ? parent.TransformDirection(planarAxisY) : planarAxisY).normalized;
+        Vector3 mouseIntent = cam.transform.right * mouseDelta.x
+            + (cam.transform.up * 0.5f + cam.transform.forward) * mouseDelta.y;
+
+        Vector2 delta = new Vector2(
+            Vector3.Dot(mouseIntent, axisXWorld),
+            Vector3.Dot(mouseIntent, axisYWorld));
+        initialPlanarOffset = new Vector2(
+            Mathf.Clamp(initialPlanarOffset.x + delta.x * dragSensitivity, planarMin.x, planarMax.x),
+            Mathf.Clamp(initialPlanarOffset.y + delta.y * dragSensitivity, planarMin.y, planarMax.y));
+
+        if (pivotDrag)
+        {
+            transform.localPosition = anchorLocalPosition;
+            UpdatePivotRotationFromPlanarOffset();
+        }
+        else
+        {
+            transform.localPosition = anchorLocalPosition
+                + planarAxisX.normalized * initialPlanarOffset.x
+                + planarAxisY.normalized * initialPlanarOffset.y;
+            transform.localRotation = visualRotation;
+        }
+    }
+
+    public void ConfigurePlanarDrag(
+        Vector3 axisX,
+        Vector3 axisY,
+        Vector2 min,
+        Vector2 max,
+        Vector2 startOffset = default)
+    {
+        planarDrag = true;
+        pivotDrag = false;
+        planarAxisX = axisX.sqrMagnitude > 0f ? axisX.normalized : Vector3.right;
+        planarAxisY = axisY.sqrMagnitude > 0f ? axisY.normalized : Vector3.forward;
+        planarMin = min;
+        planarMax = max;
+        initialPlanarOffset = startOffset;
+        offset = 0f;
+        anchorLocalPosition = transform.localPosition
+            - planarAxisX * initialPlanarOffset.x
+            - planarAxisY * initialPlanarOffset.y;
+        transform.localPosition = anchorLocalPosition
+            + planarAxisX * initialPlanarOffset.x
+            + planarAxisY * initialPlanarOffset.y;
+        transform.localRotation = visualRotation;
+    }
+
+    /// <summary>
+    /// Configura el arrastre en modo palanca fija sobre su eje esférico (pivote angular).
+    /// En este modo, transform.localPosition se mantiene fijado en anchorLocalPosition y el arrastre
+    /// inclina angularmente la palanca en pitch (X) y roll (Z) sin desplazarla físicamente.
+    /// </summary>
+    public void ConfigurePivotDrag(
+        Vector3 axisX,
+        Vector3 axisY,
+        Vector2 min,
+        Vector2 max,
+        Vector2 startOffset = default,
+        float limitAngle = 22f)
+    {
+        planarDrag = true;
+        pivotDrag = true;
+        planarAxisX = axisX.sqrMagnitude > 0f ? axisX.normalized : Vector3.right;
+        planarAxisY = axisY.sqrMagnitude > 0f ? axisY.normalized : Vector3.forward;
+        planarMin = min;
+        planarMax = max;
+        initialPlanarOffset = startOffset;
+        maxTiltAngle = limitAngle;
+        offset = 0f;
+        if (transform.localPosition != Vector3.zero)
+        {
+            anchorLocalPosition = transform.localPosition;
+        }
+        startLocalPosition = anchorLocalPosition;
+        transform.localPosition = anchorLocalPosition;
+        UpdatePivotRotationFromPlanarOffset();
+    }
+
+    /// <summary>
+    /// Mapea la desviación planar actual (u, v) a rotación angular local en torno al pivote esférico,
+    /// limitando la inclinación a ±maxTiltAngle y sincronizando visualRotation.
+    /// </summary>
+    public void UpdatePivotRotationFromPlanarOffset()
+    {
+        const float degreesPerMeter = 20f / 0.08f; // 250 grados/metro
+        float pitch = Mathf.Clamp(initialPlanarOffset.y * degreesPerMeter, -maxTiltAngle, maxTiltAngle);
+        float roll = Mathf.Clamp(-initialPlanarOffset.x * degreesPerMeter, -maxTiltAngle, maxTiltAngle);
+        visualRotation = Quaternion.Euler(pitch, 0f, roll);
+        if (transform != null)
+        {
+            transform.localRotation = visualRotation;
+        }
     }
 
     /// <summary>Configura el drag por código (objetos creados en runtime). Llamar justo tras AddComponent.</summary>
     public void ConfigureDrag(Vector3 axis, float min, float max, float startOffset = 0f)
     {
+        planarDrag = false;
+        pivotDrag = false;
         dragAxis = axis.sqrMagnitude > 0f ? axis.normalized : Vector3.up;
         minOffset = min;
         maxOffset = max;
         initialOffset = startOffset;
         offset = startOffset;
+        isOffsetInitialized = true;
         anchorLocalPosition = transform.localPosition - dragAxis * startOffset;
         startLocalPosition = anchorLocalPosition;
         transform.localPosition = anchorLocalPosition + DragAxis * offset;
-        transform.localRotation = Quaternion.identity;
+        transform.localRotation = visualRotation;
     }
 
     /// <summary>Configura el color de resaltado de emisión.</summary>
@@ -207,9 +417,32 @@ public class CabinInteractable : MonoBehaviour
     /// <summary>Establece y sincroniza el offset y posición local (usado por LeverSnapper).</summary>
     public void SetOffset(float newOffset)
     {
+        planarDrag = false;
+        pivotDrag = false;
         offset = Mathf.Clamp(newOffset, minOffset, maxOffset);
+        isOffsetInitialized = true;
         transform.localPosition = anchorLocalPosition + DragAxis * offset;
-        transform.localRotation = Quaternion.identity;
+        transform.localRotation = visualRotation;
+    }
+
+    public void SetPlanarOffset(Vector2 newOffset)
+    {
+        planarDrag = true;
+        initialPlanarOffset = new Vector2(
+            Mathf.Clamp(newOffset.x, planarMin.x, planarMax.x),
+            Mathf.Clamp(newOffset.y, planarMin.y, planarMax.y));
+        if (pivotDrag)
+        {
+            transform.localPosition = anchorLocalPosition;
+            UpdatePivotRotationFromPlanarOffset();
+        }
+        else
+        {
+            transform.localPosition = anchorLocalPosition
+                + planarAxisX.normalized * initialPlanarOffset.x
+                + planarAxisY.normalized * initialPlanarOffset.y;
+            transform.localRotation = visualRotation;
+        }
     }
 
     /// <summary>Configura las muescas por código si el objeto tiene LeverSnapper.</summary>

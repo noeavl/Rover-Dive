@@ -14,8 +14,8 @@ public class CabinCameraLook : MonoBehaviour
     private const int WallCount = 4;
 
     [Header("Cursor")]
-    [Tooltip("Píxeles de pantalla que avanza el cursor por píxel de movimiento del mouse.")]
-    [SerializeField] private float cursorSensitivity = 1f;
+    [Tooltip("Píxeles de pantalla que avanza el cursor por píxel de movimiento del mouse a 1080p.")]
+    [SerializeField] private float cursorSensitivity = 2f;
 
     [Header("Inspección local (zona central)")]
     [SerializeField, Range(0f, 90f)] private float maxLocalYaw = 18f;
@@ -39,7 +39,7 @@ public class CabinCameraLook : MonoBehaviour
 
     [Header("Guías visuales")]
     [Tooltip("Dibuja las zonas de borde, la franja de inspección y el progreso del giro (ayuda de pruebas).")]
-    [SerializeField] private bool showGuides = true;
+    [SerializeField] private bool showGuides = false;
 
     [Header("Interacción")]
     [Tooltip("Distancia máxima (metros) a la que la retícula detecta objetos interactuables.")]
@@ -60,14 +60,31 @@ public class CabinCameraLook : MonoBehaviour
 
     private void Awake()
     {
-        cam = GetComponent<Camera>();
+        EnsureCamera();
         wall = Mathf.RoundToInt(transform.localEulerAngles.y / 90f) % WallCount;
         baseYaw = wall * 90f;
         cursor = ScreenCenter();
     }
 
+    private void Start()
+    {
+        EnsureCamera();
+        cursor = ScreenCenter();
+    }
+
+    private void EnsureCamera()
+    {
+        if (cam == null)
+            cam = GetComponent<Camera>();
+        if (cam == null)
+            cam = Camera.main;
+        if (cam != null && !cam.enabled)
+            cam.enabled = true;
+    }
+
     private void OnEnable()
     {
+        EnsureCamera();
         LockCursor();
     }
 
@@ -80,9 +97,29 @@ public class CabinCameraLook : MonoBehaviour
 
     private void Update()
     {
+        EnsureCamera();
+
         Mouse mouse = Mouse.current;
         if (mouse == null)
             return;
+
+        // Si el cursor se desbloqueó (por pulsar Esc o hacer clic fuera de Game View en el Editor),
+        // hacer clic dentro de la vista vuelve a bloquear el cursor y capturar el control.
+        if (Cursor.lockState != CursorLockMode.Locked)
+        {
+            if (mouse.leftButton.wasPressedThisFrame)
+            {
+                LockCursor();
+                return;
+            }
+        }
+
+        // Permitir desbloquear el cursor limpiamente con Escape para interactuar con la interfaz del Editor
+        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+        {
+            UnlockCursor();
+            return;
+        }
 
         // Solo se inicia un drag sobre el objeto resaltado por la retícula; todo se suspende hasta soltar.
         if (dragged == null && mouse.leftButton.wasPressedThisFrame && hovered != null)
@@ -117,7 +154,16 @@ public class CabinCameraLook : MonoBehaviour
 
     private void MoveCursor(Vector2 delta)
     {
-        cursor += delta * cursorSensitivity;
+        if (delta.sqrMagnitude < 1e-5f)
+            return;
+
+        // Escalar la sensibilidad con respecto a una resolución de referencia (1080p)
+        // para que en resoluciones altas (QHD 2560x1440, 4K) el movimiento sea ágil y consistente
+        float referenceHeight = 1080f;
+        float resolutionFactor = Mathf.Max(0.5f, Screen.height / referenceHeight);
+        float effectiveSensitivity = cursorSensitivity * resolutionFactor;
+
+        cursor += delta * effectiveSensitivity;
         cursor.x = Mathf.Clamp(cursor.x, 0f, Screen.width);
         cursor.y = Mathf.Clamp(cursor.y, 0f, Screen.height);
     }
@@ -125,6 +171,9 @@ public class CabinCameraLook : MonoBehaviour
     // Presión sostenida en un borde lateral; un roce breve reinicia el temporizador sin girar.
     private void UpdateEdgeTurn()
     {
+        if (Screen.width <= 0)
+            return;
+
         float x = cursor.x / Screen.width;
         int direction = x <= edgeFraction ? -1 : x >= 1f - edgeFraction ? 1 : 0;
 
@@ -143,6 +192,9 @@ public class CabinCameraLook : MonoBehaviour
         edgeTimer = 0f;
         edgeDirection = 0;
         cooldownLeft = turnCooldown;
+
+        // Tras confirmar el giro de 90°, devolver el cursor a la zona neutra central para evitar giros continuos involuntarios
+        cursor.x = Screen.width * 0.5f;
     }
 
     private void UpdateRotation()
@@ -165,6 +217,9 @@ public class CabinCameraLook : MonoBehaviour
     // El raycast sale de la retícula; si una pared u obstáculo se interpone, no hay resaltado.
     private void UpdateHover()
     {
+        if (cam == null)
+            return;
+
         Ray ray = cam.ScreenPointToRay(cursor);
         CabinInteractable target = Physics.Raycast(ray, out RaycastHit hit, maxInteractDistance)
             ? hit.collider.GetComponentInParent<CabinInteractable>()
@@ -191,6 +246,12 @@ public class CabinCameraLook : MonoBehaviour
     {
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+    }
+
+    private static void UnlockCursor()
+    {
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
     }
 
     private static readonly string[] WallNames = { "FRENTE 0°", "DERECHA 90°", "ATRÁS 180°", "IZQUIERDA 270°" };

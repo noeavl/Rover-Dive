@@ -1,9 +1,24 @@
 using NUnit.Framework;
 using UnityEngine;
+using UnityEditor;
 
 public class VehicleMovementSettingsTests
 {
     private VehicleMovementSettings settings;
+
+    private static readonly Marcha[] MarchasValidas =
+    {
+        Marcha.N, Marcha.Reversa, Marcha.Uno, Marcha.Dos, Marcha.Tres
+    };
+
+    private static readonly DireccionPalanca[] DireccionesValidas =
+    {
+        DireccionPalanca.Ninguna,
+        DireccionPalanca.Derecha,
+        DireccionPalanca.Izquierda,
+        DireccionPalanca.Frente,
+        DireccionPalanca.Detras
+    };
 
     [SetUp]
     public void SetUp()
@@ -37,6 +52,32 @@ public class VehicleMovementSettingsTests
         Assert.AreEqual(1.00f, settings.GetSpeedMultiplier(Marcha.Dos), 1e-4f);
         Assert.AreEqual(1.95f, settings.GetSpeedMultiplier(Marcha.Tres), 1e-4f);
         Assert.AreEqual(0.60f, settings.GetSpeedMultiplier(Marcha.Reversa), 1e-4f);
+    }
+
+    [Test]
+    public void TurnSpeedMultipliersMatchGDDParameters()
+    {
+        Assert.AreEqual(0f, settings.GetTurnSpeedMultiplier(Marcha.N), 1e-4f);
+        Assert.AreEqual(0f, settings.GetTurnSpeedMultiplier(Marcha.Reversa), 1e-4f);
+        Assert.AreEqual(0.60f, settings.GetTurnSpeedMultiplier(Marcha.Uno), 1e-4f);
+        Assert.AreEqual(1.00f, settings.GetTurnSpeedMultiplier(Marcha.Dos), 1e-4f);
+        Assert.AreEqual(1.95f, settings.GetTurnSpeedMultiplier(Marcha.Tres), 1e-4f);
+    }
+
+    [Test]
+    public void TurnMultiplierTres_DecoupledFromLinearMultiplier()
+    {
+        var serializedSettings = new SerializedObject(settings);
+        SerializedProperty turnMultiplierTres = serializedSettings.FindProperty("turnMultiplierTres");
+        Assert.IsNotNull(turnMultiplierTres, "El campo serializado turnMultiplierTres debe existir");
+
+        turnMultiplierTres.floatValue = 2.5f;
+        serializedSettings.ApplyModifiedPropertiesWithoutUndo();
+
+        Assert.AreEqual(112.5f, settings.CalculateTargetAngularSpeed(Marcha.Tres, DireccionPalanca.Derecha), 1e-4f,
+            "Cambiar solo turnMultiplierTres debe alterar la velocidad angular de Marcha 3");
+        Assert.AreEqual(9.75f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Frente), 1e-4f,
+            "La velocidad lineal de Marcha 3 debe permanecer en 9.75 m/s");
     }
 
     [Test]
@@ -129,11 +170,11 @@ public class VehicleMovementSettingsTests
     }
 
     [Test]
-    public void CalculateTargetLinearSpeed_Detras_ReturnsNegativeSpeed()
+    public void CalculateTargetLinearSpeed_Detras_WithForwardGears_ReturnsZero()
     {
-        Assert.AreEqual(-3.0f, settings.CalculateTargetLinearSpeed(Marcha.Uno, DireccionPalanca.Detras), 1e-4f, "Marcha 1 detrás debe retornar -3.0 m/s");
-        Assert.AreEqual(-5.0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Detras), 1e-4f, "Marcha 2 detrás debe retornar -5.0 m/s");
-        Assert.AreEqual(-9.75f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Detras), 1e-4f, "Marcha 3 detrás debe retornar -9.75 m/s");
+        Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Uno, DireccionPalanca.Detras), 1e-4f, "Marcha 1 detrás no debe aplicar movimiento");
+        Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Detras), 1e-4f, "Marcha 2 detrás no debe aplicar movimiento");
+        Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Detras), 1e-4f, "Marcha 3 detrás no debe aplicar movimiento");
     }
 
     [Test]
@@ -163,6 +204,36 @@ public class VehicleMovementSettingsTests
         Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Derecha), 1e-4f);
         Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Izquierda), 1e-4f);
         Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Ninguna), 1e-4f);
+    }
+
+    [Test]
+    public void CalcularVelocidades_AplicaPrecedenciaDeMovimientoParaCadaMarchaYDireccion()
+    {
+        foreach (Marcha marcha in MarchasValidas)
+        {
+            foreach (DireccionPalanca direccion in DireccionesValidas)
+            {
+                float velocidadLinealEsperada = marcha switch
+                {
+                    Marcha.N => 0f,
+                    Marcha.Reversa => -3.0f,
+                    _ when direccion == DireccionPalanca.Frente => settings.BaseSpeed * settings.GetSpeedMultiplier(marcha),
+                    _ => 0f
+                };
+                float velocidadAngularEsperada = marcha switch
+                {
+                    Marcha.N or Marcha.Reversa => 0f,
+                    _ when direccion == DireccionPalanca.Derecha => settings.BaseTurnSpeed * settings.GetTurnSpeedMultiplier(marcha),
+                    _ when direccion == DireccionPalanca.Izquierda => -settings.BaseTurnSpeed * settings.GetTurnSpeedMultiplier(marcha),
+                    _ => 0f
+                };
+
+                Assert.AreEqual(velocidadLinealEsperada, settings.CalculateTargetLinearSpeed(marcha, direccion), 1e-4f,
+                    $"Velocidad lineal inesperada para {marcha}/{direccion}");
+                Assert.AreEqual(velocidadAngularEsperada, settings.CalculateTargetAngularSpeed(marcha, direccion), 1e-4f,
+                    $"Velocidad angular inesperada para {marcha}/{direccion}");
+            }
+        }
     }
 
     [Test]
@@ -207,5 +278,85 @@ public class VehicleMovementSettingsTests
         Assert.AreEqual(0f, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Frente), 1e-4f);
         Assert.AreEqual(0f, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Detras), 1e-4f);
         Assert.AreEqual(0f, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Ninguna), 1e-4f);
+    }
+
+    [Test]
+    public void Marchas123_WhenDirectionIsNinguna_LinearAndAngularSpeedsAreZero()
+    {
+        Marcha[] marchas = { Marcha.Uno, Marcha.Dos, Marcha.Tres };
+        foreach (var m in marchas)
+        {
+            Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(m, DireccionPalanca.Ninguna), 1e-4f,
+                $"Marcha {m} con dirección Ninguna debe tener velocidad lineal 0");
+            Assert.AreEqual(0f, settings.CalculateTargetAngularSpeed(m, DireccionPalanca.Ninguna), 1e-4f,
+                $"Marcha {m} con dirección Ninguna debe tener velocidad angular 0");
+        }
+    }
+
+    [Test]
+    public void Calibrations_MatchExactPercentageFormulas()
+    {
+        // Base: speed = 5.0 m/s, turnSpeed = 45.0 °/s
+        // Marcha 3: 195% -> 9.75 m/s avance, 87.75 °/s rotación; Detrás sin efecto
+        Assert.AreEqual(9.75f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Frente), 1e-4f);
+        Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Detras), 1e-4f);
+        Assert.AreEqual(87.75f, settings.CalculateTargetAngularSpeed(Marcha.Tres, DireccionPalanca.Derecha), 1e-4f);
+        Assert.AreEqual(-87.75f, settings.CalculateTargetAngularSpeed(Marcha.Tres, DireccionPalanca.Izquierda), 1e-4f);
+
+        // Marcha 2: 100% -> 5.00 m/s avance, 45.00 °/s rotación; Detrás sin efecto
+        Assert.AreEqual(5.00f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Frente), 1e-4f);
+        Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Detras), 1e-4f);
+        Assert.AreEqual(45.00f, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Derecha), 1e-4f);
+        Assert.AreEqual(-45.00f, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Izquierda), 1e-4f);
+
+        // Marcha 1: 60% -> 3.00 m/s avance, 27.00 °/s rotación; Detrás sin efecto
+        Assert.AreEqual(3.00f, settings.CalculateTargetLinearSpeed(Marcha.Uno, DireccionPalanca.Frente), 1e-4f);
+        Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Uno, DireccionPalanca.Detras), 1e-4f);
+        Assert.AreEqual(27.00f, settings.CalculateTargetAngularSpeed(Marcha.Uno, DireccionPalanca.Derecha), 1e-4f);
+        Assert.AreEqual(-27.00f, settings.CalculateTargetAngularSpeed(Marcha.Uno, DireccionPalanca.Izquierda), 1e-4f);
+
+        // Marcha N: 0% -> 0 m/s, 0 °/s
+        Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.N, DireccionPalanca.Frente), 1e-4f);
+        Assert.AreEqual(0f, settings.CalculateTargetAngularSpeed(Marcha.N, DireccionPalanca.Derecha), 1e-4f);
+
+        // Marcha R: 60% retroceso -> -3.00 m/s en -z, 0 °/s rotación
+        Assert.AreEqual(-3.00f, settings.CalculateTargetLinearSpeed(Marcha.Reversa, DireccionPalanca.Ninguna), 1e-4f);
+        Assert.AreEqual(-3.00f, settings.CalculateTargetLinearSpeed(Marcha.Reversa, DireccionPalanca.Frente), 1e-4f);
+        Assert.AreEqual(0f, settings.CalculateTargetAngularSpeed(Marcha.Reversa, DireccionPalanca.Derecha), 1e-4f);
+    }
+
+    /// <summary>
+    /// Ejecuta toda la suite de VehicleMovementSettingsTests en el Editor activo y reporta los resultados en consola.
+    /// </summary>
+    [MenuItem("Tools/Rover-Dive/Run Vehicle Movement Settings Tests")]
+    public static void RunTests()
+    {
+        var testSuite = new VehicleMovementSettingsTests();
+        var methods = typeof(VehicleMovementSettingsTests).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+        int passed = 0;
+        int failed = 0;
+
+        foreach (var m in methods)
+        {
+            if (m.GetCustomAttributes(typeof(TestAttribute), false).Length > 0)
+            {
+                try
+                {
+                    testSuite.SetUp();
+                    m.Invoke(testSuite, null);
+                    testSuite.TearDown();
+                    Debug.Log($"[VehicleMovementSettingsTests - PASS] {m.Name}");
+                    passed++;
+                }
+                catch (System.Exception ex)
+                {
+                    try { testSuite.TearDown(); } catch { }
+                    Debug.LogError($"[VehicleMovementSettingsTests - FAIL] {m.Name}: {ex.InnerException?.Message ?? ex.Message}");
+                    failed++;
+                }
+            }
+        }
+
+        Debug.Log($"[VehicleMovementSettingsTests - SUMMARY] Total: {passed + failed}, Pasadas: {passed}, Fallidas: {failed}");
     }
 }

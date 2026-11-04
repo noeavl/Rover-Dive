@@ -1,8 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Conecta la palanca de marchas con el sistema de audio de la cabina.
-/// Mapeo de muesca a Marcha en orden físico: 0=Reversa, 1=N, 2=Uno, 3=Dos, 4=Tres.
+/// Expone el mapeo de muesca a Marcha para la palanca de aceleración.
+/// Orden físico: 0=Reversa, 1=N, 2=Uno, 3=Dos, 4=Tres.
 /// Solo debe adjuntarse a la palanca de Aceleración, no a la de Dirección.
 /// </summary>
 public class GearLeverController : MonoBehaviour
@@ -40,18 +40,22 @@ public class GearLeverController : MonoBehaviour
 
     private void HandleGearChanged(int notchIndex)
     {
-        if (notchIndex < 0 || notchIndex >= IndexToMarcha.Length) return;
-        CabinAudioController.Instance?.SetMarcha(GetMarchaForIndex(notchIndex));
+        // Movement sync is owned by VehicleMovementController via LeverSnapper events.
+        // Engine / gear audio is intentionally not triggered here.
+        _ = notchIndex;
     }
 
     /// <summary>
     /// Mapea un índice de muesca a Marcha en orden físico (de menor a mayor desplazamiento):
     /// 0 -> Reversa (R), 1 -> Neutral (N), 2 -> Uno (1), 3 -> Dos (2), 4 -> Tres (3).
+    /// Si el índice es menor a 0 o está fuera del rango conocido, devuelve de forma segura Marcha.N.
     /// </summary>
     public static Marcha GetMarchaForIndex(int notchIndex)
     {
-        if (notchIndex <= 0) return Marcha.Reversa;
-        if (notchIndex >= IndexToMarcha.Length) return IndexToMarcha[IndexToMarcha.Length - 1];
+        if (notchIndex < 0 || notchIndex >= IndexToMarcha.Length)
+        {
+            return Marcha.N;
+        }
         return IndexToMarcha[notchIndex];
     }
 

@@ -73,6 +73,14 @@ public class CabinAudioController : MonoBehaviour
         StartLevelAudio();
     }
 
+    private void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+    }
+
     /// <summary>
     /// Inicia los loops de ambiente y cabina. El motor se mantiene apagado por defecto (Marcha N).
     /// </summary>
@@ -94,17 +102,13 @@ public class CabinAudioController : MonoBehaviour
     }
 
     /// <summary>
-    /// Llamar desde el script de la palanca de marchas cuando haya un cambio.
+    /// API legacy de marcha: el motor permanece silenciado. Cualquier caller residual
+    /// solo fuerza el apagado para no reactivar el loop de motor.
     /// </summary>
     public void SetMarcha(Marcha marcha)
     {
-        bool deberiaSonarMotor = marcha != Marcha.N;
-
-        if (deberiaSonarMotor && !engineRunning)
-        {
-            StartEngine();
-        }
-        else if (!deberiaSonarMotor && engineRunning)
+        _ = marcha;
+        if (engineRunning)
         {
             StopEngine();
         }

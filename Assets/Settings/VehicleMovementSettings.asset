@@ -19,3 +19,6 @@ MonoBehaviour:
   baseForce: 50
   baseTorque: 40
   lateralDamping: 20
+  turnMultiplierUno: 0.6
+  turnMultiplierDos: 1
+  turnMultiplierTres: 1.95
