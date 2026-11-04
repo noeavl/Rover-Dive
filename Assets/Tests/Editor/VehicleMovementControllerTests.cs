@@ -309,22 +309,32 @@ public class VehicleMovementControllerTests
         // Marcha 1 = 60%  -> 27.0 °/s (Derecha), -27.0 °/s (Izquierda)
         // Marcha 2 = 100% -> 45.0 °/s (Derecha), -45.0 °/s (Izquierda)
         // Marcha 3 = 195% -> 87.75 °/s (Derecha), -87.75 °/s (Izquierda)
+        // Las expectativas se calculan con GetTurnSpeedMultiplier para que la prueba
+        // falle si el controlador deja de usar el multiplicador de rotación.
 
-        Assert.AreEqual(27.0f, settings.CalculateTargetAngularSpeed(Marcha.Uno, DireccionPalanca.Derecha), 1e-4f);
-        Assert.AreEqual(-27.0f, settings.CalculateTargetAngularSpeed(Marcha.Uno, DireccionPalanca.Izquierda), 1e-4f);
+        float expectedUno = settings.BaseTurnSpeed * settings.GetTurnSpeedMultiplier(Marcha.Uno);
+        float expectedDos = settings.BaseTurnSpeed * settings.GetTurnSpeedMultiplier(Marcha.Dos);
+        float expectedTres = settings.BaseTurnSpeed * settings.GetTurnSpeedMultiplier(Marcha.Tres);
 
-        Assert.AreEqual(45.0f, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Derecha), 1e-4f);
-        Assert.AreEqual(-45.0f, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Izquierda), 1e-4f);
+        Assert.AreEqual(27.0f, expectedUno, 1e-4f);
+        Assert.AreEqual(45.0f, expectedDos, 1e-4f);
+        Assert.AreEqual(87.75f, expectedTres, 1e-4f);
 
-        Assert.AreEqual(87.75f, settings.CalculateTargetAngularSpeed(Marcha.Tres, DireccionPalanca.Derecha), 1e-4f);
-        Assert.AreEqual(-87.75f, settings.CalculateTargetAngularSpeed(Marcha.Tres, DireccionPalanca.Izquierda), 1e-4f);
+        Assert.AreEqual(expectedUno, settings.CalculateTargetAngularSpeed(Marcha.Uno, DireccionPalanca.Derecha), 1e-4f);
+        Assert.AreEqual(-expectedUno, settings.CalculateTargetAngularSpeed(Marcha.Uno, DireccionPalanca.Izquierda), 1e-4f);
+
+        Assert.AreEqual(expectedDos, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Derecha), 1e-4f);
+        Assert.AreEqual(-expectedDos, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Izquierda), 1e-4f);
+
+        Assert.AreEqual(expectedTres, settings.CalculateTargetAngularSpeed(Marcha.Tres, DireccionPalanca.Derecha), 1e-4f);
+        Assert.AreEqual(-expectedTres, settings.CalculateTargetAngularSpeed(Marcha.Tres, DireccionPalanca.Izquierda), 1e-4f);
 
         // Validar convergencia física en el controlador para cada marcha
         (Marcha marcha, float expectedDeg)[] testCases = new[]
         {
-            (Marcha.Uno, 27.0f),
-            (Marcha.Dos, 45.0f),
-            (Marcha.Tres, 87.75f)
+            (Marcha.Uno, expectedUno),
+            (Marcha.Dos, expectedDos),
+            (Marcha.Tres, expectedTres)
         };
 
         foreach (var (marcha, expectedDeg) in testCases)
@@ -341,6 +351,42 @@ public class VehicleMovementControllerTests
             float expectedRad = expectedDeg * Mathf.Deg2Rad;
             Assert.AreEqual(expectedRad, rb.angularVelocity.y, 0.01f, $"Marcha {marcha} debe converger a {expectedDeg} °/s");
         }
+    }
+
+    [Test]
+    public void TurnSpeedScaling_IndependentFromLinearSpeedMultiplier()
+    {
+        // Alterar SOLO el multiplicador de rotación de Marcha 3 a 100%.
+        // La rotación debe converger a 45 °/s mientras la velocidad lineal
+        // de Marcha 3 permanece en 9.75 m/s (195%).
+        var serializedSettings = new SerializedObject(settings);
+        SerializedProperty turnMultiplierTres = serializedSettings.FindProperty("turnMultiplierTres");
+        Assert.IsNotNull(turnMultiplierTres, "Debe existir la propiedad serializada turnMultiplierTres");
+        turnMultiplierTres.floatValue = 1.0f;
+        serializedSettings.ApplyModifiedPropertiesWithoutUndo();
+
+        controller.CurrentMarcha = Marcha.Tres;
+        controller.CurrentDirection = DireccionPalanca.Derecha;
+        rb.angularVelocity = Vector3.zero;
+
+        for (int i = 0; i < 60; i++)
+        {
+            controller.ApplyMovementStep(0.02f);
+        }
+
+        Assert.AreEqual(45.0f * Mathf.Deg2Rad, rb.angularVelocity.y, 0.01f,
+            "Con turnMultiplierTres = 1.0, Marcha 3 debe rotar a 45 °/s");
+
+        controller.CurrentDirection = DireccionPalanca.Frente;
+        rb.linearVelocity = Vector3.zero;
+
+        for (int i = 0; i < 60; i++)
+        {
+            controller.ApplyMovementStep(0.02f);
+        }
+
+        Assert.AreEqual(9.75f, rb.linearVelocity.z, 0.01f,
+            "Cambiar el multiplicador de rotación no debe alterar la velocidad lineal de Marcha 3 (9.75 m/s)");
     }
 
     [Test]
