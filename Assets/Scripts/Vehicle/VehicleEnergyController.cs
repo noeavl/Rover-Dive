@@ -15,7 +15,7 @@ public class VehicleEnergyController : MonoBehaviour
     [Tooltip("Controlador de movimiento del vehículo del cual se leen marcha y dirección.")]
     [SerializeField] private VehicleMovementController movementController;
 
-    private float currentEnergy;
+    [SerializeField] private float currentEnergy;
 
     public float CurrentEnergy => currentEnergy;
 

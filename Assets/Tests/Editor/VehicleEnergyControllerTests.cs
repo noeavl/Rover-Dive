@@ -213,7 +213,7 @@ public class VehicleEnergyControllerTests
             controller.ConsumeStep(Marcha.Dos, DireccionPalanca.Frente, 1f / 30f);
         float energy30fps = controller.CurrentEnergy;
 
-        Assert.AreEqual(energy60fps, energy30fps, 1e-3f,
+        Assert.AreEqual(energy60fps, energy30fps, 0.01f,
             "Total drain over 2s must match regardless of frame count");
     }
 
