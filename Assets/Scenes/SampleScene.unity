@@ -277,7 +277,7 @@ MonoBehaviour:
   edgeHoldTime: 0.33
   turnSmoothTime: 0.12
   turnCooldown: 0.5
-  showGuides: 0
+  showGuides: 1
   maxInteractDistance: 3
 --- !u!1 &410087039
 GameObject:
