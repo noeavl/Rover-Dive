@@ -21,6 +21,9 @@ public class CabinCameraLook : MonoBehaviour
     [SerializeField, Range(0f, 90f)] private float maxLocalYaw = 18f;
     [SerializeField, Range(0f, 89f)] private float maxLocalPitch = 15f;
 
+    [Tooltip("Pitch máximo hacia arriba (grados), para poder mirar el foco colgante del techo.")]
+    [SerializeField, Range(0f, 89f)] private float maxLookUpPitch = 80f;
+
     [Tooltip("Tiempo de suavizado (s) de la inspección local; mayor = más amortiguada.")]
     [SerializeField] private float inspectSmoothTime = 0.15f;
 
@@ -205,7 +208,8 @@ public class CabinCameraLook : MonoBehaviour
         float ny = Mathf.Clamp((cursor.y / Screen.height - 0.5f) * 2f, -1f, 1f);
 
         // Cursor arriba = mirar arriba = pitch negativo (convención de Unity).
-        Vector2 target = new Vector2(nx * maxLocalYaw, -ny * maxLocalPitch);
+        float pitchRange = ny > 0f ? maxLookUpPitch : maxLocalPitch;
+        Vector2 target = new Vector2(nx * maxLocalYaw, -ny * pitchRange);
         localOffset = Vector2.SmoothDamp(localOffset, target, ref localOffsetVelocity, inspectSmoothTime);
 
         // wall * 90 puede estar "detrás" del yaw actual (p. ej. 270 → 0); SmoothDampAngle toma el camino corto.
