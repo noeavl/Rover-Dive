@@ -20,7 +20,7 @@ public class HangingLamp : MonoBehaviour
     [Min(0.05f)] [SerializeField] private float rodLength = 0.5f;
 
     [Tooltip("Masa del foco (kg).")]
-    [Min(0.01f)] [SerializeField] private float mass = 0.2f;
+    [Min(0.01f)] [SerializeField] private float mass = 2f;
 
     [Tooltip("Ángulo máximo de balanceo respecto a la vertical (grados). Menor a 90 para no cruzar el techo.")]
     [Range(5f, 80f)] [SerializeField] private float swingLimit = 25f;
@@ -70,8 +70,10 @@ public class HangingLamp : MonoBehaviour
     private float holdWeight;
     private Vector3 previousVelocity;
     private float impactGrace;
+    private float clock;
     private Vector2 slopeTilt;
     private ConfigurableJoint joint;
+    private Rigidbody mount;
 
     public Rigidbody LampRigidbody => lampRb;
     public ConfigurableJoint Joint => joint;
@@ -126,7 +128,16 @@ public class HangingLamp : MonoBehaviour
                 Physics.IgnoreCollision(lampCol, vehicleCol);
 
         joint = lampBody.gameObject.AddComponent<ConfigurableJoint>();
-        joint.connectedBody = vehicleBody;
+        // El vehículo (cientos de kg) frente a un foco de pocos kg vuelve inestable un joint directo: el foco se
+        // estiraría y caería. Se cuelga de un soporte cinemático que sigue al anclaje del techo, cuya velocidad
+        // sí se transmite al foco por inercia.
+        var mountGO = new GameObject("HangingLamp_Mount");
+        mountGO.transform.SetPositionAndRotation(transform.position, transform.rotation);
+        mount = mountGO.AddComponent<Rigidbody>();
+        mount.isKinematic = true;
+        mount.interpolation = RigidbodyInterpolation.None;
+
+        joint.connectedBody = mount;
         joint.autoConfigureConnectedAnchor = true;
         joint.anchor = Vector3.zero;
         joint.axis = Vector3.up;
@@ -146,8 +157,21 @@ public class HangingLamp : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (lampRb == null || vehicleBody == null)
+        Tick(Time.fixedDeltaTime);
+    }
+
+    /// <summary>
+    /// Un paso de la lógica de inclinación, pendientes y choques. Lo llama FixedUpdate; las pruebas de edición
+    /// lo invocan a mano porque Physics.Simulate no dispara FixedUpdate.
+    /// </summary>
+    public void Tick(float dt)
+    {
+        if (lampRb == null || vehicleBody == null || mount == null)
             return;
+        clock += dt;
+
+        mount.MovePosition(transform.position);
+        mount.MoveRotation(transform.rotation);
 
         Vector3 localVel = vehicleBody.transform.InverseTransformDirection(vehicleBody.linearVelocity);
         localVel.y = 0f;
@@ -163,13 +187,13 @@ public class HangingLamp : MonoBehaviour
             holdWeight = 0f;
             impactGrace = 0.6f;
         }
-        impactGrace = Mathf.Max(0f, impactGrace - Time.fixedDeltaTime);
+        impactGrace = Mathf.Max(0f, impactGrace - dt);
 
-        ApplySlope();
+        ApplySlope(dt);
 
         // Mientras haya movimiento el foco se sostiene inclinado; al detenerse se suelta y oscila libre por inercia.
         bool driving = speed > stoppedSpeed || Mathf.Abs(yawDeg) > 5f;
-        holdWeight = Mathf.MoveTowards(holdWeight, driving && impactGrace <= 0f ? 1f : 0f, Time.fixedDeltaTime / 0.35f);
+        holdWeight = Mathf.MoveTowards(holdWeight, driving && impactGrace <= 0f ? 1f : 0f, dt / 0.35f);
         if (holdWeight <= 0f)
             return;
 
@@ -184,7 +208,7 @@ public class HangingLamp : MonoBehaviour
 
         // Vibración del motor: más fuerte cuanto más rápido va.
         float shake = tremor * Mathf.Clamp01(speed / leanSpeedRef);
-        float t = Time.time * 7f;
+        float t = clock * 7f;
         tilt += new Vector2(Mathf.PerlinNoise(t, 0.3f) - 0.5f, Mathf.PerlinNoise(0.7f, t) - 0.5f) * shake * 0.3f;
 
         Vector3 accel = vehicleBody.transform.TransformDirection(new Vector3(tilt.x, 0f, tilt.y)) * Physics.gravity.magnitude;
@@ -196,7 +220,7 @@ public class HangingLamp : MonoBehaviour
     /// El foco cuelga perpendicular al suelo visto desde el vehículo: bajando una pendiente se inclina hacia adelante,
     /// subiendo hacia atrás y en una pendiente lateral hacia el lado más bajo. Se aplica siempre, aun detenido.
     /// </summary>
-    private void ApplySlope()
+    private void ApplySlope(float dt)
     {
         Vector3 normal = Vector3.up;
         Vector3 origin = vehicleBody.worldCenterOfMass + Vector3.up * 0.5f;
@@ -217,7 +241,7 @@ public class HangingLamp : MonoBehaviour
         target = Vector2.ClampMagnitude(target * slopeFollow, Mathf.Tan(maxSlopeLean * Mathf.Deg2Rad));
 
         // Suaviza los cambios de terreno para que el foco se acomode en lugar de saltar.
-        slopeTilt = Vector2.MoveTowards(slopeTilt, target, 1.5f * Time.fixedDeltaTime);
+        slopeTilt = Vector2.MoveTowards(slopeTilt, target, 1.5f * dt);
         Vector3 accel = v.TransformDirection(new Vector3(slopeTilt.x, 0f, slopeTilt.y)) * Physics.gravity.magnitude;
         lampRb.AddForce(accel, ForceMode.Acceleration);
     }
@@ -225,7 +249,15 @@ public class HangingLamp : MonoBehaviour
     private void OnDestroy()
     {
         if (lampBody != null && lampBody.parent == null && lampBody.gameObject != gameObject)
-            Destroy(lampBody.gameObject);
+            DestroyObject(lampBody.gameObject);
+        if (mount != null)
+            DestroyObject(mount.gameObject);
+    }
+
+    private static void DestroyObject(Object obj)
+    {
+        if (Application.isPlaying) Destroy(obj);
+        else DestroyImmediate(obj);
     }
 
     /// <summary>

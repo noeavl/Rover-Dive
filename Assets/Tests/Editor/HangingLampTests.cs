@@ -28,7 +28,7 @@ public class HangingLampTests
         vehicleGO.transform.position = new Vector3(0f, 10f, 0f);
         vehicleRb = vehicleGO.AddComponent<Rigidbody>();
         vehicleRb.useGravity = false;
-        vehicleRb.mass = 100f;
+        vehicleRb.mass = 800f;
 
         anchor = vehicleGO.transform.position + Vector3.up * 2f;
         lamp = HangingLamp.CreatePlaceholder(vehicleRb, anchor, 0.5f);
@@ -44,9 +44,15 @@ public class HangingLampTests
         if (vehicleGO != null) Object.DestroyImmediate(vehicleGO);
     }
 
+    private void Advance()
+    {
+        lamp.Tick(Dt);
+        Physics.Simulate(Dt);
+    }
+
     private void Step(int steps)
     {
-        for (int i = 0; i < steps; i++) Physics.Simulate(Dt);
+        for (int i = 0; i < steps; i++) Advance();
     }
 
     [Test]
@@ -54,7 +60,7 @@ public class HangingLampTests
     {
         Assert.IsNotNull(lamp.LampRigidbody);
         Assert.IsNotNull(lamp.Joint);
-        Assert.AreSame(vehicleRb, lamp.Joint.connectedBody);
+        Assert.IsTrue(lamp.Joint.connectedBody.isKinematic, "Cuelga de un soporte cinemático que sigue al techo del vehículo.");
         Assert.IsNull(lamp.LampBody.parent, "El cuerpo del foco debe estar en la raíz de la escena.");
     }
 
@@ -67,7 +73,7 @@ public class HangingLampTests
             float speed = Mathf.Min(5f, i * 12f * Dt);
             vehicleRb.linearVelocity = new Vector3(0f, 0f, speed);
             vehicleRb.position += vehicleRb.linearVelocity * Dt;
-            Physics.Simulate(Dt);
+            Advance();
             minZ = Mathf.Min(minZ, lamp.LampRigidbody.worldCenterOfMass.z - vehicleRb.position.z);
         }
         Assert.Less(minZ, -0.02f, "El foco debe irse hacia atrás por inercia al acelerar.");
@@ -82,17 +88,18 @@ public class HangingLampTests
     public void Scenario2_Crash_LampSwingsForwardViolently()
     {
         vehicleRb.linearVelocity = new Vector3(0f, 0f, 5f);
-        Step(50);
+        Step(100);
+        float before = lamp.LampRigidbody.worldCenterOfMass.z - vehicleRb.position.z;
+
         // Choque: el vehículo se detiene en seco.
         vehicleRb.linearVelocity = Vector3.zero;
-
-        float maxFwd = 0f;
+        float maxFwd = before;
         for (int i = 0; i < 50; i++)
         {
-            Physics.Simulate(Dt);
+            Advance();
             maxFwd = Mathf.Max(maxFwd, lamp.LampRigidbody.worldCenterOfMass.z - vehicleRb.position.z);
         }
-        Assert.Greater(maxFwd, 0.02f, "El foco debe sacudirse hacia el sentido del impacto.");
+        Assert.Greater(maxFwd - before, 0.1f, "El foco debe sacudirse hacia el sentido del impacto.");
     }
 
     [Test]
@@ -103,7 +110,7 @@ public class HangingLampTests
         float min = float.MaxValue, max = float.MinValue;
         for (int i = 0; i < 50; i++)
         {
-            Physics.Simulate(Dt);
+            Advance();
             float z = lamp.LampRigidbody.worldCenterOfMass.z - vehicleRb.position.z;
             min = Mathf.Min(min, z);
             max = Mathf.Max(max, z);
@@ -117,7 +124,7 @@ public class HangingLampTests
     {
         vehicleRb.linearVelocity = new Vector3(0f, 0f, -3f);
         Step(100);
-        Physics.Simulate(Dt);
+        Advance();
         Assert.Greater(lamp.LampRigidbody.worldCenterOfMass.z - vehicleRb.position.z, 0.008f);
     }
 
@@ -154,7 +161,7 @@ public class HangingLampTests
             if (i % 25 == 0) vehicleRb.linearVelocity = new Vector3(i % 50 == 0 ? 40f : -40f, 0f, i % 50 == 0 ? -40f : 40f);
             else vehicleRb.linearVelocity = Vector3.zero;
             vehicleRb.position += vehicleRb.linearVelocity * Dt;
-            Physics.Simulate(Dt);
+            Advance();
             maxY = Mathf.Max(maxY, lamp.LampRigidbody.worldCenterOfMass.y - (vehicleRb.position.y + 2f));
         }
         Assert.LessOrEqual(maxY, 0.01f, "La bombilla no puede subir por encima del anclaje del techo.");

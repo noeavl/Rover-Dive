@@ -166,7 +166,7 @@ public static class CageLampModel
     {
         GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         go.name = name;
-        Object.Destroy(go.GetComponent<Collider>());
+        DestroyObject(go.GetComponent<Collider>());
         Vector3 dir = to - from;
         go.transform.SetParent(parent, false);
         go.transform.localPosition = (from + to) * 0.5f;
@@ -179,6 +179,12 @@ public static class CageLampModel
     /// Superficie de revolución de un perfil (x = radio, y = altura, z = 1 si la arista es dura).
     /// El perfil se recorre de modo que la normal exterior sea (dy, -dr).
     /// </summary>
+    private static void DestroyObject(Object obj)
+    {
+        if (Application.isPlaying) Object.Destroy(obj);
+        else Object.DestroyImmediate(obj);
+    }
+
     private static Mesh Lathe(Vector3[] profile)
     {
         int count = profile.Length;
