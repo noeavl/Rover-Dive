@@ -104,6 +104,11 @@ public static class CabinTestRig
         var ceilingBlock = new MaterialPropertyBlock();
         ceilingBlock.SetColor("_BaseColor", new Color(0.22f, 0.22f, 0.25f));
         ceiling.GetComponent<Renderer>().SetPropertyBlock(ceilingBlock);
+
+        // Foco colgante con física (S2-04), colgado del techo y vinculado al Rigidbody del vehículo.
+        Rigidbody vehicleBody = seat.GetComponentInParent<Rigidbody>();
+        if (vehicleBody != null)
+            HangingLamp.CreatePlaceholder(vehicleBody, origin + seat.forward * 0.9f + up * 1.95f, 1.55f);
     }
 
     private static void Spawn(Transform seat, Material mat, Vector3 position, Vector3 axis, string name)
