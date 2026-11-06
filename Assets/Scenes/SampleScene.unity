@@ -272,6 +272,7 @@ MonoBehaviour:
   cursorSensitivity: 1
   maxLocalYaw: 18
   maxLocalPitch: 15
+  maxLookUpPitch: 80
   inspectSmoothTime: 0.15
   edgeFraction: 0.1
   edgeHoldTime: 0.33
@@ -823,20 +824,6 @@ MonoBehaviour:
   vehiclePhysicMaterial: {fileID: 13400000, guid: e100c313c5624e9db359d11f67b565b8, type: 2}
   gearLever: {fileID: 1400000104}
   directionLever: {fileID: 1400000202}
---- !u!114 &783399356
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 783399351}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1b1256f622834bf8b2ea6219344da6c2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  settings: {fileID: 11400000, guid: c9fe107b59c145b1b435d87ea37d5cdb, type: 2}
-  movementController: {fileID: 783399352}
 --- !u!65 &783399353
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -903,6 +890,23 @@ Transform:
   - {fileID: 1400000201}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &783399356
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 783399351}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b1256f622834bf8b2ea6219344da6c2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  settings: {fileID: 11400000, guid: c9fe107b59c145b1b435d87ea37d5cdb, type: 2}
+  movementController: {fileID: 783399352}
+  currentEnergy: 0
+  enableEnergyLogs: 0
+  logInterval: 1
 --- !u!1 &831134904
 GameObject:
   m_ObjectHideFlags: 0
@@ -1168,6 +1172,7 @@ MonoBehaviour:
   ambientLoop: {fileID: 8300000, guid: 8e7db23a8556f40a192a7b65f3ed33e3, type: 3}
   cabinLoop: {fileID: 8300000, guid: a86ea20ea5de54ec088be1588a6ce71e, type: 3}
   engineLoop: {fileID: 8300000, guid: 8fa792611a2024b57aa71f42f5e84d16, type: 3}
+  reverseEngineLoop: {fileID: 8300000, guid: 475f95f226e0040b5abbb898c85af6df, type: 3}
   ambientGroup: {fileID: -1645090601083176389, guid: 6cf48cb7942b140068f728e652c44466, type: 2}
   cabinGroup: {fileID: 6106143073568541625, guid: 6cf48cb7942b140068f728e652c44466, type: 2}
   engineGroup: {fileID: -3086461275900497602, guid: 6cf48cb7942b140068f728e652c44466, type: 2}
@@ -1178,6 +1183,11 @@ MonoBehaviour:
   ambientFadeIn: 1.5
   cabinFadeIn: 1.5
   engineFadeTime: 0.35
+  pitchNeutral: 1
+  pitchReversa: 0.7
+  pitchUno: 0.85
+  pitchDos: 1
+  pitchTres: 1.35
 --- !u!1 &1400000001
 GameObject:
   m_ObjectHideFlags: 0

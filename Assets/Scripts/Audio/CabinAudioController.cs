@@ -25,6 +25,7 @@ public class CabinAudioController : MonoBehaviour
     [SerializeField] private AudioClip ambientLoop;
     [SerializeField] private AudioClip cabinLoop;
     [SerializeField] private AudioClip engineLoop;
+    [SerializeField] private AudioClip reverseEngineLoop;
 
     [Header("Mixer Groups")]
     [SerializeField] private AudioMixerGroup ambientGroup;
@@ -116,18 +117,37 @@ public class CabinAudioController : MonoBehaviour
             return;
         }
 
-        // Si el motor no estaba corriendo, lo encendemos
+        // Si el motor no estaba corriendo, lo encendemos (pasando si es reversa o no)
         if (!engineRunning)
         {
-            StartEngine();
+            StartEngine(marcha == Marcha.Reversa);
+        }
+        else if (marcha == Marcha.Reversa && engineSource.clip != reverseEngineLoop)
+        {
+            // Si ya estaba encendido pero cambiamos a reversa, cambiamos el clip
+            engineSource.clip = reverseEngineLoop;
+            engineSource.Play();
+        }
+        else if (marcha != Marcha.Reversa && engineSource.clip != engineLoop)
+        {
+            // Si volvemos a una marcha normal, restauramos el clip original
+            engineSource.clip = engineLoop;
+            engineSource.Play();
         }
 
-        // Obtenemos el pitch objetivo según la marcha
-        float targetPitch = GetPitchForGear(marcha);
-        
-        // Lanzamos la transición suave de pitch
-        if (enginePitchCo != null) StopCoroutine(enginePitchCo);
-        enginePitchCo = StartCoroutine(FadePitch(engineSource, targetPitch, engineFadeTime));
+        // El pitch ahora solo se usa para las marchas normales (la reversa ya tiene su propio audio)
+        if (marcha != Marcha.Reversa)
+        {
+            float targetPitch = GetPitchForGear(marcha);
+            if (enginePitchCo != null) StopCoroutine(enginePitchCo);
+            enginePitchCo = StartCoroutine(FadePitch(engineSource, targetPitch, engineFadeTime));
+        }
+        else
+        {
+            // Para la reversa, reseteamos el pitch a 1 para que el clip suene natural
+            if (enginePitchCo != null) StopCoroutine(enginePitchCo);
+            enginePitchCo = StartCoroutine(FadePitch(engineSource, 1f, engineFadeTime));
+        }
     }
 
     /// <summary>
@@ -163,18 +183,27 @@ public class CabinAudioController : MonoBehaviour
         }
     }
 
-    private void StartEngine()
+    private void StartEngine(bool isReverse = false)
     {
-        if (engineSource == null || engineLoop == null) return;
+        if (engineSource == null) return;
+
+        AudioClip clipToPlay = isReverse && reverseEngineLoop != null ? reverseEngineLoop : engineLoop;
+        if (clipToPlay == null) return;
 
         engineRunning = true;
-        engineSource.clip = engineLoop;
-        engineSource.loop = true;
-
-        if (!engineSource.isPlaying)
+        
+        // Si el clip cambió, lo asignamos y reiniciamos
+        if (engineSource.clip != clipToPlay)
+        {
+            engineSource.clip = clipToPlay;
+            engineSource.loop = true;
             engineSource.Play();
+        }
+        else if (!engineSource.isPlaying)
+        {
+            engineSource.Play();
+        }
 
-        // Hacemos fade in del volumen
         FadeEngine(engineVolume, false);
     }
 
