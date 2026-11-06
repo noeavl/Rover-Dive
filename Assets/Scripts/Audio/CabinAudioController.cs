@@ -33,17 +33,25 @@ public class CabinAudioController : MonoBehaviour
     [SerializeField] private AudioMixerGroup sfxGroup;
 
     [Header("Volúmenes y fades")]
-    [SerializeField, Range(0f, 1f)] private float ambientVolume = 0.35f;
-    [SerializeField, Range(0f, 1f)] private float cabinVolume = 0.45f;
-    [SerializeField, Range(0f, 1f)] private float engineVolume = 0.50f;
+    [SerializeField, Range(0f, 1f)] private float ambientVolume = 0.45f;
+    [SerializeField, Range(0f, 1f)] private float cabinVolume = 0.55f;
+    [SerializeField, Range(0f, 1f)] private float engineVolume = 0.60f;
 
     [SerializeField, Min(0f)] private float ambientFadeIn = 1.5f;
     [SerializeField, Min(0f)] private float cabinFadeIn = 1.5f;
     [SerializeField, Min(0f)] private float engineFadeTime = 0.35f;
 
+    [Header("Configuración de Motor (Pitch)")]
+    [SerializeField, Range(0.1f, 3f)] private float pitchNeutral = 1f; 
+    [SerializeField, Range(0.1f, 3f)] private float pitchReversa = 0.7f; 
+    [SerializeField, Range(0.1f, 3f)] private float pitchUno = 0.85f;    
+    [SerializeField, Range(0.1f, 3f)] private float pitchDos = 1.0f;     
+    [SerializeField, Range(0.1f, 3f)] private float pitchTres = 1.35f;   
+
     private Coroutine ambientFadeCo;
     private Coroutine cabinFadeCo;
     private Coroutine engineFadeCo;
+    private Coroutine enginePitchCo; // Corrutina para suavizar el pitch
 
     private bool engineRunning;
     private bool levelStarted;
@@ -75,15 +83,9 @@ public class CabinAudioController : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (Instance == this)
-        {
-            Instance = null;
-        }
+        if (Instance == this) Instance = null;
     }
 
-    /// <summary>
-    /// Inicia los loops de ambiente y cabina. El motor se mantiene apagado por defecto (Marcha N).
-    /// </summary>
     public void StartLevelAudio()
     {
         if (levelStarted) return;
@@ -92,26 +94,40 @@ public class CabinAudioController : MonoBehaviour
         PlayLoopWithFade(ambientSource, ambientLoop, ambientVolume, ambientFadeIn, ref ambientFadeCo);
         PlayLoopWithFade(cabinSource, cabinLoop, cabinVolume, cabinFadeIn, ref cabinFadeCo);
 
+        // El motor inicia apagado (Marcha N)
         if (engineSource != null)
         {
             engineSource.Stop();
             engineSource.volume = 0f;
+            engineSource.pitch = pitchDos; // Pitch base
         }
 
         engineRunning = false;
     }
 
     /// <summary>
-    /// API legacy de marcha: el motor permanece silenciado. Cualquier caller residual
-    /// solo fuerza el apagado para no reactivar el loop de motor.
+    /// API principal para cambiar de marcha. Recibe el enum desde el script del vehículo.
     /// </summary>
     public void SetMarcha(Marcha marcha)
     {
-        _ = marcha;
-        if (engineRunning)
+        if (marcha == Marcha.N)
         {
             StopEngine();
+            return;
         }
+
+        // Si el motor no estaba corriendo, lo encendemos
+        if (!engineRunning)
+        {
+            StartEngine();
+        }
+
+        // Obtenemos el pitch objetivo según la marcha
+        float targetPitch = GetPitchForGear(marcha);
+        
+        // Lanzamos la transición suave de pitch
+        if (enginePitchCo != null) StopCoroutine(enginePitchCo);
+        enginePitchCo = StartCoroutine(FadePitch(engineSource, targetPitch, engineFadeTime));
     }
 
     /// <summary>
@@ -122,22 +138,29 @@ public class CabinAudioController : MonoBehaviour
         SetMarcha((Marcha)valor);
     }
 
-    /// <summary>
-    /// Método genérico para que cualquier script futuro (choques, palancas, etc.) 
-    /// reproduzca sus propios sonidos usando el AudioMixerGroup de SFX.
-    /// </summary>
     public void PlaySFX(AudioClip clip, float volume = 1f)
     {
         if (clip != null && sfxSource != null)
             sfxSource.PlayOneShot(clip, volume);
     }
 
-    /// <summary>
-    /// Baja el volumen de todo el nivel suavemente (útil para menús de pausa o muerte).
-    /// </summary>
     public void FadeOutLevel(float duration = 1.5f)
     {
         StartCoroutine(FadeOutAll(duration));
+    }
+
+    // --- LÓGICA INTERNA DEL MOTOR ---
+
+    private float GetPitchForGear(Marcha marcha)
+    {
+        switch (marcha)
+        {
+            case Marcha.Reversa: return pitchReversa;
+            case Marcha.Uno:     return pitchUno;
+            case Marcha.Dos:     return pitchDos;
+            case Marcha.Tres:    return pitchTres;
+            default:             return pitchDos; // Fallback
+        }
     }
 
     private void StartEngine()
@@ -151,21 +174,39 @@ public class CabinAudioController : MonoBehaviour
         if (!engineSource.isPlaying)
             engineSource.Play();
 
+        // Hacemos fade in del volumen
         FadeEngine(engineVolume, false);
     }
 
     private void StopEngine()
     {
         engineRunning = false;
-        FadeEngine(0f, true);
+        FadeEngine(0f, true); // Fade out y luego Stop
     }
 
     private void FadeEngine(float targetVolume, bool stopAfterFade)
     {
-        if (engineFadeCo != null)
-            StopCoroutine(engineFadeCo);
-
+        if (engineFadeCo != null) StopCoroutine(engineFadeCo);
         engineFadeCo = StartCoroutine(FadeTo(engineSource, targetVolume, engineFadeTime, stopAfterFade));
+    }
+
+    // --- NUEVO: Fade suave para el Pitch ---
+    private IEnumerator FadePitch(AudioSource source, float targetPitch, float duration)
+    {
+        if (source == null) yield break;
+
+        float startPitch = source.pitch;
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            source.pitch = Mathf.Lerp(startPitch, targetPitch, t);
+            yield return null;
+        }
+
+        source.pitch = targetPitch;
     }
 
     private IEnumerator FadeOutAll(float duration)
@@ -211,9 +252,7 @@ public class CabinAudioController : MonoBehaviour
         source.volume = 0f;
         source.Play();
 
-        if (coroutine != null)
-            StopCoroutine(coroutine);
-
+        if (coroutine != null) StopCoroutine(coroutine);
         coroutine = StartCoroutine(FadeTo(source, targetVolume, fadeTime));
     }
 
@@ -247,8 +286,7 @@ public class CabinAudioController : MonoBehaviour
 
         source.volume = targetVolume;
 
-        if (stopAfterFade)
-            source.Stop();
+        if (stopAfterFade) source.Stop();
     }
 
     private void SetupSource(AudioSource source, AudioMixerGroup group, bool loop)

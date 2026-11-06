@@ -223,6 +223,13 @@ public class VehicleMovementController : MonoBehaviour
     private void HandleGearChanged(int notchIndex)
     {
         currentMarcha = GearLeverController.GetMarchaForIndex(notchIndex);
+
+        // --- CONEXIÓN CON EL AUDIO (HU S2-05) ---
+        if (CabinAudioController.Instance != null)
+        {
+            CabinAudioController.Instance.SetMarcha(currentMarcha);
+        }
+        // --------------------------------------
     }
 
     private void HandleDirectionChanged(DireccionPalanca direction)
