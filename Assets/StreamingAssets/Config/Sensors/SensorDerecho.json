@@ -1,0 +1,15 @@
+{
+    "sensorType": 2,
+    "energyConsumptionPercentage": 10.0,
+    "energyConsumptionDuration": 5.0,
+    "attractionIncreasePercentage": 3.0,
+    "reactionIncreasePercentage": 3.0,
+    "attractionAreaModifierPercentage": 30.0,
+    "attractionAreaDuration": 5.0,
+    "scanDuration": 9.0,
+    "updateCount": 1,
+    "updateFrequencyFps": 0.0,
+    "maxDistance": 0.0,
+    "distanceIncrementRate": 0.0,
+    "additionalDuration": 0.0
+}
