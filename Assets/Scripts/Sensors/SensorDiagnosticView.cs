@@ -58,6 +58,9 @@ public class SensorDiagnosticView : MonoBehaviour
     private Rect windowRect = new Rect(20f, 20f, WindowWidth, 520f);
     private Vector2 scrollPosition;
     private bool controllerResolutionAttempted;
+    private bool verificationRequested;
+    private string verificationSummary;
+    private string verificationFailures;
 
     /// <summary>
     /// Resuelve una única vez el controlador de sensores para que la vista sea usable en
@@ -114,6 +117,12 @@ public class SensorDiagnosticView : MonoBehaviour
         {
             IsVisible = !IsVisible;
         }
+
+        if (verificationRequested)
+        {
+            verificationRequested = false;
+            RunVerification();
+        }
     }
 
     private void OnGUI()
@@ -134,6 +143,16 @@ public class SensorDiagnosticView : MonoBehaviour
 
         scrollPosition = GUILayout.BeginScrollView(scrollPosition, GUILayout.Height(320f));
         GUILayout.Label(GenerateDiagnosticText(SelectedSensorType));
+        if (!string.IsNullOrEmpty(verificationSummary))
+        {
+            GUILayout.Space(8f);
+            GUILayout.Label(verificationSummary);
+            if (!string.IsNullOrEmpty(verificationFailures))
+            {
+                GUILayout.Label(verificationFailures);
+            }
+        }
+
         GUILayout.EndScrollView();
 
         DrawTestButtons();
@@ -221,11 +240,50 @@ public class SensorDiagnosticView : MonoBehaviour
         }
 
         GUILayout.EndHorizontal();
+
+        GUILayout.Space(6f);
+        if (GUILayout.Button("Ejecutar verificación S3-01"))
+        {
+            verificationRequested = true;
+        }
     }
 
     private SensorBase GetSelectedSensor()
     {
         return SensorController != null ? SensorController.GetSensor(SelectedSensorType) : null;
+    }
+
+    /// <summary>
+    /// Ejecuta la verificación de aceptación S3-01 fuera del ciclo de dibujo IMGUI
+    /// (se solicita desde un botón y se atiende en <see cref="Update"/>), y guarda
+    /// el resumen y los fallos para mostrarlos en la propia ventana.
+    /// </summary>
+    private void RunVerification()
+    {
+        var checks = SensorVerification.RunAll();
+        verificationSummary = SensorVerification.BuildSummary(checks);
+
+        var failures = new StringBuilder();
+        foreach (var check in checks)
+        {
+            if (check.Passed)
+            {
+                continue;
+            }
+
+            failures.Append("[FALLO] ").Append(check.Name).Append(": ").AppendLine(check.Details);
+        }
+
+        verificationFailures = failures.ToString();
+
+        if (failures.Length == 0)
+        {
+            Debug.Log("[S3-01] " + verificationSummary);
+        }
+        else
+        {
+            Debug.LogError("[S3-01] " + verificationSummary + "\n" + verificationFailures);
+        }
     }
 
     private static void AppendConfig(StringBuilder builder, SensorBase sensor)
