@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 /// <summary>
 /// Vista de diagnóstico textual para QA de los sensores (S3-01, Escenario 8).
@@ -35,8 +36,18 @@ public class SensorDiagnosticView : MonoBehaviour
         "Trasero"
     };
 
-    /// <summary>Controlador del que se leen los sensores. Puede ser null (la vista no falla).</summary>
-    public VehicleSensorController SensorController { get; set; }
+    [SerializeField] private VehicleSensorController sensorController;
+
+    /// <summary>
+    /// Controlador del que se leen los sensores. Puede asignarse por código o cablearse
+    /// en el Inspector; si queda null, <see cref="Awake"/> busca o crea uno. Puede seguir
+    /// siendo null (la vista nunca falla por ello).
+    /// </summary>
+    public VehicleSensorController SensorController
+    {
+        get => sensorController;
+        set => sensorController = value;
+    }
 
     /// <summary>Sensor seleccionado actualmente en las pestañas de la vista.</summary>
     public SensorType SelectedSensorType { get; set; } = SensorType.Izquierdo;
@@ -46,6 +57,30 @@ public class SensorDiagnosticView : MonoBehaviour
 
     private Rect windowRect = new Rect(20f, 20f, WindowWidth, 520f);
     private Vector2 scrollPosition;
+    private bool controllerResolutionAttempted;
+
+    /// <summary>
+    /// Resuelve una única vez el controlador de sensores para que la vista sea usable en
+    /// Play Mode sin cableado manual: reutiliza la referencia asignada, busca uno en la
+    /// escena o, si no existe, agrega e inicializa uno en este GameObject. No re-inicializa
+    /// un controlador que solo fue encontrado (podría tener estado en curso).
+    /// </summary>
+    private void Awake()
+    {
+        if (sensorController != null || controllerResolutionAttempted)
+        {
+            return;
+        }
+
+        controllerResolutionAttempted = true;
+        sensorController = FindFirstObjectByType<VehicleSensorController>();
+
+        if (sensorController == null)
+        {
+            sensorController = gameObject.AddComponent<VehicleSensorController>();
+            sensorController.Initialize();
+        }
+    }
 
     /// <summary>
     /// Genera el texto de diagnóstico del sensor indicado. Nunca lanza: si falta el
@@ -75,7 +110,7 @@ public class SensorDiagnosticView : MonoBehaviour
 
     private void Update()
     {
-        if (Input.GetKeyDown(KeyCode.F8))
+        if (Keyboard.current != null && Keyboard.current.f8Key.wasPressedThisFrame)
         {
             IsVisible = !IsVisible;
         }
