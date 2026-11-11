@@ -247,4 +247,43 @@ public class VehicleEnergyControllerTests
         controller.EnableEnergyLogs = false;
         Assert.IsFalse(controller.EnableEnergyLogs);
     }
+
+    // ── S3-02: consumo externo (sensores) sin alterar el consumo por marcha ──
+    [Test]
+    public void ConsumeExternal_ReducesEnergy_AndReturnsAmountConsumed()
+    {
+        float consumed = controller.ConsumeExternal(3f);
+
+        Assert.AreEqual(3f, consumed, 1e-4f);
+        Assert.AreEqual(997f, controller.CurrentEnergy, 1e-4f);
+    }
+
+    [TestCase(0f)]
+    [TestCase(-5f)]
+    [TestCase(float.NaN)]
+    public void ConsumeExternal_NonPositiveAmount_IsIgnored(float amount)
+    {
+        Assert.AreEqual(0f, controller.ConsumeExternal(amount));
+        Assert.AreEqual(1000f, controller.CurrentEnergy, 1e-4f);
+    }
+
+    [Test]
+    public void ConsumeExternal_NeverDropsBelowZero()
+    {
+        float consumed = controller.ConsumeExternal(5000f);
+
+        Assert.AreEqual(1000f, consumed, 1e-4f);
+        Assert.AreEqual(0f, controller.CurrentEnergy, 1e-4f);
+        Assert.AreEqual(0f, controller.ConsumeExternal(1f));
+    }
+
+    [Test]
+    public void ConsumeExternal_DoesNotChangeGearConsumption()
+    {
+        controller.ConsumeExternal(10f);
+        controller.ConsumeStep(Marcha.Tres, DireccionPalanca.Frente, 1f);
+
+        // 1000 − 10 (externo) − 4.2 (Marcha 3: 140% × 3 u/s)
+        Assert.AreEqual(985.8f, controller.CurrentEnergy, 1e-4f);
+    }
 }

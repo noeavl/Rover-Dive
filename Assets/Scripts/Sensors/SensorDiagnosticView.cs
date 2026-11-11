@@ -4,18 +4,19 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Vista de diagnóstico textual para QA de los sensores (S3-01, Escenario 8).
+/// Vista de diagnóstico textual para QA de los sensores (S3-01 Escenario 8, S3-02 Escenario 5).
 /// Expone en pantalla el estado y los parámetros cargados de cada sensor, el escaneo
-/// activo y los efectos registrados, dejando claro que dichos efectos solo se registran
-/// para S3-02 y que ningún valor se descuenta ni se aplica al juego real.
+/// activo y los efectos registrados y, cuando hay un <see cref="SensorEffectsManager"/>
+/// conectado, el impacto aplicado al juego: energía consumida, atención, reacción y área sumadas.
 /// No integra ni modifica la lógica de los sensores: los botones de prueba invocan
 /// únicamente la API pública de <see cref="SensorBase"/> para poder verificar el ciclo
 /// de vida directamente en Play Mode.
 /// </summary>
 public class SensorDiagnosticView : MonoBehaviour
 {
-    private const string EffectsNotice =
-        "AVISO: Efectos registrados para S3-02. Ningún valor ha sido descontado ni aplicado al juego real.";
+    /// <summary>Aviso mostrado cuando no hay gestor de efectos conectado a la vista.</summary>
+    public const string NoEffectsManagerNotice =
+        "AVISO: Sin gestor de efectos conectado. Los efectos solo se registran; ningún valor se ha aplicado al juego.";
 
     private const int WindowId = 0x53656E73; // Id estable de la ventana IMGUI.
     private const float WindowWidth = 660f;
@@ -38,6 +39,8 @@ public class SensorDiagnosticView : MonoBehaviour
 
     [SerializeField] private VehicleSensorController sensorController;
 
+    [SerializeField] private SensorEffectsManager effectsManager;
+
     /// <summary>
     /// Controlador del que se leen los sensores. Puede asignarse por código o cablearse
     /// en el Inspector; si queda null, <see cref="Awake"/> busca o crea uno. Puede seguir
@@ -49,6 +52,17 @@ public class SensorDiagnosticView : MonoBehaviour
         set => sensorController = value;
     }
 
+    /// <summary>
+    /// Gestor de efectos del que se lee el impacto aplicado (S3-02). Puede asignarse por código
+    /// o en el Inspector; si queda null, <see cref="Awake"/> busca o crea uno. Si sigue siendo
+    /// null la vista muestra <see cref="NoEffectsManagerNotice"/>.
+    /// </summary>
+    public SensorEffectsManager EffectsManager
+    {
+        get => effectsManager;
+        set => effectsManager = value;
+    }
+
     /// <summary>Sensor seleccionado actualmente en las pestañas de la vista.</summary>
     public SensorType SelectedSensorType { get; set; } = SensorType.Izquierdo;
 
@@ -58,17 +72,27 @@ public class SensorDiagnosticView : MonoBehaviour
     private Rect windowRect = new Rect(20f, 20f, WindowWidth, 520f);
     private Vector2 scrollPosition;
     private bool controllerResolutionAttempted;
+    private bool effectsManagerResolutionAttempted;
     private bool verificationRequested;
     private string verificationSummary;
     private string verificationFailures;
 
     /// <summary>
-    /// Resuelve una única vez el controlador de sensores para que la vista sea usable en
-    /// Play Mode sin cableado manual: reutiliza la referencia asignada, busca uno en la
-    /// escena o, si no existe, agrega e inicializa uno en este GameObject. No re-inicializa
-    /// un controlador que solo fue encontrado (podría tener estado en curso).
+    /// Resuelve una única vez el controlador de sensores y el gestor de efectos para que la
+    /// vista sea usable en Play Mode sin cableado manual.
     /// </summary>
     private void Awake()
+    {
+        ResolveSensorController();
+        ResolveEffectsManager();
+    }
+
+    /// <summary>
+    /// Reutiliza el controlador asignado, busca uno en la escena o, si no existe, agrega e
+    /// inicializa uno en este GameObject. No re-inicializa un controlador que solo fue
+    /// encontrado (podría tener estado en curso).
+    /// </summary>
+    private void ResolveSensorController()
     {
         if (sensorController != null || controllerResolutionAttempted)
         {
@@ -86,6 +110,26 @@ public class SensorDiagnosticView : MonoBehaviour
     }
 
     /// <summary>
+    /// Reutiliza el gestor asignado, busca uno en la escena o, si no existe, agrega uno en
+    /// este GameObject; el gestor resuelve sus propias dependencias en su Start.
+    /// </summary>
+    private void ResolveEffectsManager()
+    {
+        if (effectsManager != null || effectsManagerResolutionAttempted)
+        {
+            return;
+        }
+
+        effectsManagerResolutionAttempted = true;
+        effectsManager = FindFirstObjectByType<SensorEffectsManager>();
+
+        if (effectsManager == null)
+        {
+            effectsManager = gameObject.AddComponent<SensorEffectsManager>();
+        }
+    }
+
+    /// <summary>
     /// Genera el texto de diagnóstico del sensor indicado. Nunca lanza: si falta el
     /// controlador o el sensor, retorna un texto legible explicando la ausencia.
     /// </summary>
@@ -99,14 +143,14 @@ public class SensorDiagnosticView : MonoBehaviour
         {
             AppendLine(builder, "Etapa: Desconocida");
             AppendLine(builder, "Sin controlador de sensores: no hay VehicleSensorController asignado para leer los parámetros.");
-            AppendLine(builder, EffectsNotice);
+            AppendImpact(builder, type, EffectsManager);
             return builder.ToString();
         }
 
         AppendLine(builder, "Etapa: " + sensor.CurrentStage);
         AppendConfig(builder, sensor);
         AppendScanState(builder, sensor);
-        AppendLine(builder, EffectsNotice);
+        AppendImpact(builder, type, EffectsManager);
 
         return builder.ToString();
     }
@@ -332,7 +376,7 @@ public class SensorDiagnosticView : MonoBehaviour
 
         if (effects == null)
         {
-            AppendLine(builder, "Sin escaneo activo: efectos no registrados para S3-02.");
+            AppendLine(builder, "Sin escaneo activo: no hay efectos registrados.");
             return;
         }
 
@@ -374,6 +418,87 @@ public class SensorDiagnosticView : MonoBehaviour
         {
             AppendLine(builder, "Área registrada: 0% (Sin modificación)");
         }
+    }
+
+    /// <summary>
+    /// Sección del impacto aplicado al juego (S3-02, Escenario 5): energía consumida, atención,
+    /// reacción y área sumadas por el último escaneo aplicado del sensor, más los totales.
+    /// </summary>
+    private static void AppendImpact(StringBuilder builder, SensorType type, SensorEffectsManager manager)
+    {
+        if (manager == null)
+        {
+            AppendLine(builder, NoEffectsManagerNotice);
+            return;
+        }
+
+        AppendLine(builder, "Impacto aplicado al juego (S3-02):");
+
+        SensorImpactRecord impact = manager.GetLastImpact(type);
+        if (impact == null)
+        {
+            AppendLine(builder, "  Sin efectos aplicados todavía para este sensor.");
+        }
+        else
+        {
+            AppendLine(builder, "  Escaneo aplicado ID: " + impact.ScanId);
+            AppendLine(builder, "  Energía consumida: " + DescribeEnergy(impact));
+            AppendLine(builder, "  Atención sumada: " + DescribePercentage(impact.AttentionConnected, impact.AttractionAdded, "atención"));
+            AppendLine(builder, "  Reacción sumada: " + DescribePercentage(impact.ReactionConnected, impact.ReactionAdded, "reacción"));
+
+            string area = DescribePercentage(impact.AttentionConnected, impact.AreaAdded, "atención");
+            if (impact.AttentionConnected && impact.AreaAdded > 0f)
+            {
+                area += " por " + Format(impact.AreaDuration) + "s";
+            }
+
+            AppendLine(builder, "  Área sumada: " + area);
+        }
+
+        AppendLine(builder, "Totales de la sesión (todos los sensores):");
+        if (manager.Energy != null)
+        {
+            AppendLine(builder, "  Energía del vehículo: " + FormatEnergy(manager.Energy.CurrentEnergy) + " u");
+        }
+
+        AppendLine(builder, "  Escaneos aplicados: " + manager.AppliedScanCount);
+        AppendLine(builder, "  Energía consumida: " + FormatEnergy(manager.TotalEnergyConsumed) + " u");
+        AppendLine(builder, "  Atención sumada: +" + Format(manager.TotalAttractionAdded) + "%");
+        AppendLine(builder, "  Reacción sumada: +" + Format(manager.TotalReactionAdded) + "%");
+        AppendLine(builder, "  Área sumada: +" + Format(manager.TotalAreaAdded) + "%");
+    }
+
+    private static string DescribeEnergy(SensorImpactRecord impact)
+    {
+        if (!impact.EnergyConnected)
+        {
+            return "sin sistema de energía conectado";
+        }
+
+        if (impact.EnergyPlanned <= 0f)
+        {
+            return "0 u (Sin modificación)";
+        }
+
+        string text = FormatEnergy(impact.EnergyConsumed) + " / " + FormatEnergy(impact.EnergyPlanned) + " u (" +
+                      Format(impact.EnergyConsumptionPercentage) + "% de " + FormatEnergy(impact.ConsumptionRatio) +
+                      " u/s por " + Format(impact.EnergyConsumptionDuration) + "s)";
+        return impact.IsConsuming ? text + " — consumiendo" : text;
+    }
+
+    private static string DescribePercentage(bool connected, float added, string systemName)
+    {
+        if (!connected)
+        {
+            return "sin sistema de " + systemName + " conectado";
+        }
+
+        return added > 0f ? "+" + Format(added) + "%" : "0% (Sin modificación)";
+    }
+
+    private static string FormatEnergy(float value)
+    {
+        return value.ToString("0.##", CultureInfo.InvariantCulture);
     }
 
     private static string Format(float value)

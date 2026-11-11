@@ -82,6 +82,21 @@ public class VehicleEnergyController : MonoBehaviour
         currentEnergy = Mathf.Max(0f, currentEnergy - drain);
     }
 
+    /// <summary>
+    /// Punto de entrada aditivo para que otros sistemas (p. ej. los sensores, S3-02) descuenten
+    /// energía sin alterar el consumo por marcha. Ignora cantidades no positivas, nunca deja la
+    /// energía por debajo de 0 y retorna la energía realmente descontada.
+    /// </summary>
+    public float ConsumeExternal(float amount)
+    {
+        if (!(amount > 0f) || currentEnergy <= 0f)
+            return 0f;
+
+        float consumed = Mathf.Min(amount, currentEnergy);
+        currentEnergy -= consumed;
+        return consumed;
+    }
+
     private bool IsConsumptionActive(Marcha marcha, DireccionPalanca direction)
     {
         if (marcha == Marcha.Reversa) return true;
