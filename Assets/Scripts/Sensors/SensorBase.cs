@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 /// <summary>
@@ -37,6 +38,14 @@ public abstract class SensorBase : MonoBehaviour
 
     /// <summary>Cantidad de actualizaciones discretas ejecutadas en el escaneo activo.</summary>
     public int UpdateCountInCurrentScan { get; protected set; }
+
+    /// <summary>
+    /// Se emite una sola vez por escaneo, justo después de registrar sus efectos al
+    /// completarse el minijuego ("escaneo completado" en S3-02). Los consumidores (p. ej.
+    /// <see cref="SensorEffectsManager"/>) aplican los efectos a partir de esta instantánea.
+    /// Un consumidor que lance una excepción no interrumpe el flujo del sensor.
+    /// </summary>
+    public event Action<SensorBase, RegisteredEffects> ScanEffectsRegistered;
 
     /// <summary>
     /// Inicializa el sensor con la configuración indicada (por defecto la del tipo concreto)
@@ -91,7 +100,33 @@ public abstract class SensorBase : MonoBehaviour
             attractionAreaRegistered = true
         };
 
+        RaiseScanEffectsRegistered(CurrentRegisteredEffects);
         return true;
+    }
+
+    /// <summary>
+    /// Notifica a cada consumidor de <see cref="ScanEffectsRegistered"/> de forma aislada:
+    /// la excepción de uno se registra en consola y no impide notificar a los demás.
+    /// </summary>
+    private void RaiseScanEffectsRegistered(RegisteredEffects effects)
+    {
+        Action<SensorBase, RegisteredEffects> handlers = ScanEffectsRegistered;
+        if (handlers == null)
+        {
+            return;
+        }
+
+        foreach (Delegate handler in handlers.GetInvocationList())
+        {
+            try
+            {
+                ((Action<SensorBase, RegisteredEffects>)handler)(this, effects);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception, this);
+            }
+        }
     }
 
     /// <summary>

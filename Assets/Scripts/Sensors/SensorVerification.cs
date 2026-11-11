@@ -40,8 +40,7 @@ public sealed class SensorVerificationCheck
 /// </summary>
 public static class SensorVerification
 {
-    private const string EffectsNotice =
-        "AVISO: Efectos registrados para S3-02. Ningún valor ha sido descontado ni aplicado al juego real.";
+    private const string EffectsNotice = SensorDiagnosticView.NoEffectsManagerNotice;
 
     /// <summary>
     /// Ejecuta todas las comprobaciones y retorna sus resultados en orden.
@@ -377,6 +376,9 @@ public static class SensorVerification
         controller.Initialize(tempDir);
         var view = go.AddComponent<SensorDiagnosticView>();
         view.SensorController = controller;
+        // La verificación S3-01 revisa solo los efectos registrados: en Play Mode Awake pudo
+        // conectar un gestor de efectos (S3-02), así que se desconecta para un texto determinista.
+        view.EffectsManager = null;
 
         var left = controller.GetSensor(SensorType.Izquierdo);
         left.NotifyMinigameCompleted();
@@ -390,7 +392,7 @@ public static class SensorVerification
         RequireContains(activeText, "Atracción registrada: +2%", "atracción registrada");
         RequireContains(activeText, "Reacción registrada: +4%", "reacción registrada");
         RequireContains(activeText, "Área registrada: +80% por 8s", "área registrada");
-        RequireContains(activeText, EffectsNotice, "aviso para S3-02");
+        RequireContains(activeText, EffectsNotice, "aviso sin gestor de efectos");
 
         var front = (FrontSensor)controller.GetSensor(SensorType.Frente);
         front.NotifyMinigameCompleted(100f);
