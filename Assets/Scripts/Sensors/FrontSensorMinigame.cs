@@ -48,10 +48,14 @@ public sealed class TrackTrace
 /// traza una línea por oruga que se detiene en el primer obstáculo (X) o, si recorre toda la
 /// distancia sin chocar, recibe una palomita (✓). Al soltar el botón (o al llegar al máximo) el
 /// minijuego se resuelve con la distancia alcanzada y la pantalla inicia el escaneo del sensor.
+/// El resultado queda visible <see cref="ResultHoldDuration"/> segundos y luego se limpia (S3-05).
 /// Ritmo y distancia máxima salen de la configuración del Sensor Frente (S3-01).
 /// </summary>
 public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
 {
+    /// <summary>Duración por defecto (s) de la permanencia del resultado si no hay configuración.</summary>
+    public const float DefaultResultHoldDuration = 3f;
+
     private const float DefaultMaxDistance = 200f;
     private const float DefaultIncrementRate = 38f;
     private const float PointerRayLength = 10f;
@@ -66,6 +70,7 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
     private readonly TrackTrace rightTrace = new TrackTrace(FrontTrack.Right);
     private SensorConfig config;
     private bool detectorSearchAttempted;
+    private float resultHoldRemaining;
 
     /// <inheritdoc/>
     public event Action<float> Solved;
@@ -84,6 +89,24 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
 
     /// <summary>Trazado de la oruga derecha.</summary>
     public TrackTrace RightTrace => rightTrace;
+
+    /// <summary>True mientras el resultado del trazado sigue visible tras soltar el botón.</summary>
+    public bool IsResultVisible { get; private set; }
+
+    /// <summary>
+    /// Duración (s) de la permanencia del resultado: <see cref="SensorConfig.additionalDuration"/>
+    /// del Sensor Frente (3 s con su configuración) o <see cref="DefaultResultHoldDuration"/> si no hay.
+    /// </summary>
+    public float ResultHoldDuration
+    {
+        get
+        {
+            SensorConfig current = Config;
+            return current != null
+                ? Mathf.Max(0f, current.additionalDuration)
+                : DefaultResultHoldDuration;
+        }
+    }
 
     /// <summary>Configuración usada (por defecto, la del Sensor Frente de la pantalla).</summary>
     public SensorConfig Config
@@ -151,6 +174,8 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
     {
         IsActive = true;
         IsHolding = false;
+        IsResultVisible = false;
+        resultHoldRemaining = 0f;
         ResetTraces();
     }
 
@@ -164,15 +189,26 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
 
         IsActive = false;
         IsHolding = false;
+        IsResultVisible = false;
+        resultHoldRemaining = 0f;
         ResetTraces();
     }
 
     /// <summary>
     /// Empieza a mantener el botón: el indicador arranca en 0 y ambas líneas empiezan a trazarse.
-    /// Retorna false si no hay un intento en curso o si ya se está manteniendo.
+    /// Con un resultado visible, la misma pulsación lo descarta y se consume (S3-05): no inicia el
+    /// sostenido, de modo que un clic de descarte no avanza el trazado ni resuelve un escaneo; la
+    /// siguiente pulsación empieza el intento nuevo. Retorna false si no hay un intento en curso o
+    /// si ya se está manteniendo.
     /// </summary>
     public bool PressButton()
     {
+        if (IsResultVisible)
+        {
+            CancelResult();
+            return true;   // la pulsación de cancelación se consume: no empieza a sostener
+        }
+
         if (!IsActive || IsHolding)
         {
             return false;
@@ -186,24 +222,67 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
     }
 
     /// <summary>
+    /// Descarta el resultado visible o el trazado en curso (S3-05): borra líneas, marcas y
+    /// distancia, cancela el escaneo del Sensor Frente sin iniciar otro y deja un intento nuevo
+    /// activo listo para la siguiente pulsación. No resuelve ni registra efectos.
+    /// Retorna false si no había nada que cancelar.
+    /// </summary>
+    public bool CancelResult()
+    {
+        if (!IsResultVisible && !IsHolding)
+        {
+            return false;
+        }
+
+        IsResultVisible = false;
+        resultHoldRemaining = 0f;
+        IsHolding = false;
+        ResetTraces();
+
+        FrontSensor front = ResolveFrontSensor();
+        if (front != null)
+        {
+            front.RequestImmediateCancelAndReset();
+        }
+
+        Begin();   // intento nuevo, sin trazado y sin escaneo
+        return true;
+    }
+
+    /// <summary>
     /// Avanza el indicador mientras se mantiene el botón (incrementos continuos) y actualiza cada
     /// línea hasta su primer obstáculo. Al llegar a la distancia máxima el trazado termina solo.
+    /// Con el resultado ya visible, descuenta la permanencia restante.
     /// </summary>
     public void Tick(float deltaTime)
     {
-        if (!IsHolding || !(deltaTime > 0f))
+        if (!(deltaTime > 0f))
         {
             return;
         }
 
-        float max = MaxDistance;
-        CurrentDistance = Mathf.Min(max, CurrentDistance + DistanceIncrementRate * deltaTime);
-        AdvanceTrace(leftTrace);
-        AdvanceTrace(rightTrace);
-
-        if (CurrentDistance >= max)
+        if (IsHolding)
         {
-            FinishTrace();
+            float max = MaxDistance;
+            CurrentDistance = Mathf.Min(max, CurrentDistance + DistanceIncrementRate * deltaTime);
+            AdvanceTrace(leftTrace);
+            AdvanceTrace(rightTrace);
+
+            if (CurrentDistance >= max)
+            {
+                FinishTrace();
+            }
+
+            return;
+        }
+
+        if (IsResultVisible)
+        {
+            resultHoldRemaining -= deltaTime;
+            if (resultHoldRemaining <= 0f)
+            {
+                CompleteResultHold();
+            }
         }
     }
 
@@ -220,8 +299,27 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
 
     private void Update()
     {
-        if (!IsActive)
+        if (!IsActive && !IsResultVisible)
         {
+            return;
+        }
+
+        if (IsResultVisible)
+        {
+            Mouse resultMouse = Mouse.current;
+            bool overButton = resultMouse != null
+                && resultMouse.leftButton.wasPressedThisFrame
+                && IsPointerOverButton(resultMouse.position.ReadValue());
+            SensorScreen screen = GetComponent<SensorScreen>();
+            bool focused = screen == null || screen.IsFocused;
+
+            if (overButton && focused)
+            {
+                PressButton();   // cancela el resultado; la pulsación se consume
+                return;          // no avanzar: aunque el clic siga pulsado, no debe resolver nada
+            }
+
+            Tick(Time.deltaTime);
             return;
         }
 
@@ -285,7 +383,33 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
         CompleteTrace(leftTrace, distance);
         CompleteTrace(rightTrace, distance);
         IsActive = false;
+        IsResultVisible = true;
+        resultHoldRemaining = ResultHoldDuration;
         Solved?.Invoke(distance);
+    }
+
+    /// <summary>
+    /// La permanencia del resultado terminó: limpia el trazado y devuelve el Sensor Frente de la
+    /// pantalla a reposo, sin iniciar otro escaneo. Es seguro si el escaneo ya terminó por su Tick.
+    /// </summary>
+    private void CompleteResultHold()
+    {
+        IsResultVisible = false;
+        resultHoldRemaining = 0f;
+        ResetTraces();
+
+        FrontSensor front = ResolveFrontSensor();
+        if (front != null && front.IsScanActive)
+        {
+            front.CompleteScan();
+        }
+    }
+
+    /// <summary>Sensor Frente de la pantalla a la que pertenece este minijuego (null si no hay).</summary>
+    private FrontSensor ResolveFrontSensor()
+    {
+        SensorScreen screen = GetComponent<SensorScreen>();
+        return screen != null ? screen.Sensor as FrontSensor : null;
     }
 
     private static void CompleteTrace(TrackTrace trace, float distance)

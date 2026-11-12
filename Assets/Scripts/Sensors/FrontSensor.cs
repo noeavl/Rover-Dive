@@ -16,6 +16,9 @@ public class FrontSensor : SensorBase
     /// <summary>
     /// Inicia el escaneo registrando la distancia solicitada. La distancia solo se
     /// actualiza cuando el escaneo arranca realmente (la base devuelve true).
+    /// El tiempo de dibujo ya transcurrió mientras se sostenía el botón del minijuego, así que se
+    /// descuenta de la duración total: solo quedan los <see cref="SensorConfig.additionalDuration"/>
+    /// segundos de lectura del resultado (S3-05).
     /// </summary>
     public override bool NotifyMinigameCompleted(float frontDistance = 0f)
     {
@@ -23,6 +26,10 @@ public class FrontSensor : SensorBase
         if (started)
         {
             LastDistanceRequested = frontDistance;
+
+            SensorConfig activeConfig = Config != null ? Config : SensorConfig.CreateDefault(Type);
+            float additional = Mathf.Max(0f, activeConfig.additionalDuration);
+            CurrentScanElapsedTime = Mathf.Clamp(TotalScanDuration - additional, 0f, TotalScanDuration);
         }
 
         return started;

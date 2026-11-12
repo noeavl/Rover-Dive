@@ -430,8 +430,12 @@ public class SensorEffectsManagerTests
         CompleteMinigame(SensorType.Derecho);
 
         Assert.AreEqual(5f, provisionalAttention.TotalAttractionAdded, Tolerance);   // 2 + 3
+        Assert.AreEqual(5f, manager.TotalAttractionAdded, Tolerance);                // 2 + 3 puntos aplicados
         Assert.AreEqual(7f, provisionalReaction.TotalReactionAdded, Tolerance);      // 4 + 3
         Assert.AreEqual(110f, provisionalAttention.ActiveAreaModifierPercentage, Tolerance); // 80 + 30
+        Assert.AreEqual(105, provisionalAttention.CurrentAttractionAmount);          // 100 + 2 + 3
+        Assert.AreEqual(100, provisionalAttention.MaxAttractionAmount, "El máximo propio no cambia");
+        Assert.AreEqual(5, provisionalAttention.TotalAttractionAmountAdded);         // 2 + 3 puntos
 
         provisionalAttention.Tick(5f);  // expira el +30% del Derecho (5 s)
         Assert.AreEqual(80f, provisionalAttention.ActiveAreaModifierPercentage, Tolerance);
@@ -439,5 +443,46 @@ public class SensorEffectsManagerTests
         provisionalAttention.Tick(3f);  // expira el +80% del Izquierdo (8 s)
         Assert.AreEqual(0, provisionalAttention.ActiveAreaModifierCount);
         Assert.AreEqual(110f, provisionalAttention.TotalAreaAdded, Tolerance);
+    }
+
+    [Test]
+    public void ProvisionalAttention_RoundsTwoPercentOfTheCurrentAmount()
+    {
+        var attentionProbe = vehicleGO.AddComponent<ProvisionalEnvironmentAttention>();
+
+        attentionProbe.Configure(50, 100);
+        Assert.AreEqual(1, attentionProbe.IncreaseAttraction(vehicleGO, 2f));  // 1.0
+        Assert.AreEqual(51, attentionProbe.CurrentAttractionAmount);
+
+        attentionProbe.Configure(75, 100);
+        Assert.AreEqual(2, attentionProbe.IncreaseAttraction(vehicleGO, 2f));  // 1.5 → 2
+        Assert.AreEqual(77, attentionProbe.CurrentAttractionAmount);
+
+        attentionProbe.Configure(25, 100);
+        Assert.AreEqual(0, attentionProbe.IncreaseAttraction(vehicleGO, 2f));  // 0.5 → 0
+        Assert.AreEqual(25, attentionProbe.CurrentAttractionAmount);
+    }
+
+    [Test]
+    public void ProvisionalAttention_NonPositivePercentage_ReturnsZeroAndKeepsAmount()
+    {
+        var attentionProbe = vehicleGO.AddComponent<ProvisionalEnvironmentAttention>();
+
+        attentionProbe.Configure(50, 100);
+        Assert.AreEqual(0, attentionProbe.IncreaseAttraction(vehicleGO, 0f));
+        Assert.AreEqual(50, attentionProbe.CurrentAttractionAmount);
+        Assert.AreEqual(0, attentionProbe.TotalAttractionAmountAdded);
+    }
+
+    [Test]
+    public void ProvisionalAttention_CanExceedTheMaximumWithoutChangingIt()
+    {
+        var attentionProbe = vehicleGO.AddComponent<ProvisionalEnvironmentAttention>();
+        attentionProbe.Configure(100, 100);
+
+        Assert.AreEqual(2, attentionProbe.IncreaseAttraction(vehicleGO, 2f));
+        Assert.AreEqual(102, attentionProbe.CurrentAttractionAmount);
+        Assert.AreEqual(100, attentionProbe.MaxAttractionAmount, "El máximo propio no se modifica");
+        Assert.AreEqual(2, attentionProbe.TotalAttractionAmountAdded);
     }
 }
