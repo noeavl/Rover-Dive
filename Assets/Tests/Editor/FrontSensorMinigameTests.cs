@@ -1,0 +1,407 @@
+// Assets/Tests/Editor/FrontSensorMinigameTests.cs
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+/// <summary>
+/// S3-04 — Minijuego de botón sostenido y trazado por oruga del Sensor Frente.
+/// El vehículo de prueba se coloca lejos de cualquier objeto de SampleScene (x = 200 m).
+/// </summary>
+public class FrontSensorMinigameTests
+{
+    private const float Tolerance = 1e-3f;
+    private const float HitTolerance = 0.1f; // la hitbox tiene 5 cm de semigrosor
+    private static readonly Vector3 VehiclePosition = new Vector3(200f, 0f, 0f);
+
+    private string tempConfigDir;
+    private GameObject vehicleGO;
+    private VehicleSensorController sensors;
+    private FrontTrackDetector detector;
+    private SensorScreen frontScreen;
+    private FrontSensorMinigame minigame;
+    private FrontSensorScreenView view;
+    private readonly List<GameObject> obstacles = new List<GameObject>();
+    private readonly List<float> solvedDistances = new List<float>();
+
+    [SetUp]
+    public void SetUp()
+    {
+        tempConfigDir = Path.Combine(Application.temporaryCachePath, "FrontSensorTest_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempConfigDir);
+        foreach (SensorType type in Enum.GetValues(typeof(SensorType)))
+        {
+            SensorConfigLoader.SaveConfig(SensorConfig.CreateDefault(type), tempConfigDir);
+        }
+
+        vehicleGO = new GameObject("Vehicle_S3-04_Test");
+        vehicleGO.transform.position = VehiclePosition;
+        var body = vehicleGO.AddComponent<BoxCollider>();
+        body.size = new Vector3(2.4f, 2f, 3.5f);
+        body.center = new Vector3(0f, 1f, 0f);
+        detector = vehicleGO.AddComponent<FrontTrackDetector>();
+        sensors = vehicleGO.AddComponent<VehicleSensorController>();
+        sensors.Initialize(tempConfigDir);
+
+        var seat = new GameObject("PlayerSeat");
+        seat.transform.SetParent(vehicleGO.transform, false);
+        seat.transform.localPosition = new Vector3(0f, 1f, 0f);
+
+        SensorScreen[] screens = ProvisionalSensorScreens.Build(seat.transform, sensors);
+        frontScreen = screens.First(screen => screen.SensorType == SensorType.Frente);
+        minigame = frontScreen.GetComponent<FrontSensorMinigame>();
+        view = frontScreen.GetComponent<FrontSensorScreenView>();
+        minigame.Solved += distance => solvedDistances.Add(distance);
+        solvedDistances.Clear();
+
+        Physics.SyncTransforms();
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        foreach (GameObject obstacle in obstacles)
+        {
+            if (obstacle != null) Object.DestroyImmediate(obstacle);
+        }
+
+        obstacles.Clear();
+        if (vehicleGO != null) Object.DestroyImmediate(vehicleGO);
+        if (Directory.Exists(tempConfigDir)) Directory.Delete(tempConfigDir, true);
+    }
+
+    /// <summary>Obstáculo cuya cara frontal está a <paramref name="distance"/> m del frente del vehículo.</summary>
+    private GameObject AddObstacleInFront(float x, float distance, Vector3 size, float bottom = 0f)
+    {
+        float front = detector.GetLocalOrigin(FrontTrack.Left).z;
+        return AddObstacle(new Vector3(x, bottom + size.y * 0.5f, front + distance + size.z * 0.5f), size, Quaternion.identity);
+    }
+
+    private GameObject AddObstacle(Vector3 localCenter, Vector3 size, Quaternion localRotation)
+    {
+        GameObject obstacle = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        obstacle.name = "Obstacle_" + obstacles.Count;
+        obstacle.transform.SetPositionAndRotation(vehicleGO.transform.TransformPoint(localCenter), vehicleGO.transform.rotation * localRotation);
+        obstacle.transform.localScale = size;
+        obstacles.Add(obstacle);
+        Physics.SyncTransforms();
+        return obstacle;
+    }
+
+    private static readonly Vector3 Rock = new Vector3(1f, 0.8f, 1f);
+
+    private void HoldFor(float seconds)
+    {
+        minigame.Begin();
+        Assert.IsTrue(minigame.PressButton());
+        minigame.Tick(seconds);
+    }
+
+    // ── Escenario 1: Minijuego de botón sostenido ──────────────────────────
+
+    [Test]
+    public void HoldingTheButton_AdvancesTheDistanceContinuouslyAt38MetersPerSecond()
+    {
+        minigame.Begin();
+        minigame.PressButton();
+
+        minigame.Tick(0.5f);
+        Assert.AreEqual(19f, minigame.CurrentDistance, Tolerance);
+
+        for (int i = 0; i < 30; i++)
+        {
+            minigame.Tick(1f / 60f);
+        }
+
+        Assert.AreEqual(38f, minigame.CurrentDistance, Tolerance);
+        Assert.IsTrue(minigame.IsHolding);
+        Assert.IsEmpty(solvedDistances, "Mientras se sostiene no termina");
+    }
+
+    [Test]
+    public void Distance_StopsAt200Meters_AndTheTraceFinishes()
+    {
+        HoldFor(10f);
+
+        Assert.AreEqual(200f, minigame.CurrentDistance, Tolerance);
+        Assert.IsFalse(minigame.IsHolding);
+        Assert.IsFalse(minigame.IsActive);
+        CollectionAssert.AreEqual(new[] { 200f }, solvedDistances);
+    }
+
+    [Test]
+    public void ReleasingTheButton_SolvesWithTheDistanceReached()
+    {
+        HoldFor(2f);
+        minigame.ReleaseButton();
+
+        CollectionAssert.AreEqual(new[] { 76f }, solvedDistances);
+        Assert.IsFalse(minigame.IsActive);
+    }
+
+    [Test]
+    public void ReleaseWithoutAnyAdvance_DoesNotSolve()
+    {
+        minigame.Begin();
+        minigame.PressButton();
+        minigame.ReleaseButton();
+
+        Assert.IsEmpty(solvedDistances);
+        Assert.IsTrue(minigame.IsActive, "El intento sigue abierto");
+    }
+
+    [Test]
+    public void RateAndMaximum_ComeFromTheFrontSensorConfiguration()
+    {
+        SensorConfig config = sensors.GetSensor(SensorType.Frente).Config;
+        config.distanceIncrementRate = 10f;
+        config.maxDistance = 50f;
+
+        HoldFor(1f);
+        Assert.AreEqual(10f, minigame.CurrentDistance, Tolerance);
+
+        minigame.Tick(10f);
+        CollectionAssert.AreEqual(new[] { 50f }, solvedDistances);
+    }
+
+    [Test]
+    public void PressWithoutAnAttemptInProgress_IsIgnored()
+    {
+        Assert.IsFalse(minigame.PressButton());
+        minigame.Tick(1f);
+        Assert.AreEqual(0f, minigame.CurrentDistance);
+    }
+
+    // ── Escenario 2: Trazado por oruga ─────────────────────────────────────
+
+    [Test]
+    public void BothTracks_AreTracedIndependentlyWhileHolding()
+    {
+        AddObstacleInFront(-0.95f, 50f, Rock);
+
+        HoldFor(1f);
+        Assert.AreEqual(TrackTraceResult.Tracing, minigame.LeftTrace.Result);
+        Assert.AreEqual(TrackTraceResult.Tracing, minigame.RightTrace.Result);
+        Assert.AreEqual(38f, minigame.LeftTrace.Length, Tolerance);
+        Assert.AreEqual(38f, minigame.RightTrace.Length, Tolerance);
+
+        minigame.Tick(1f);
+        Assert.AreEqual(TrackTraceResult.Blocked, minigame.LeftTrace.Result);
+        Assert.AreEqual(50f, minigame.LeftTrace.Length, HitTolerance);
+        Assert.AreEqual(TrackTraceResult.Tracing, minigame.RightTrace.Result);
+        Assert.AreEqual(76f, minigame.RightTrace.Length, Tolerance);
+    }
+
+    // ── Escenario 3: Resultado por oruga ───────────────────────────────────
+
+    [Test]
+    public void BlockedTrackGetsX_AndTheTrackThatRunsTheWholeWayGetsCheck()
+    {
+        AddObstacleInFront(-0.95f, 50f, Rock);
+
+        HoldFor(2f);
+        minigame.ReleaseButton();
+
+        Assert.AreEqual(TrackTraceResult.Blocked, minigame.LeftTrace.Result);
+        Assert.AreEqual(50f, minigame.LeftTrace.Length, HitTolerance);
+        Assert.AreEqual(TrackTraceResult.Clear, minigame.RightTrace.Result);
+        Assert.AreEqual(76f, minigame.RightTrace.Length, Tolerance);
+    }
+
+    [Test]
+    public void WithoutObstacles_BothTracksGetCheck()
+    {
+        HoldFor(3f);
+        minigame.ReleaseButton();
+
+        Assert.AreEqual(TrackTraceResult.Clear, minigame.LeftTrace.Result);
+        Assert.AreEqual(TrackTraceResult.Clear, minigame.RightTrace.Result);
+    }
+
+    [Test]
+    public void Line_StopsAtTheFirstObstacle()
+    {
+        AddObstacleInFront(0.95f, 70f, Rock);
+        AddObstacleInFront(0.95f, 30f, Rock);
+
+        HoldFor(3f);
+
+        Assert.AreEqual(TrackTraceResult.Blocked, minigame.RightTrace.Result);
+        Assert.AreEqual(30f, minigame.RightTrace.Length, HitTolerance);
+    }
+
+    // ── Escenario 4: Límite de detección ───────────────────────────────────
+
+    [Test]
+    public void ElevatedObstacle_IsNotDetected()
+    {
+        // Travesaño de 1.15 m a 1.45 m sobre el suelo cruzando ambas orugas a 20 m.
+        AddObstacleInFront(0f, 20f, new Vector3(4f, 0.3f, 0.3f), bottom: 1.15f);
+
+        HoldFor(2f);
+        minigame.ReleaseButton();
+
+        Assert.AreEqual(TrackTraceResult.Clear, minigame.LeftTrace.Result);
+        Assert.AreEqual(TrackTraceResult.Clear, minigame.RightTrace.Result);
+    }
+
+    [Test]
+    public void GroundAndSlopes_AreNotDetected()
+    {
+        AddObstacle(new Vector3(0f, -0.5f, 100f), new Vector3(10f, 1f, 220f), Quaternion.identity); // suelo plano
+        // Rampa de 10° que empieza a ras de suelo a ~30 m frente a ambas orugas.
+        AddObstacle(new Vector3(0f, 0.652f, 1.8f + 34.96f), new Vector3(3f, 0.4f, 10f), Quaternion.Euler(-10f, 0f, 0f));
+
+        HoldFor(2f);
+        minigame.ReleaseButton();
+
+        Assert.AreEqual(TrackTraceResult.Clear, minigame.LeftTrace.Result);
+        Assert.AreEqual(TrackTraceResult.Clear, minigame.RightTrace.Result);
+    }
+
+    [Test]
+    public void OnlyDetectsForward_AlignedWithEachTrack()
+    {
+        AddObstacle(new Vector3(0.95f, 0.4f, -10f), Rock, Quaternion.identity);      // detrás
+        AddObstacle(new Vector3(5f, 0.4f, 20f), Rock, Quaternion.identity);          // a un lado
+        AddObstacleInFront(0f, 20f, new Vector3(0.6f, 0.8f, 1f));                     // entre las orugas
+
+        HoldFor(2f);
+        minigame.ReleaseButton();
+
+        Assert.AreEqual(TrackTraceResult.Clear, minigame.LeftTrace.Result);
+        Assert.AreEqual(TrackTraceResult.Clear, minigame.RightTrace.Result);
+    }
+
+    [Test]
+    public void Detector_IgnoresTheVehicleItself()
+    {
+        Assert.IsFalse(detector.TryDetectObstacle(FrontTrack.Left, 200f, out _));
+        Assert.IsFalse(detector.TryDetectObstacle(FrontTrack.Right, 200f, out _));
+    }
+
+    [Test]
+    public void Detector_HasOneOriginPerTrack_AtTheFrontNearTheGround()
+    {
+        Vector3 left = detector.GetLocalOrigin(FrontTrack.Left);
+        Vector3 right = detector.GetLocalOrigin(FrontTrack.Right);
+
+        Assert.Less(left.x, 0f);
+        Assert.Greater(right.x, 0f);
+        Assert.Less(left.y + detector.HitboxHalfExtents.y, 0.5f, "Hitbox cerca del suelo");
+        Assert.Greater(left.z, 1.75f, "Frente del vehículo (collider de 3.5 m)");
+    }
+
+    // ── Intento, reinicio y abandono ───────────────────────────────────────
+
+    [Test]
+    public void NewAttempt_ClearsThePreviousTrace()
+    {
+        HoldFor(2f);
+        minigame.ReleaseButton();
+
+        minigame.Begin();
+
+        Assert.AreEqual(0f, minigame.CurrentDistance);
+        Assert.AreEqual(TrackTraceResult.None, minigame.LeftTrace.Result);
+        Assert.AreEqual(TrackTraceResult.None, minigame.RightTrace.Result);
+    }
+
+    [Test]
+    public void Abort_DiscardsTheTraceWithoutSolving()
+    {
+        HoldFor(1f);
+        minigame.Abort();
+
+        Assert.IsFalse(minigame.IsActive);
+        Assert.IsFalse(minigame.IsHolding);
+        Assert.AreEqual(TrackTraceResult.None, minigame.LeftTrace.Result);
+        Assert.IsEmpty(solvedDistances);
+    }
+
+    // ── Conexión con la pantalla y el sensor ───────────────────────────────
+
+    [Test]
+    public void FrontScreen_UsesTheRealMinigame_OtherScreensKeepTheProvisionalOne()
+    {
+        Assert.AreSame(minigame, frontScreen.Minigame);
+        Assert.IsNull(frontScreen.GetComponent<ProvisionalSensorMinigame>());
+        Assert.IsNotNull(view);
+        Assert.IsNotNull(minigame.HoldButton, "El botón del minijuego necesita collider");
+        Assert.AreSame(detector, minigame.Detector);
+
+        foreach (SensorScreen screen in vehicleGO.GetComponentsInChildren<SensorScreen>())
+        {
+            if (screen.SensorType != SensorType.Frente)
+            {
+                Assert.IsNotNull(screen.GetComponent<ProvisionalSensorMinigame>(), screen.name);
+            }
+        }
+    }
+
+    [Test]
+    public void SolvingOnTheScreen_StartsTheFrontScanWithTheTracedDistance()
+    {
+        frontScreen.BeginFocus();
+        Assert.IsTrue(minigame.IsActive);
+
+        Assert.IsTrue(minigame.PressButton());
+        minigame.Tick(2f);
+        minigame.ReleaseButton();
+
+        var front = (FrontSensor)sensors.GetSensor(SensorType.Frente);
+        Assert.IsTrue(front.IsScanActive);
+        Assert.AreEqual(76f, front.LastDistanceRequested, Tolerance);
+        Assert.AreEqual(76f / 38f + 3f, front.TotalScanDuration, Tolerance);
+    }
+
+    [Test]
+    public void Screen_ShowsDistance_DottedLines_AndMarks()
+    {
+        AddObstacleInFront(-0.95f, 50f, Rock);
+
+        HoldFor(2f);
+        view.Refresh();
+        Assert.AreEqual("DISTANCIA 76.0 m", view.DistanceLabel);
+        Assert.AreEqual(4, view.VisibleDotCount(FrontTrack.Left), "Puntos cada 10 m hasta el obstáculo (~50 m)");
+        Assert.AreEqual(7, view.VisibleDotCount(FrontTrack.Right), "Puntos cada 10 m hasta 76 m");
+        Assert.IsTrue(view.IsBlockedMarkVisible(FrontTrack.Left));
+        Assert.IsFalse(view.IsClearMarkVisible(FrontTrack.Right), "Sin palomita mientras sigue trazando");
+
+        minigame.ReleaseButton();
+        view.Refresh();
+        Assert.IsTrue(view.IsBlockedMarkVisible(FrontTrack.Left));
+        Assert.IsTrue(view.IsClearMarkVisible(FrontTrack.Right));
+        Assert.IsFalse(view.IsBlockedMarkVisible(FrontTrack.Right));
+    }
+
+    [Test]
+    public void Screen_IsEmptyBeforeHolding()
+    {
+        minigame.Begin();
+        view.Refresh();
+
+        Assert.AreEqual("DISTANCIA 0.0 m", view.DistanceLabel);
+        Assert.AreEqual(0, view.VisibleDotCount(FrontTrack.Left));
+        Assert.AreEqual(0, view.VisibleDotCount(FrontTrack.Right));
+        Assert.IsFalse(view.IsBlockedMarkVisible(FrontTrack.Left));
+        Assert.IsFalse(view.IsClearMarkVisible(FrontTrack.Left));
+    }
+
+    [Test]
+    public void TestSceneObstacles_AreDetectedWhereExpected()
+    {
+        GameObject root = ProvisionalFrontObstacles.Build(vehicleGO.transform);
+        obstacles.Add(root);
+        Physics.SyncTransforms();
+
+        Assert.IsTrue(detector.TryDetectObstacle(FrontTrack.Left, 200f, out float left));
+        Assert.AreEqual(ProvisionalFrontObstacles.LeftRockDistance, left, HitTolerance, "Roca izquierda (el pórtico elevado no cuenta)");
+
+        Assert.IsTrue(detector.TryDetectObstacle(FrontTrack.Right, 200f, out float right));
+        Assert.AreEqual(ProvisionalFrontObstacles.RightRockDistance, right, HitTolerance, "Roca derecha (el pórtico elevado no cuenta)");
+    }
+}

@@ -33,6 +33,11 @@ public static class CabinTestRig
         Material interactMat = rend != null ? rend.sharedMaterial : null;
 
         BuildTestCabin(seat, interactMat);
+
+        // Obstáculos frente al vehículo para probar el Sensor Frente (S3-04).
+        Rigidbody vehicleBody = seat.GetComponentInParent<Rigidbody>();
+        if (vehicleBody != null)
+            ProvisionalFrontObstacles.Build(vehicleBody.transform);
     }
 
     /// <summary>
