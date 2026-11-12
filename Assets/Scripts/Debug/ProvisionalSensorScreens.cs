@@ -21,14 +21,8 @@ public static class ProvisionalSensorScreens
     /// <summary>Distancia (m) del asiento a cada pantalla; menor que el alcance de la retícula (3 m).</summary>
     public const float ScreenDistance = 2.2f;
 
-    /// <summary>Altura (m) de cada pantalla sobre el asiento.</summary>
+    /// <summary>Altura (m) de cada pantalla sobre el asiento (la misma en las cuatro paredes).</summary>
     public const float ScreenHeight = 0.35f;
-
-    /// <summary>
-    /// Desplazamiento lateral (m) de la pantalla del Frente: a la izquierda, para no tapar las
-    /// palancas ni quedar detrás del foco colgante.
-    /// </summary>
-    public const float FrontScreenLateralOffset = -0.55f;
 
     private static readonly Vector2 DisplaySize = new Vector2(0.9f, 0.55f);
     private const float BezelMargin = 0.04f;
@@ -56,9 +50,7 @@ public static class ProvisionalSensorScreens
         for (int i = 0; i < forward.Length; i++)
         {
             Vector3 f = forward[i];
-            Vector3 right = Vector3.Cross(up, f);
-            float lateral = i == 0 ? FrontScreenLateralOffset : 0f;
-            Vector3 position = origin + f * ScreenDistance + up * ScreenHeight + right * lateral;
+            Vector3 position = origin + f * ScreenDistance + up * ScreenHeight;
 
             screens[i] = CreateScreen(seat, WallSensors[i], sensors, position, Quaternion.LookRotation(-f, up));
         }
