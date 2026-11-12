@@ -196,10 +196,17 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
 
     /// <summary>
     /// Empieza a mantener el botón: el indicador arranca en 0 y ambas líneas empiezan a trazarse.
-    /// Retorna false si no hay un intento en curso o si ya se está manteniendo.
+    /// Con un resultado visible, la misma pulsación lo descarta (S3-05) y empieza a sostener el
+    /// botón sobre un intento nuevo. Retorna false si no hay un intento en curso o si ya se está
+    /// manteniendo.
     /// </summary>
     public bool PressButton()
     {
+        if (IsResultVisible)
+        {
+            CancelResult();
+        }
+
         if (!IsActive || IsHolding)
         {
             return false;
@@ -209,6 +216,34 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
         IsHolding = true;
         leftTrace.Result = TrackTraceResult.Tracing;
         rightTrace.Result = TrackTraceResult.Tracing;
+        return true;
+    }
+
+    /// <summary>
+    /// Descarta el resultado visible o el trazado en curso (S3-05): borra líneas, marcas y
+    /// distancia, cancela el escaneo del Sensor Frente sin iniciar otro y deja un intento nuevo
+    /// activo listo para la siguiente pulsación. No resuelve ni registra efectos.
+    /// Retorna false si no había nada que cancelar.
+    /// </summary>
+    public bool CancelResult()
+    {
+        if (!IsResultVisible && !IsHolding)
+        {
+            return false;
+        }
+
+        IsResultVisible = false;
+        resultHoldRemaining = 0f;
+        IsHolding = false;
+        ResetTraces();
+
+        FrontSensor front = ResolveFrontSensor();
+        if (front != null)
+        {
+            front.RequestImmediateCancelAndReset();
+        }
+
+        Begin();   // intento nuevo, sin trazado y sin escaneo
         return true;
     }
 
@@ -269,7 +304,20 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
 
         if (IsResultVisible)
         {
-            Tick(Time.deltaTime);   // la cancelación por pulsación llega en Task 2
+            Mouse resultMouse = Mouse.current;
+            bool overButton = resultMouse != null
+                && resultMouse.leftButton.wasPressedThisFrame
+                && IsPointerOverButton(resultMouse.position.ReadValue());
+            SensorScreen screen = GetComponent<SensorScreen>();
+            bool focused = screen == null || screen.IsFocused;
+
+            if (overButton && focused)
+            {
+                PressButton();   // cancela el resultado y empieza a sostener en el mismo acto
+                return;          // no avanzar en el frame de cancelación: un clic de descarte no resuelve nada
+            }
+
+            Tick(Time.deltaTime);
             return;
         }
 
