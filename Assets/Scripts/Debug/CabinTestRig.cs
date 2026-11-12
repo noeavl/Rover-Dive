@@ -33,6 +33,9 @@ public static class CabinTestRig
         Material interactMat = rend != null ? rend.sharedMaterial : null;
 
         BuildTestCabin(seat, interactMat);
+
+     
+      
     }
 
     /// <summary>

@@ -211,7 +211,7 @@ public class SensorScreenAccessTests
         SensorScreen front = ScreenOf(SensorType.Frente);
         EnterAndArrive(front);
 
-        Assert.IsTrue(MinigameOf(front).IsActive);
+        Assert.IsTrue(front.Minigame.IsActive);
         StringAssert.Contains("Minijuego en curso", front.StatusText);
     }
 
@@ -255,8 +255,9 @@ public class SensorScreenAccessTests
     [Test]
     public void ExitButton_ReturnsToWall_CentersReticle_AndKeepsScanRunning()
     {
-        SensorScreen front = ScreenOf(SensorType.Frente);
-        SensorBase sensor = sensors.GetSensor(SensorType.Frente);
+        // Pantalla con el minijuego provisional (el Frente usa su minijuego real desde S3-04).
+        SensorScreen front = ScreenOf(SensorType.Derecho);
+        SensorBase sensor = sensors.GetSensor(SensorType.Derecho);
         EnterAndArrive(front);
         MinigameOf(front).Solve();
         Assert.IsTrue(sensor.IsScanActive);
@@ -314,8 +315,8 @@ public class SensorScreenAccessTests
     [Test]
     public void ExitWithoutSolving_DoesNotStartScan_AndPlayerCanRetry()
     {
-        SensorScreen front = ScreenOf(SensorType.Frente);
-        SensorBase sensor = sensors.GetSensor(SensorType.Frente);
+        SensorScreen front = ScreenOf(SensorType.Derecho);
+        SensorBase sensor = sensors.GetSensor(SensorType.Derecho);
         ProvisionalSensorMinigame minigame = MinigameOf(front);
 
         EnterAndArrive(front);
@@ -339,14 +340,14 @@ public class SensorScreenAccessTests
     [Test]
     public void MinigameSolvedOutsideTheScreen_DoesNotStartScan()
     {
-        SensorScreen front = ScreenOf(SensorType.Frente);
+        SensorScreen front = ScreenOf(SensorType.Derecho);
         ProvisionalSensorMinigame minigame = MinigameOf(front);
         Assert.IsNotNull(front.Minigame);
 
         minigame.Begin();
         minigame.Solve();
 
-        Assert.IsFalse(sensors.GetSensor(SensorType.Frente).IsScanActive);
+        Assert.IsFalse(sensors.GetSensor(SensorType.Derecho).IsScanActive);
     }
 
     // ── Conexión con el estado del sensor ──────────────────────────────────
@@ -359,7 +360,7 @@ public class SensorScreenAccessTests
 
         EnterAndArrive(front);
 
-        Assert.IsFalse(MinigameOf(front).IsActive);
+        Assert.IsFalse(front.Minigame.IsActive);
         StringAssert.Contains("Escaneando 0.0 / 3.0 s", front.StatusText);
     }
 
