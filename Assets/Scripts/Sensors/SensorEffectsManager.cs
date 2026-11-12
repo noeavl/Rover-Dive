@@ -69,7 +69,7 @@ public class SensorEffectsManager : MonoBehaviour
     /// <summary>Energía total descontada por los sensores (unidades).</summary>
     public float TotalEnergyConsumed { get; private set; }
 
-    /// <summary>Atracción total sumada por los sensores (puntos porcentuales).</summary>
+    /// <summary>Atracción total aplicada por los sensores (puntos).</summary>
     public float TotalAttractionAdded { get; private set; }
 
     /// <summary>Reacción total sumada por los sensores (puntos porcentuales).</summary>
@@ -307,8 +307,7 @@ public class SensorEffectsManager : MonoBehaviour
             return;
         }
 
-        Attention.IncreaseAttraction(vehicle, effects.attractionIncreasePercentage);
-        record.AttractionAdded = effects.attractionIncreasePercentage;
+        record.AttractionAdded = Attention.IncreaseAttraction(vehicle, effects.attractionIncreasePercentage);
     }
 
     private void ApplyReaction(RegisteredEffects effects, SensorImpactRecord record, GameObject vehicle)

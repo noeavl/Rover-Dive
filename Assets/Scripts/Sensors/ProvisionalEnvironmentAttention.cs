@@ -2,16 +2,29 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Implementación provisional de <see cref="IEnvironmentAttention"/> para S3-02.
+/// Implementación provisional de <see cref="IEnvironmentAttention"/> para S3-02/S3-05.
 /// No aplica las reglas definitivas del Sistema de Atracción (rango 1–100, autorregulación,
-/// drenaje por Interesados: S4); solo acumula lo que los sensores suman para que el equipo
-/// pueda verificarlo, y lleva el tiempo restante de cada modificación del Área de Atracción.
+/// drenaje por Interesados: S4); solo modela la cantidad actual y el máximo propio para poder
+/// verificar la regla del incremento (porcentaje de la cantidad actual, redondeado), acumula lo
+/// que los sensores suman y lleva el tiempo restante de cada modificación del Área de Atracción.
 /// </summary>
 public class ProvisionalEnvironmentAttention : MonoBehaviour, IEnvironmentAttention
 {
     private readonly List<AreaModifier> activeAreaModifiers = new List<AreaModifier>();
 
-    /// <summary>Suma de los incrementos de Atracción recibidos (puntos porcentuales).</summary>
+    [SerializeField] private int currentAttractionAmount = 100;
+    [SerializeField] private int maxAttractionAmount = 100;
+
+    /// <summary>Cantidad de Atracción actual del objeto (puede superar el máximo propio).</summary>
+    public int CurrentAttractionAmount => currentAttractionAmount;
+
+    /// <summary>Máximo propio de Atracción del objeto; <see cref="IncreaseAttraction"/> no lo modifica.</summary>
+    public int MaxAttractionAmount => maxAttractionAmount;
+
+    /// <summary>Suma de los incrementos de Atracción aplicados (puntos).</summary>
+    public int TotalAttractionAmountAdded { get; private set; }
+
+    /// <summary>Suma de los incrementos de Atracción recibidos (puntos porcentuales, S3-02).</summary>
     public float TotalAttractionAdded { get; private set; }
 
     /// <summary>Cantidad de incrementos de Atracción recibidos.</summary>
@@ -44,17 +57,32 @@ public class ProvisionalEnvironmentAttention : MonoBehaviour, IEnvironmentAttent
     /// <summary>Último objeto que recibió atención (el vehículo).</summary>
     public GameObject LastSource { get; private set; }
 
+    /// <summary>
+    /// Ajusta la cantidad actual y el máximo propio para las pruebas y la verificación
+    /// provisional. No aplica las reglas definitivas de S4.
+    /// </summary>
+    public void Configure(int currentAttraction, int maxAttraction)
+    {
+        currentAttractionAmount = Mathf.Max(0, currentAttraction);
+        maxAttractionAmount = Mathf.Max(0, maxAttraction);
+    }
+
     /// <inheritdoc/>
-    public void IncreaseAttraction(GameObject source, float percentage)
+    public int IncreaseAttraction(GameObject source, float percentage)
     {
         if (percentage <= 0f)
         {
-            return;
+            return 0;
         }
 
+        int increase = Mathf.RoundToInt(currentAttractionAmount * percentage / 100f);
+        currentAttractionAmount += increase;   // sin recortar al máximo
+        TotalAttractionAmountAdded += increase;
+
         LastSource = source;
-        TotalAttractionAdded += percentage;
+        TotalAttractionAdded += percentage;    // se conserva el acumulado de porcentajes de S3-02
         AttractionIncreaseCount++;
+        return increase;
     }
 
     /// <inheritdoc/>
