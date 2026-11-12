@@ -430,6 +430,7 @@ public class SensorEffectsManagerTests
         CompleteMinigame(SensorType.Derecho);
 
         Assert.AreEqual(5f, provisionalAttention.TotalAttractionAdded, Tolerance);   // 2 + 3
+        Assert.AreEqual(5f, manager.TotalAttractionAdded, Tolerance);                // 2 + 3 puntos aplicados
         Assert.AreEqual(7f, provisionalReaction.TotalReactionAdded, Tolerance);      // 4 + 3
         Assert.AreEqual(110f, provisionalAttention.ActiveAreaModifierPercentage, Tolerance); // 80 + 30
         Assert.AreEqual(105, provisionalAttention.CurrentAttractionAmount);          // 100 + 2 + 3
@@ -460,6 +461,17 @@ public class SensorEffectsManagerTests
         attentionProbe.Configure(25, 100);
         Assert.AreEqual(0, attentionProbe.IncreaseAttraction(vehicleGO, 2f));  // 0.5 → 0
         Assert.AreEqual(25, attentionProbe.CurrentAttractionAmount);
+    }
+
+    [Test]
+    public void ProvisionalAttention_NonPositivePercentage_ReturnsZeroAndKeepsAmount()
+    {
+        var attentionProbe = vehicleGO.AddComponent<ProvisionalEnvironmentAttention>();
+
+        attentionProbe.Configure(50, 100);
+        Assert.AreEqual(0, attentionProbe.IncreaseAttraction(vehicleGO, 0f));
+        Assert.AreEqual(50, attentionProbe.CurrentAttractionAmount);
+        Assert.AreEqual(0, attentionProbe.TotalAttractionAmountAdded);
     }
 
     [Test]

@@ -375,7 +375,7 @@ public class SensorEffectsManager : MonoBehaviour
     {
         return "[SensorEffects] " + record.SensorType + " escaneo #" + record.ScanId +
                " → energía " + Format(record.EnergyPlanned) + " u en " + Format(record.EnergyConsumptionDuration) + " s" +
-               " | atención +" + Format(record.AttractionAdded) + "%" +
+               " | atención +" + Format(record.AttractionAdded) + " puntos" +
                " | reacción +" + Format(record.ReactionAdded) + "%" +
                " | área +" + Format(record.AreaAdded) + "% por " + Format(record.AreaDuration) + " s";
     }

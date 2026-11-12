@@ -16,8 +16,10 @@ public interface IEnvironmentAttention
     /// la cantidad actual puede superarlo.
     /// </summary>
     /// <param name="source">Objeto con atracción afectado (el vehículo).</param>
-    /// <param name="percentage">Incremento en puntos porcentuales; siempre mayor que 0.</param>
-    /// <returns>Incremento aplicado en puntos (0 si el porcentaje no es positivo).</returns>
+    /// <param name="percentage">Incremento en puntos porcentuales; normalmente mayor que 0.</param>
+    /// <returns>
+    /// Incremento aplicado en puntos: 0 si el porcentaje no es positivo o si el redondeo da 0.
+    /// </returns>
     int IncreaseAttraction(GameObject source, float percentage);
 
     /// <summary>

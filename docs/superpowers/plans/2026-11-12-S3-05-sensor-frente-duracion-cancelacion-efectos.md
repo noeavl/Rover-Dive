@@ -307,7 +307,7 @@ git commit -m "feat(sensors): mantener 3 s el resultado del Sensor Frente (S3-05
 - Consumes: `IsResultVisible`, `ResultHoldDuration` y el temporizador privado (Task 1); `FrontSensor.RequestImmediateCancelAndReset()` (S3-01); `HoldButton`, `IsPointerOverButton(Vector2)`; `SensorScreen.IsFocused`.
 - Produces:
   - `public bool CancelResult()` — `true` si descartó un resultado o un trazado en curso; borra líneas/marcas, resetea el sensor Frente y deja un intento nuevo activo (`Begin()`).
-  - `PressButton()` con resultado visible: cancela y empieza a sostener el botón en el mismo acto; sin resultado, conserva su comportamiento actual.
+  - `PressButton()` con resultado visible: cancela y **consume la pulsación** (`CancelResult(); return true;`), sin empezar a sostener; la siguiente pulsación inicia el intento nuevo. Sin resultado, conserva su comportamiento actual.
   - `Update()`: con resultado visible y clic sobre el botón (pantalla enfocada), llama a `PressButton()` sin avanzar el trazado en ese frame.
 
 - [ ] **Step 1: Escribir las pruebas que fallan**
@@ -325,13 +325,14 @@ public void NewPressWhileTheResultIsVisible_ClearsItAndStartsANewAttempt()
     Assert.IsTrue(front.IsScanActive);
     int scanId = front.CurrentScanId;
 
-    Assert.IsTrue(minigame.PressButton());
+    Assert.IsTrue(minigame.PressButton());   // cancela y se consume
 
     Assert.IsFalse(minigame.IsResultVisible);
     Assert.IsTrue(minigame.IsActive);
-    Assert.IsTrue(minigame.IsHolding);
+    Assert.IsFalse(minigame.IsHolding, "La pulsación de cancelación no inicia el sostenido");
     Assert.AreEqual(0f, minigame.CurrentDistance);
-    Assert.AreEqual(TrackTraceResult.Tracing, minigame.LeftTrace.Result);
+    Assert.AreEqual(TrackTraceResult.None, minigame.LeftTrace.Result);
+    Assert.AreEqual(TrackTraceResult.None, minigame.RightTrace.Result);
     Assert.IsFalse(front.IsScanActive, "El escaneo anterior se cancela y el sensor queda listo");
     Assert.AreEqual(scanId, front.CurrentScanId, "Cancelar no inicia un escaneo");
     CollectionAssert.AreEqual(new[] { 76f }, solvedDistances);
@@ -341,6 +342,11 @@ public void NewPressWhileTheResultIsVisible_ClearsItAndStartsANewAttempt()
     Assert.IsFalse(view.IsClearMarkVisible(FrontTrack.Left));
     Assert.IsFalse(view.IsBlockedMarkVisible(FrontTrack.Right));
     Assert.IsFalse(view.IsClearMarkVisible(FrontTrack.Right));
+
+    Assert.IsTrue(minigame.PressButton(), "La siguiente pulsación empieza el intento nuevo");
+    Assert.IsTrue(minigame.IsHolding);
+    Assert.AreEqual(TrackTraceResult.Tracing, minigame.LeftTrace.Result);
+    Assert.AreEqual(TrackTraceResult.Tracing, minigame.RightTrace.Result);
 }
 
 [Test]
@@ -351,7 +357,10 @@ public void CancelPressWithoutCompletingTheMinigame_DoesNotSolve()
     minigame.ReleaseButton();
     Assert.IsTrue(minigame.PressButton());
 
-    minigame.ReleaseButton();   // clic corto: 0 m
+    Assert.IsFalse(minigame.IsHolding, "La pulsación de cancelación se consume");
+    minigame.Tick(0.5f);       // clic realista: varios frames con el botón aún pulsado
+    Assert.AreEqual(0f, minigame.CurrentDistance, "La pulsación de cancelación no avanza el intento");
+    minigame.ReleaseButton();
 
     Assert.IsEmpty(solvedDistances.Skip(1), "El nuevo intento no genera un resultado válido");
     Assert.IsTrue(minigame.IsActive, "El intento sigue abierto");
@@ -364,7 +373,8 @@ public void NewPressAfterCancelling_CanCompleteANewActivation()
     frontScreen.BeginFocus();
     HoldFor(2f);
     minigame.ReleaseButton();
-    Assert.IsTrue(minigame.PressButton());   // cancela y empieza a sostener
+    Assert.IsTrue(minigame.PressButton());   // cancela y se consume
+    Assert.IsTrue(minigame.PressButton());   // empieza a sostener
 
     minigame.Tick(1f);
     minigame.ReleaseButton();
@@ -381,7 +391,8 @@ public void OldResultTimer_CannotClearTheNewAttempt()
     minigame.ReleaseButton();
     minigame.Tick(2.9f);       // al resultado anterior le queda 0.1 s
 
-    Assert.IsTrue(minigame.PressButton());
+    Assert.IsTrue(minigame.PressButton());   // cancela y se consume
+    Assert.IsTrue(minigame.PressButton());   // empieza a sostener
     minigame.Tick(0.5f);
     minigame.Tick(0.2f);       // ya pasó el momento en que el anterior habría expirado
 
@@ -391,6 +402,21 @@ public void OldResultTimer_CannotClearTheNewAttempt()
     Assert.AreEqual(TrackTraceResult.Tracing, minigame.LeftTrace.Result);
     Assert.IsFalse(((FrontSensor)sensors.GetSensor(SensorType.Frente)).IsScanActive);
     CollectionAssert.AreEqual(new[] { 76f }, solvedDistances);
+}
+
+[Test]
+public void CancelResult_WithVisibleResult_ReturnsTrueAndLeavesANewAttempt()
+{
+    frontScreen.BeginFocus();
+    HoldFor(2f);
+    minigame.ReleaseButton();
+    Assert.IsTrue(minigame.IsResultVisible);
+
+    Assert.IsTrue(minigame.CancelResult());
+
+    Assert.IsFalse(minigame.IsHolding);
+    Assert.IsTrue(minigame.IsActive);
+    Assert.IsFalse(minigame.IsResultVisible);
 }
 
 [Test]
@@ -454,7 +480,7 @@ public bool CancelResult()
 }
 ```
 
-Cambiar `PressButton()`: antes de la comprobación actual, si `IsResultVisible`, llamar a `CancelResult()`. Después seguir con el flujo actual (`if (!IsActive || IsHolding) return false; ResetTraces(); IsHolding = true; ...`). Así la misma pulsación cancela y empieza a sostener; un clic sin avance no resuelve nada.
+Cambiar `PressButton()`: antes de la comprobación actual, si `IsResultVisible`, llamar a `CancelResult()` y devolver `true` inmediatamente (`CancelResult(); return true;`). La pulsación de cancelación se consume: no empieza a sostener ni a trazar; la siguiente pulsación inicia el intento nuevo por el flujo actual (`if (!IsActive || IsHolding) return false; ResetTraces(); IsHolding = true; ...`). Así ni un clic corto ni uno de varios frames avanzan el intento nuevo.
 
 Cambiar `Update()` para la rama del resultado:
 
@@ -470,8 +496,8 @@ if (IsResultVisible)
 
     if (overButton && focused)
     {
-        PressButton();
-        return;   // no avanzar en el frame de cancelación: un clic de descarte no debe resolver nada
+        PressButton();   // cancela el resultado; la pulsación se consume
+        return;          // no avanzar: aunque el clic siga pulsado, no debe resolver nada
     }
 
     Tick(Time.deltaTime);
@@ -483,7 +509,7 @@ Mantener el resto de `Update()` para el intento activo. `CancelResult()` no debe
 
 > **Cancelación durante el trazado:** con un único botón sostenido, el sistema de entrada no entrega un segundo `wasPressedThisFrame` mientras se mantiene; el caso real es soltar (queda el resultado) y volver a pulsar, que ya cubre la rama del resultado. Para dejar el estado cubierto aunque otra fuente de entrada entregue una nueva pulsación durante `IsHolding`, la rama de sostenimiento puede comprobar `mouse.leftButton.wasPressedThisFrame` y llamar a `CancelResult()` antes de seguir; no afecta al flujo normal porque en el frame inicial de pulsación se entra por la rama `!IsHolding`.
 
-> **Por qué no se avanza en el frame de cancelación:** si el jugador solo hace clic para descartar el resultado, el botón se suelta antes del siguiente frame. Al no avanzar en ese frame, la distancia queda en 0 y `FinishTrace()` no resuelve nada; el intento nuevo queda abierto. Si mantiene el botón, los frames siguientes sí avanzan el trazado y el minijuego se completa normalmente. Esto es lo que impide que la pulsación de cancelación “regale” un escaneo válido.
+> **Por qué no se avanza en el frame de cancelación:** la pulsación que descarta el resultado se consume (`PressButton()` devuelve `true` sin iniciar el sostenido), así que ni siquiera un clic de varios frames avanza el intento nuevo: la distancia queda en 0 y `FinishTrace()` no resuelve nada al soltar; el intento nuevo queda abierto y la siguiente pulsación lo inicia. Saltarse el avance en ese frame es defensa adicional para la rama de `Update()`, no la protección principal. Esto es lo que impide que la pulsación de cancelación “regale” un escaneo válido.
 
 - [ ] **Step 4: Ejecutar las pruebas y comprobar que pasan**
 
