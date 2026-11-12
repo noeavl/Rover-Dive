@@ -530,6 +530,72 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!1001 &543832892
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 783399355}
+    m_Modifications:
+    - target: {fileID: 489382451447889178, guid: f4debfba0037e4731a14d160c555dc3e, type: 3}
+      propertyPath: energyController
+      value: 
+      objectReference: {fileID: 783399356}
+    - target: {fileID: 962175133508647997, guid: f4debfba0037e4731a14d160c555dc3e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 962175133508647997, guid: f4debfba0037e4731a14d160c555dc3e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.38
+      objectReference: {fileID: 0}
+    - target: {fileID: 962175133508647997, guid: f4debfba0037e4731a14d160c555dc3e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -3.11
+      objectReference: {fileID: 0}
+    - target: {fileID: 962175133508647997, guid: f4debfba0037e4731a14d160c555dc3e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 962175133508647997, guid: f4debfba0037e4731a14d160c555dc3e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 962175133508647997, guid: f4debfba0037e4731a14d160c555dc3e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 962175133508647997, guid: f4debfba0037e4731a14d160c555dc3e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 962175133508647997, guid: f4debfba0037e4731a14d160c555dc3e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 962175133508647997, guid: f4debfba0037e4731a14d160c555dc3e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 962175133508647997, guid: f4debfba0037e4731a14d160c555dc3e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1925416522223502169, guid: f4debfba0037e4731a14d160c555dc3e, type: 3}
+      propertyPath: m_Name
+      value: EnergyTank
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: f4debfba0037e4731a14d160c555dc3e, type: 3}
+--- !u!4 &543832893 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 962175133508647997, guid: f4debfba0037e4731a14d160c555dc3e, type: 3}
+  m_PrefabInstance: {fileID: 543832892}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &578913761
 GameObject:
   m_ObjectHideFlags: 0
@@ -891,6 +957,7 @@ Transform:
   - {fileID: 1200000002}
   - {fileID: 1400000002}
   - {fileID: 1400000201}
+  - {fileID: 543832893}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &783399356
