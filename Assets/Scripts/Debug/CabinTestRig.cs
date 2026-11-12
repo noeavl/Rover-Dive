@@ -1,9 +1,10 @@
 using UnityEngine;
 
 /// <summary>
-/// Solo para pruebas: al iniciar crea un panel de color por pared, piso interior, techo
-/// e interactuables con distintos ejes de drag (horizontal, vertical) en las paredes,
-/// copiando el material del primer CabinInteractable de la escena.
+/// Solo para pruebas: al iniciar crea un panel de color por pared, piso interior, techo,
+/// interactuables con distintos ejes de drag (horizontal, vertical) en las paredes,
+/// copiando el material del primer CabinInteractable de la escena, y una pantalla de sensor
+/// provisional por pared (S3-03, <see cref="ProvisionalSensorScreens"/>).
 /// Todos los elementos se emparentan de forma rígida a PlayerSeat para acompañar el movimiento del vehículo.
 /// Se puede borrar cuando exista el modelo de cabina definitivo.
 /// </summary>
@@ -78,6 +79,9 @@ public static class CabinTestRig
                 Spawn(seat, interactMat, origin + f * 2f + right * 0.8f, right, "Horizontal_" + i);
             }
         }
+
+        // Pantallas provisionales de los sensores (S3-03), una por pared según el GDD 16.8.4.
+        ProvisionalSensorScreens.Build(seat, seat.GetComponentInParent<VehicleSensorController>());
 
         // Piso interior para evitar la sensación de vacío o caída al mirar hacia abajo en la cabina.
         GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
