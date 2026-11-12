@@ -37,6 +37,40 @@ public class VehicleSensorController : MonoBehaviour
     }
 
     /// <summary>
+    /// Avanza los escaneos activos con el tiempo de juego, de modo que un escaneo sigue
+    /// corriendo aunque el jugador salga de la pantalla del sensor (S3-03, Escenario 4).
+    /// </summary>
+    private void Update()
+    {
+        TickSensors(Time.deltaTime);
+    }
+
+    /// <summary>
+    /// Avanza <paramref name="deltaTime"/> segundos el escaneo activo de cada sensor.
+    /// No hace nada con tiempos no positivos ni con sensores en reposo.
+    /// </summary>
+    public void TickSensors(float deltaTime)
+    {
+        if (deltaTime <= 0f)
+        {
+            return;
+        }
+
+        TickSensor(LeftSensor, deltaTime);
+        TickSensor(FrontSensor, deltaTime);
+        TickSensor(RightSensor, deltaTime);
+        TickSensor(RearSensor, deltaTime);
+    }
+
+    private static void TickSensor(SensorBase sensor, float deltaTime)
+    {
+        if (sensor != null)
+        {
+            sensor.Tick(deltaTime);
+        }
+    }
+
+    /// <summary>
     /// (Re)asigna los componentes de sensor e inicializa cada uno con su propia configuración,
     /// cargada de forma independiente desde <paramref name="configDirectory"/>.
     /// Es seguro invocarlo varias veces.

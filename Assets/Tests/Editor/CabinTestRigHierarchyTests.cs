@@ -58,6 +58,19 @@ public class CabinTestRigHierarchyTests
     }
 
     [Test]
+    public void BuildTestCabin_CreatesOneSensorScreenPerWall()
+    {
+        CabinTestRig.BuildTestCabin(seatGO.transform, null);
+
+        foreach (SensorType type in ProvisionalSensorScreens.WallSensors)
+        {
+            Transform screen = seatGO.transform.Find("SensorScreen_" + type);
+            Assert.IsNotNull(screen, "SensorScreen_" + type + " must be child of PlayerSeat");
+            Assert.AreEqual(type, screen.GetComponent<SensorScreen>().SensorType);
+        }
+    }
+
+    [Test]
     public void MovingSeat_MaintainsLocalPositionsOfAllCabinElements()
     {
         CabinTestRig.BuildTestCabin(seatGO.transform, null);

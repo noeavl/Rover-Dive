@@ -11,5 +11,6 @@
     "updateFrequencyFps": 0.0,
     "maxDistance": 200.0,
     "distanceIncrementRate": 38.0,
-    "additionalDuration": 3.0
+    "additionalDuration": 3.0,
+    "screenFocusDuration": 0.4
 }

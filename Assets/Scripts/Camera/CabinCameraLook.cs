@@ -7,6 +7,8 @@ using UnityEngine.InputSystem;
 /// mantener el cursor en un borde lateral ~1/3 s gira 90° a la pared adyacente, con enfriamiento posterior.
 /// No hay giro libre de 360° ni respuesta al teclado. Durante un drag (S1-04) cámara, cursor y hover quedan congelados.
 /// El cursor del sistema queda bloqueado y oculto; la retícula se dibuja en OnGUI.
+/// Pantallas de sensores (S3-03): la retícula resalta una <see cref="SensorScreen"/> y un clic acerca la vista a ella,
+/// libera el cursor para el minijuego y suspende la navegación entre paredes hasta pulsar el botón inferior de salida.
 /// </summary>
 [RequireComponent(typeof(Camera))]
 public class CabinCameraLook : MonoBehaviour
@@ -48,6 +50,10 @@ public class CabinCameraLook : MonoBehaviour
     [Tooltip("Distancia máxima (metros) a la que la retícula detecta objetos interactuables.")]
     [SerializeField] private float maxInteractDistance = 3f;
 
+    private const float ExitButtonWidth = 280f;
+    private const float ExitButtonHeight = 48f;
+    private const float ExitButtonBottomMargin = 70f;
+
     private Camera cam;
     private Vector2 cursor;            // Píxeles de pantalla, origen abajo-izquierda.
     private int wall;                  // Índice de pared activa (0 = Frente, 1 = Derecha, ...).
@@ -61,12 +67,60 @@ public class CabinCameraLook : MonoBehaviour
     private CabinInteractable hovered;
     private CabinInteractable dragged;
 
+    // Modo pantalla de sensor (S3-03).
+    private SensorScreen hoveredScreen;
+    private SensorScreen focusedScreen;
+    private ScreenFocusPhase focusPhase;
+    private float focusProgress;       // 0..1 de la transición en curso.
+    private float focusDuration;
+    private Vector3 transitionFromPosition;
+    private Quaternion transitionFromRotation;
+    private Vector3 homeLocalPosition;
+    private bool homeCached;
+
+    /// <summary>Fase actual del modo pantalla de sensor.</summary>
+    public ScreenFocusPhase FocusPhase => focusPhase;
+
+    /// <summary>True mientras la vista se acerca, está o se aleja de una pantalla de sensor.</summary>
+    public bool IsAtScreen => focusPhase != ScreenFocusPhase.None;
+
+    /// <summary>True mientras la navegación entre paredes, la inspección local y el hover están suspendidos.</summary>
+    public bool IsNavigationSuspended => IsAtScreen;
+
+    /// <summary>True mientras el cursor del sistema está liberado para operar el minijuego.</summary>
+    public bool IsCursorReleased => focusPhase == ScreenFocusPhase.Entering || focusPhase == ScreenFocusPhase.Focused;
+
+    /// <summary>True mientras el botón inferior de salida está visible.</summary>
+    public bool IsExitButtonVisible => IsCursorReleased;
+
+    /// <summary>Pantalla de sensor a la que está acercada (o se acerca/aleja) la vista.</summary>
+    public SensorScreen FocusedScreen => focusedScreen;
+
+    /// <summary>Pantalla de sensor resaltada por la retícula.</summary>
+    public SensorScreen HoveredScreen => hoveredScreen;
+
+    /// <summary>Índice de la pared activa (0 = Frente, 1 = Derecha, 2 = Atrás, 3 = Izquierda).</summary>
+    public int CurrentWall => wall;
+
+    /// <summary>Posición de la retícula en píxeles de pantalla (origen abajo-izquierda).</summary>
+    public Vector2 CursorPosition => cursor;
+
     private void Awake()
     {
         EnsureCamera();
+        CacheHomePose();
         wall = Mathf.RoundToInt(transform.localEulerAngles.y / 90f) % WallCount;
         baseYaw = wall * 90f;
         cursor = ScreenCenter();
+    }
+
+    private void CacheHomePose()
+    {
+        if (homeCached)
+            return;
+
+        homeLocalPosition = transform.localPosition;
+        homeCached = true;
     }
 
     private void Start()
@@ -88,19 +142,29 @@ public class CabinCameraLook : MonoBehaviour
     private void OnEnable()
     {
         EnsureCamera();
-        LockCursor();
+        if (!IsCursorReleased)
+            LockCursor();
     }
 
     private void OnApplicationFocus(bool hasFocus)
     {
-        // Vuelve a bloquear el cursor al recuperar el foco (p. ej. tras pulsar Esc en el Editor).
-        if (hasFocus)
+        // Vuelve a bloquear el cursor al recuperar el foco (p. ej. tras pulsar Esc en el Editor),
+        // salvo que el jugador esté operando una pantalla de sensor con el cursor liberado.
+        if (hasFocus && !IsCursorReleased)
             LockCursor();
     }
 
     private void Update()
     {
         EnsureCamera();
+
+        // Modo pantalla (S3-03): la cámara solo sigue la transición/pose de la pantalla; la retícula,
+        // la inspección local, el giro entre paredes, el hover y el drag quedan suspendidos.
+        if (IsAtScreen)
+        {
+            AdvanceScreenFocus(Time.deltaTime);
+            return;
+        }
 
         Mouse mouse = Mouse.current;
         if (mouse == null)
@@ -125,8 +189,19 @@ public class CabinCameraLook : MonoBehaviour
         }
 
         // Solo se inicia un drag sobre el objeto resaltado por la retícula; todo se suspende hasta soltar.
-        if (dragged == null && mouse.leftButton.wasPressedThisFrame && hovered != null)
-            dragged = hovered;
+        // Un clic sobre una pantalla de sensor resaltada acerca la vista a ella (S3-03).
+        if (dragged == null && mouse.leftButton.wasPressedThisFrame)
+        {
+            if (hovered != null)
+            {
+                dragged = hovered;
+            }
+            else if (hoveredScreen != null)
+            {
+                EnterScreenFocus(hoveredScreen);
+                return;
+            }
+        }
 
         if (dragged != null)
         {
@@ -225,20 +300,196 @@ public class CabinCameraLook : MonoBehaviour
             return;
 
         Ray ray = cam.ScreenPointToRay(cursor);
-        CabinInteractable target = Physics.Raycast(ray, out RaycastHit hit, maxInteractDistance)
-            ? hit.collider.GetComponentInParent<CabinInteractable>()
-            : null;
+        CabinInteractable target = null;
+        SensorScreen screenTarget = null;
+        if (Physics.Raycast(ray, out RaycastHit hit, maxInteractDistance))
+            ResolvePointerTarget(hit.collider, out target, out screenTarget);
 
-        if (target == hovered)
+        if (target != hovered)
+        {
+            if (hovered != null)
+                hovered.SetHighlighted(false);
+
+            hovered = target;
+
+            if (hovered != null)
+                hovered.SetHighlighted(true);
+        }
+
+        SetHoveredScreen(screenTarget);
+    }
+
+    /// <summary>
+    /// Objeto bajo la retícula a partir del collider alcanzado por el raycast: un interactuable
+    /// (palancas, manivela...) tiene prioridad; si no lo hay, una pantalla de sensor.
+    /// </summary>
+    public static void ResolvePointerTarget(Collider hitCollider, out CabinInteractable interactable, out SensorScreen screen)
+    {
+        interactable = null;
+        screen = null;
+        if (hitCollider == null)
             return;
 
+        interactable = hitCollider.GetComponentInParent<CabinInteractable>();
+        if (interactable == null)
+            screen = hitCollider.GetComponentInParent<SensorScreen>();
+    }
+
+    private void SetHoveredScreen(SensorScreen screen)
+    {
+        if (screen == hoveredScreen)
+            return;
+
+        if (hoveredScreen != null)
+            hoveredScreen.SetHighlighted(false);
+
+        hoveredScreen = screen;
+
+        if (hoveredScreen != null)
+            hoveredScreen.SetHighlighted(true);
+    }
+
+    /// <summary>
+    /// Acerca la vista a <paramref name="screen"/> (Escenario 2): inicia la transición suavizada,
+    /// libera el cursor para el minijuego y suspende la navegación entre paredes (Escenario 3).
+    /// Retorna false si ya se está en una pantalla, si hay un drag en curso o si la pantalla es nula.
+    /// </summary>
+    public bool EnterScreenFocus(SensorScreen screen)
+    {
+        if (screen == null || IsAtScreen || dragged != null)
+            return false;
+
+        EnsureCamera();
+        CacheHomePose();
+
         if (hovered != null)
+        {
             hovered.SetHighlighted(false);
+            hovered = null;
+        }
 
-        hovered = target;
+        SetHoveredScreen(null);
+        edgeTimer = 0f;
+        edgeDirection = 0;
 
-        if (hovered != null)
-            hovered.SetHighlighted(true);
+        focusedScreen = screen;
+        focusPhase = ScreenFocusPhase.Entering;
+        focusProgress = 0f;
+        focusDuration = Mathf.Max(0f, screen.FocusTransitionDuration);
+        transitionFromPosition = transform.localPosition;
+        transitionFromRotation = transform.localRotation;
+
+        screen.BeginFocus();
+        UnlockCursor();
+        AdvanceScreenFocus(0f);
+        return true;
+    }
+
+    /// <summary>
+    /// Botón inferior de salida (Escenario 4): la vista vuelve suavemente a la pared activa, la mira
+    /// regresa al centro y el escaneo en curso continúa. Un minijuego sin resolver se abandona sin
+    /// iniciar escaneo (Escenario 5). Retorna false si no se está acercado a una pantalla.
+    /// </summary>
+    public bool ExitScreenFocus()
+    {
+        if (focusPhase != ScreenFocusPhase.Entering && focusPhase != ScreenFocusPhase.Focused)
+            return false;
+
+        if (focusedScreen != null)
+            focusedScreen.EndFocus();
+
+        focusPhase = ScreenFocusPhase.Exiting;
+        focusProgress = 0f;
+        transitionFromPosition = transform.localPosition;
+        transitionFromRotation = transform.localRotation;
+
+        // La mira vuelve al centro y la inspección local se reinicia: al terminar la transición la
+        // navegación retoma exactamente la pose de la pared, sin saltos.
+        cursor = ScreenCenter();
+        localOffset = Vector2.zero;
+        localOffsetVelocity = Vector2.zero;
+        baseYaw = wall * 90f;
+        baseYawVelocity = 0f;
+        LockCursor();
+
+        AdvanceScreenFocus(0f);
+        return true;
+    }
+
+    /// <summary>
+    /// Avanza la transición del modo pantalla y aplica la pose de la cámara. Mientras la vista está
+    /// en la pantalla (fase Focused) la pose queda fija aunque el mouse se mueva.
+    /// </summary>
+    public void AdvanceScreenFocus(float deltaTime)
+    {
+        if (!IsAtScreen)
+            return;
+
+        if (focusedScreen == null && focusPhase != ScreenFocusPhase.Exiting)
+        {
+            // La pantalla desapareció: volver a la pared.
+            focusPhase = ScreenFocusPhase.Exiting;
+            focusProgress = 0f;
+            transitionFromPosition = transform.localPosition;
+            transitionFromRotation = transform.localRotation;
+        }
+
+        if (focusPhase != ScreenFocusPhase.Focused)
+        {
+            focusProgress = focusDuration > 0f
+                ? Mathf.Clamp01(focusProgress + Mathf.Max(0f, deltaTime) / focusDuration)
+                : 1f;
+        }
+
+        ApplyScreenFocusPose();
+
+        if (focusProgress < 1f)
+            return;
+
+        if (focusPhase == ScreenFocusPhase.Entering)
+            focusPhase = ScreenFocusPhase.Focused;
+        else if (focusPhase == ScreenFocusPhase.Exiting)
+            CompleteScreenExit();
+    }
+
+    private void ApplyScreenFocusPose()
+    {
+        float t = Mathf.SmoothStep(0f, 1f, focusProgress);
+        Vector3 targetPosition;
+        Quaternion targetRotation;
+
+        if (focusPhase == ScreenFocusPhase.Exiting || focusedScreen == null)
+        {
+            targetPosition = homeLocalPosition;
+            targetRotation = WallLocalRotation();
+        }
+        else
+        {
+            Transform parent = transform.parent;
+            targetPosition = parent != null ? parent.InverseTransformPoint(focusedScreen.FocusPosition) : focusedScreen.FocusPosition;
+            targetRotation = parent != null
+                ? Quaternion.Inverse(parent.rotation) * focusedScreen.FocusRotation
+                : focusedScreen.FocusRotation;
+        }
+
+        transform.localPosition = Vector3.Lerp(transitionFromPosition, targetPosition, t);
+        transform.localRotation = Quaternion.Slerp(transitionFromRotation, targetRotation, t);
+    }
+
+    private void CompleteScreenExit()
+    {
+        focusPhase = ScreenFocusPhase.None;
+        focusedScreen = null;
+        focusProgress = 0f;
+        transform.localPosition = homeLocalPosition;
+        transform.localRotation = WallLocalRotation();
+        cursor = ScreenCenter();
+        LockCursor();
+    }
+
+    private Quaternion WallLocalRotation()
+    {
+        return Quaternion.Euler(0f, wall * 90f, 0f);
     }
 
     private static Vector2 ScreenCenter()
@@ -261,8 +512,15 @@ public class CabinCameraLook : MonoBehaviour
     private static readonly string[] WallNames = { "FRENTE 0°", "DERECHA 90°", "ATRÁS 180°", "IZQUIERDA 270°" };
 
     // Dibuja las guías (si están activas) y la retícula (un punto blanco) en la posición del cursor flotante.
+    // En una pantalla de sensor no hay retícula (el cursor del sistema está libre) y se dibuja el botón de salida.
     private void OnGUI()
     {
+        if (IsAtScreen)
+        {
+            DrawScreenFocusGui();
+            return;
+        }
+
         if (showGuides)
             DrawGuides();
 
@@ -302,4 +560,39 @@ public class CabinCameraLook : MonoBehaviour
         GUI.Label(new Rect(w - edge, 56f, edge, 40f), $"▶ GIRO\n{100 - pct}–100%", center);
         GUI.color = old;
     }
+
+    // Botón inferior de desconexión, siempre visible mientras la vista está en una pantalla (Regla 4).
+    private void DrawScreenFocusGui()
+    {
+        if (focusedScreen != null)
+            GUI.Label(new Rect(10f, 8f, 420f, 24f), "Pantalla: SENSOR " + focusedScreen.SensorType.ToString().ToUpperInvariant());
+
+        if (!IsExitButtonVisible)
+            return;
+
+        var exitButton = new Rect(
+            (Screen.width - ExitButtonWidth) / 2f,
+            Screen.height - ExitButtonBottomMargin,
+            ExitButtonWidth,
+            ExitButtonHeight);
+
+        if (GUI.Button(exitButton, "▼  DESCONECTAR"))
+            ExitScreenFocus();
+    }
+}
+
+/// <summary>Fases del modo pantalla de sensor de <see cref="CabinCameraLook"/> (S3-03).</summary>
+public enum ScreenFocusPhase
+{
+    /// <summary>Navegación normal entre paredes.</summary>
+    None,
+
+    /// <summary>La vista se acerca a la pantalla.</summary>
+    Entering,
+
+    /// <summary>La vista está fija en la pantalla y el cursor libre para el minijuego.</summary>
+    Focused,
+
+    /// <summary>La vista vuelve a la pared activa.</summary>
+    Exiting
 }

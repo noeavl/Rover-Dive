@@ -801,6 +801,8 @@ GameObject:
   - component: {fileID: 783399353}
   - component: {fileID: 783399352}
   - component: {fileID: 783399356}
+  - component: {fileID: 783399357}
+  - component: {fileID: 783399358}
   m_Layer: 0
   m_Name: Rover_Vehicle
   m_TagString: Untagged
@@ -907,6 +909,35 @@ MonoBehaviour:
   currentEnergy: 0
   enableEnergyLogs: 0
   logInterval: 1
+--- !u!114 &783399357
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 783399351}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3a90d29d440b04299af4cddf3d088191, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!114 &783399358
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 783399351}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 58a93d6514de14ea8bedb18575d5c74e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  sensorController: {fileID: 783399357}
+  energyController: {fileID: 783399356}
+  attentionProvider: {fileID: 0}
+  reactionProvider: {fileID: 0}
+  logImpacts: 1
 --- !u!1 &831134904
 GameObject:
   m_ObjectHideFlags: 0

@@ -9,6 +9,9 @@ using UnityEngine;
 [Serializable]
 public class SensorConfig
 {
+    /// <summary>Duración por defecto (s) del acercamiento a la pantalla del sensor (S3-03).</summary>
+    public const float DefaultScreenFocusDuration = 0.4f;
+
     [Tooltip("Tipo de sensor asociado a esta configuración.")]
     public SensorType sensorType;
 
@@ -53,6 +56,11 @@ public class SensorConfig
     [Tooltip("Duración fija adicional tras completarse el trazado de distancia (segundos).")]
     public float additionalDuration;
 
+    [Header("Pantalla del Sensor (S3-03)")]
+    [Tooltip("Duración del acercamiento y alejamiento de la cámara a la pantalla del sensor (segundos). " +
+             "Si el JSON no lo define se usa 0.4 s.")]
+    public float screenFocusDuration = DefaultScreenFocusDuration;
+
     /// <summary>
     /// Calcula la duración total de escaneo. Para el Sensor Frente calcula la duración
     /// dinámica en función de la distancia al frente (limitada por maxDistance) dividida
@@ -90,7 +98,8 @@ public class SensorConfig
     {
         var config = new SensorConfig
         {
-            sensorType = type
+            sensorType = type,
+            screenFocusDuration = DefaultScreenFocusDuration
         };
 
         switch (type)
