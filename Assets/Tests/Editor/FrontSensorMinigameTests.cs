@@ -404,4 +404,118 @@ public class FrontSensorMinigameTests
         Assert.IsTrue(detector.TryDetectObstacle(FrontTrack.Right, 200f, out float right));
         Assert.AreEqual(ProvisionalFrontObstacles.RightRockDistance, right, HitTolerance, "Roca derecha (el pórtico elevado no cuenta)");
     }
+
+    // ── S3-05: permanencia del resultado ──
+
+    [Test]
+    public void ValidActivation_KeepsTheFinishedResultVisibleForThreeSeconds()
+    {
+        frontScreen.BeginFocus();    // necesario para que Solved inicie el escaneo
+        HoldFor(2f);                 // 76 m
+        minigame.ReleaseButton();
+
+        var front = (FrontSensor)sensors.GetSensor(SensorType.Frente);
+        Assert.IsTrue(front.IsScanActive);
+        Assert.IsTrue(minigame.IsResultVisible);
+        minigame.Tick(2.9f);
+        Assert.IsTrue(minigame.IsResultVisible, "A los 2.9 s todavía se lee el resultado");
+
+        minigame.Tick(0.1f);
+        Assert.IsFalse(minigame.IsResultVisible);
+        Assert.AreEqual(TrackTraceResult.None, minigame.LeftTrace.Result);
+        Assert.AreEqual(TrackTraceResult.None, minigame.RightTrace.Result);
+        Assert.AreEqual(0f, minigame.CurrentDistance);
+        Assert.IsFalse(front.IsScanActive);
+    }
+
+    [Test]
+    public void ResultHold_StartsWhenBothLinesFinish_NotWhenTheFirstLineStops()
+    {
+        AddObstacleInFront(-0.95f, 50f, Rock);
+
+        minigame.Begin();
+        Assert.IsTrue(minigame.PressButton());
+        minigame.Tick(1.4f);         // la izquierda ya chocó; la derecha sigue
+
+        Assert.AreEqual(TrackTraceResult.Blocked, minigame.LeftTrace.Result);
+        Assert.AreEqual(TrackTraceResult.Tracing, minigame.RightTrace.Result);
+        Assert.IsFalse(minigame.IsResultVisible, "Todavía queda recorrido por dibujar");
+
+        minigame.Tick(0.6f);
+        minigame.ReleaseButton();
+
+        Assert.IsTrue(minigame.IsResultVisible);
+    }
+
+    [Test]
+    public void ResultExpiry_ClearsTheViewAndCompletesTheScanWithoutANewScan()
+    {
+        frontScreen.BeginFocus();
+        HoldFor(2f);
+        minigame.ReleaseButton();
+        view.Refresh();
+        Assert.IsTrue(view.IsClearMarkVisible(FrontTrack.Left));
+        Assert.IsTrue(view.IsClearMarkVisible(FrontTrack.Right));
+
+        var front = (FrontSensor)sensors.GetSensor(SensorType.Frente);
+        Assert.IsTrue(front.IsScanActive);
+        int scanId = front.CurrentScanId;
+        minigame.Tick(3.1f);
+        view.Refresh();
+
+        Assert.IsFalse(view.IsClearMarkVisible(FrontTrack.Left));
+        Assert.IsFalse(view.IsClearMarkVisible(FrontTrack.Right));
+        Assert.AreEqual(0, view.VisibleDotCount(FrontTrack.Left));
+        Assert.IsFalse(front.IsScanActive);
+        Assert.AreEqual(scanId, front.CurrentScanId, "No se inicia otro escaneo solo");
+        CollectionAssert.AreEqual(new[] { 76f }, solvedDistances);
+    }
+
+    [Test]
+    public void FrontScan_LeavesExactlyThreeSecondsAfterTheDrawing()
+    {
+        frontScreen.BeginFocus();
+        HoldFor(2f);
+        minigame.ReleaseButton();
+
+        var front = (FrontSensor)sensors.GetSensor(SensorType.Frente);
+        Assert.IsTrue(front.IsScanActive);
+        Assert.AreEqual(2f, front.CurrentScanElapsedTime, Tolerance);
+        Assert.AreEqual(5f, front.TotalScanDuration, Tolerance);
+
+        sensors.TickSensors(2.9f);
+        Assert.IsTrue(front.IsScanActive);
+
+        sensors.TickSensors(0.2f);
+        Assert.IsFalse(front.IsScanActive, "El escaneo termina 3 s después del dibujo");
+    }
+
+    [Test]
+    public void ResultHoldDuration_ComesFromTheFrontAdditionalDuration()
+    {
+        SensorConfig config = sensors.GetSensor(SensorType.Frente).Config;
+        config.additionalDuration = 1.5f;
+
+        HoldFor(1f);
+        minigame.ReleaseButton();
+
+        minigame.Tick(1.4f);
+        Assert.IsTrue(minigame.IsResultVisible);
+        minigame.Tick(0.2f);
+        Assert.IsFalse(minigame.IsResultVisible);
+    }
+
+    [Test]
+    public void ResultHold_ContinuesAndExpiresWhenTheScreenIsNotFocused()
+    {
+        frontScreen.BeginFocus();
+        HoldFor(1f);
+        minigame.ReleaseButton();
+        frontScreen.EndFocus();
+
+        Assert.IsTrue(minigame.IsResultVisible);
+        minigame.Tick(3.1f);
+        Assert.IsFalse(minigame.IsResultVisible);
+        Assert.IsFalse(((FrontSensor)sensors.GetSensor(SensorType.Frente)).IsScanActive);
+    }
 }
