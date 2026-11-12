@@ -531,13 +531,14 @@ public class FrontSensorMinigameTests
         Assert.IsTrue(front.IsScanActive);
         int scanId = front.CurrentScanId;
 
-        Assert.IsTrue(minigame.PressButton());
+        Assert.IsTrue(minigame.PressButton());   // cancela y se consume
 
         Assert.IsFalse(minigame.IsResultVisible);
         Assert.IsTrue(minigame.IsActive);
-        Assert.IsTrue(minigame.IsHolding);
+        Assert.IsFalse(minigame.IsHolding, "La pulsación de cancelación no inicia el sostenido");
         Assert.AreEqual(0f, minigame.CurrentDistance);
-        Assert.AreEqual(TrackTraceResult.Tracing, minigame.LeftTrace.Result);
+        Assert.AreEqual(TrackTraceResult.None, minigame.LeftTrace.Result);
+        Assert.AreEqual(TrackTraceResult.None, minigame.RightTrace.Result);
         Assert.IsFalse(front.IsScanActive, "El escaneo anterior se cancela y el sensor queda listo");
         Assert.AreEqual(scanId, front.CurrentScanId, "Cancelar no inicia un escaneo");
         CollectionAssert.AreEqual(new[] { 76f }, solvedDistances);
@@ -547,6 +548,11 @@ public class FrontSensorMinigameTests
         Assert.IsFalse(view.IsClearMarkVisible(FrontTrack.Left));
         Assert.IsFalse(view.IsBlockedMarkVisible(FrontTrack.Right));
         Assert.IsFalse(view.IsClearMarkVisible(FrontTrack.Right));
+
+        Assert.IsTrue(minigame.PressButton(), "La siguiente pulsación empieza el intento nuevo");
+        Assert.IsTrue(minigame.IsHolding);
+        Assert.AreEqual(TrackTraceResult.Tracing, minigame.LeftTrace.Result);
+        Assert.AreEqual(TrackTraceResult.Tracing, minigame.RightTrace.Result);
     }
 
     [Test]
@@ -557,7 +563,10 @@ public class FrontSensorMinigameTests
         minigame.ReleaseButton();
         Assert.IsTrue(minigame.PressButton());
 
-        minigame.ReleaseButton();   // clic corto: 0 m
+        Assert.IsFalse(minigame.IsHolding, "La pulsación de cancelación se consume");
+        minigame.Tick(0.5f);       // clic realista: varios frames con el botón aún pulsado
+        Assert.AreEqual(0f, minigame.CurrentDistance, "La pulsación de cancelación no avanza el intento");
+        minigame.ReleaseButton();
 
         Assert.IsEmpty(solvedDistances.Skip(1), "El nuevo intento no genera un resultado válido");
         Assert.IsTrue(minigame.IsActive, "El intento sigue abierto");
@@ -570,7 +579,8 @@ public class FrontSensorMinigameTests
         frontScreen.BeginFocus();
         HoldFor(2f);
         minigame.ReleaseButton();
-        Assert.IsTrue(minigame.PressButton());   // cancela y empieza a sostener
+        Assert.IsTrue(minigame.PressButton());   // cancela y se consume
+        Assert.IsTrue(minigame.PressButton());   // empieza a sostener
 
         minigame.Tick(1f);
         minigame.ReleaseButton();
@@ -587,7 +597,8 @@ public class FrontSensorMinigameTests
         minigame.ReleaseButton();
         minigame.Tick(2.9f);       // al resultado anterior le queda 0.1 s
 
-        Assert.IsTrue(minigame.PressButton());
+        Assert.IsTrue(minigame.PressButton());   // cancela y se consume
+        Assert.IsTrue(minigame.PressButton());   // empieza a sostener
         minigame.Tick(0.5f);
         minigame.Tick(0.2f);       // ya pasó el momento en que el anterior habría expirado
 
@@ -597,6 +608,21 @@ public class FrontSensorMinigameTests
         Assert.AreEqual(TrackTraceResult.Tracing, minigame.LeftTrace.Result);
         Assert.IsFalse(((FrontSensor)sensors.GetSensor(SensorType.Frente)).IsScanActive);
         CollectionAssert.AreEqual(new[] { 76f }, solvedDistances);
+    }
+
+    [Test]
+    public void CancelResult_WithVisibleResult_ReturnsTrueAndLeavesANewAttempt()
+    {
+        frontScreen.BeginFocus();
+        HoldFor(2f);
+        minigame.ReleaseButton();
+        Assert.IsTrue(minigame.IsResultVisible);
+
+        Assert.IsTrue(minigame.CancelResult());
+
+        Assert.IsFalse(minigame.IsHolding);
+        Assert.IsTrue(minigame.IsActive);
+        Assert.IsFalse(minigame.IsResultVisible);
     }
 
     [Test]

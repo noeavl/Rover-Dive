@@ -196,15 +196,17 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
 
     /// <summary>
     /// Empieza a mantener el botón: el indicador arranca en 0 y ambas líneas empiezan a trazarse.
-    /// Con un resultado visible, la misma pulsación lo descarta (S3-05) y empieza a sostener el
-    /// botón sobre un intento nuevo. Retorna false si no hay un intento en curso o si ya se está
-    /// manteniendo.
+    /// Con un resultado visible, la misma pulsación lo descarta y se consume (S3-05): no inicia el
+    /// sostenido, de modo que un clic de descarte no avanza el trazado ni resuelve un escaneo; la
+    /// siguiente pulsación empieza el intento nuevo. Retorna false si no hay un intento en curso o
+    /// si ya se está manteniendo.
     /// </summary>
     public bool PressButton()
     {
         if (IsResultVisible)
         {
             CancelResult();
+            return true;   // la pulsación de cancelación se consume: no empieza a sostener
         }
 
         if (!IsActive || IsHolding)
@@ -313,8 +315,8 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
 
             if (overButton && focused)
             {
-                PressButton();   // cancela el resultado y empieza a sostener en el mismo acto
-                return;          // no avanzar en el frame de cancelación: un clic de descarte no resuelve nada
+                PressButton();   // cancela el resultado; la pulsación se consume
+                return;          // no avanzar: aunque el clic siga pulsado, no debe resolver nada
             }
 
             Tick(Time.deltaTime);
