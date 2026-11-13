@@ -36,10 +36,11 @@ public sealed class FakeAttention : IEnvironmentAttention
 
     public GameObject LastSource { get; private set; }
 
-    public void IncreaseAttraction(GameObject source, float percentage)
+    public int IncreaseAttraction(GameObject source, float percentage)
     {
         LastSource = source;
         AttractionIncreases.Add(percentage);
+        return Mathf.RoundToInt(percentage);
     }
 
     public void ModifyAttractionArea(GameObject source, float percentage, float duration)
@@ -66,8 +67,9 @@ public sealed class FakeReaction : IEnemyReaction
 /// <summary>Simula el sistema definitivo de atención de S4 (implementa el puerto en un MonoBehaviour).</summary>
 public class DefinitiveAttentionStub : MonoBehaviour, IEnvironmentAttention
 {
-    public void IncreaseAttraction(GameObject source, float percentage)
+    public int IncreaseAttraction(GameObject source, float percentage)
     {
+        return 0;
     }
 
     public void ModifyAttractionArea(GameObject source, float percentage, float duration)

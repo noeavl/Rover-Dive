@@ -11,11 +11,16 @@ public interface IEnvironmentAttention
 {
     /// <summary>
     /// Aumenta una vez la Cantidad de Atracción del objeto en el porcentaje indicado
-    /// (por ejemplo 2 = +2%). Puede sobrepasar el máximo actual del objeto.
+    /// (2 = 2 % de la cantidad actual), redondeado con Mathf.RoundToInt.
+    /// Devuelve el incremento aplicado en puntos. No modifica el máximo propio del objeto;
+    /// la cantidad actual puede superarlo.
     /// </summary>
     /// <param name="source">Objeto con atracción afectado (el vehículo).</param>
-    /// <param name="percentage">Incremento en puntos porcentuales; siempre mayor que 0.</param>
-    void IncreaseAttraction(GameObject source, float percentage);
+    /// <param name="percentage">Incremento en puntos porcentuales; normalmente mayor que 0.</param>
+    /// <returns>
+    /// Incremento aplicado en puntos: 0 si el porcentaje no es positivo o si el redondeo da 0.
+    /// </returns>
+    int IncreaseAttraction(GameObject source, float percentage);
 
     /// <summary>
     /// Modifica de forma instantánea el Área de Atracción del objeto en el porcentaje

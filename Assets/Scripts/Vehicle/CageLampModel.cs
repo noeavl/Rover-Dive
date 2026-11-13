@@ -84,7 +84,7 @@ public static class CageLampModel
         spot.type = LightType.Spot;
         spot.spotAngle = 120f;
         spot.innerSpotAngle = 70f;
-        spot.color = new Color(1f, 0.78f, 0.45f);
+        spot.color = new Color(0.74f, 0.62f, 0.26f); // amarillo apagado, tenue
         spot.intensity = 3f;
         spot.range = 9f;
         spot.shadows = LightShadows.None;
@@ -94,7 +94,7 @@ public static class CageLampModel
         fillGO.transform.localPosition = c + Vector3.down * 0.03f;
         Light fill = fillGO.AddComponent<Light>();
         fill.type = LightType.Point;
-        fill.color = new Color(1f, 0.74f, 0.4f);
+        fill.color = new Color(0.70f, 0.58f, 0.24f);
         fill.intensity = 0.5f;
         fill.range = 5f;
         fill.shadows = LightShadows.None;
@@ -267,16 +267,17 @@ public static class CageLampModel
             {
                 float n = Mathf.PerlinNoise(x * 0.07f, y * 0.07f) * 0.5f + Mathf.PerlinNoise(x * 0.3f, y * 0.3f) * 0.3f
                           + Mathf.PerlinNoise(x * 1.2f, y * 1.2f) * 0.2f;
-                float v = Mathf.Lerp(0.5f, 1f, n) + scratch[y * size + x] * 0.25f;
+                float v = Mathf.Lerp(0.3f, 1f, n) + scratch[y * size + x] * 0.25f;
                 grime.SetPixel(x, y, new Color(v, v, v));
             }
         grime.Apply();
 
-        metal = Make(lit, new Color(0.72f, 0.73f, 0.72f), 0.8f, 0.5f, grime);
-        darkMetal = Make(lit, new Color(0.14f, 0.14f, 0.13f), 0.6f, 0.4f, grime);
-        bakelite = Make(lit, new Color(0.09f, 0.08f, 0.07f), 0.05f, 0.45f, grime);
-        paint = Make(lit, new Color(0.3f, 0.34f, 0.24f), 0.45f, 0.35f, grime);
-        reflector = Make(lit, new Color(0.85f, 0.82f, 0.74f), 0.25f, 0.3f, grime);
+        // Acabados sucios y mate (estilo de la referencia de la cabina): poco metal, casi sin brillo.
+        metal = Make(lit, new Color(0.50f, 0.49f, 0.45f), 0.35f, 0.2f, grime);
+        darkMetal = Make(lit, new Color(0.13f, 0.12f, 0.11f), 0.25f, 0.15f, grime);
+        bakelite = Make(lit, new Color(0.08f, 0.07f, 0.06f), 0.02f, 0.18f, grime);
+        paint = Make(lit, new Color(0.25f, 0.27f, 0.19f), 0.1f, 0.12f, grime);
+        reflector = Make(lit, new Color(0.70f, 0.66f, 0.56f), 0.1f, 0.15f, grime);
         reflector.SetFloat("_Cull", 0f);
     }
 

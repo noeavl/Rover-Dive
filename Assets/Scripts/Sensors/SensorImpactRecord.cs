@@ -44,7 +44,7 @@ public sealed class SensorImpactRecord
     /// <summary>True si había un sistema de atención conectado al aplicar el escaneo.</summary>
     public bool AttentionConnected { get; internal set; }
 
-    /// <summary>Atracción sumada (puntos porcentuales; 0 = sin modificación).</summary>
+    /// <summary>Incremento de Atracción aplicado en puntos; 0 = sin modificación.</summary>
     public float AttractionAdded { get; internal set; }
 
     /// <summary>True si había un sistema de reacción conectado al aplicar el escaneo.</summary>
