@@ -1,0 +1,492 @@
+// Assets/Tests/Editor/LeftSensorMinigameTests.cs
+using System;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using Object = UnityEngine.Object;
+using Random = System.Random;
+
+/// <summary>
+/// S3-06 — Minijuego de patrón de puntos y línea del terreno firme del Sensor Izquierdo.
+/// El vehículo de prueba se coloca lejos de cualquier objeto de SampleScene (x = 300 m) y cada
+/// prueba construye su propio suelo.
+/// </summary>
+public class LeftSensorMinigameTests
+{
+    private const float EdgeTolerance = 0.15f;
+    private static readonly Vector3 VehiclePosition = new Vector3(300f, 0f, 0f);
+
+    private string tempConfigDir;
+    private GameObject vehicleGO;
+    private VehicleSensorController sensors;
+    private LateralTerrainScanner scanner;
+    private SensorScreen leftScreen;
+    private LeftSensorMinigame minigame;
+    private LeftSensorScreenView view;
+    private GameObject groundRoot;
+    private int solvedCount;
+
+    [SetUp]
+    public void SetUp()
+    {
+        tempConfigDir = Path.Combine(Application.temporaryCachePath, "LeftSensorTest_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempConfigDir);
+        foreach (SensorType type in Enum.GetValues(typeof(SensorType)))
+        {
+            SensorConfigLoader.SaveConfig(SensorConfig.CreateDefault(type), tempConfigDir);
+        }
+
+        vehicleGO = new GameObject("Vehicle_S3-06_Test");
+        vehicleGO.transform.position = VehiclePosition;
+        var body = vehicleGO.AddComponent<BoxCollider>();
+        body.size = new Vector3(2.4f, 2f, 3.5f);
+        body.center = new Vector3(0f, 1f, 0f);
+        scanner = vehicleGO.AddComponent<LateralTerrainScanner>();
+        sensors = vehicleGO.AddComponent<VehicleSensorController>();
+        sensors.Initialize(tempConfigDir);
+
+        var seat = new GameObject("PlayerSeat");
+        seat.transform.SetParent(vehicleGO.transform, false);
+        seat.transform.localPosition = new Vector3(0f, 1f, 0f);
+
+        SensorScreen[] screens = ProvisionalSensorScreens.Build(seat.transform, sensors);
+        leftScreen = screens.First(screen => screen.SensorType == SensorType.Izquierdo);
+        minigame = leftScreen.GetComponent<LeftSensorMinigame>();
+        view = leftScreen.GetComponent<LeftSensorScreenView>();
+        minigame.SetRandomSeed(1234);
+        minigame.Solved += _ => solvedCount++;
+        solvedCount = 0;
+
+        groundRoot = new GameObject("Ground_S3-06_Test");
+        groundRoot.transform.SetPositionAndRotation(VehiclePosition, Quaternion.identity);
+        Physics.SyncTransforms();
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        if (groundRoot != null) Object.DestroyImmediate(groundRoot);
+        if (vehicleGO != null) Object.DestroyImmediate(vehicleGO);
+        if (Directory.Exists(tempConfigDir)) Directory.Delete(tempConfigDir, true);
+    }
+
+    /// <summary>Losa de suelo (coordenadas locales del vehículo) con la cara superior a <paramref name="topY"/>.</summary>
+    private void AddGround(float xMin, float xMax, float zMin, float zMax, float topY = 0f)
+    {
+        GameObject slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        slab.name = "Ground_" + groundRoot.transform.childCount;
+        slab.transform.SetParent(groundRoot.transform, false);
+        slab.transform.localPosition = new Vector3((xMin + xMax) * 0.5f, topY - 0.5f, (zMin + zMax) * 0.5f);
+        slab.transform.localScale = new Vector3(xMax - xMin, 1f, zMax - zMin);
+        Physics.SyncTransforms();
+    }
+
+    private void AddFlatGround() => AddGround(-100f, 100f, -100f, 100f);
+
+    /// <summary>Barranco a la izquierda: el suelo firme termina en x = -10 m.</summary>
+    private void AddLeftCliff() => AddGround(-10f, 100f, -100f, 100f);
+
+    private Vector2 Point(int index) => minigame.GetPointPosition(index);
+
+    private void SolveWithPointer()
+    {
+        int[] targets = minigame.Pattern.Targets.ToArray();
+        minigame.Pattern.SetTargets(0, 4, 8);
+        minigame.PointerDown(Point(0));
+        minigame.PointerMove(Point(4));
+        Assert.AreEqual(PatternStrokeOutcome.Solved, minigame.PointerMove(Point(8)), "targets previos: " + string.Join(",", targets));
+    }
+
+    // ── PatternLock ────────────────────────────────────────────────────────
+
+    [Test]
+    public void Pattern_ThreeMarkedPoints_SolveInAnyOrder()
+    {
+        var pattern = new PatternLock();
+        pattern.SetTargets(1, 5, 6);
+
+        Assert.AreEqual(PatternStrokeOutcome.Connected, pattern.BeginStroke(6));
+        Assert.AreEqual(PatternStrokeOutcome.Connected, pattern.PassOver(1));
+        Assert.AreEqual(PatternStrokeOutcome.Solved, pattern.PassOver(5));
+        Assert.IsTrue(pattern.IsSolved);
+    }
+
+    [Test]
+    public void Pattern_PassingOverAnUnmarkedPoint_Fails()
+    {
+        var pattern = new PatternLock();
+        pattern.SetTargets(0, 4, 8);
+
+        pattern.BeginStroke(0);
+        Assert.AreEqual(PatternStrokeOutcome.Failed, pattern.PassOver(1));
+        Assert.IsFalse(pattern.IsDrawing);
+    }
+
+    [Test]
+    public void Pattern_StartingOnAnUnmarkedPoint_Fails()
+    {
+        var pattern = new PatternLock();
+        pattern.SetTargets(0, 4, 8);
+
+        Assert.AreEqual(PatternStrokeOutcome.Failed, pattern.BeginStroke(2));
+    }
+
+    [Test]
+    public void Pattern_ReleasingHalfway_Fails()
+    {
+        var pattern = new PatternLock();
+        pattern.SetTargets(0, 4, 8);
+
+        pattern.BeginStroke(0);
+        pattern.PassOver(4);
+        Assert.AreEqual(PatternStrokeOutcome.Failed, pattern.EndStroke());
+    }
+
+    [Test]
+    public void Pattern_PassingAgainOverAConnectedPoint_IsIgnored()
+    {
+        var pattern = new PatternLock();
+        pattern.SetTargets(0, 4, 8);
+
+        pattern.BeginStroke(0);
+        pattern.PassOver(4);
+        Assert.AreEqual(PatternStrokeOutcome.Ignored, pattern.PassOver(0));
+        Assert.AreEqual(PatternStrokeOutcome.Solved, pattern.PassOver(8));
+    }
+
+    [Test]
+    public void Pattern_GeneratedPatterns_HaveThreeDistinctSolvablePoints_AndChangeEachTime()
+    {
+        var pattern = new PatternLock();
+        var random = new Random(7);
+        int[] previous = null;
+
+        for (int i = 0; i < 500; i++)
+        {
+            pattern.Generate(random, previous);
+            int[] targets = pattern.Targets.ToArray();
+
+            Assert.AreEqual(3, targets.Distinct().Count());
+            Assert.IsTrue(targets.All(point => point >= 0 && point < 9));
+            Assert.IsTrue(PatternLock.IsSolvable(targets), string.Join(",", targets));
+            if (previous != null)
+            {
+                Assert.IsFalse(new System.Collections.Generic.HashSet<int>(targets).SetEquals(previous), "El patrón nuevo debe ser distinto");
+            }
+
+            previous = targets;
+        }
+    }
+
+    [Test]
+    public void Pattern_StraightLineGeometry()
+    {
+        Assert.AreEqual(4, PatternLock.Midpoint(0, 8));
+        Assert.AreEqual(1, PatternLock.Midpoint(0, 2));
+        Assert.AreEqual(4, PatternLock.Midpoint(2, 6));
+        Assert.AreEqual(-1, PatternLock.Midpoint(0, 5));
+        Assert.IsTrue(PatternLock.IsSolvable(new[] { 0, 1, 2 }));
+        Assert.IsTrue(PatternLock.IsSolvable(new[] { 0, 4, 8 }));
+        Assert.IsFalse(PatternLock.IsSolvable(new[] { 0, 2, 6 }), "Cualquier trazo recto pasaría por un punto no señalado");
+    }
+
+    // ── Escenario 1: Minijuego de patrón ───────────────────────────────────
+
+    [Test]
+    public void Begin_ShowsANewPatternWithThreeMarkedPoints()
+    {
+        minigame.Begin();
+
+        Assert.IsTrue(minigame.IsActive);
+        Assert.AreEqual(3, minigame.Pattern.Targets.Count);
+        Assert.AreEqual(1, minigame.PatternsGenerated);
+    }
+
+    [Test]
+    public void DraggingThroughTheMarkedPoints_InAnyOrder_SolvesTheMinigame()
+    {
+        minigame.Begin();
+        minigame.Pattern.SetTargets(0, 1, 2);
+
+        minigame.PointerDown(Point(2));
+        minigame.PointerMove(Point(1));
+        PatternStrokeOutcome outcome = minigame.PointerMove(Point(0));
+
+        Assert.AreEqual(PatternStrokeOutcome.Solved, outcome);
+        Assert.AreEqual(1, solvedCount);
+        Assert.IsFalse(minigame.IsActive);
+    }
+
+    [Test]
+    public void FastDrag_DoesNotSkipPointsInBetween()
+    {
+        minigame.Begin();
+        minigame.Pattern.SetTargets(0, 4, 8);
+
+        minigame.PointerDown(Point(0));
+        Assert.AreEqual(PatternStrokeOutcome.Solved, minigame.PointerMove(Point(8)), "El barrido 0→8 pasa por el 4");
+    }
+
+    [Test]
+    public void SolvingOnTheScreen_StartsTheLeftSensorEffectImmediately()
+    {
+        leftScreen.BeginFocus();
+        Assert.IsTrue(minigame.IsActive);
+
+        SolveWithPointer();
+
+        SensorBase sensor = sensors.GetSensor(SensorType.Izquierdo);
+        Assert.IsTrue(sensor.IsScanActive);
+        Assert.AreEqual(1, sensor.CurrentScanId);
+    }
+
+    // ── Escenario 2: Fallo del patrón ──────────────────────────────────────
+
+    [Test]
+    public void PassingOverAnUnmarkedPoint_GeneratesANewPattern()
+    {
+        minigame.Begin();
+        minigame.Pattern.SetTargets(0, 2, 4);
+
+        minigame.PointerDown(Point(0));
+        PatternStrokeOutcome outcome = minigame.PointerMove(Point(2)); // pasa por el 1, no señalado
+
+        Assert.AreEqual(PatternStrokeOutcome.Failed, outcome);
+        Assert.AreEqual(1, minigame.FailureCount);
+        Assert.AreEqual(2, minigame.PatternsGenerated);
+        Assert.IsFalse(new System.Collections.Generic.HashSet<int>(minigame.Pattern.Targets).SetEquals(new[] { 0, 2, 4 }));
+        Assert.IsTrue(minigame.IsActive, "Se puede intentar de nuevo");
+        Assert.AreEqual(0, solvedCount);
+    }
+
+    [Test]
+    public void LeavingThePatternHalfway_GeneratesANewPattern()
+    {
+        minigame.Begin();
+        minigame.Pattern.SetTargets(0, 4, 8);
+
+        minigame.PointerDown(Point(0));
+        minigame.PointerMove(Point(4));
+        Assert.AreEqual(PatternStrokeOutcome.Failed, minigame.PointerUp());
+
+        Assert.AreEqual(1, minigame.FailureCount);
+        Assert.AreEqual(2, minigame.PatternsGenerated);
+        Assert.AreEqual(0, minigame.Pattern.Connected.Count);
+    }
+
+    [Test]
+    public void AfterAFailure_TheStrokeMustBeReleasedBeforeTryingAgain()
+    {
+        minigame.Begin();
+        minigame.Pattern.SetTargets(0, 2, 4);
+        minigame.PointerDown(Point(0));
+        minigame.PointerMove(Point(2)); // falla
+
+        int[] targets = minigame.Pattern.Targets.ToArray();
+        Assert.AreEqual(PatternStrokeOutcome.Ignored, minigame.PointerMove(Point(targets[0])));
+
+        minigame.PointerUp();
+        Assert.AreNotEqual(PatternStrokeOutcome.Ignored, minigame.PointerDown(Point(targets[0])));
+    }
+
+    [Test]
+    public void LeavingTheScreenWithoutSolving_DoesNotStartTheScan()
+    {
+        leftScreen.BeginFocus();
+        minigame.PointerDown(Point(minigame.Pattern.Targets[0]));
+        leftScreen.EndFocus();
+
+        Assert.IsFalse(minigame.IsActive);
+        Assert.IsFalse(sensors.GetSensor(SensorType.Izquierdo).IsScanActive);
+    }
+
+    // ── Escenario 3: Línea del terreno firme ───────────────────────────────
+
+    [Test]
+    public void FlatGround_HasNoEdgeInsideTheCoverage()
+    {
+        AddFlatGround();
+
+        TerrainEdgeScan scan = scanner.Scan();
+
+        Assert.IsFalse(scan.HasEdge);
+        Assert.AreEqual(0, scan.ContourSegments.Count);
+    }
+
+    [Test]
+    public void LeftCliff_IsDelimitedByASingleLineAtTheEdge()
+    {
+        AddLeftCliff();
+
+        TerrainEdgeScan scan = scanner.Scan();
+
+        Assert.IsTrue(scan.HasEdge);
+        Assert.AreEqual(1, scan.ContourChainCount, "Una sola línea de terreno firme");
+        Assert.Greater(scan.ContourSegments.Count, 0);
+
+        for (int i = 0; i < scan.SampleCount; i++)
+        {
+            if (scan.HasEdgeAt(i))
+            {
+                Assert.AreEqual(-10f, scan.GetEdgePoint(i).x, EdgeTolerance, "El borde sigue la orilla del barranco");
+            }
+        }
+
+        int left = Enumerable.Range(0, scan.SampleCount).First(i => Mathf.Approximately(scan.GetAngle(i), 270f));
+        Assert.AreEqual(10f, scan.GetEdgeDistance(left), EdgeTolerance);
+
+        int right = Enumerable.Range(0, scan.SampleCount).First(i => Mathf.Approximately(scan.GetAngle(i), 90f));
+        Assert.IsFalse(scan.HasEdgeAt(right), "A la derecha el suelo continúa");
+    }
+
+    [Test]
+    public void RightAndRearCliffs_AreDetectedToo()
+    {
+        AddGround(-100f, 12f, -6f, 100f); // barranco a 12 m a la derecha y a 6 m detrás
+
+        TerrainEdgeScan scan = scanner.Scan();
+        int right = Enumerable.Range(0, scan.SampleCount).First(i => Mathf.Approximately(scan.GetAngle(i), 90f));
+        int rear = Enumerable.Range(0, scan.SampleCount).First(i => Mathf.Approximately(scan.GetAngle(i), 180f));
+
+        Assert.AreEqual(12f, scan.GetEdgeDistance(right), EdgeTolerance);
+        Assert.AreEqual(6f, scan.GetEdgeDistance(rear), EdgeTolerance);
+    }
+
+    [Test]
+    public void SmallStepDown_IsStillFirmGround_ButADropIsAnEdge()
+    {
+        AddGround(-10f, 100f, -100f, 100f);
+        AddGround(-100f, -10f, -100f, 100f, topY: -0.5f);
+        Assert.IsFalse(scanner.Scan().HasEdge, "Un escalón de 0.5 m no es barranco");
+
+        Object.DestroyImmediate(groundRoot.transform.GetChild(1).gameObject);
+        AddGround(-100f, -10f, -100f, 100f, topY: -1f);
+        Assert.IsTrue(scanner.Scan().HasEdge, "Un desnivel de 1 m sí es barranco");
+    }
+
+    [Test]
+    public void Screen_ShowsTheMapWithTheLine_WhileTheScanRuns()
+    {
+        AddLeftCliff();
+        leftScreen.BeginFocus();
+        view.Refresh();
+        Assert.IsTrue(view.IsGridVisible);
+        Assert.IsFalse(view.IsMapVisible);
+
+        SolveWithPointer();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsGridVisible, "El patrón completo sigue a la vista junto al mapa");
+        Assert.AreEqual(2, view.VisibleStrokeCount);
+        Assert.IsFalse(view.IsLiveStrokeVisible);
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.AreEqual("BORDE DE TERRENO FIRME", view.MapCaption);
+        Assert.AreEqual(view.CurrentScan.ContourSegments.Count, view.VisibleContourSegmentCount);
+        Assert.Greater(view.VisibleContourSegmentCount, 0);
+
+        sensors.TickSensors(5f);
+        view.Refresh();
+        Assert.IsFalse(view.IsMapVisible, "Al terminar el escaneo el mapa se oculta");
+        Assert.IsFalse(view.IsGridVisible, "Y también el patrón resuelto");
+    }
+
+    [Test]
+    public void Screen_SaysThereIsNoEdge_OnFlatGround()
+    {
+        AddFlatGround();
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+
+        Assert.AreEqual("SIN BORDE EN LA COBERTURA", view.MapCaption);
+        Assert.AreEqual(0, view.VisibleContourSegmentCount);
+    }
+
+    [Test]
+    public void Screen_DrawsALiveLineToThePointer_FromTheFirstPoint()
+    {
+        leftScreen.BeginFocus();
+        minigame.Pattern.SetTargets(0, 4, 8);
+
+        minigame.PointerDown(Point(0));
+        minigame.PointerMove(Vector2.Lerp(Point(0), Point(4), 0.5f)); // a medio camino, sin tocar el 4
+        view.Refresh();
+        Assert.IsTrue(view.IsLiveStrokeVisible, "Se ve la línea desde el primer punto hasta el puntero");
+        Assert.AreEqual(0, view.VisibleStrokeCount);
+
+        minigame.PointerMove(Point(4));
+        minigame.PointerMove(Vector2.Lerp(Point(4), Point(8), 0.5f));
+        view.Refresh();
+        Assert.IsTrue(view.IsLiveStrokeVisible);
+        Assert.AreEqual(1, view.VisibleStrokeCount, "Tramo fijo entre los puntos ya conectados");
+
+        minigame.PointerUp(); // soltar a medias: patrón nuevo, sin línea
+        view.Refresh();
+        Assert.IsFalse(view.IsLiveStrokeVisible);
+        Assert.AreEqual(0, view.VisibleStrokeCount);
+    }
+
+    [Test]
+    public void Screen_DrawsTheStrokeBetweenConnectedPoints()
+    {
+        leftScreen.BeginFocus();
+        minigame.Pattern.SetTargets(0, 4, 8);
+        minigame.PointerDown(Point(0));
+        minigame.PointerMove(Point(4));
+        view.Refresh();
+
+        Assert.AreEqual(1, view.VisibleStrokeCount);
+    }
+
+    // ── Escenario 4: Cobertura limitada ────────────────────────────────────
+
+    [Test]
+    public void Coverage_ExcludesTheFront_IncludesLateralsAndShortRear()
+    {
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, 10f)), "Frente");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(-3f, 0f, 10f)), "Frente, dentro del recorte en V");
+        Assert.IsTrue(scanner.IsInCoverage(new Vector3(-20f, 0f, 0f)), "Lateral izquierdo a distancia media");
+        Assert.IsTrue(scanner.IsInCoverage(new Vector3(20f, 0f, 0f)), "Lateral derecho a distancia media");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(-30f, 0f, 0f)), "Más allá de la distancia media");
+        Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, -6f)), "Atrás corto");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -12f)), "Atrás lejano");
+        Assert.AreEqual(25f, scanner.CoverageRadius(90f), 1e-3f);
+        Assert.AreEqual(8f, scanner.CoverageRadius(180f), 1e-3f);
+        Assert.AreEqual(0f, scanner.CoverageRadius(0f));
+    }
+
+    [Test]
+    public void PitInFront_IsNotDetected_ButTheSamePitOnTheSideIs()
+    {
+        // Suelo con un hoyo frente al vehículo (x ∈ [-3, 3], z ∈ [8, 20]), dentro del recorte en V.
+        AddGround(-100f, -3f, -100f, 100f);
+        AddGround(3f, 100f, -100f, 100f);
+        AddGround(-3f, 3f, 20f, 100f);
+        AddGround(-3f, 3f, -100f, 8f);
+        Assert.IsFalse(scanner.Scan().HasEdge, "El frente no se detecta");
+
+        foreach (Transform slab in groundRoot.transform.Cast<Transform>().ToArray())
+        {
+            Object.DestroyImmediate(slab.gameObject);
+        }
+
+        // El mismo hoyo a la izquierda (x ∈ [-20, -8], z ∈ [-3, 3]) sí aparece.
+        AddGround(-100f, -20f, -100f, 100f);
+        AddGround(-8f, 100f, -100f, 100f);
+        AddGround(-20f, -8f, 3f, 100f);
+        AddGround(-20f, -8f, -100f, -3f);
+        TerrainEdgeScan scan = scanner.Scan();
+        int left = Enumerable.Range(0, scan.SampleCount).First(i => Mathf.Approximately(scan.GetAngle(i), 270f));
+        Assert.AreEqual(8f, scan.GetEdgeDistance(left), EdgeTolerance);
+    }
+
+    [Test]
+    public void LeftScreen_UsesTheRealMinigameAndView()
+    {
+        Assert.AreSame(minigame, leftScreen.Minigame);
+        Assert.IsNull(leftScreen.GetComponent<ProvisionalSensorMinigame>());
+        Assert.IsNotNull(view);
+        Assert.AreSame(scanner, view.Scanner);
+    }
+}

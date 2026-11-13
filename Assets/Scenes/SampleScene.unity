@@ -804,6 +804,7 @@ GameObject:
   - component: {fileID: 783399357}
   - component: {fileID: 783399358}
   - component: {fileID: 783399359}
+  - component: {fileID: 783399360}
   m_Layer: 0
   m_Name: Rover_Vehicle
   m_TagString: Untagged
@@ -955,6 +956,30 @@ MonoBehaviour:
   rightTrackOrigin: {x: 0.95, y: 0.2, z: 1.8}
   hitboxHalfExtents: {x: 0.25, y: 0.15, z: 0.05}
   obstacleLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+--- !u!114 &783399360
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 783399351}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c05ac06309324dd893cbfc87ca226f02, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  lateralRange: 25
+  rearRange: 8
+  frontExclusionHalfAngle: 45
+  innerRadius: 2.2
+  angleStep: 5
+  radialStep: 0.5
+  dropThreshold: 0.75
+  probeHeight: 3
+  probeDepth: 30
+  groundLayers:
     serializedVersion: 2
     m_Bits: 4294967295
 --- !u!1 &831134904

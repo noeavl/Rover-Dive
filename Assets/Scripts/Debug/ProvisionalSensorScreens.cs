@@ -5,9 +5,10 @@ using UnityEngine;
 /// por pared, según el GDD 16.8.4 — Frente 0° → Sensor Frente, Derecha 90° → Sensor Derecho,
 /// Atrás 180° → Sensor Trasero, Izquierda 270° → Sensor Izquierdo. Cada pantalla tiene marco,
 /// display, texto de estado, collider y <see cref="SensorScreen"/>. La del Frente usa su minijuego
-/// real (<see cref="FrontSensorMinigame"/>, S3-04) con su panel de trazado; las demás, el
-/// <see cref="ProvisionalSensorMinigame"/> hasta S3-06 / S3-08. Se reemplaza cuando exista el
-/// modelo de cabina definitivo.
+/// real (<see cref="FrontSensorMinigame"/>, S3-04) con su panel de trazado; la del Izquierdo, el
+/// patrón de puntos y el mapa de terreno firme (<see cref="LeftSensorMinigame"/>, S3-06); las demás,
+/// el <see cref="ProvisionalSensorMinigame"/> hasta S3-08. Se reemplaza cuando exista el modelo de
+/// cabina definitivo.
 /// </summary>
 public static class ProvisionalSensorScreens
 {
@@ -47,6 +48,16 @@ public static class ProvisionalSensorScreens
     private static readonly Color ClearColor = new Color(0.2f, 1f, 0.3f);
     private static readonly Color ButtonColor = new Color(0.55f, 0.36f, 0.05f);
     private static readonly Color VehicleIconColor = new Color(0.5f, 0.5f, 0.55f);
+
+    // Panel del Sensor Izquierdo (S3-06): mapa a la derecha de la cuadrícula.
+    private static readonly Vector2 LeftMapVehiclePosition = new Vector2(0.19f, -0.091f);
+    private const float LeftMapScale = 0.0072f;
+    private const float LeftMapCaptionY = -0.215f;
+    private const int LeftMapPoolSize = 73; // muestras cada 5° en una vuelta completa
+    private static readonly Color PatternPointColor = new Color(0.3f, 0.32f, 0.35f);
+    private static readonly Color PatternStrokeColor = new Color(0.4f, 0.9f, 1f);
+    private static readonly Color CoverageColor = new Color(0.55f, 0.3f, 0.9f);
+    private static readonly Color ContourColor = new Color(1f, 0.8f, 0.2f);
 
     /// <summary>
     /// Crea las cuatro pantallas como hijas rígidas de <paramref name="seat"/>, mirando hacia el asiento.
@@ -109,21 +120,28 @@ public static class ProvisionalSensorScreens
             DisplayColor);
 
         bool isFront = type == SensorType.Frente;
+        bool isLeft = type == SensorType.Izquierdo;
+        bool hasPanel = isFront || isLeft;
         float labelDepth = BezelDepth * 0.5f + 0.006f;
 
         // TextMesh se lee mirando a lo largo de su +Z: se gira para que el jugador (en +Z) lo lea.
-        // En el Frente el estado sube al borde superior para dejar sitio al trazado (S3-04).
+        // Con panel propio (Frente S3-04, Izquierdo S3-06) el estado sube al borde superior.
         TextMesh label = CreateText(
             root.transform,
             "Label",
-            new Vector3(0f, isFront ? FrontLabelY : 0f, labelDepth),
+            new Vector3(0f, hasPanel ? FrontLabelY : 0f, labelDepth),
             Quaternion.Euler(0f, 180f, 0f),
-            isFront ? 0.0065f : 0.01f);
+            hasPanel ? 0.0065f : 0.01f);
 
         FrontSensorMinigame frontMinigame = null;
+        LeftSensorMinigame leftMinigame = null;
         if (isFront)
         {
             frontMinigame = root.AddComponent<FrontSensorMinigame>();
+        }
+        else if (isLeft)
+        {
+            leftMinigame = root.AddComponent<LeftSensorMinigame>();
         }
         else
         {
@@ -138,7 +156,98 @@ public static class ProvisionalSensorScreens
             BuildFrontPanel(root.transform, frontMinigame, labelDepth);
         }
 
+        if (leftMinigame != null)
+        {
+            BuildLeftPanel(root.transform, screen, leftMinigame, labelDepth);
+        }
+
         return screen;
+    }
+
+    /// <summary>
+    /// Panel del Sensor Izquierdo (S3-06): cuadrícula de 9 puntos a la izquierda y, a la derecha, el
+    /// mapa del área lateral y trasera con el contorno de la cobertura y la línea de terreno firme.
+    /// </summary>
+    private static void BuildLeftPanel(Transform root, SensorScreen screen, LeftSensorMinigame minigame, float depth)
+    {
+        Transform panel = new GameObject("LeftPanel").transform;
+        panel.SetParent(root, false);
+        panel.localPosition = new Vector3(0f, 0f, depth);
+        // Girado como el texto: +X = derecha del jugador, +Y = arriba, -Z = hacia el jugador.
+        panel.localRotation = Quaternion.Euler(0f, 180f, 0f);
+        minigame.GridPanel = panel;
+
+        var grid = new GameObject("PatternGrid");
+        grid.transform.SetParent(panel, false);
+        var points = new Renderer[PatternLock.PointCount];
+        for (int i = 0; i < points.Length; i++)
+        {
+            Vector2 position = minigame.GetPointPosition(i);
+            points[i] = CreatePart(
+                grid.transform,
+                "Point_" + i,
+                new Vector3(position.x, position.y, -0.002f),
+                new Vector3(0.035f, 0.035f, 0.003f),
+                PatternPointColor);
+        }
+
+        var strokes = new Transform[PatternLock.TargetCount - 1];
+        for (int i = 0; i < strokes.Length; i++)
+        {
+            strokes[i] = CreatePart(
+                grid.transform,
+                "Stroke_" + i,
+                new Vector3(0f, 0f, -0.004f),
+                new Vector3(0.1f, 0.008f, 0.002f),
+                PatternStrokeColor,
+                emission: PatternStrokeColor).transform;
+            strokes[i].gameObject.SetActive(false);
+        }
+
+        Transform liveStroke = CreatePart(
+            grid.transform,
+            "Stroke_Live",
+            new Vector3(0f, 0f, -0.004f),
+            new Vector3(0.1f, 0.006f, 0.002f),
+            PatternStrokeColor,
+            emission: PatternStrokeColor).transform;
+        liveStroke.gameObject.SetActive(false);
+
+        var map = new GameObject("TerrainMap");
+        map.transform.SetParent(panel, false);
+        CreatePart(map.transform, "VehicleIcon", new Vector3(LeftMapVehiclePosition.x, LeftMapVehiclePosition.y, -0.002f),
+            new Vector3(0.018f, 0.026f, 0.002f), VehicleIconColor, emission: VehicleIconColor * 0.5f);
+
+        var coverage = new Transform[LeftMapPoolSize];
+        var contour = new Transform[LeftMapPoolSize];
+        for (int i = 0; i < LeftMapPoolSize; i++)
+        {
+            coverage[i] = CreatePart(map.transform, "Coverage_" + i, new Vector3(0f, 0f, -0.001f),
+                new Vector3(0.005f, 0.005f, 0.002f), CoverageColor, emission: CoverageColor).transform;
+            coverage[i].gameObject.SetActive(false);
+
+            contour[i] = CreatePart(map.transform, "Contour_" + i, new Vector3(0f, 0f, -0.003f),
+                new Vector3(0.01f, 0.006f, 0.002f), ContourColor, emission: ContourColor * 1.5f).transform;
+            contour[i].gameObject.SetActive(false);
+        }
+
+        TextMesh caption = CreateText(map.transform, "MapCaption",
+            new Vector3(LeftMapVehiclePosition.x, LeftMapCaptionY, -0.002f), Quaternion.identity, 0.0045f);
+
+        LeftSensorScreenView view = root.gameObject.AddComponent<LeftSensorScreenView>();
+        view.Configure(
+            minigame,
+            screen,
+            grid,
+            points,
+            strokes,
+            liveStroke,
+            map,
+            coverage,
+            contour,
+            caption,
+            LeftMapVehiclePosition,
+            LeftMapScale);
     }
 
     /// <summary>

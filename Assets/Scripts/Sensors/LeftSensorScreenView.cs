@@ -1,0 +1,340 @@
+using UnityEngine;
+
+/// <summary>
+/// Pantalla del Sensor Izquierdo (S3-06): mientras hay un intento del minijuego dibuja la cuadrícula
+/// de 9 puntos (señalados en verde), el trazo entre los puntos conectados y una línea en vivo hasta el
+/// puntero; al resolverse, el patrón completo queda en verde junto al mapa mientras dura el escaneo.
+/// El mapa muestra el área lateral y trasera con el contorno de la cobertura y una sola línea (cota)
+/// que delimita el borde del terreno firme. El terreno se sondea al iniciar cada escaneo.
+/// </summary>
+public class LeftSensorScreenView : MonoBehaviour
+{
+    private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+
+    [SerializeField] private LeftSensorMinigame minigame;
+    [SerializeField] private SensorScreen screen;
+    [SerializeField] private LateralTerrainScanner scanner;
+
+    [Header("Cuadrícula")]
+    [SerializeField] private GameObject gridRoot;
+    [SerializeField] private Renderer[] pointRenderers;
+    [SerializeField] private Transform[] strokeBars;
+    [Tooltip("Tramo que une el último punto conectado con el puntero mientras se traza.")]
+    [SerializeField] private Transform liveStrokeBar;
+
+    [Header("Mapa")]
+    [SerializeField] private GameObject mapRoot;
+    [SerializeField] private Transform[] coverageDots;
+    [SerializeField] private Transform[] contourBars;
+    [SerializeField] private TextMesh mapCaption;
+    [Tooltip("Posición del vehículo en el mapa (m sobre la pantalla).")]
+    [SerializeField] private Vector2 mapVehiclePosition = new Vector2(0.19f, -0.091f);
+    [Tooltip("Metros de pantalla por metro de terreno.")]
+    [SerializeField] private float mapScale = 0.0072f;
+
+    [Header("Colores (emisión)")]
+    [SerializeField, ColorUsage(false, true)] private Color idlePointEmission = new Color(0.12f, 0.12f, 0.14f);
+    [SerializeField, ColorUsage(false, true)] private Color targetPointEmission = new Color(0.1f, 1.2f, 0.25f);
+    [SerializeField, ColorUsage(false, true)] private Color connectedPointEmission = new Color(0.6f, 1.6f, 2f);
+    [SerializeField, ColorUsage(false, true)] private Color strokeEmission = new Color(0.4f, 0.9f, 1f);
+    [SerializeField, ColorUsage(false, true)] private Color solvedEmission = new Color(0.2f, 1.8f, 0.4f);
+
+    private MaterialPropertyBlock block;
+    private bool scannerSearchAttempted;
+    private int shownScanId = -1;
+
+    /// <summary>Último escaneo del terreno dibujado.</summary>
+    public TerrainEdgeScan CurrentScan { get; private set; }
+
+    /// <summary>True mientras se ve la cuadrícula del minijuego.</summary>
+    public bool IsGridVisible => gridRoot != null && gridRoot.activeSelf;
+
+    /// <summary>True mientras se ve el mapa del terreno.</summary>
+    public bool IsMapVisible => mapRoot != null && mapRoot.activeSelf;
+
+    /// <summary>Leyenda del mapa.</summary>
+    public string MapCaption => mapCaption != null ? mapCaption.text : string.Empty;
+
+    /// <summary>Escáner del terreno (se resuelve en el vehículo o en la escena si queda vacío).</summary>
+    public LateralTerrainScanner Scanner
+    {
+        get
+        {
+            if (scanner == null && !scannerSearchAttempted)
+            {
+                scannerSearchAttempted = true;
+                VehicleSensorController sensors = screen != null ? screen.SensorController : null;
+                if (sensors != null)
+                {
+                    scanner = sensors.GetComponentInParent<LateralTerrainScanner>();
+                }
+
+                if (scanner == null)
+                {
+                    scanner = GetComponentInParent<LateralTerrainScanner>();
+                }
+
+                if (scanner == null)
+                {
+                    scanner = FindFirstObjectByType<LateralTerrainScanner>();
+                }
+            }
+
+            return scanner;
+        }
+        set => scanner = value;
+    }
+
+    /// <summary>Conecta las piezas visuales (pantallas creadas por código).</summary>
+    public void Configure(
+        LeftSensorMinigame target,
+        SensorScreen sensorScreen,
+        GameObject grid,
+        Renderer[] points,
+        Transform[] strokes,
+        Transform liveStroke,
+        GameObject map,
+        Transform[] coverage,
+        Transform[] contour,
+        TextMesh caption,
+        Vector2 vehiclePosition,
+        float scale)
+    {
+        minigame = target;
+        screen = sensorScreen;
+        gridRoot = grid;
+        pointRenderers = points;
+        strokeBars = strokes;
+        liveStrokeBar = liveStroke;
+        mapRoot = map;
+        coverageDots = coverage;
+        contourBars = contour;
+        mapCaption = caption;
+        mapVehiclePosition = vehiclePosition;
+        mapScale = scale;
+        Refresh();
+    }
+
+    /// <summary>Cantidad de segmentos visibles de la línea de terreno firme.</summary>
+    public int VisibleContourSegmentCount => CountActive(contourBars);
+
+    /// <summary>Cantidad de trazos visibles entre puntos conectados.</summary>
+    public int VisibleStrokeCount => CountActive(strokeBars);
+
+    /// <summary>True mientras se ve la línea en vivo hacia el puntero.</summary>
+    public bool IsLiveStrokeVisible => liveStrokeBar != null && liveStrokeBar.gameObject.activeSelf;
+
+    /// <summary>Redibuja la pantalla con el estado actual del minijuego y del sensor.</summary>
+    public void Refresh()
+    {
+        DrawGrid();
+        DrawMap();
+    }
+
+    private void LateUpdate()
+    {
+        Refresh();
+    }
+
+    private void DrawGrid()
+    {
+        PatternLock pattern = minigame != null ? minigame.Pattern : null;
+        SensorBase sensor = screen != null ? screen.Sensor : null;
+
+        // Durante un intento se ve la cuadrícula; al resolverse, el patrón completo sigue a la vista
+        // (en verde) mientras corre el escaneo, para que el jugador vea qué trazó.
+        bool solved = pattern != null && pattern.IsSolved && sensor != null && sensor.IsScanActive;
+        bool visible = minigame != null && (minigame.IsActive || solved);
+        if (gridRoot != null)
+        {
+            gridRoot.SetActive(visible);
+        }
+
+        if (!visible)
+        {
+            return;
+        }
+
+        if (pointRenderers != null)
+        {
+            for (int i = 0; i < pointRenderers.Length; i++)
+            {
+                Color emission = Contains(pattern, i)
+                    ? (solved ? solvedEmission : connectedPointEmission)
+                    : pattern.IsTarget(i) ? targetPointEmission : idlePointEmission;
+                SetEmission(pointRenderers[i], emission);
+            }
+        }
+
+        Color lineEmission = solved ? solvedEmission : strokeEmission;
+        if (strokeBars != null)
+        {
+            for (int i = 0; i < strokeBars.Length; i++)
+            {
+                bool active = i + 1 < pattern.Connected.Count;
+                if (strokeBars[i] == null)
+                {
+                    continue;
+                }
+
+                strokeBars[i].gameObject.SetActive(active);
+                if (active)
+                {
+                    PlaceBar(
+                        strokeBars[i],
+                        minigame.GetPointPosition(pattern.Connected[i]),
+                        minigame.GetPointPosition(pattern.Connected[i + 1]));
+                    SetEmission(strokeBars[i].GetComponent<Renderer>(), lineEmission);
+                }
+            }
+        }
+
+        // Línea en vivo: del último punto conectado hasta el puntero mientras se mantiene el clic.
+        if (liveStrokeBar != null)
+        {
+            bool live = minigame.IsActive && pattern.IsDrawing && minigame.IsPointerDown && pattern.Connected.Count > 0;
+            liveStrokeBar.gameObject.SetActive(live);
+            if (live)
+            {
+                PlaceBar(
+                    liveStrokeBar,
+                    minigame.GetPointPosition(pattern.Connected[pattern.Connected.Count - 1]),
+                    minigame.PointerPosition);
+                SetEmission(liveStrokeBar.GetComponent<Renderer>(), strokeEmission);
+            }
+        }
+    }
+
+    private void DrawMap()
+    {
+        SensorBase sensor = screen != null ? screen.Sensor : null;
+        bool scanning = sensor != null && sensor.IsScanActive;
+        if (mapRoot != null)
+        {
+            mapRoot.SetActive(scanning);
+        }
+
+        if (!scanning)
+        {
+            return;
+        }
+
+        if (sensor.CurrentScanId != shownScanId)
+        {
+            shownScanId = sensor.CurrentScanId;
+            LateralTerrainScanner currentScanner = Scanner;
+            CurrentScan = currentScanner != null ? currentScanner.Scan() : null;
+            DrawScan();
+        }
+    }
+
+    private void DrawScan()
+    {
+        TerrainEdgeScan scan = CurrentScan;
+        int samples = scan != null ? scan.SampleCount : 0;
+
+        if (coverageDots != null)
+        {
+            for (int i = 0; i < coverageDots.Length; i++)
+            {
+                bool active = i < samples;
+                coverageDots[i].gameObject.SetActive(active);
+                if (active)
+                {
+                    coverageDots[i].localPosition = ToMap(scan.GetCoveragePoint(i), coverageDots[i].localPosition.z);
+                }
+            }
+        }
+
+        int segments = scan != null ? scan.ContourSegments.Count : 0;
+        if (contourBars != null)
+        {
+            for (int i = 0; i < contourBars.Length; i++)
+            {
+                bool active = i < segments;
+                contourBars[i].gameObject.SetActive(active);
+                if (active)
+                {
+                    PlaceBar(contourBars[i], MapPoint(scan.ContourSegments[i].Key), MapPoint(scan.ContourSegments[i].Value));
+                }
+            }
+        }
+
+        if (mapCaption != null)
+        {
+            mapCaption.text = scan == null
+                ? "SIN ESCÁNER DE TERRENO"
+                : scan.HasEdge ? "BORDE DE TERRENO FIRME" : "SIN BORDE EN LA COBERTURA";
+        }
+    }
+
+    private Vector2 MapPoint(Vector2 terrainPoint)
+    {
+        return mapVehiclePosition + terrainPoint * mapScale;
+    }
+
+    private Vector3 ToMap(Vector2 terrainPoint, float z)
+    {
+        Vector2 point = MapPoint(terrainPoint);
+        return new Vector3(point.x, point.y, z);
+    }
+
+    private static void PlaceBar(Transform bar, Vector2 from, Vector2 to)
+    {
+        Vector2 delta = to - from;
+        Vector2 middle = (from + to) * 0.5f;
+        bar.localPosition = new Vector3(middle.x, middle.y, bar.localPosition.z);
+        bar.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+        Vector3 scale = bar.localScale;
+        scale.x = Mathf.Max(0.001f, delta.magnitude);
+        bar.localScale = scale;
+    }
+
+    private void SetEmission(Renderer target, Color emission)
+    {
+        if (target == null)
+        {
+            return;
+        }
+
+        if (block == null)
+        {
+            block = new MaterialPropertyBlock();
+        }
+
+        block.SetColor(EmissionColorId, emission);
+        target.SetPropertyBlock(block);
+    }
+
+    private static bool Contains(PatternLock pattern, int point)
+    {
+        for (int i = 0; i < pattern.Connected.Count; i++)
+        {
+            if (pattern.Connected[i] == point)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static int CountActive(Transform[] items)
+    {
+        int count = 0;
+        if (items == null)
+        {
+            return count;
+        }
+
+        foreach (Transform item in items)
+        {
+            if (item != null && item.gameObject.activeSelf)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+}
