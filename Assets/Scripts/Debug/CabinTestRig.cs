@@ -34,8 +34,12 @@ public static class CabinTestRig
 
         BuildTestCabin(seat, interactMat);
 
-     
-      
+        // Interesados de prueba para ver el efecto de Reacción del Sensor Izquierdo (S3-07).
+        // Van en el mundo, no en la cabina: no deben acompañar al vehículo.
+        Transform vehicle = seat.GetComponentInParent<Rigidbody>() != null
+            ? seat.GetComponentInParent<Rigidbody>().transform
+            : seat;
+        ProvisionalInterestedTargets.Build(vehicle);
     }
 
     /// <summary>

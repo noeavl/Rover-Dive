@@ -318,8 +318,11 @@ public class SensorEffectsManager : MonoBehaviour
             return;
         }
 
-        Reaction.IncreaseReaction(vehicle, effects.reactionIncreasePercentage);
-        record.ReactionAdded = effects.reactionIncreasePercentage;
+        // El radio lo informa el puerto de atención: decide qué Interesados están dentro del Área
+        // de Atracción. Se consulta antes de ApplyArea, así que es el radio previo a la expansión.
+        float areaRadius = Attention != null ? Attention.GetAttractionRadius(vehicle) : 0f;
+        record.AttractionAreaRadius = areaRadius;
+        record.ReactionAdded = Reaction.IncreaseReaction(vehicle, effects.reactionIncreasePercentage, areaRadius);
     }
 
     private void ApplyArea(RegisteredEffects effects, SensorImpactRecord record, GameObject vehicle)
@@ -376,7 +379,7 @@ public class SensorEffectsManager : MonoBehaviour
         return "[SensorEffects] " + record.SensorType + " escaneo #" + record.ScanId +
                " → energía " + Format(record.EnergyPlanned) + " u en " + Format(record.EnergyConsumptionDuration) + " s" +
                " | atención +" + Format(record.AttractionAdded) + " puntos" +
-               " | reacción +" + Format(record.ReactionAdded) + "%" +
+               " | reacción +" + Format(record.ReactionAdded) + " puntos (área " + Format(record.AttractionAreaRadius) + " m)" +
                " | área +" + Format(record.AreaAdded) + "% por " + Format(record.AreaDuration) + " s";
     }
 

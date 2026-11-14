@@ -15,6 +15,18 @@ public class ProvisionalEnvironmentAttention : MonoBehaviour, IEnvironmentAttent
     [SerializeField] private int currentAttractionAmount = 100;
     [SerializeField] private int maxAttractionAmount = 100;
 
+    [Tooltip("Radio normal (m) del Área de Atracción, sin modificaciones activas.")]
+    [SerializeField] private float baseAttractionRadius = 20f;
+
+    /// <summary>Radio normal (m) del Área de Atracción, sin modificaciones activas.</summary>
+    public float BaseAttractionRadius => baseAttractionRadius;
+
+    /// <summary>
+    /// Radio vigente (m) del Área: el radio normal escalado por las modificaciones activas
+    /// (+80 % ⇒ ×1.8). Vuelve solo al radio normal cuando expiran, sin restaurar nada a mano.
+    /// </summary>
+    public float CurrentAttractionRadius => baseAttractionRadius * (1f + ActiveAreaModifierPercentage / 100f);
+
     /// <summary>Cantidad de Atracción actual del objeto (puede superar el máximo propio).</summary>
     public int CurrentAttractionAmount => currentAttractionAmount;
 
@@ -65,6 +77,22 @@ public class ProvisionalEnvironmentAttention : MonoBehaviour, IEnvironmentAttent
     {
         currentAttractionAmount = Mathf.Max(0, currentAttraction);
         maxAttractionAmount = Mathf.Max(0, maxAttraction);
+    }
+
+    /// <summary>
+    /// Igual que <see cref="Configure(int, int)"/> y además fija el radio normal del Área de
+    /// Atracción (S3-07).
+    /// </summary>
+    public void Configure(int currentAttraction, int maxAttraction, float baseRadius)
+    {
+        Configure(currentAttraction, maxAttraction);
+        baseAttractionRadius = Mathf.Max(0f, baseRadius);
+    }
+
+    /// <inheritdoc/>
+    public float GetAttractionRadius(GameObject source)
+    {
+        return CurrentAttractionRadius;
     }
 
     /// <inheritdoc/>

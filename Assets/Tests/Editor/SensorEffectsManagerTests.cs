@@ -308,6 +308,9 @@ public class SensorEffectsManagerTests
             received = record;
         };
 
+        // El record guarda los puntos que devuelve el puerto de reacción, no el porcentaje (S3-07).
+        reaction.PointsToApply = 3;
+
         CompleteMinigame(SensorType.Derecho);
         manager.ApplyScanEffects(Sensor(SensorType.Derecho).CurrentRegisteredEffects);
 
