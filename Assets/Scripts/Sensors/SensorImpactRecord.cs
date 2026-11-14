@@ -50,7 +50,16 @@ public sealed class SensorImpactRecord
     /// <summary>True si había un sistema de reacción conectado al aplicar el escaneo.</summary>
     public bool ReactionConnected { get; internal set; }
 
-    /// <summary>Reacción sumada (puntos porcentuales; 0 = sin modificación).</summary>
+    /// <summary>
+    /// Radio (m) del Área de Atracción con el que se decidió qué Interesados quedaban dentro,
+    /// previo a la expansión del propio escaneo; 0 si no había sistema de atención conectado.
+    /// </summary>
+    public float AttractionAreaRadius { get; internal set; }
+
+    /// <summary>
+    /// Puntos de Reacción aplicados, sumando los Interesados dentro del Área; 0 = sin modificación,
+    /// nadie dentro del Área o todos los incrementos redondeados a 0.
+    /// </summary>
     public float ReactionAdded { get; internal set; }
 
     /// <summary>Modificación de Área de Atracción sumada (puntos porcentuales; 0 = sin modificación).</summary>

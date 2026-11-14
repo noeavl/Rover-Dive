@@ -30,4 +30,14 @@ public interface IEnvironmentAttention
     /// <param name="percentage">Modificación en puntos porcentuales; siempre mayor que 0.</param>
     /// <param name="duration">Duración de la modificación en segundos.</param>
     void ModifyAttractionArea(GameObject source, float percentage, float duration);
+
+    /// <summary>
+    /// Radio vigente (m) del Área de Atracción del objeto, ya con las modificaciones activas de
+    /// <see cref="ModifyAttractionArea"/> aplicadas. Al expirar una modificación el radio vuelve
+    /// solo a su valor normal. Es el radio con el que se decide qué «Interesados» quedan dentro
+    /// del Área (S3-07).
+    /// </summary>
+    /// <param name="source">Objeto con atracción consultado (el vehículo).</param>
+    /// <returns>Radio en metros; 0 si el objeto no tiene Área de Atracción.</returns>
+    float GetAttractionRadius(GameObject source);
 }

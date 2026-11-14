@@ -36,6 +36,9 @@ public sealed class FakeAttention : IEnvironmentAttention
 
     public GameObject LastSource { get; private set; }
 
+    /// <summary>Radio del Área que este doble informa a quien lo consulte.</summary>
+    public float AttractionRadius { get; set; } = 20f;
+
     public int IncreaseAttraction(GameObject source, float percentage)
     {
         LastSource = source;
@@ -48,19 +51,30 @@ public sealed class FakeAttention : IEnvironmentAttention
         LastSource = source;
         AreaModifications.Add((percentage, duration));
     }
+
+    public float GetAttractionRadius(GameObject source)
+    {
+        return AttractionRadius;
+    }
 }
 
 /// <summary>Doble de prueba del puerto de reacción: registra cada llamada recibida.</summary>
 public sealed class FakeReaction : IEnemyReaction
 {
     public readonly List<float> ReactionIncreases = new List<float>();
+    public readonly List<float> AreaRadii = new List<float>();
 
     public GameObject LastSource { get; private set; }
 
-    public void IncreaseReaction(GameObject source, float percentage)
+    /// <summary>Puntos que este doble devuelve como aplicados en cada llamada.</summary>
+    public int PointsToApply { get; set; }
+
+    public int IncreaseReaction(GameObject source, float percentage, float attractionAreaRadius)
     {
         LastSource = source;
         ReactionIncreases.Add(percentage);
+        AreaRadii.Add(attractionAreaRadius);
+        return PointsToApply;
     }
 }
 
@@ -75,12 +89,18 @@ public class DefinitiveAttentionStub : MonoBehaviour, IEnvironmentAttention
     public void ModifyAttractionArea(GameObject source, float percentage, float duration)
     {
     }
+
+    public float GetAttractionRadius(GameObject source)
+    {
+        return 0f;
+    }
 }
 
 /// <summary>Simula el sistema definitivo de reacción de S5 (implementa el puerto en un MonoBehaviour).</summary>
 public class DefinitiveReactionStub : MonoBehaviour, IEnemyReaction
 {
-    public void IncreaseReaction(GameObject source, float percentage)
+    public int IncreaseReaction(GameObject source, float percentage, float attractionAreaRadius)
     {
+        return 0;
     }
 }

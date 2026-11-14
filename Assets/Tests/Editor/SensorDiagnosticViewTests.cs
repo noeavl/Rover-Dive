@@ -67,7 +67,7 @@ public class SensorDiagnosticViewTests
         var energy = new FakeEnergySource();
         var manager = go.AddComponent<SensorEffectsManager>();
         manager.LogImpacts = false;
-        manager.Bind(controller, energy, new FakeAttention(), new FakeReaction());
+        manager.Bind(controller, energy, new FakeAttention(), new FakeReaction { PointsToApply = 4 });
         view.EffectsManager = manager;
         return energy;
     }
@@ -83,8 +83,8 @@ public class SensorDiagnosticViewTests
         StringAssert.Contains("Impacto aplicado al juego (S3-02):", text);
         StringAssert.Contains("Escaneo aplicado ID: 1", text);
         StringAssert.Contains("Energía consumida: 3 / 3 u (100% de 3 u/s por 1s)", text);
-        StringAssert.Contains("Atención sumada: +2%", text);
-        StringAssert.Contains("Reacción sumada: +4%", text);
+        StringAssert.Contains("Atención sumada: +2 puntos", text);
+        StringAssert.Contains("Reacción sumada: +4 puntos", text);
         StringAssert.Contains("Área sumada: +80% por 8s", text);
         StringAssert.Contains("Energía del vehículo: 997 u", text);
         StringAssert.DoesNotContain(SensorDiagnosticView.NoEffectsManagerNotice, text);
@@ -108,8 +108,8 @@ public class SensorDiagnosticViewTests
         ((FrontSensor)controller.GetSensor(SensorType.Frente)).NotifyMinigameCompleted(100f);
 
         string text = view.GenerateDiagnosticText(SensorType.Frente);
-        StringAssert.Contains("Atención sumada: +2%", text);
-        StringAssert.Contains("Reacción sumada: 0% (Sin modificación)", text);
+        StringAssert.Contains("Atención sumada: +2 puntos", text);
+        StringAssert.Contains("Reacción sumada: 0 puntos (Sin modificación)", text);
         StringAssert.Contains("Área sumada: 0% (Sin modificación)", text);
     }
 

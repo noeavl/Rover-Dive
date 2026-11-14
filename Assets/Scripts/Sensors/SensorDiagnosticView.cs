@@ -443,8 +443,10 @@ public class SensorDiagnosticView : MonoBehaviour
         {
             AppendLine(builder, "  Escaneo aplicado ID: " + impact.ScanId);
             AppendLine(builder, "  Energía consumida: " + DescribeEnergy(impact));
-            AppendLine(builder, "  Atención sumada: " + DescribePercentage(impact.AttentionConnected, impact.AttractionAdded, "atención"));
-            AppendLine(builder, "  Reacción sumada: " + DescribePercentage(impact.ReactionConnected, impact.ReactionAdded, "reacción"));
+            // Atracción (S3-05) y Reacción (S3-07) se aplican en puntos, no en porcentaje.
+            AppendLine(builder, "  Atención sumada: " + DescribePoints(impact.AttentionConnected, impact.AttractionAdded, "atención"));
+            AppendLine(builder, "  Reacción sumada: " + DescribePoints(impact.ReactionConnected, impact.ReactionAdded, "reacción"));
+            AppendLine(builder, "  Área usada para la Reacción: " + Format(impact.AttractionAreaRadius) + " m de radio");
 
             string area = DescribePercentage(impact.AttentionConnected, impact.AreaAdded, "atención");
             if (impact.AttentionConnected && impact.AreaAdded > 0f)
@@ -462,9 +464,22 @@ public class SensorDiagnosticView : MonoBehaviour
         }
 
         AppendLine(builder, "  Escaneos aplicados: " + manager.AppliedScanCount);
+        if (manager.Attention is ProvisionalEnvironmentAttention provisionalAttention)
+        {
+            AppendLine(builder, "  Área de Atracción vigente: " + Format(provisionalAttention.CurrentAttractionRadius) +
+                                " m (normal " + Format(provisionalAttention.BaseAttractionRadius) + " m)");
+        }
+
+        if (manager.Reaction is ProvisionalEnemyReaction provisionalReaction)
+        {
+            AppendLine(builder, "  Interesados en la escena: " + provisionalReaction.FindInterested().Length +
+                                "; dentro del Área en el último escaneo: " + provisionalReaction.LastInsideAreaCount +
+                                "; con Reacción aumentada: " + provisionalReaction.LastReachedCount);
+        }
+
         AppendLine(builder, "  Energía consumida: " + FormatEnergy(manager.TotalEnergyConsumed) + " u");
-        AppendLine(builder, "  Atención sumada: +" + Format(manager.TotalAttractionAdded) + "%");
-        AppendLine(builder, "  Reacción sumada: +" + Format(manager.TotalReactionAdded) + "%");
+        AppendLine(builder, "  Atención sumada: +" + Format(manager.TotalAttractionAdded) + " puntos");
+        AppendLine(builder, "  Reacción sumada: +" + Format(manager.TotalReactionAdded) + " puntos");
         AppendLine(builder, "  Área sumada: +" + Format(manager.TotalAreaAdded) + "%");
     }
 
@@ -494,6 +509,20 @@ public class SensorDiagnosticView : MonoBehaviour
         }
 
         return added > 0f ? "+" + Format(added) + "%" : "0% (Sin modificación)";
+    }
+
+    /// <summary>
+    /// Igual que <see cref="DescribePercentage"/> pero para los efectos que se aplican en puntos
+    /// sobre una cantidad actual: Atracción (S3-05) y Reacción (S3-07).
+    /// </summary>
+    private static string DescribePoints(bool connected, float added, string systemName)
+    {
+        if (!connected)
+        {
+            return "sin sistema de " + systemName + " conectado";
+        }
+
+        return added > 0f ? "+" + Format(added) + " puntos" : "0 puntos (Sin modificación)";
     }
 
     private static string FormatEnergy(float value)

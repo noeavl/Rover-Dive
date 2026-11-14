@@ -39,12 +39,27 @@ public class LeftSensorScreenView : MonoBehaviour
     [SerializeField, ColorUsage(false, true)] private Color strokeEmission = new Color(0.4f, 0.9f, 1f);
     [SerializeField, ColorUsage(false, true)] private Color solvedEmission = new Color(0.2f, 1.8f, 0.4f);
 
+    /// <summary>Duración (s) del parpadeo de la línea de contorno en cada actualización (S3-07).</summary>
+    public const float ContourBlinkDuration = 0.1f;
+
     private MaterialPropertyBlock block;
     private bool scannerSearchAttempted;
     private int shownScanId = -1;
+    private int shownUpdateCount = -1;
+    private int shownSegmentCount;
+    private float blinkRemaining;
 
     /// <summary>Último escaneo del terreno dibujado.</summary>
     public TerrainEdgeScan CurrentScan { get; private set; }
+
+    /// <summary>
+    /// Veces que se sondeó el terreno: una al iniciar cada escaneo (S3-06) más una por cada
+    /// actualización informativa del sensor (S3-07).
+    /// </summary>
+    public int TerrainScanCount { get; private set; }
+
+    /// <summary>True mientras la línea de contorno está apagada por el parpadeo de una actualización.</summary>
+    public bool IsContourBlinking => blinkRemaining > 0f;
 
     /// <summary>True mientras se ve la cuadrícula del minijuego.</summary>
     public bool IsGridVisible => gridRoot != null && gridRoot.activeSelf;
@@ -131,8 +146,23 @@ public class LeftSensorScreenView : MonoBehaviour
         DrawMap();
     }
 
+    /// <summary>
+    /// Avanza el parpadeo de la línea de contorno. Independiente del framerate: un paso largo
+    /// consume el parpadeo completo en vez de dejar la línea apagada.
+    /// </summary>
+    public void Tick(float deltaTime)
+    {
+        if (deltaTime <= 0f || blinkRemaining <= 0f)
+        {
+            return;
+        }
+
+        blinkRemaining = Mathf.Max(0f, blinkRemaining - deltaTime);
+    }
+
     private void LateUpdate()
     {
+        Tick(Time.deltaTime);
         Refresh();
     }
 
@@ -216,15 +246,56 @@ public class LeftSensorScreenView : MonoBehaviour
 
         if (!scanning)
         {
+            // Fuera del escaneo no queda nada dibujado ni ningún parpadeo pendiente: el próximo
+            // escaneo vuelve a sondear desde cero.
+            shownScanId = -1;
+            shownUpdateCount = -1;
+            shownSegmentCount = 0;
+            blinkRemaining = 0f;
             return;
         }
 
-        if (sensor.CurrentScanId != shownScanId)
+        // El terreno se re-sondea al iniciar el escaneo y en cada actualización informativa
+        // (3 veces en 4 s para el Izquierdo, S3-01), para que la línea siga al vehículo en marcha.
+        if (sensor.CurrentScanId != shownScanId || sensor.UpdateCountInCurrentScan != shownUpdateCount)
         {
+            bool isInformationUpdate = sensor.CurrentScanId == shownScanId;
             shownScanId = sensor.CurrentScanId;
+            shownUpdateCount = sensor.UpdateCountInCurrentScan;
+
             LateralTerrainScanner currentScanner = Scanner;
             CurrentScan = currentScanner != null ? currentScanner.Scan() : null;
+            TerrainScanCount++;
             DrawScan();
+
+            // Solo las actualizaciones parpadean; el primer trazado del escaneo aparece directo.
+            if (isInformationUpdate)
+            {
+                blinkRemaining = ContourBlinkDuration;
+            }
+        }
+
+        ApplyContourVisibility();
+    }
+
+    /// <summary>
+    /// Enciende o apaga la línea de terreno firme según los segmentos del escaneo vigente y el
+    /// parpadeo en curso. Se aplica cada cuadro, porque el parpadeo cambia sin que cambie el escaneo.
+    /// </summary>
+    private void ApplyContourVisibility()
+    {
+        if (contourBars == null)
+        {
+            return;
+        }
+
+        bool lineVisible = !IsContourBlinking;
+        for (int i = 0; i < contourBars.Length; i++)
+        {
+            if (contourBars[i] != null)
+            {
+                contourBars[i].gameObject.SetActive(lineVisible && i < shownSegmentCount);
+            }
         }
     }
 
@@ -246,14 +317,13 @@ public class LeftSensorScreenView : MonoBehaviour
             }
         }
 
-        int segments = scan != null ? scan.ContourSegments.Count : 0;
+        shownSegmentCount = scan != null ? scan.ContourSegments.Count : 0;
         if (contourBars != null)
         {
-            for (int i = 0; i < contourBars.Length; i++)
+            // Solo se colocan; encenderlas es cosa de ApplyContourVisibility (parpadeo de S3-07).
+            for (int i = 0; i < contourBars.Length && i < shownSegmentCount; i++)
             {
-                bool active = i < segments;
-                contourBars[i].gameObject.SetActive(active);
-                if (active)
+                if (contourBars[i] != null)
                 {
                     PlaceBar(contourBars[i], MapPoint(scan.ContourSegments[i].Key), MapPoint(scan.ContourSegments[i].Value));
                 }
