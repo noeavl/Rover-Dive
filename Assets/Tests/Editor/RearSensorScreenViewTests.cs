@@ -88,6 +88,16 @@ public class RearSensorScreenViewTests
 
     private void AddFlatGround() => AddGround(-100f, 100f, -100f, 100f);
 
+    private RearSensorMonster AddMonster(Vector3 localPosition)
+    {
+        var go = new GameObject("Monster_S3-08_Test");
+        go.transform.SetParent(vehicleGO.transform, false);
+        go.transform.localPosition = localPosition;
+        var monster = go.AddComponent<RearSensorMonster>();
+        view.Monster = monster;
+        return monster;
+    }
+
     /// <summary>Índice de la casilla que muestra <paramref name="number"/> en el acomodo actual.</summary>
     private int IndexOf(int number)
     {
@@ -246,6 +256,80 @@ public class RearSensorScreenViewTests
 
         Assert.AreEqual(scans, view.TerrainScanCount);
         Assert.AreSame(firstScan, view.CurrentScan);
+    }
+
+    // ── Abanico de cobertura y marcador del monstruo (capa topográfica) ────
+
+    [Test]
+    public void Screen_DrawsTheCoverageFan_OnFlatGround()
+    {
+        scanner.ConfigureCoverage(62.5f, 45f);
+        AddFlatGround();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.Greater(view.VisibleCoverageDotCount, 0);
+        Assert.AreEqual("SIN BORDE EN LA COBERTURA", view.MapCaption);
+    }
+
+    [Test]
+    public void Screen_ShowsTheMonsterMarker_InsideTheRearFan()
+    {
+        scanner.ConfigureCoverage(62.5f, 45f);
+        AddFlatGround();
+        AddMonster(new Vector3(0f, 0f, -25f));
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsMonsterMarkerVisible);
+    }
+
+    [Test]
+    public void Screen_HidesTheMonsterMarker_OutsideTheRearFan()
+    {
+        scanner.ConfigureCoverage(62.5f, 45f);
+        AddFlatGround();
+        AddMonster(new Vector3(0f, 0f, 25f)); // delante del vehículo
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+
+        Assert.IsFalse(view.IsMonsterMarkerVisible);
+    }
+
+    [Test]
+    public void Screen_HidesTheMonsterMarker_WhenTheScanEnds()
+    {
+        scanner.ConfigureCoverage(62.5f, 45f);
+        AddFlatGround();
+        AddMonster(new Vector3(0f, 0f, -25f));
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible);
+
+        sensors.TickSensors(14f);
+        view.Refresh();
+        Assert.IsFalse(view.IsMonsterMarkerVisible);
+    }
+
+    [Test]
+    public void ProvisionalRearMonster_IsCreatedBehindTheVehicle()
+    {
+        var vehicle = new GameObject("Vehicle_Monster_Test");
+        vehicle.transform.position = new Vector3(300f, 0f, 0f);
+
+        GameObject monster = ProvisionalRearMonster.Build(vehicle.transform);
+
+        Assert.IsNotNull(monster);
+        Assert.Less(Vector3.Dot(monster.transform.position - vehicle.transform.position, vehicle.transform.forward), 0f);
+        Assert.IsNotNull(monster.GetComponent<RearSensorMonster>());
+        Assert.IsNull(monster.GetComponent<Collider>(), "El monstruo provisional no debe estorbar los raycasts");
+        Object.DestroyImmediate(monster);
+        Object.DestroyImmediate(vehicle);
     }
 
     // ── Conexión con la pantalla y el resto de la cabina ───────────────────

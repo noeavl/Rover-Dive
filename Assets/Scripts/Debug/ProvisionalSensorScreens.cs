@@ -59,6 +59,7 @@ public static class ProvisionalSensorScreens
     private static readonly Color PatternStrokeColor = new Color(0.4f, 0.9f, 1f);
     private static readonly Color CoverageColor = new Color(0.55f, 0.3f, 0.9f);
     private static readonly Color ContourColor = new Color(1f, 0.8f, 0.2f);
+    private static readonly Color MonsterColor = new Color(0.2f, 0.55f, 1f);
 
     // Panel del Sensor Trasero (S3-08): tres casillas centradas y el mapa debajo.
     private static readonly Vector2 RearMapVehiclePosition = new Vector2(0f, 0.16f);
@@ -275,8 +276,9 @@ public static class ProvisionalSensorScreens
 
     /// <summary>
     /// Panel del Sensor Trasero (S3-08): fila de tres casillas numeradas con collider (el clic del
-    /// minijuego las localiza por raycast) y, debajo, el mapa con el icono del vehículo, una única
-    /// línea de terreno firme y la leyenda. No dibuja el abanico de cobertura ni puntos de muestreo.
+    /// minijuego las localiza por raycast) y, debajo, el mapa con el icono del vehículo, la capa
+    /// topográfica del abanico de cobertura (puntos), una única línea de terreno firme, el marcador
+    /// azul del monstruo y la leyenda.
     /// </summary>
     private static void BuildRearPanel(Transform root, SensorScreen screen, RearSensorMinigame minigame, float depth)
     {
@@ -319,19 +321,43 @@ public static class ProvisionalSensorScreens
         CreatePart(map.transform, "VehicleIcon", new Vector3(RearMapVehiclePosition.x, RearMapVehiclePosition.y, -0.002f),
             new Vector3(0.018f, 0.026f, 0.002f), VehicleIconColor, emission: VehicleIconColor * 0.5f);
 
+        var coverage = new Transform[RearMapPoolSize];
         var contour = new Transform[RearMapPoolSize];
         for (int i = 0; i < RearMapPoolSize; i++)
         {
+            coverage[i] = CreatePart(map.transform, "Coverage_" + i, new Vector3(0f, 0f, -0.001f),
+                new Vector3(0.005f, 0.005f, 0.002f), CoverageColor, emission: CoverageColor).transform;
+            coverage[i].gameObject.SetActive(false);
+
             contour[i] = CreatePart(map.transform, "Contour_" + i, new Vector3(0f, 0f, -0.003f),
                 new Vector3(0.01f, 0.006f, 0.002f), ContourColor, emission: ContourColor * 1.5f).transform;
             contour[i].gameObject.SetActive(false);
         }
 
+        Transform monsterMarker = CreateDisc(
+            map.transform,
+            "MonsterMarker",
+            new Vector3(0f, 0f, -0.004f),
+            0.02f,
+            MonsterColor);
+        monsterMarker.gameObject.SetActive(false);
+
         TextMesh caption = CreateText(map.transform, "MapCaption",
             new Vector3(RearMapVehiclePosition.x, RearMapCaptionY, -0.002f), Quaternion.identity, 0.005f);
 
         RearSensorScreenView view = root.gameObject.AddComponent<RearSensorScreenView>();
-        view.Configure(minigame, screen, cellsRoot, cells, map, contour, caption, RearMapVehiclePosition, RearMapScale);
+        view.Configure(
+            minigame,
+            screen,
+            cellsRoot,
+            cells,
+            map,
+            coverage,
+            contour,
+            monsterMarker,
+            caption,
+            RearMapVehiclePosition,
+            RearMapScale);
     }
 
     /// <summary>
@@ -462,6 +488,33 @@ public static class ProvisionalSensorScreens
         material.SetColor("_EmissionColor", emission ?? Color.black);
         renderer.sharedMaterial = material;
         return renderer;
+    }
+
+    /// <summary>
+    /// Crea un disco (esfera achatada) coloreado y con emisión. Se usa para el marcador azul del
+    /// monstruo del Sensor Trasero.
+    /// </summary>
+    private static Transform CreateDisc(Transform parent, string name, Vector3 localPosition, float diameter, Color color)
+    {
+        GameObject disc = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        disc.name = name;
+        RemoveCollider(disc);
+        disc.transform.SetParent(parent, false);
+        disc.transform.localPosition = localPosition;
+        disc.transform.localRotation = Quaternion.identity;
+        disc.transform.localScale = new Vector3(diameter, diameter, 0.002f);
+
+        Renderer renderer = disc.GetComponent<Renderer>();
+        Material material = renderer.sharedMaterial != null
+            ? new Material(renderer.sharedMaterial)
+            : new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        material.name = "M_SensorScreen_" + name + "_Provisional";
+        material.SetColor("_BaseColor", color);
+        material.SetColor("_Color", color);
+        material.EnableKeyword("_EMISSION");
+        material.SetColor("_EmissionColor", color * 1.5f);
+        renderer.sharedMaterial = material;
+        return disc.transform;
     }
 
     private static TextMesh CreateText(Transform parent, string name, Vector3 localPosition, Quaternion localRotation, float characterSize)
