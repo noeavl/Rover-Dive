@@ -8,7 +8,7 @@
 
 - `RearSensorMinigame : ISensorMinigame` (en la pantalla del Trasero): reparte aleatoriamente los números 1, 2 y 3 en tres casillas, acepta solo la secuencia 1 → 2 → 3, regenera el acomodo y vuelve al 1 tras un error o una salida, y emite `Solved` una única vez. El clic se resuelve con `Physics.RaycastAll` desde el mouse contra los colliders de las celdas, de modo que un clic fuera de las tres casillas no avanza nada.
 - `RearTerrainScanner` (en `Rover_Vehicle`): cobertura fija en abanico hacia atrás (-Z local), calibrada a **62.5 m de alcance** (2.5 × el alcance lateral del Izquierdo, 25 m) y **45° de semiángulo** (90° total); sondea el suelo hacia abajo en cada dirección y devuelve un `TerrainEdgeScan` reutilizado de S3-06 con la distancia al borde del terreno firme. El código conserva el modo sin calibrar (0/0) como salvaguarda y para las pruebas, pero la escena queda calibrada.
-- `RearSensorScreenView`: dibuja las tres casillas con sus números durante el intento y, al resolverse, oculta las casillas y dibuja el mapa con **una sola** línea de contorno, sin abanico de cobertura. Solo vuelve a sondear cuando cambia `CurrentScanId`; ignora las actualizaciones de 40 fps y el ciclo de 13 s, que son de S3-09.
+- `RearSensorScreenView`: dibuja las tres casillas con sus números durante el intento y, al resolverse, oculta las casillas y dibuja el mapa con el **abanico de cobertura como puntos**, **una sola** línea de contorno y el **marcador azul del monstruo** si un `RearSensorMonster` está dentro de la cobertura. Solo vuelve a sondear cuando cambia `CurrentScanId`; ignora las actualizaciones de 40 fps y el ciclo de 13 s, que son de S3-09.
 - `ProvisionalSensorScreens`: la pantalla del Trasero deja de usar `ProvisionalSensorMinigame` y construye casillas, números y mapa con el estilo 3D existente de las pantallas de S3-04/S3-06.
 
 **Tech Stack:** Unity 6 (6000.0.83f1), C#, Input System, NUnit (EditMode), pantallas 3D provisionales e IMGUI solo para el botón de salida existente de S3-03.
@@ -29,7 +29,8 @@
 - Completar el 3 transiciona de inmediato al resultado: sin confirmación, sin segunda ronda, sin espera artificial y sin múltiples resultados por clics repetidos.
 - La cobertura es un único abanico fijo orientado hacia atrás (-Z local del vehículo), **calibrado a 62.5 m de alcance y ±45°** (90° total, según el abanico rojo de la referencia). El alcance sale de la regla de producto **2.5 × el alcance lateral del Sensor Izquierdo** (`LateralTerrainScanner.LateralRange`, 25 m). No se ajusta manualmente desde la interfaz ni detecta frente ni laterales superiores.
 - El código conserva el modo **sin calibrar** (`coverageRange = 0`, `coverageHalfAngle = 0`) como salvaguarda y para las pruebas de contrato; en ese modo no dibuja línea y la pantalla muestra `COBERTURA SIN CONFIGURAR`. La escena de `SampleScene` **sí está calibrada** (`62.5` / `45`).
-- El resultado es **una sola cota**: una única línea de contorno del límite del terreno firme. No se añaden varias cotas, malla completa, texturas, imagen de cámara, mapa 3D, ruta recomendada, alertas, marcadores de objetos ni el círculo azul del monstruo. No se dibuja el abanico de cobertura: la representación se limita a la línea, el icono de referencia del vehículo y la leyenda.
+- El resultado es **una sola cota**: una única línea de contorno del límite del terreno firme. Se dibuja además la **capa topográfica del abanico** como puntos de cobertura (como el Izquierdo) y el **marcador azul del monstruo** cuando un `RearSensorMonster` está dentro de la cobertura. No se añaden varias cotas, malla completa, texturas, imagen de cámara, mapa 3D, ruta recomendada, alertas, otros marcadores de objetos ni el círculo azul fuera de la cobertura. El abanico usa el color de cobertura existente (morado), no rojo.
+- **Efecto completo (decisión de producto, 2026-11-17):** el marcador azul del monstruo se adelanta de S3-09 a petición del usuario. El monstruo de la escena de pruebas es un target provisional sin IA, sin collider y sin efectos; la actualización continua, el ciclo de 13 s, el retorno automático y los efectos del sensor siguen fuera de esta entrega.
 - Solo se implementa la obtención y presentación **inicial** de la línea. No se recalcula a 40 fps, no se implementa el ciclo de 13 s ni el retorno automático de S3-09. No se sustituyen por otro temporizador o ciclo inventado.
 - No se tocan `RearSensor`, `SensorEffectsManager` ni la configuración de efectos: el consumo, la Atracción, la Reacción y el Área de Atracción siguen siendo los genéricos de S3-01/S3-02 y no forman parte de esta entrega.
 - No se añaden controles de acceso/salida, cambios de cámara ni navegación de cabina: todo eso es S3-03.
@@ -41,7 +42,7 @@
 2. **Re-pulsar un número ya acertado:** después de acertar el 1, volver a pulsar el 1 debe fallar y regenerar, no ignorarse. Test: `SelectingTheSameNumberAgain_FailsAndRegenerates`.
 3. **Progreso conservado al abandonar:** salir después del 1 o del 1 y 2 no debe permitir continuar desde el número pendiente al volver. Test: `LeavingHalfway_DiscardsProgress_AndTheNextAttemptStartsAtOne`.
 4. **Acomodo inválido o no aleatorio:** cada intento debe contener exactamente 1, 2 y 3, sin repetidos ni huecos; que un acomodo se repita por azar es válido. Test: `EveryGeneratedAttempt_ContainsExactlyOneTwoAndThree`.
-5. **Cobertura calibrada y modo sin calibrar:** el escáner no debe detectar el frente ni los laterales; la escena usa 62.5 m y ±45° derivados del Izquierdo; con 0/0 no debe dibujar una línea ni una cifra supuesta. Tests: `Coverage_IsOnlyAWideFanBehindTheVehicle`, `UnconfiguredCoverage_ReturnsAnEmptyScan`, `RearCliff_IsDelimitedByASingleLine`, `SampleScene_RoverVehicleHasTheCalibratedRearTerrainScanner`.
+5. **Capa topográfica y marcador:** en suelo plano el mapa debe mostrar los puntos del abanico (no quedar vacío), la línea solo si hay borde, y el marcador azul solo si un `RearSensorMonster` está dentro de la cobertura. Tests: `Screen_DrawsTheCoverageFan_OnFlatGround`, `Screen_ShowsTheMonsterMarker_InsideTheRearFan`, `Screen_HidesTheMonsterMarker_OutsideTheRearFan`, `Coverage_IsOnlyAWideFanBehindTheVehicle`, `UnconfiguredCoverage_ReturnsAnEmptyScan`, `RearCliff_IsDelimitedByASingleLine`.
 
 ---
 
@@ -53,6 +54,7 @@
 - **Terreno firme:** hay suelo bajo el punto y no está más de `dropThreshold` (0.75 m por defecto) por debajo de la base del vehículo. Un obstáculo sobre el suelo no es un barranco.
 - **Calibración aprobada (2026-11-17):** alcance trasero = **2.5 × el alcance lateral del Izquierdo** = `2.5 × 25 m = 62.5 m`; semiángulo = **45°** (±45°, 90° total) según el abanico rojo de la referencia. La escena usa `coverageRange: 62.5` y `coverageHalfAngle: 45`; la prueba de escena verifica además la relación `2.5 × LateralTerrainScanner.LateralRange`. El modo 0/0 sigue existiendo para las pruebas de contrato.
 - **Escena de pruebas:** `SampleScene` no tiene un barranco trasero cerca del vehículo (el suelo es una losa de 300 × 300 m). La línea se verifica en EditMode construyendo barrancos; en Play, con la cobertura calibrada y suelo plano, el mapa muestra `SIN BORDE EN LA COBERTURA` (no `COBERTURA SIN CONFIGURAR`). No se añade geometría nueva a la escena.
+- **Capa topográfica y marcador (2026-11-17):** la pantalla debe mostrar el abanico de cobertura como puntos, una sola cota y el marcador azul si un `RearSensorMonster` entra en la cobertura. El monstruo de la escena de pruebas es un target provisional sin IA; la actualización continua, el ciclo de 13 s y los efectos siguen en S3-09.
 - **40 fps y 13 s:** `RearSensor` ya emite actualizaciones genéricas de S3-01. S3-08 **no** las usa para volver a sondear; la vista solo reacciona al cambio de `CurrentScanId`. El ciclo completo y el retorno automático quedan para S3-09.
 
 ## File Structure
@@ -62,13 +64,16 @@
 | `Assets/Scripts/Sensors/RearSensorCell.cs` | Create | Marcador de una casilla: índice y `TextMesh` del número. |
 | `Assets/Scripts/Sensors/RearSensorMinigame.cs` | Create | Reparto aleatorio, secuencia 1→2→3, fallo con regeneración, abandono y clic por raycast. |
 | `Assets/Scripts/Sensors/RearTerrainScanner.cs` | Create | Cobertura trasera fija, sondeo de terreno firme y `TerrainEdgeScan`. |
-| `Assets/Scripts/Sensors/RearSensorScreenView.cs` | Create | Casillas con números, mapa, una línea de contorno, leyenda y re-sondeo solo por escaneo. |
-| `Assets/Scripts/Debug/ProvisionalSensorScreens.cs` | Modify | Panel del Trasero: casillas, números, mapa y `RearSensorScreenView`; deja de usar el minijuego provisional. |
+| `Assets/Scripts/Sensors/RearSensorScreenView.cs` | Create + Modify | Casillas con números, abanico de cobertura, una línea de contorno, marcador azul del monstruo, leyenda y re-sondeo solo por escaneo. |
+| `Assets/Scripts/Sensors/RearSensorMonster.cs` | Create | Marcador del monstruo para la pantalla trasera (target provisional). |
+| `Assets/Scripts/Debug/ProvisionalRearMonster.cs` | Create | Monstruo provisional de la escena de pruebas, 25 m detrás del vehículo, sin collider. |
+| `Assets/Scripts/Debug/ProvisionalSensorScreens.cs` | Modify | Panel del Trasero: casillas, números, abanico de cobertura, marcador azul y `RearSensorScreenView`. |
+| `Assets/Scripts/Debug/CabinTestRig.cs` | Modify | Crea el monstruo provisional al cargar la escena de pruebas. |
 | `Assets/Scripts/Sensors/LateralTerrainScanner.cs` | Modify | Solo el comentario de `TerrainEdgeScan`: pasa a ser un resultado genérico de terreno (Izquierdo/Trasero). |
 | `Assets/Scenes/SampleScene.unity` | Modify | `RearTerrainScanner` en `Rover_Vehicle` con cobertura calibrada 62.5 m / ±45° (2.5 × el alcance lateral del Izquierdo). |
 | `Assets/Tests/Editor/RearSensorMinigameTests.cs` | Create | Lógica del minijuego y conexión con `SensorScreen`/`RearSensor`. |
 | `Assets/Tests/Editor/RearTerrainScannerTests.cs` | Create | Cobertura, terreno firme, barranco trasero, no detección frontal y sin calibrar. |
-| `Assets/Tests/Editor/RearSensorScreenViewTests.cs` | Create | Casillas, mapa, línea única, aviso sin calibrar y no re-sondeo por actualizaciones. |
+| `Assets/Tests/Editor/RearSensorScreenViewTests.cs` | Create + Modify | Casillas, abanico de cobertura, línea única, marcador azul, aviso sin calibrar y no re-sondeo. |
 | `Assets/Tests/Editor/FrontSensorMinigameTests.cs` | Modify | El Trasero ya no usa el minijuego provisional; solo la Derecha. |
 | `Assets/Tests/Editor/SampleSceneHierarchyTests.cs` | Modify | `Rover_Vehicle` tiene `RearTerrainScanner` calibrado y la relación 2.5 × alcance del Izquierdo. |
 
@@ -593,19 +598,180 @@ git commit -m "feat(sensors): calibrar la cobertura del Sensor Trasero (S3-08)"
 
 ---
 
+### Task 5: Capa topográfica del abanico y marcador azul del monstruo
+
+**Motivo:** la pantalla trasera solo pintaba la línea cuando había borde; en suelo plano quedaba vacía (solo la leyenda). El efecto del GDD incluye una capa topográfica sobre la zona trasera y el marcador azul del monstruo si entra en la cobertura. Se adelanta el marcador de S3-09 a petición de producto; el monstruo de la escena de pruebas es un target provisional sin IA, sin collider y sin efectos. La actualización continua, el ciclo de 13 s y los efectos siguen fuera.
+
+**Files:**
+- Create: `Assets/Scripts/Sensors/RearSensorMonster.cs`
+- Create: `Assets/Scripts/Debug/ProvisionalRearMonster.cs`
+- Modify: `Assets/Scripts/Sensors/RearSensorScreenView.cs`
+- Modify: `Assets/Scripts/Debug/ProvisionalSensorScreens.cs`
+- Modify: `Assets/Scripts/Debug/CabinTestRig.cs`
+- Test: `Assets/Tests/Editor/RearSensorScreenViewTests.cs`
+
+**Interfaces:**
+- `public class RearSensorMonster : MonoBehaviour` — marcador vacío sobre el monstruo.
+- `public static class ProvisionalRearMonster` con `Distance = 25f`, `Height = 1f` y `public static GameObject Build(Transform vehicle)`; crea una esfera azul sin collider detrás del vehículo y le añade `RearSensorMonster`.
+- `RearSensorScreenView`:
+  - `public RearSensorMonster Monster { get; set; }`
+  - `public int VisibleCoverageDotCount { get; }` — 0 si el mapa está oculto.
+  - `public bool IsMonsterMarkerVisible { get; }`
+  - `Configure(..., GameObject map, Transform[] coverage, Transform[] contour, Transform monsterMarker, TextMesh caption, Vector2 vehiclePosition, float scale)`.
+  - `DrawScan()` activa los puntos del abanico hasta `scan.SampleCount` y los coloca con `scan.GetCoveragePoint(i)`.
+  - `DrawMonster()` se llama en cada `Refresh`/`LateUpdate` mientras el mapa está visible; resuelve el `RearSensorMonster` de la escena si no está asignado, transforma su posición al espacio del vehículo y, si `scanner.IsInCoverage(local)`, coloca el marcador azul en el mapa; si no, lo oculta.
+
+- [ ] **Step 1: Escribir las pruebas que fallan**
+
+En `RearSensorScreenViewTests.cs`, añadir el helper:
+
+```csharp
+private RearSensorMonster AddMonster(Vector3 localPosition)
+{
+    var go = new GameObject("Monster_S3-08_Test");
+    go.transform.SetParent(vehicleGO.transform, false);
+    go.transform.localPosition = localPosition;
+    var monster = go.AddComponent<RearSensorMonster>();
+    view.Monster = monster;
+    return monster;
+}
+```
+
+Añadir:
+
+```csharp
+[Test]
+public void Screen_DrawsTheCoverageFan_OnFlatGround()
+{
+    scanner.ConfigureCoverage(62.5f, 45f);
+    AddFlatGround();
+    rearScreen.BeginFocus();
+    Solve();
+    view.Refresh();
+
+    Assert.IsTrue(view.IsMapVisible);
+    Assert.Greater(view.VisibleCoverageDotCount, 0);
+    Assert.AreEqual("SIN BORDE EN LA COBERTURA", view.MapCaption);
+}
+
+[Test]
+public void Screen_ShowsTheMonsterMarker_InsideTheRearFan()
+{
+    scanner.ConfigureCoverage(62.5f, 45f);
+    AddFlatGround();
+    AddMonster(new Vector3(0f, 0f, -25f));
+    rearScreen.BeginFocus();
+    Solve();
+    view.Refresh();
+
+    Assert.IsTrue(view.IsMonsterMarkerVisible);
+}
+
+[Test]
+public void Screen_HidesTheMonsterMarker_OutsideTheRearFan()
+{
+    scanner.ConfigureCoverage(62.5f, 45f);
+    AddFlatGround();
+    AddMonster(new Vector3(0f, 0f, 25f)); // delante del vehículo
+    rearScreen.BeginFocus();
+    Solve();
+    view.Refresh();
+
+    Assert.IsFalse(view.IsMonsterMarkerVisible);
+}
+
+[Test]
+public void Screen_HidesTheMonsterMarker_WhenTheScanEnds()
+{
+    scanner.ConfigureCoverage(62.5f, 45f);
+    AddFlatGround();
+    AddMonster(new Vector3(0f, 0f, -25f));
+    rearScreen.BeginFocus();
+    Solve();
+    view.Refresh();
+    Assert.IsTrue(view.IsMonsterMarkerVisible);
+
+    sensors.TickSensors(14f);
+    view.Refresh();
+    Assert.IsFalse(view.IsMonsterMarkerVisible);
+}
+
+[Test]
+public void ProvisionalRearMonster_IsCreatedBehindTheVehicle()
+{
+    var vehicle = new GameObject("Vehicle_Monster_Test");
+    vehicle.transform.position = new Vector3(300f, 0f, 0f);
+
+    GameObject monster = ProvisionalRearMonster.Build(vehicle.transform);
+
+    Assert.IsNotNull(monster);
+    Assert.Less(Vector3.Dot(monster.transform.position - vehicle.transform.position, vehicle.transform.forward), 0f);
+    Assert.IsNotNull(monster.GetComponent<RearSensorMonster>());
+    Assert.IsNull(monster.GetComponent<Collider>(), "El monstruo provisional no debe estorbar los raycasts");
+    Object.DestroyImmediate(monster);
+    Object.DestroyImmediate(vehicle);
+}
+```
+
+- [ ] **Step 2: Ejecutar las pruebas y ver que fallan**
+
+Run:
+`"/Applications/Unity/Hub/Editor/6000.0.83f1/Unity.app/Contents/MacOS/Unity" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter RearSensorScreenViewTests -testResults Logs/RearSensorScreenViewTests-fan.xml -logFile Logs/rear-view-fan-red.log`
+
+Expected: no compila; faltan `RearSensorMonster`, `ProvisionalRearMonster`, `Monster`, `VisibleCoverageDotCount` e `IsMonsterMarkerVisible`.
+
+- [ ] **Step 3: Implementar la capa, el marcador y el monstruo provisional**
+
+- `RearSensorMonster.cs`: componente vacío con XML doc que indique que es el target provisional del monstruo.
+- `ProvisionalRearMonster.cs`: `Build(Transform vehicle)` crea `GameObject.CreatePrimitive(PrimitiveType.Sphere)`, lo coloca en `vehicle.position - vehicle.forward * Distance + Vector3.up * Height`, lo escala a ~1.5 m, le quita el collider, le pone color azul (`_BaseColor`/`_Color` y emisión) y le añade `RearSensorMonster`. Sin padre (queda en el mundo, como los Interesados provisionales). Devuelve el GameObject.
+- `CabinTestRig.Build`: después de `ProvisionalInterestedTargets.Build(vehicle)`, llamar `ProvisionalRearMonster.Build(vehicle)`.
+- `ProvisionalSensorScreens.BuildRearPanel`:
+  - Crear `var coverage = new Transform[RearMapPoolSize]` con cubos de `0.005 × 0.005 × 0.002`, color `CoverageColor` y emisión; inactivos.
+  - Crear el marcador con `CreateDisc(map.transform, "MonsterMarker", new Vector3(0f, 0f, -0.004f), 0.02f, MonsterColor)`, azul y emisión; inactivo.
+  - Pasar `coverage` y `monsterMarker` a `view.Configure`.
+- `CreateDisc` en `ProvisionalSensorScreens`: primitiva `Sphere`, `RemoveCollider`, escala `(diameter, diameter, 0.002)`, material clonado con `_BaseColor`, `_Color`, `_EMISSION` y `_EmissionColor = color * 1.5f`.
+- `RearSensorScreenView`:
+  - Campos `coverageDots`, `monsterMarker`, `monster`; propiedades y `Configure` según Interfaces.
+  - `Refresh()`: `DrawCells(); DrawMap(); DrawMonster();`.
+  - `DrawScan()`: además del contorno, activar los puntos `i < scan.SampleCount` y colocarlos en `ToMap(scan.GetCoveragePoint(i), z)`.
+  - `DrawMonster()`: si el mapa no está visible, ocultar; si `monster == null`, `FindFirstObjectByType<RearSensorMonster>()`; si existe, `local = Scanner.transform.InverseTransformPoint(monster.transform.position)`; si `Scanner.IsInCoverage(local)`, colocar en `MapPoint(new Vector2(local.x, local.z))` y activar; si no, ocultar.
+  - `ToMap` y `MapPoint` como en el Izquierdo; `CountActive(coverageDots)` para `VisibleCoverageDotCount`.
+
+- [ ] **Step 4: Ejecutar las pruebas y la regresión nombrada**
+
+Run: el comando del Step 2.
+Expected: PASS.
+
+Después, ejecutar `RearSensorMinigameTests`, `RearTerrainScannerTests`, `FrontSensorMinigameTests`, `SensorScreenAccessTests`, `LeftSensorMinigameTests`, `SensorBaseTests`, `VehicleSensorControllerTests` y `SampleSceneHierarchyTests`.
+Expected: las clases de sensores en verde; `SampleSceneHierarchyTests` mantiene sus 5 fallos preexistentes y la prueba de calibración pasa.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add Assets/Scripts/Sensors/RearSensorMonster.cs Assets/Scripts/Sensors/RearSensorMonster.cs.meta \
+        Assets/Scripts/Debug/ProvisionalRearMonster.cs Assets/Scripts/Debug/ProvisionalRearMonster.cs.meta \
+        Assets/Scripts/Sensors/RearSensorScreenView.cs Assets/Scripts/Debug/ProvisionalSensorScreens.cs \
+        Assets/Scripts/Debug/CabinTestRig.cs \
+        Assets/Tests/Editor/RearSensorScreenViewTests.cs
+git commit -m "feat(sensors): capa topográfica y marcador del monstruo del Sensor Trasero (S3-08)"
+```
+
+---
+
 ## Verificación en Play Mode
 
 1. Play en `SampleScene`, girar a la pared trasera (detrás del asiento) y apuntar la retícula a «SENSOR TRASERO»; hacer clic.
 2. Aparecen tres casillas en fila con el 1, el 2 y el 3 en orden aleatorio. Pulsar 1 → 2 → 3: las casillas desaparecen y el mapa aparece de inmediato.
 3. Pulsar un número equivocado o volver a pulsar uno ya acertado: se genera un acomodo nuevo y se vuelve a esperar el 1. Salir con «▼ DESCONECTAR» a medias y volver: el intento empieza de nuevo por el 1.
-4. Con la cobertura calibrada (62.5 m / ±45°), en suelo plano el mapa muestra `SIN BORDE EN LA COBERTURA`, no `COBERTURA SIN CONFIGURAR`. Si se ponen 0/0 en el Inspector, vuelve el aviso de cobertura sin configurar y no dibuja línea.
+4. Con la cobertura calibrada (62.5 m / ±45°), en suelo plano el mapa muestra el **abanico punteado** y `SIN BORDE EN LA COBERTURA`, no `COBERTURA SIN CONFIGURAR`. El monstruo provisional colocado 25 m detrás debe verse como un **círculo azul** dentro del abanico; si se mueve fuera de la cobertura, desaparece.
 5. Para comprobar la línea, colocar el vehículo junto a un desnivel dentro del abanico trasero; el mapa debe mostrar **una sola** línea de contorno, no varias cotas. La verificación reproducible de la línea se hace en EditMode con los barrancos construidos por las pruebas; `SampleScene` no tiene un barranco trasero cercano.
-6. La pantalla no se actualiza a 40 fps: la línea se calcula una vez al iniciar el escaneo. El ciclo de 13 s y el retorno automático no se modifican en esta entrega.
+6. La pantalla no se actualiza a 40 fps: el terreno se calcula una vez al iniciar el escaneo. El marcador del monstruo sí sigue su posición mientras dura el escaneo. El ciclo de 13 s, el retorno automático y los efectos no se modifican en esta entrega.
 
 ## Self-Review
 
 - **Cobertura de la spec:** E1 → Task 1/3 (`Begin` y tres casillas); E2 → Task 1/3 (1→2→3 y transición); E3 → Task 1 (acomodo conservado); E4 → Task 1 (fallo y regeneración); E5 → Task 1 (`EndFocus`/`Abort`); E6 → Task 1 (`RemainingIdle_...`); E7 → Task 2/3 (línea única); E8 → Task 2/4 (solo abanico trasero, calibrado 62.5/45); E9 → Task 2/3 (sin 40 fps ni efectos nuevos).
+- **Capa y marcador:** Task 5 añade el abanico punteado (como el Izquierdo) y el marcador azul del monstruo; el monstruo de la escena de pruebas es `ProvisionalRearMonster` (25 m detrás, sin collider) y el marcador solo aparece si `RearTerrainScanner.IsInCoverage` lo acepta.
 - **Calibración:** 62.5 m = 2.5 × `LateralTerrainScanner.LateralRange` (25 m); semiángulo 45° (±45°). La escena la fija en Task 4 y la prueba de escena verifica la relación, no solo los números. El modo 0/0 sigue cubierto por `UnconfiguredCoverage_ReturnsAnEmptyScan`.
-- **Consistencia de tipos:** `Cells` es `IReadOnlyList<int>` en Task 1 y se consume como tal en Task 3; `TerrainEdgeScan` es el mismo tipo en Task 2 y Task 3; `ConfigureCoverage(float, float)` es la única puerta de calibración en pruebas.
-- **Review Focus:** cada línea tiene su prueba en la tarea que posee el código (Task 1 para clics/secuencia/abandono, Task 2 para cobertura/sin calibrar, Task 3 para la línea única, Task 4 para la calibración de escena).
+- **Consistencia de tipos:** `Cells` es `IReadOnlyList<int>` en Task 1 y se consume como tal en Task 3; `TerrainEdgeScan` es el mismo tipo en Task 2 y Task 3; `ConfigureCoverage(float, float)` es la única puerta de calibración en pruebas; `RearSensorMonster` es el target que consume la vista.
+- **Review Focus:** cada línea tiene su prueba en la tarea que posee el código (Task 1 para clics/secuencia/abandono, Task 2 para cobertura/sin calibrar, Task 3 para la línea única, Task 4 para la calibración de escena, Task 5 para el abanico y el marcador).
 - **Proporción:** el plan fija nombres, firmas, valores y pruebas; no transcribe los cuerpos completos de `RearTerrainScanner` ni de la vista.
