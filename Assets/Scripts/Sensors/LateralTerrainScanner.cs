@@ -2,9 +2,10 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Resultado de un escaneo del Sensor Izquierdo: por cada dirección cubierta, el alcance de la
-/// cobertura y la distancia al borde del terreno firme (NaN si no hay borde dentro de la cobertura).
-/// Los puntos se expresan en el plano del vehículo: x = derecha, y = adelante (metros).
+/// Resultado genérico de un escaneo de terreno (Sensor Izquierdo S3-06 / Sensor Trasero S3-08): por
+/// cada dirección cubierta, el alcance de la cobertura y la distancia al borde del terreno firme
+/// (NaN si no hay borde dentro de la cobertura). Los puntos se expresan en el plano del vehículo:
+/// x = derecha, y = adelante (metros).
 /// </summary>
 public sealed class TerrainEdgeScan
 {

@@ -1,0 +1,161 @@
+// Assets/Tests/Editor/RearTerrainScannerTests.cs
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+/// <summary>
+/// S3-08 — Cobertura trasera y línea del terreno firme del Sensor Trasero.
+/// El vehículo de prueba se coloca lejos de cualquier objeto de SampleScene (x = 300 m) y cada
+/// prueba construye su propio suelo con losas locales, como en <c>LeftSensorMinigameTests</c>.
+/// </summary>
+public class RearTerrainScannerTests
+{
+    private const float EdgeTolerance = 0.15f;
+    private static readonly Vector3 VehiclePosition = new Vector3(300f, 0f, 0f);
+
+    private GameObject vehicleGO;
+    private RearTerrainScanner scanner;
+    private GameObject groundRoot;
+
+    [SetUp]
+    public void SetUp()
+    {
+        vehicleGO = new GameObject("Vehicle_S3-08_RearTerrain_Test");
+        vehicleGO.transform.position = VehiclePosition;
+        var body = vehicleGO.AddComponent<BoxCollider>();
+        body.size = new Vector3(2.4f, 2f, 3.5f);
+        body.center = new Vector3(0f, 1f, 0f);
+        scanner = vehicleGO.AddComponent<RearTerrainScanner>();
+
+        groundRoot = new GameObject("Ground_S3-08_RearTerrain_Test");
+        groundRoot.transform.SetPositionAndRotation(VehiclePosition, Quaternion.identity);
+        Physics.SyncTransforms();
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        if (groundRoot != null) Object.DestroyImmediate(groundRoot);
+        if (vehicleGO != null) Object.DestroyImmediate(vehicleGO);
+    }
+
+    /// <summary>Losa de suelo (coordenadas locales del vehículo) con la cara superior a <paramref name="topY"/>.</summary>
+    private void AddGround(float xMin, float xMax, float zMin, float zMax, float topY = 0f)
+    {
+        GameObject slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        slab.name = "Ground_" + groundRoot.transform.childCount;
+        slab.transform.SetParent(groundRoot.transform, false);
+        slab.transform.localPosition = new Vector3((xMin + xMax) * 0.5f, topY - 0.5f, (zMin + zMax) * 0.5f);
+        slab.transform.localScale = new Vector3(xMax - xMin, 1f, zMax - zMin);
+        Physics.SyncTransforms();
+    }
+
+    /// <summary>Punto del plano local del vehículo a <paramref name="angle"/> grados y <paramref name="radius"/> m.</summary>
+    private static Vector3 PointAt(float angle, float radius)
+    {
+        float radians = angle * Mathf.Deg2Rad;
+        return new Vector3(Mathf.Sin(radians) * radius, 0f, Mathf.Cos(radians) * radius);
+    }
+
+    [Test]
+    public void Coverage_IsOnlyAWideFanBehindTheVehicle()
+    {
+        scanner.ConfigureCoverage(40f, 70f);
+
+        Assert.IsTrue(scanner.IsConfigured);
+        Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, -20f)));
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, 20f)), "Frente");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(20f, 0f, 0f)), "Lateral");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -45f)), "Fuera de alcance");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -1f)), "Dentro de la carrocería");
+        Assert.AreEqual(40f, scanner.CoverageRadius(180f), 1e-3f);
+        Assert.AreEqual(0f, scanner.CoverageRadius(0f), 1e-3f);
+        Assert.AreEqual(0f, scanner.CoverageRadius(90f), 1e-3f);
+    }
+
+    [Test]
+    public void RearCliff_IsDelimitedByASingleLine()
+    {
+        scanner.ConfigureCoverage(40f, 70f);
+        AddGround(-100f, 100f, -10f, 100f); // el suelo termina 10 m detrás del vehículo
+
+        TerrainEdgeScan scan = scanner.Scan();
+
+        Assert.IsTrue(scan.HasEdge);
+        Assert.AreEqual(1, scan.ContourChainCount, "Una sola línea de contorno");
+        Assert.Greater(scan.ContourSegments.Count, 0);
+        for (int i = 0; i < scan.SampleCount; i++)
+        {
+            if (scan.HasEdgeAt(i))
+            {
+                // TerrainEdgeScan expone puntos 2D en el plano del vehículo: x = derecha, y = adelante.
+                Assert.AreEqual(-10f, scan.GetEdgePoint(i).y, EdgeTolerance, "La línea sigue el borde real");
+            }
+        }
+
+        int rear = Enumerable.Range(0, scan.SampleCount).First(i => Mathf.Approximately(scan.GetAngle(i), 180f));
+        Assert.AreEqual(10f, scan.GetEdgeDistance(rear), EdgeTolerance);
+    }
+
+    [Test]
+    public void FrontCliff_IsNotDetectedByTheRearCoverage()
+    {
+        scanner.ConfigureCoverage(40f, 70f);
+        AddGround(-100f, 100f, -100f, 10f); // el suelo termina 10 m delante
+
+        Assert.IsFalse(scanner.Scan().HasEdge);
+    }
+
+    [Test]
+    public void UnconfiguredCoverage_ReturnsAnEmptyScan()
+    {
+        Assert.IsFalse(scanner.IsConfigured);
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -10f)));
+        TerrainEdgeScan scan = scanner.Scan();
+
+        Assert.AreEqual(0, scan.SampleCount);
+        Assert.IsFalse(scan.HasEdge);
+        Assert.AreEqual(0, scan.ContourSegments.Count);
+    }
+
+    [Test]
+    public void SmallStepDown_IsStillFirmGround_ButADropIsAnEdge()
+    {
+        scanner.ConfigureCoverage(40f, 70f);
+        AddGround(-100f, 100f, -10f, 100f);
+        AddGround(-100f, 100f, -100f, -10f, topY: -0.5f);
+        Assert.IsFalse(scanner.Scan().HasEdge, "Un escalón de 0.5 m no es barranco");
+
+        Object.DestroyImmediate(groundRoot.transform.GetChild(1).gameObject);
+        AddGround(-100f, 100f, -100f, -10f, topY: -1f);
+        Assert.IsTrue(scanner.Scan().HasEdge, "Un desnivel de 1 m sí es barranco");
+    }
+
+    [Test]
+    public void Coverage_ExcludesAnglesBeyondTheHalfAngle()
+    {
+        scanner.ConfigureCoverage(40f, 70f);
+
+        Assert.IsFalse(scanner.IsAngleCovered(109f), "A 71° del eje trasero");
+        Assert.IsFalse(scanner.IsInCoverage(PointAt(109f, 10f)), "Un punto a 71° del eje trasero queda fuera");
+        Assert.IsTrue(scanner.IsAngleCovered(111f), "A 69° del eje trasero");
+        Assert.IsTrue(scanner.IsInCoverage(PointAt(111f, 10f)), "A 69° sigue dentro del abanico");
+    }
+
+    [Test]
+    public void ConfigureCoverage_ClampsRangeAndHalfAngle_AndKeepsTheFrontOut()
+    {
+        scanner.ConfigureCoverage(40f, 120f);
+
+        Assert.AreEqual(40f, scanner.CoverageRange, 1e-3f);
+        Assert.AreEqual(90f, scanner.CoverageHalfAngle, 1e-3f, "El semiángulo se limita a 90°");
+        Assert.AreEqual(40f, scanner.CoverageRadius(90f), 1e-3f, "90° es el borde lateral exacto");
+        Assert.AreEqual(0f, scanner.CoverageRadius(0f), 1e-3f, "El frente queda fuera");
+
+        scanner.ConfigureCoverage(-5f, -10f);
+        Assert.AreEqual(0f, scanner.CoverageRange, 1e-3f);
+        Assert.AreEqual(0f, scanner.CoverageHalfAngle, 1e-3f);
+        Assert.IsFalse(scanner.IsConfigured, "Sin alcance ni semiángulo no hay cobertura");
+    }
+}
