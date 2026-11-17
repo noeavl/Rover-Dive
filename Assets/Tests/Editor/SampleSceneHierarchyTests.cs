@@ -892,6 +892,27 @@ public class SampleSceneHierarchyTests
     }
 
     /// <summary>
+    /// Comprueba que Rover_Vehicle en SampleScene tenga el escáner del Sensor Trasero y que su
+    /// cobertura siga deliberadamente sin calibrar (alcance y semiángulo en 0), de modo que el mapa
+    /// muestre «COBERTURA SIN CONFIGURAR» en lugar de inventar valores.
+    /// </summary>
+    [Test]
+    public void SampleScene_RoverVehicleHasAnUnconfiguredRearTerrainScanner()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+
+        var vehicle = GameObject.Find("Rover_Vehicle");
+        Assert.IsNotNull(vehicle, "Rover_Vehicle debe existir en SampleScene");
+
+        var scanner = vehicle.GetComponent<RearTerrainScanner>();
+        Assert.IsNotNull(scanner, "Rover_Vehicle necesita el escáner del Sensor Trasero");
+        Assert.AreEqual(0f, scanner.CoverageRange);
+        Assert.AreEqual(0f, scanner.CoverageHalfAngle);
+        Assert.IsFalse(scanner.IsConfigured,
+            "La cobertura trasera sigue pendiente de calibración; no se inventan valores");
+    }
+
+    /// <summary>
     /// Ejecuta todas las suites de pruebas del proyecto bajo demanda desde el menú de Unity.
     /// No se ejecuta automáticamente en domain reload para no interrumpir el flujo interactivo ni modificar la escena activa.
     /// </summary>
