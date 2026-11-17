@@ -1062,8 +1062,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 50148eab8176422fb53de0cffd455a61, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  coverageRange: 0
-  coverageHalfAngle: 0
+  coverageRange: 62.5
+  coverageHalfAngle: 45
   innerRadius: 2.2
   angleStep: 5
   radialStep: 0.5

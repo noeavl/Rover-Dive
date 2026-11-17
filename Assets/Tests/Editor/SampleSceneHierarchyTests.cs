@@ -892,12 +892,12 @@ public class SampleSceneHierarchyTests
     }
 
     /// <summary>
-    /// Comprueba que Rover_Vehicle en SampleScene tenga el escáner del Sensor Trasero y que su
-    /// cobertura siga deliberadamente sin calibrar (alcance y semiángulo en 0), de modo que el mapa
-    /// muestre «COBERTURA SIN CONFIGURAR» en lugar de inventar valores.
+    /// Comprueba que Rover_Vehicle en SampleScene tenga el escáner del Sensor Trasero calibrado:
+    /// su alcance es 2.5 veces el alcance lateral del Sensor Izquierdo (25 m) y su semiángulo es 45°,
+    /// de modo que el mapa dibuje el abanico trasero de la referencia.
     /// </summary>
     [Test]
-    public void SampleScene_RoverVehicleHasAnUnconfiguredRearTerrainScanner()
+    public void SampleScene_RoverVehicleHasTheCalibratedRearTerrainScanner()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
 
@@ -906,10 +906,17 @@ public class SampleSceneHierarchyTests
 
         var scanner = vehicle.GetComponent<RearTerrainScanner>();
         Assert.IsNotNull(scanner, "Rover_Vehicle necesita el escáner del Sensor Trasero");
-        Assert.AreEqual(0f, scanner.CoverageRange);
-        Assert.AreEqual(0f, scanner.CoverageHalfAngle);
-        Assert.IsFalse(scanner.IsConfigured,
-            "La cobertura trasera sigue pendiente de calibración; no se inventan valores");
+
+        var left = vehicle.GetComponent<LateralTerrainScanner>();
+        Assert.IsNotNull(left, "Rover_Vehicle necesita el escáner del Sensor Izquierdo");
+
+        Assert.AreEqual(25f, left.LateralRange, 1e-3f,
+            "El alcance lateral del Izquierdo es la base de calibración");
+        Assert.AreEqual(2.5f * left.LateralRange, scanner.CoverageRange, 1e-3f,
+            "El Trasero cubre 2.5 veces el alcance del Izquierdo");
+        Assert.AreEqual(62.5f, scanner.CoverageRange, 1e-3f);
+        Assert.AreEqual(45f, scanner.CoverageHalfAngle, 1e-3f);
+        Assert.IsTrue(scanner.IsConfigured);
     }
 
     /// <summary>
