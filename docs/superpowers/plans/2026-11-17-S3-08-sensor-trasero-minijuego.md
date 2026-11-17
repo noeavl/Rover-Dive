@@ -7,7 +7,7 @@
 **Architecture:**
 
 - `RearSensorMinigame : ISensorMinigame` (en la pantalla del Trasero): reparte aleatoriamente los números 1, 2 y 3 en tres casillas, acepta solo la secuencia 1 → 2 → 3, regenera el acomodo y vuelve al 1 tras un error o una salida, y emite `Solved` una única vez. El clic se resuelve con `Physics.RaycastAll` desde el mouse contra los colliders de las celdas, de modo que un clic fuera de las tres casillas no avanza nada.
-- `RearTerrainScanner` (en `Rover_Vehicle`): cobertura fija en abanico hacia atrás (-Z local), con alcance y semiángulo configurables; sondea el suelo hacia abajo en cada dirección y devuelve un `TerrainEdgeScan` reutilizado de S3-06 con la distancia al borde del terreno firme. Si el alcance o el ángulo valen 0, la cobertura está sin calibrar y no inventa una línea.
+- `RearTerrainScanner` (en `Rover_Vehicle`): cobertura fija en abanico hacia atrás (-Z local), calibrada a **62.5 m de alcance** (2.5 × el alcance lateral del Izquierdo, 25 m) y **45° de semiángulo** (90° total); sondea el suelo hacia abajo en cada dirección y devuelve un `TerrainEdgeScan` reutilizado de S3-06 con la distancia al borde del terreno firme. El código conserva el modo sin calibrar (0/0) como salvaguarda y para las pruebas, pero la escena queda calibrada.
 - `RearSensorScreenView`: dibuja las tres casillas con sus números durante el intento y, al resolverse, oculta las casillas y dibuja el mapa con **una sola** línea de contorno, sin abanico de cobertura. Solo vuelve a sondear cuando cambia `CurrentScanId`; ignora las actualizaciones de 40 fps y el ciclo de 13 s, que son de S3-09.
 - `ProvisionalSensorScreens`: la pantalla del Trasero deja de usar `ProvisionalSensorMinigame` y construye casillas, números y mapa con el estilo 3D existente de las pantallas de S3-04/S3-06.
 
@@ -27,8 +27,8 @@
 - Abandonar = salir de la interacción del minijuego antes de completar la secuencia. Ese progreso no se conserva, no se activa el resultado y al volver se empieza de nuevo por el 1. La salida usa el mecanismo de S3-03; no se añade botón propio.
 - No hay límite temporal de resolución, penalizaciones, vidas, límites de intentos, consumos por fallo, contadores, puntuaciones, sonidos ni animaciones nuevas.
 - Completar el 3 transiciona de inmediato al resultado: sin confirmación, sin segunda ronda, sin espera artificial y sin múltiples resultados por clics repetidos.
-- La cobertura es un único abanico fijo orientado hacia atrás (-Z local del vehículo), con el mayor alcance y ángulo previstos para los sensores. No se ajusta manualmente desde la interfaz ni detecta frente ni laterales superiores.
-- **Los valores de alcance y ángulo no existen en el GDD ni en `SensorTrasero.json` (`maxDistance = 0.0`).** Por decisión de producto, la escena queda **sin calibrar** (`coverageRange = 0`, `coverageHalfAngle = 0`) y la pantalla muestra `COBERTURA SIN CONFIGURAR`. No se escribe ninguna cifra arbitraria en la escena. Las pruebas inyectan valores con `ConfigureCoverage`.
+- La cobertura es un único abanico fijo orientado hacia atrás (-Z local del vehículo), **calibrado a 62.5 m de alcance y ±45°** (90° total, según el abanico rojo de la referencia). El alcance sale de la regla de producto **2.5 × el alcance lateral del Sensor Izquierdo** (`LateralTerrainScanner.LateralRange`, 25 m). No se ajusta manualmente desde la interfaz ni detecta frente ni laterales superiores.
+- El código conserva el modo **sin calibrar** (`coverageRange = 0`, `coverageHalfAngle = 0`) como salvaguarda y para las pruebas de contrato; en ese modo no dibuja línea y la pantalla muestra `COBERTURA SIN CONFIGURAR`. La escena de `SampleScene` **sí está calibrada** (`62.5` / `45`).
 - El resultado es **una sola cota**: una única línea de contorno del límite del terreno firme. No se añaden varias cotas, malla completa, texturas, imagen de cámara, mapa 3D, ruta recomendada, alertas, marcadores de objetos ni el círculo azul del monstruo. No se dibuja el abanico de cobertura: la representación se limita a la línea, el icono de referencia del vehículo y la leyenda.
 - Solo se implementa la obtención y presentación **inicial** de la línea. No se recalcula a 40 fps, no se implementa el ciclo de 13 s ni el retorno automático de S3-09. No se sustituyen por otro temporizador o ciclo inventado.
 - No se tocan `RearSensor`, `SensorEffectsManager` ni la configuración de efectos: el consumo, la Atracción, la Reacción y el Área de Atracción siguen siendo los genéricos de S3-01/S3-02 y no forman parte de esta entrega.
@@ -41,7 +41,7 @@
 2. **Re-pulsar un número ya acertado:** después de acertar el 1, volver a pulsar el 1 debe fallar y regenerar, no ignorarse. Test: `SelectingTheSameNumberAgain_FailsAndRegenerates`.
 3. **Progreso conservado al abandonar:** salir después del 1 o del 1 y 2 no debe permitir continuar desde el número pendiente al volver. Test: `LeavingHalfway_DiscardsProgress_AndTheNextAttemptStartsAtOne`.
 4. **Acomodo inválido o no aleatorio:** cada intento debe contener exactamente 1, 2 y 3, sin repetidos ni huecos; que un acomodo se repita por azar es válido. Test: `EveryGeneratedAttempt_ContainsExactlyOneTwoAndThree`.
-5. **Cobertura o línea inventada:** el escáner no debe detectar el frente ni los laterales, y con la cobertura sin calibrar no debe dibujar una línea ni una cifra supuesta. Tests: `Coverage_IsOnlyAWideFanBehindTheVehicle`, `UnconfiguredCoverage_ReturnsAnEmptyScan`, `RearCliff_IsDelimitedByASingleLine`.
+5. **Cobertura calibrada y modo sin calibrar:** el escáner no debe detectar el frente ni los laterales; la escena usa 62.5 m y ±45° derivados del Izquierdo; con 0/0 no debe dibujar una línea ni una cifra supuesta. Tests: `Coverage_IsOnlyAWideFanBehindTheVehicle`, `UnconfiguredCoverage_ReturnsAnEmptyScan`, `RearCliff_IsDelimitedByASingleLine`, `SampleScene_RoverVehicleHasTheCalibratedRearTerrainScanner`.
 
 ---
 
@@ -51,8 +51,8 @@
 - **S3-06 ya aporta:** `TerrainEdgeScan` (radios de cobertura, distancias al borde, segmentos del contorno) y el patrón de pantalla 3D con mapa. Se reutiliza `TerrainEdgeScan`; no se refactoriza `LateralTerrainScanner` para no tocar S3-06.
 - **Marco del vehículo:** +Z = frente, -Z = atrás, +X = derecha. Los ángulos de `TerrainEdgeScan` van en grados desde el frente en sentido horario: 0 = frente, 90 = derecha, 180 = atrás, 270 = izquierda. La cobertura trasera se muestrea entre `180 - halfAngle` y `180 + halfAngle`.
 - **Terreno firme:** hay suelo bajo el punto y no está más de `dropThreshold` (0.75 m por defecto) por debajo de la base del vehículo. Un obstáculo sobre el suelo no es un barranco.
-- **Valores pendientes:** `coverageRange` y `coverageHalfAngle` quedan en 0 en `SampleScene`; `ConfigureCoverage(range, halfAngle)` existe para las pruebas y para la futura calibración de producto. `IsConfigured` es falso mientras alguno sea 0.
-- **Escena de pruebas:** `SampleScene` no tiene un barranco trasero cerca del vehículo (el suelo es una losa de 300 × 300 m). La línea se verifica en EditMode construyendo barrancos; en Play, con la cobertura sin calibrar, se verifica el aviso `COBERTURA SIN CONFIGURAR` y el flujo del minijuego. No se añade geometría nueva a la escena.
+- **Calibración aprobada (2026-11-17):** alcance trasero = **2.5 × el alcance lateral del Izquierdo** = `2.5 × 25 m = 62.5 m`; semiángulo = **45°** (±45°, 90° total) según el abanico rojo de la referencia. La escena usa `coverageRange: 62.5` y `coverageHalfAngle: 45`; la prueba de escena verifica además la relación `2.5 × LateralTerrainScanner.LateralRange`. El modo 0/0 sigue existiendo para las pruebas de contrato.
+- **Escena de pruebas:** `SampleScene` no tiene un barranco trasero cerca del vehículo (el suelo es una losa de 300 × 300 m). La línea se verifica en EditMode construyendo barrancos; en Play, con la cobertura calibrada y suelo plano, el mapa muestra `SIN BORDE EN LA COBERTURA` (no `COBERTURA SIN CONFIGURAR`). No se añade geometría nueva a la escena.
 - **40 fps y 13 s:** `RearSensor` ya emite actualizaciones genéricas de S3-01. S3-08 **no** las usa para volver a sondear; la vista solo reacciona al cambio de `CurrentScanId`. El ciclo completo y el retorno automático quedan para S3-09.
 
 ## File Structure
@@ -65,12 +65,12 @@
 | `Assets/Scripts/Sensors/RearSensorScreenView.cs` | Create | Casillas con números, mapa, una línea de contorno, leyenda y re-sondeo solo por escaneo. |
 | `Assets/Scripts/Debug/ProvisionalSensorScreens.cs` | Modify | Panel del Trasero: casillas, números, mapa y `RearSensorScreenView`; deja de usar el minijuego provisional. |
 | `Assets/Scripts/Sensors/LateralTerrainScanner.cs` | Modify | Solo el comentario de `TerrainEdgeScan`: pasa a ser un resultado genérico de terreno (Izquierdo/Trasero). |
-| `Assets/Scenes/SampleScene.unity` | Modify | `RearTerrainScanner` en `Rover_Vehicle` con cobertura 0/0 (sin calibrar). |
+| `Assets/Scenes/SampleScene.unity` | Modify | `RearTerrainScanner` en `Rover_Vehicle` con cobertura calibrada 62.5 m / ±45° (2.5 × el alcance lateral del Izquierdo). |
 | `Assets/Tests/Editor/RearSensorMinigameTests.cs` | Create | Lógica del minijuego y conexión con `SensorScreen`/`RearSensor`. |
 | `Assets/Tests/Editor/RearTerrainScannerTests.cs` | Create | Cobertura, terreno firme, barranco trasero, no detección frontal y sin calibrar. |
 | `Assets/Tests/Editor/RearSensorScreenViewTests.cs` | Create | Casillas, mapa, línea única, aviso sin calibrar y no re-sondeo por actualizaciones. |
 | `Assets/Tests/Editor/FrontSensorMinigameTests.cs` | Modify | El Trasero ya no usa el minijuego provisional; solo la Derecha. |
-| `Assets/Tests/Editor/SampleSceneHierarchyTests.cs` | Modify | `Rover_Vehicle` tiene `RearTerrainScanner` sin calibrar. |
+| `Assets/Tests/Editor/SampleSceneHierarchyTests.cs` | Modify | `Rover_Vehicle` tiene `RearTerrainScanner` calibrado y la relación 2.5 × alcance del Izquierdo. |
 
 ---
 
@@ -508,23 +508,25 @@ git commit -m "feat(sensors): pantalla del Sensor Trasero con casillas y mapa (S
 
 ---
 
-### Task 4: Integración en `SampleScene` y regresión
+### Task 4: Integración en `SampleScene` y calibración de la cobertura
 
 **Files:**
 - Modify: `Assets/Scenes/SampleScene.unity`
 - Modify: `Assets/Tests/Editor/SampleSceneHierarchyTests.cs`
 
 **Interfaces:**
-- Consumes: `RearTerrainScanner` (Task 2).
-- Produces: `Rover_Vehicle` tiene un `RearTerrainScanner` con `coverageRange: 0` y `coverageHalfAngle: 0`; `IsConfigured == false`.
+- Consumes: `RearTerrainScanner`, `LateralTerrainScanner.LateralRange` (Task 2).
+- Produces: `Rover_Vehicle` tiene un `RearTerrainScanner` con `coverageRange: 62.5` y `coverageHalfAngle: 45`; `IsConfigured == true`; la prueba de escena verifica la relación `coverageRange == 2.5 × LateralRange` del Izquierdo.
+
+**Calibración (decisión de producto, 2026-11-17):** el alcance trasero es **2.5 × el alcance lateral del Sensor Izquierdo**: `2.5 × 25 m = 62.5 m`. El semiángulo es **45°** (±45°, 90° total), tomado del abanico rojo de la referencia. El componente ya existe en la escena desde `f6f2c75` con 0/0; esta tarea cambia solo esos dos valores y actualiza la prueba.
 
 - [ ] **Step 1: Escribir la prueba que falla**
 
-Añadir a `SampleSceneHierarchyTests.cs`:
+Sustituir la prueba `SampleScene_RoverVehicleHasAnUnconfiguredRearTerrainScanner` de `SampleSceneHierarchyTests.cs` por:
 
 ```csharp
 [Test]
-public void SampleScene_RoverVehicleHasAnUnconfiguredRearTerrainScanner()
+public void SampleScene_RoverVehicleHasTheCalibratedRearTerrainScanner()
 {
     EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
 
@@ -533,10 +535,17 @@ public void SampleScene_RoverVehicleHasAnUnconfiguredRearTerrainScanner()
 
     var scanner = vehicle.GetComponent<RearTerrainScanner>();
     Assert.IsNotNull(scanner, "Rover_Vehicle necesita el escáner del Sensor Trasero");
-    Assert.AreEqual(0f, scanner.CoverageRange);
-    Assert.AreEqual(0f, scanner.CoverageHalfAngle);
-    Assert.IsFalse(scanner.IsConfigured,
-        "La cobertura trasera sigue pendiente de calibración; no se inventan valores");
+
+    var left = vehicle.GetComponent<LateralTerrainScanner>();
+    Assert.IsNotNull(left, "Rover_Vehicle necesita el escáner del Sensor Izquierdo");
+
+    Assert.AreEqual(25f, left.LateralRange, 1e-3f,
+        "El alcance lateral del Izquierdo es la base de calibración");
+    Assert.AreEqual(2.5f * left.LateralRange, scanner.CoverageRange, 1e-3f,
+        "El Trasero cubre 2.5 veces el alcance del Izquierdo");
+    Assert.AreEqual(62.5f, scanner.CoverageRange, 1e-3f);
+    Assert.AreEqual(45f, scanner.CoverageHalfAngle, 1e-3f);
+    Assert.IsTrue(scanner.IsConfigured);
 }
 ```
 
@@ -545,57 +554,41 @@ public void SampleScene_RoverVehicleHasAnUnconfiguredRearTerrainScanner()
 Run:
 `"/Applications/Unity/Hub/Editor/6000.0.83f1/Unity.app/Contents/MacOS/Unity" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter SampleSceneHierarchyTests -testResults Logs/SampleSceneHierarchyTests.xml -quit`
 
-Expected: FAIL; `scanner` es null.
+Expected: FAIL; `CoverageRange` es 0 y `CoverageHalfAngle` es 0, así que la prueba de calibración no se cumple. (En este Unity, ejecutar sin `-quit`: con `-quit` el runner no llega a arrancar.)
 
-- [ ] **Step 3: Añadir el componente a `Rover_Vehicle` en la escena**
+- [ ] **Step 3: Calibrar el componente existente en la escena**
 
-En `Assets/Scenes/SampleScene.unity`:
-- Añadir `- component: {fileID: 783399361}` a la lista `m_Component` del GameObject `Rover_Vehicle` (fileID `783399351`).
-- Añadir el bloque `MonoBehaviour` con `m_Script` igual al GUID que Unity asigne en `Assets/Scripts/Sensors/RearTerrainScanner.cs.meta`, `m_GameObject: {fileID: 783399351}` y estos valores serializados:
+En `Assets/Scenes/SampleScene.unity`, buscar el bloque `--- !u!114 &783399361` de `Rover_Vehicle` y cambiar solo:
 
 ```yaml
---- !u!114 &783399361
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 783399351}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: <GUID de RearTerrainScanner.cs.meta>, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
   coverageRange: 0
   coverageHalfAngle: 0
-  innerRadius: 2.2
-  angleStep: 5
-  radialStep: 0.5
-  dropThreshold: 0.75
-  probeHeight: 3
-  probeDepth: 30
-  groundLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
 ```
 
-No cambiar `Ground_Terrain`, `PlayerSeat` ni ningún otro componente. La cobertura queda deliberadamente sin calibrar.
+por:
 
-- [ ] **Step 4: Ejecutar la prueba y la suite completa**
+```yaml
+  coverageRange: 62.5
+  coverageHalfAngle: 45
+```
+
+No cambiar `m_Script`, `m_GameObject`, `innerRadius`, `angleStep`, `radialStep`, `dropThreshold`, `probeHeight`, `probeDepth`, `groundLayers`, `Ground_Terrain`, `PlayerSeat` ni ningún otro componente. El `LateralTerrainScanner` conserva `lateralRange: 25`.
+
+- [ ] **Step 4: Ejecutar la prueba y la regresión nombrada**
 
 Run: el comando del Step 2.
 Expected: PASS.
 
-Después, ejecutar las clases afectadas y la suite EditMode completa:
-`RearSensorMinigameTests`, `RearTerrainScannerTests`, `RearSensorScreenViewTests`, `FrontSensorMinigameTests`, `SampleSceneHierarchyTests`, `SensorScreenAccessTests`, `LeftSensorMinigameTests`, `SensorBaseTests`, `VehicleSensorControllerTests`.
+Después, ejecutar las clases afectadas: `RearSensorMinigameTests`, `RearTerrainScannerTests`, `RearSensorScreenViewTests`, `FrontSensorMinigameTests`, `SensorScreenAccessTests`, `LeftSensorMinigameTests`, `SensorBaseTests`, `VehicleSensorControllerTests`.
+Expected: todas en verde.
 
-Expected: toda la suite en verde; ninguna prueba existente de S3-06/S3-03 cambia de comportamiento.
+No se exige la suite EditMode completa: el baseline `48d47fe` ya tiene 5 fallos en `SampleSceneHierarchyTests` y 2 fallos de coma flotante en `Scenario1`/`Scenario6`, y `DirectionLeverBuilderTests` guarda escena/prefab/materiales como efecto secundario. Si se ejecuta, restaurar esos assets antes de commitear.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add Assets/Scenes/SampleScene.unity Assets/Tests/Editor/SampleSceneHierarchyTests.cs
-git commit -m "chore(sensors): conectar el escáner trasero sin calibrar en SampleScene (S3-08)"
+git commit -m "feat(sensors): calibrar la cobertura del Sensor Trasero (S3-08)"
 ```
 
 ---
@@ -605,14 +598,14 @@ git commit -m "chore(sensors): conectar el escáner trasero sin calibrar en Samp
 1. Play en `SampleScene`, girar a la pared trasera (detrás del asiento) y apuntar la retícula a «SENSOR TRASERO»; hacer clic.
 2. Aparecen tres casillas en fila con el 1, el 2 y el 3 en orden aleatorio. Pulsar 1 → 2 → 3: las casillas desaparecen y el mapa aparece de inmediato.
 3. Pulsar un número equivocado o volver a pulsar uno ya acertado: se genera un acomodo nuevo y se vuelve a esperar el 1. Salir con «▼ DESCONECTAR» a medias y volver: el intento empieza de nuevo por el 1.
-4. Con la escena sin calibrar, el mapa muestra `COBERTURA SIN CONFIGURAR` y no dibuja ninguna línea. Esto es lo acordado: no se inventan alcance ni ángulo.
-5. Para comprobar la línea antes de la calibración, poner temporalmente en el Inspector del `RearTerrainScanner` de `Rover_Vehicle` `coverageRange = 40` y `coverageHalfAngle = 70` (sin guardar la escena) y colocar el vehículo junto a un desnivel; el mapa debe mostrar **una sola** línea de contorno, no varias cotas. La verificación reproducible de la línea se hace en EditMode con los barrancos construidos por las pruebas.
+4. Con la cobertura calibrada (62.5 m / ±45°), en suelo plano el mapa muestra `SIN BORDE EN LA COBERTURA`, no `COBERTURA SIN CONFIGURAR`. Si se ponen 0/0 en el Inspector, vuelve el aviso de cobertura sin configurar y no dibuja línea.
+5. Para comprobar la línea, colocar el vehículo junto a un desnivel dentro del abanico trasero; el mapa debe mostrar **una sola** línea de contorno, no varias cotas. La verificación reproducible de la línea se hace en EditMode con los barrancos construidos por las pruebas; `SampleScene` no tiene un barranco trasero cercano.
 6. La pantalla no se actualiza a 40 fps: la línea se calcula una vez al iniciar el escaneo. El ciclo de 13 s y el retorno automático no se modifican en esta entrega.
 
 ## Self-Review
 
-- **Cobertura de la spec:** E1 → Task 1/3 (`Begin` y tres casillas); E2 → Task 1/3 (1→2→3 y transición); E3 → Task 1 (acomodo conservado); E4 → Task 1 (fallo y regeneración); E5 → Task 1 (`EndFocus`/`Abort`); E6 → Task 1 (`RemainingIdle_...`); E7 → Task 2/3 (línea única); E8 → Task 2 (solo abanico trasero); E9 → Task 2/3 (sin 40 fps ni efectos nuevos).
-- **Valores pendientes:** no se escribe ninguna cifra de alcance/ángulo en la escena; `ConfigureCoverage` solo se usa en pruebas. El aviso `COBERTURA SIN CONFIGURAR` es explícito.
-- **Consistencia de tipos:** `Cells` es `IReadOnlyList<int>` en Task 1 y se consume como tal en Task 3; `TerrainEdgeScan` es el mismo tipo en Task 2 y Task 3; `ConfigureCoverage(float, float)` es la única puerta de calibración.
-- **Review Focus:** cada línea tiene su prueba en la tarea que posee el código (Task 1 para clics/secuencia/abandono, Task 2 para cobertura/sin calibrar, Task 3 para la línea única).
+- **Cobertura de la spec:** E1 → Task 1/3 (`Begin` y tres casillas); E2 → Task 1/3 (1→2→3 y transición); E3 → Task 1 (acomodo conservado); E4 → Task 1 (fallo y regeneración); E5 → Task 1 (`EndFocus`/`Abort`); E6 → Task 1 (`RemainingIdle_...`); E7 → Task 2/3 (línea única); E8 → Task 2/4 (solo abanico trasero, calibrado 62.5/45); E9 → Task 2/3 (sin 40 fps ni efectos nuevos).
+- **Calibración:** 62.5 m = 2.5 × `LateralTerrainScanner.LateralRange` (25 m); semiángulo 45° (±45°). La escena la fija en Task 4 y la prueba de escena verifica la relación, no solo los números. El modo 0/0 sigue cubierto por `UnconfiguredCoverage_ReturnsAnEmptyScan`.
+- **Consistencia de tipos:** `Cells` es `IReadOnlyList<int>` en Task 1 y se consume como tal en Task 3; `TerrainEdgeScan` es el mismo tipo en Task 2 y Task 3; `ConfigureCoverage(float, float)` es la única puerta de calibración en pruebas.
+- **Review Focus:** cada línea tiene su prueba en la tarea que posee el código (Task 1 para clics/secuencia/abandono, Task 2 para cobertura/sin calibrar, Task 3 para la línea única, Task 4 para la calibración de escena).
 - **Proporción:** el plan fija nombres, firmas, valores y pruebas; no transcribe los cuerpos completos de `RearTerrainScanner` ni de la vista.
