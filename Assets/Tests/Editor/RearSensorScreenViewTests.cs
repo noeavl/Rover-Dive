@@ -1,0 +1,273 @@
+// Assets/Tests/Editor/RearSensorScreenViewTests.cs
+using System;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+/// <summary>
+/// S3-08 — Pantalla del Sensor Trasero: fila de tres casillas numeradas durante el intento y, al
+/// resolverse, el mapa con una única línea de terreno firme y su leyenda.
+/// El vehículo de prueba se coloca lejos de cualquier objeto de SampleScene (x = 300 m) y cada
+/// prueba construye su propio suelo, como en <c>LeftSensorMinigameTests</c>.
+/// </summary>
+public class RearSensorScreenViewTests
+{
+    private static readonly Vector3 VehiclePosition = new Vector3(300f, 0f, 0f);
+
+    private string tempConfigDir;
+    private GameObject vehicleGO;
+    private VehicleSensorController sensors;
+    private RearTerrainScanner scanner;
+    private SensorScreen rearScreen;
+    private RearSensorMinigame minigame;
+    private RearSensorScreenView view;
+    private RearSensorCell[] cells;
+    private GameObject groundRoot;
+    private int solvedCount;
+
+    [SetUp]
+    public void SetUp()
+    {
+        tempConfigDir = Path.Combine(Application.temporaryCachePath, "RearSensorScreenTest_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempConfigDir);
+        foreach (SensorType type in Enum.GetValues(typeof(SensorType)))
+        {
+            SensorConfigLoader.SaveConfig(SensorConfig.CreateDefault(type), tempConfigDir);
+        }
+
+        vehicleGO = new GameObject("Vehicle_S3-08_Screen_Test");
+        vehicleGO.transform.position = VehiclePosition;
+        var body = vehicleGO.AddComponent<BoxCollider>();
+        body.size = new Vector3(2.4f, 2f, 3.5f);
+        body.center = new Vector3(0f, 1f, 0f);
+        scanner = vehicleGO.AddComponent<RearTerrainScanner>();
+        sensors = vehicleGO.AddComponent<VehicleSensorController>();
+        sensors.Initialize(tempConfigDir);
+
+        var seat = new GameObject("PlayerSeat");
+        seat.transform.SetParent(vehicleGO.transform, false);
+        seat.transform.localPosition = new Vector3(0f, 1f, 0f);
+
+        SensorScreen[] screens = ProvisionalSensorScreens.Build(seat.transform, sensors);
+        rearScreen = screens.First(screen => screen.SensorType == SensorType.Trasero);
+        minigame = rearScreen.GetComponent<RearSensorMinigame>();
+        view = rearScreen.GetComponent<RearSensorScreenView>();
+        cells = rearScreen.GetComponentsInChildren<RearSensorCell>(true).OrderBy(cell => cell.Index).ToArray();
+        minigame.SetRandomSeed(1234);
+        minigame.Solved += _ => solvedCount++;
+        solvedCount = 0;
+
+        groundRoot = new GameObject("Ground_S3-08_Screen_Test");
+        groundRoot.transform.SetPositionAndRotation(VehiclePosition, Quaternion.identity);
+        Physics.SyncTransforms();
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        if (groundRoot != null) Object.DestroyImmediate(groundRoot);
+        if (vehicleGO != null) Object.DestroyImmediate(vehicleGO);
+        if (Directory.Exists(tempConfigDir)) Directory.Delete(tempConfigDir, true);
+    }
+
+    /// <summary>Losa de suelo (coordenadas locales del vehículo) con la cara superior a <paramref name="topY"/>.</summary>
+    private void AddGround(float xMin, float xMax, float zMin, float zMax, float topY = 0f)
+    {
+        GameObject slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        slab.name = "Ground_" + groundRoot.transform.childCount;
+        slab.transform.SetParent(groundRoot.transform, false);
+        slab.transform.localPosition = new Vector3((xMin + xMax) * 0.5f, topY - 0.5f, (zMin + zMax) * 0.5f);
+        slab.transform.localScale = new Vector3(xMax - xMin, 1f, zMax - zMin);
+        Physics.SyncTransforms();
+    }
+
+    /// <summary>Barranco detrás: el suelo firme termina en z = -10 m (unos 10 m detrás del vehículo).</summary>
+    private void AddRearCliff() => AddGround(-100f, 100f, -10f, 100f);
+
+    private void AddFlatGround() => AddGround(-100f, 100f, -100f, 100f);
+
+    /// <summary>Índice de la casilla que muestra <paramref name="number"/> en el acomodo actual.</summary>
+    private int IndexOf(int number)
+    {
+        for (int i = 0; i < minigame.Cells.Count; i++)
+        {
+            if (minigame.Cells[i] == number)
+            {
+                return i;
+            }
+        }
+
+        Assert.Fail("El acomodo no contiene el número " + number);
+        return -1;
+    }
+
+    /// <summary>Pulsa las casillas del 1, luego del 2 y luego del 3.</summary>
+    private void Solve()
+    {
+        Assert.AreEqual(CellSelectionOutcome.Correct, minigame.SelectCell(IndexOf(1)));
+        Assert.AreEqual(CellSelectionOutcome.Correct, minigame.SelectCell(IndexOf(2)));
+        Assert.AreEqual(CellSelectionOutcome.Solved, minigame.SelectCell(IndexOf(3)));
+    }
+
+    // ── Casillas numeradas durante el intento ──────────────────────────────
+
+    [Test]
+    public void Screen_ShowsThreeNumberedCells_DuringTheAttempt()
+    {
+        rearScreen.BeginFocus();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsCellsVisible);
+        Assert.AreEqual(3, view.VisibleCellCount);
+        Assert.IsFalse(view.IsMapVisible);
+        for (int i = 0; i < 3; i++)
+        {
+            Assert.AreEqual(minigame.Cells[i].ToString(), cells[i].Label.text);
+        }
+    }
+
+    [Test]
+    public void Screen_LabelsUseOnlyTheThreeNumbers()
+    {
+        rearScreen.BeginFocus();
+        view.Refresh();
+
+        string[] labels = cells.Select(cell => cell.Label.text).ToArray();
+        CollectionAssert.AreEquivalent(new[] { "1", "2", "3" }, labels);
+        foreach (string label in labels)
+        {
+            StringAssert.IsMatch("^[123]$", label);
+        }
+
+        // Un fallo reparte un acomodo nuevo: las etiquetas siguen siendo solo los tres números.
+        Assert.AreEqual(CellSelectionOutcome.Failed, minigame.SelectCell(IndexOf(2)));
+        view.Refresh();
+
+        CollectionAssert.AreEquivalent(new[] { "1", "2", "3" }, cells.Select(cell => cell.Label.text).ToArray());
+    }
+
+    [Test]
+    public void Screen_HidesTheCells_AfterTheAttemptEnds()
+    {
+        rearScreen.BeginFocus();
+        view.Refresh();
+        Assert.IsTrue(view.IsCellsVisible);
+
+        rearScreen.EndFocus();
+        view.Refresh();
+
+        Assert.IsFalse(view.IsCellsVisible);
+        Assert.AreEqual(0, view.VisibleCellCount);
+        Assert.IsFalse(view.IsMapVisible);
+    }
+
+    // ── Mapa: una sola línea, icono y leyenda ──────────────────────────────
+
+    [Test]
+    public void Solving_ShowsOneContourLine_AndHidesTheCells()
+    {
+        scanner.ConfigureCoverage(40f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+
+        Assert.IsFalse(view.IsCellsVisible);
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.AreEqual("BORDE DE TERRENO FIRME", view.MapCaption);
+        Assert.AreEqual(1, view.CurrentScan.ContourChainCount, "Una sola línea de contorno");
+        Assert.Greater(view.VisibleContourSegmentCount, 0);
+        Assert.AreEqual(view.CurrentScan.ContourSegments.Count, view.VisibleContourSegmentCount);
+    }
+
+    [Test]
+    public void UnconfiguredCoverage_ShowsTheWarning_WithoutALine()
+    {
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.AreEqual("COBERTURA SIN CONFIGURAR", view.MapCaption);
+        Assert.AreEqual(0, view.VisibleContourSegmentCount);
+        Assert.AreEqual(0, view.CurrentScan.SampleCount);
+    }
+
+    [Test]
+    public void Screen_OnFlatGround_SaysThereIsNoEdge()
+    {
+        scanner.ConfigureCoverage(40f, 70f);
+        AddFlatGround();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.AreEqual("SIN BORDE EN LA COBERTURA", view.MapCaption);
+        Assert.Greater(view.CurrentScan.SampleCount, 0);
+        Assert.AreEqual(0, view.VisibleContourSegmentCount);
+    }
+
+    [Test]
+    public void Screen_HidesTheMapWhenTheScanEnds()
+    {
+        scanner.ConfigureCoverage(40f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.IsTrue(view.IsMapVisible);
+
+        sensors.TickSensors(14f);
+        view.Refresh();
+
+        Assert.IsFalse(view.IsMapVisible);
+        Assert.AreEqual(0, view.VisibleContourSegmentCount);
+    }
+
+    // ── Sondeo del terreno: solo al cambiar de escaneo ─────────────────────
+
+    [Test]
+    public void RearScan_DoesNotResampleOnTheFortyFpsUpdates()
+    {
+        scanner.ConfigureCoverage(40f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+
+        TerrainEdgeScan firstScan = view.CurrentScan;
+        int scans = view.TerrainScanCount;
+
+        sensors.TickSensors(0.03f); // una actualización de 40 fps
+        view.Refresh();
+
+        Assert.AreEqual(scans, view.TerrainScanCount);
+        Assert.AreSame(firstScan, view.CurrentScan);
+    }
+
+    // ── Conexión con la pantalla y el resto de la cabina ───────────────────
+
+    [Test]
+    public void RearScreen_UsesTheRealMinigame_AndTheRightKeepsTheProvisionalOne()
+    {
+        rearScreen.BeginFocus();
+
+        Assert.AreSame(minigame, rearScreen.Minigame);
+        Assert.IsNull(rearScreen.GetComponent<ProvisionalSensorMinigame>());
+        Assert.IsNotNull(view);
+        Assert.AreSame(scanner, view.Scanner);
+        Assert.AreEqual(RearSensorMinigame.CellCount, cells.Length);
+        CollectionAssert.AreEqual(new[] { 0, 1, 2 }, cells.Select(cell => cell.Index).ToArray());
+        foreach (RearSensorCell cell in cells)
+        {
+            Assert.IsNotNull(cell.Label, "Cada casilla necesita su etiqueta");
+        }
+
+        SensorScreen right = sensors.GetComponentsInChildren<SensorScreen>()
+            .First(screen => screen.SensorType == SensorType.Derecho);
+        Assert.IsNotNull(right.GetComponent<ProvisionalSensorMinigame>(), "La pantalla Derecha conserva el provisional");
+    }
+}
