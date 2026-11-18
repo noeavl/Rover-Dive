@@ -107,7 +107,7 @@ public static class DirectionLeverBuilder
 
     /// <summary>
     /// Abre 'Assets/Scenes/SampleScene.unity', sincroniza la jerarquía de Rover_Vehicle, colisionador
-    /// con material antifricción, inclinación de consolas Euler(15, 0, 0) y enlaces de palancas,
+    /// con material antifricción, inclinación de consolas Euler(-15, 0, 0) y enlaces de palancas,
     /// guardando los cambios en disco.
     /// </summary>
     [MenuItem("Tools/Rover-Dive/Synchronize SampleScene")]
@@ -390,15 +390,15 @@ public static class DirectionLeverBuilder
                 Undo.SetTransformParent(gearConsole.transform, vehicleRoot.transform, "Parent GearLeverConsole to Vehicle");
             }
             gearConsole.transform.localPosition = new Vector3(0.32f, 0.68f, 1.15f);
-            gearConsole.transform.localRotation = Quaternion.Euler(15f, 0f, 0f);
+            gearConsole.transform.localRotation = GearLeverBuilder.ConsoleRotation;
 
             SerializedObject soGearTrans = new SerializedObject(gearConsole.transform);
             SerializedProperty posProp = soGearTrans.FindProperty("m_LocalPosition");
             if (posProp != null) posProp.vector3Value = new Vector3(0.32f, 0.68f, 1.15f);
             SerializedProperty rotProp = soGearTrans.FindProperty("m_LocalRotation");
-            if (rotProp != null) rotProp.quaternionValue = Quaternion.Euler(15f, 0f, 0f);
+            if (rotProp != null) rotProp.quaternionValue = GearLeverBuilder.ConsoleRotation;
             SerializedProperty eulerProp = soGearTrans.FindProperty("m_LocalEulerAnglesHint");
-            if (eulerProp != null) eulerProp.vector3Value = new Vector3(15f, 0f, 0f);
+            if (eulerProp != null) eulerProp.vector3Value = GearLeverBuilder.ConsoleEuler;
             soGearTrans.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(gearConsole.transform);
 
@@ -486,15 +486,15 @@ public static class DirectionLeverBuilder
             Undo.SetTransformParent(dirConsole.transform, vehicleRoot.transform, "Parent DirectionLeverConsole to Vehicle");
         }
         dirConsole.transform.localPosition = new Vector3(-0.32f, 0.68f, 1.15f);
-        dirConsole.transform.localRotation = Quaternion.Euler(15f, 0f, 0f);
+        dirConsole.transform.localRotation = Quaternion.Euler(-15f, 0f, 0f);
 
         SerializedObject soDirTrans = new SerializedObject(dirConsole.transform);
         SerializedProperty dirPosProp = soDirTrans.FindProperty("m_LocalPosition");
         if (dirPosProp != null) dirPosProp.vector3Value = new Vector3(-0.32f, 0.68f, 1.15f);
         SerializedProperty dirRotProp = soDirTrans.FindProperty("m_LocalRotation");
-        if (dirRotProp != null) dirRotProp.quaternionValue = Quaternion.Euler(15f, 0f, 0f);
+        if (dirRotProp != null) dirRotProp.quaternionValue = Quaternion.Euler(-15f, 0f, 0f);
         SerializedProperty dirEulerProp = soDirTrans.FindProperty("m_LocalEulerAnglesHint");
-        if (dirEulerProp != null) dirEulerProp.vector3Value = new Vector3(15f, 0f, 0f);
+        if (dirEulerProp != null) dirEulerProp.vector3Value = new Vector3(-15f, 0f, 0f);
         soDirTrans.ApplyModifiedProperties();
 
         Transform dirMoving = dirConsole.transform.Find("Moving_Direction_Lever");
@@ -692,8 +692,8 @@ public static class DirectionLeverBuilder
         GameObject shaft = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         shaft.name = JoystickShaftName;
         shaft.transform.SetParent(movingLever.transform, false);
-        shaft.transform.localPosition = new Vector3(0f, 0.055f, 0.008f);
-        shaft.transform.localRotation = Quaternion.Euler(-8f, 0f, 0f);
+        shaft.transform.localPosition = new Vector3(0f, 0.055f, -0.008f);
+        shaft.transform.localRotation = Quaternion.Euler(8f, 0f, 0f);
         shaft.transform.localScale = new Vector3(0.022f, 0.045f, 0.022f);
         if (matHandle != null) shaft.GetComponent<Renderer>().sharedMaterial = matHandle;
         SafeDestroyCollider(shaft);
@@ -707,8 +707,8 @@ public static class DirectionLeverBuilder
         GameObject grip = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         grip.name = JoystickGripName;
         grip.transform.SetParent(movingLever.transform, false);
-        grip.transform.localPosition = new Vector3(0f, 0.115f, 0.022f);
-        grip.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
+        grip.transform.localPosition = new Vector3(0f, 0.115f, -0.022f);
+        grip.transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
         grip.transform.localScale = new Vector3(0.040f, 0.045f, 0.044f);
         if (matHousing != null) grip.GetComponent<Renderer>().sharedMaterial = matHousing;
         SafeDestroyCollider(grip);
@@ -718,12 +718,14 @@ public static class DirectionLeverBuilder
         legacyGrip.transform.localPosition = grip.transform.localPosition;
         legacyGrip.transform.localRotation = grip.transform.localRotation;
 
-        // Gatillo frontal amarillo de inserción (Joystick_Trigger)
+        // Gatillo amarillo de inserción (Joystick_Trigger). El mango se arma "de frente" al conductor
+        // (gatillo y cabezal hacia -Z, inclinación hacia +Z), como si la palanca girara 180°, sin tocar el
+        // mapeo de control: empujar hacia adelante (+Z) sigue siendo Frente.
         GameObject trigger = GameObject.CreatePrimitive(PrimitiveType.Cube);
         trigger.name = JoystickTriggerName;
         trigger.transform.SetParent(movingLever.transform, false);
-        trigger.transform.localPosition = new Vector3(0f, 0.100f, 0.042f);
-        trigger.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
+        trigger.transform.localPosition = new Vector3(0f, 0.100f, -0.042f);
+        trigger.transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
         trigger.transform.localScale = new Vector3(0.018f, 0.016f, 0.008f);
         if (matYellowBadge != null) trigger.GetComponent<Renderer>().sharedMaterial = matYellowBadge;
         SafeDestroyCollider(trigger);
@@ -732,8 +734,8 @@ public static class DirectionLeverBuilder
         GameObject head = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         head.name = JoystickHeadName;
         head.transform.SetParent(movingLever.transform, false);
-        head.transform.localPosition = new Vector3(0f, 0.155f, 0.032f);
-        head.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
+        head.transform.localPosition = new Vector3(0f, 0.155f, -0.032f);
+        head.transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
         head.transform.localScale = new Vector3(0.042f, 0.015f, 0.042f);
         if (matHousing != null) head.GetComponent<Renderer>().sharedMaterial = matHousing;
         SafeDestroyCollider(head);
@@ -742,8 +744,8 @@ public static class DirectionLeverBuilder
         GameObject buttonAccent = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         buttonAccent.name = ButtonAccentName;
         buttonAccent.transform.SetParent(movingLever.transform, false);
-        buttonAccent.transform.localPosition = new Vector3(0f, 0.168f, 0.035f);
-        buttonAccent.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
+        buttonAccent.transform.localPosition = new Vector3(0f, 0.168f, -0.035f);
+        buttonAccent.transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
         buttonAccent.transform.localScale = new Vector3(0.026f, 0.004f, 0.026f);
         if (matBezel != null) buttonAccent.GetComponent<Renderer>().sharedMaterial = matBezel;
         SafeDestroyCollider(buttonAccent);
@@ -752,8 +754,8 @@ public static class DirectionLeverBuilder
         GameObject buttonCore = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         buttonCore.name = ButtonCoreName;
         buttonCore.transform.SetParent(movingLever.transform, false);
-        buttonCore.transform.localPosition = new Vector3(0f, 0.170f, 0.035f);
-        buttonCore.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
+        buttonCore.transform.localPosition = new Vector3(0f, 0.170f, -0.035f);
+        buttonCore.transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
         buttonCore.transform.localScale = new Vector3(0.016f, 0.003f, 0.016f);
         if (matHousing != null) buttonCore.GetComponent<Renderer>().sharedMaterial = matHousing;
         SafeDestroyCollider(buttonCore);

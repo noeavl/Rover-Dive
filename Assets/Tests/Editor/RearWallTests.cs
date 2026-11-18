@@ -1,0 +1,311 @@
+using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+/// <summary>
+/// S4-04: la pared trasera muestra el tanque de oxígeno (dial continuo con valor de prueba), la manivela
+/// (agarrable, antihoraria) y el tanque de energía sin taparse entre sí.
+/// </summary>
+public class RearWallTests
+{
+    private GameObject oxygen;
+    private GameObject crank;
+
+    [SetUp]
+    public void SetUp()
+    {
+        oxygen = OxygenTankBuilder.BuildTankHierarchy();
+        crank = CrankBuilder.BuildCrankHierarchy();
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        if (oxygen != null) Object.DestroyImmediate(oxygen);
+        if (crank != null) Object.DestroyImmediate(crank);
+    }
+
+    private static Bounds RenderBounds(GameObject go)
+    {
+        Renderer[] renderers = go.GetComponentsInChildren<Renderer>();
+        Bounds b = renderers[0].bounds;
+        foreach (Renderer r in renderers) b.Encapsulate(r.bounds);
+        return b;
+    }
+
+    // ── Tanque de oxígeno ──
+
+    [Test]
+    public void Oxygen_IsAVerticalCylinderRecognisableBySilhouette()
+    {
+        Bounds body = RenderBounds(oxygen.transform.Find("Body").gameObject);
+        Assert.Greater(body.size.y, body.size.x * 1.5f, "De pie: más alto que ancho.");
+    }
+
+    [Test]
+    public void Oxygen_FitsBetweenTheGroundAndTheLineOfSight()
+    {
+        // El terreno queda 1 m bajo el asiento: el tanque no debe quedar enterrado ni pasar del nivel de los ojos.
+        Bounds b = RenderBounds(oxygen);
+        float bottom = OxygenTankBuilder.SeatOffset.y + b.min.y;
+        float top = OxygenTankBuilder.SeatOffset.y + b.max.y;
+        Assert.GreaterOrEqual(bottom, -1.0f, "No debe quedar bajo el terreno.");
+        Assert.LessOrEqual(bottom, -0.95f, "Debe apoyarse en el terreno, sin flotar.");
+        Assert.LessOrEqual(top, 0.5f, "No debe subir mucho sobre la línea de visión.");
+    }
+
+    [Test]
+    public void Oxygen_HasNoCollidersAndIsNotInteractable()
+    {
+        Assert.IsEmpty(oxygen.GetComponentsInChildren<Collider>(true));
+        Assert.IsEmpty(oxygen.GetComponentsInChildren<CabinInteractable>(true));
+    }
+
+    [Test]
+    public void Oxygen_OnlyUsesMeshesFromTheInstalledKits()
+    {
+        foreach (MeshFilter mf in oxygen.GetComponentsInChildren<MeshFilter>())
+        {
+            string path = AssetDatabase.GetAssetPath(mf.sharedMesh);
+            Assert.IsTrue(path.Contains("Pipes") || path.Contains("Modular_SciFi_Pack"),
+                $"{mf.name} usa una malla ajena a los kits: '{path}'.");
+        }
+    }
+
+    [Test]
+    public void Oxygen_AllMaterialsRenderInUrp()
+    {
+        foreach (Renderer r in oxygen.GetComponentsInChildren<Renderer>())
+            foreach (Material m in r.sharedMaterials)
+                Assert.IsTrue(m.shader.name.StartsWith("Universal Render Pipeline"), $"{r.name}: {m.shader.name}");
+    }
+
+    [Test]
+    public void Oxygen_DialSharesTheEnergyDialConvention()
+    {
+        OxygenGaugeDial dial = oxygen.GetComponentInChildren<OxygenGaugeDial>();
+        Assert.IsNotNull(dial);
+        Assert.IsNotNull(dial.Needle);
+        Assert.AreEqual(-110f, dial.EmptyAngle);
+        Assert.AreEqual(110f, dial.FullAngle);
+        Assert.IsNotNull(oxygen.transform.Find("Dial/Mark_Empty"));
+        Assert.IsNotNull(oxygen.transform.Find("Dial/Mark_Full"));
+        Assert.IsTrue(dial.UseProvisionalTestLevel, "Con valor provisional de prueba hasta S4-03.");
+    }
+
+    [Test]
+    public void Oxygen_ProvisionalLevelStaysInRangeAndMovesContinuously()
+    {
+        float previous = OxygenGaugeDial.ProvisionalLevel(0f, 24f);
+        Assert.AreEqual(1f, previous, 1e-4f);
+        float min = 1f, max = 0f;
+        for (float t = 0.1f; t <= 48f; t += 0.1f)
+        {
+            float level = OxygenGaugeDial.ProvisionalLevel(t, 24f);
+            Assert.That(level, Is.InRange(0f, 1f));
+            Assert.Less(Mathf.Abs(level - previous), 0.03f, "Sin saltos entre muestras.");
+            min = Mathf.Min(min, level);
+            max = Mathf.Max(max, level);
+            previous = level;
+        }
+        Assert.Less(min, 0.01f, "Debe llegar a vacío.");
+        Assert.Greater(max, 0.99f, "Debe volver a lleno.");
+    }
+
+    [Test]
+    public void Oxygen_NeedleFollowsTheLevelSmoothlyWithoutJumping()
+    {
+        OxygenGaugeDial dial = oxygen.GetComponentInChildren<OxygenGaugeDial>();
+        dial.UseProvisionalTestLevel = false;
+        dial.SetLevel(1f);
+        dial.SnapToTarget();
+        Assert.AreEqual(1f, dial.DisplayedFill, 1e-4f);
+
+        dial.SetLevel(0f);
+        dial.Tick(0.02f);
+        Assert.Greater(dial.DisplayedFill, 0.9f, "Un solo paso no debe saltar de lleno a vacío.");
+        for (int i = 0; i < 400; i++) dial.Tick(0.02f);
+        Assert.AreEqual(0f, dial.DisplayedFill, 0.01f);
+        Assert.AreEqual(Quaternion.Euler(0f, 0f, 110f).eulerAngles.z, dial.Needle.localEulerAngles.z, 1.5f,
+            "Vacío: aguja en la marca izquierda (-110° horarios).");
+    }
+
+    // ── Manivela ──
+
+    [Test]
+    public void Crank_IsHighlightableAndDoesNotMoveWhenDragged()
+    {
+        Assert.IsNotNull(crank.GetComponent<Collider>(), "La mira necesita un collider para apuntarla.");
+        CabinInteractable interactable = crank.GetComponent<CabinInteractable>();
+        Assert.IsNotNull(interactable);
+        Assert.IsFalse(interactable.UsesPlanarDrag);
+        Assert.AreEqual(0f, interactable.CurrentOffset);
+    }
+
+    [Test]
+    public void Crank_HasOnlyTheOneColliderAndItWrapsTheWheel()
+    {
+        Collider[] colliders = crank.GetComponentsInChildren<Collider>(true);
+        Assert.AreEqual(1, colliders.Length);
+        Assert.IsTrue(colliders[0].isTrigger, "No debe alterar la física del vehículo (masa / centro de masa).");
+        Bounds wheel = RenderBounds(crank.transform.Find("Face/" + CrankBuilder.WheelName).gameObject);
+        Bounds c = colliders[0].bounds;
+        Assert.IsTrue(c.Contains(wheel.min) && c.Contains(wheel.max), "El collider debe envolver la rueda completa.");
+    }
+
+    [Test]
+    public void Crank_HasAWheelPivotWithRimSpokesHubAndAHandle()
+    {
+        Transform wheel = crank.transform.Find("Face/" + CrankBuilder.WheelName);
+        Assert.IsNotNull(wheel, "S4-01 gira el pivote 'Wheel' sobre Z.");
+        Assert.IsNotNull(wheel.Find("Hub"));
+        Assert.IsNotNull(wheel.Find("Handle_Grip"));
+        Assert.IsNotNull(wheel.Find("Spoke_0"));
+        Assert.IsNotNull(wheel.Find("Rim_0"));
+    }
+
+    [Test]
+    public void Crank_OnlyUsesMeshesFromTheInstalledKits()
+    {
+        foreach (MeshFilter mf in crank.GetComponentsInChildren<MeshFilter>())
+        {
+            string path = AssetDatabase.GetAssetPath(mf.sharedMesh);
+            Assert.IsTrue(path.Contains("Pipes") || path.Contains("Modular_SciFi_Pack"),
+                $"{mf.name} usa una malla ajena a los kits: '{path}'.");
+        }
+    }
+
+    [Test]
+    public void Crank_ChevronsPointCounterClockwiseAsSeenByThePlayer()
+    {
+        Transform arrows = crank.transform.Find("Face/CounterClockwiseArrows");
+        Assert.IsNotNull(arrows);
+        Assert.AreEqual(3, arrows.childCount);
+        foreach (Transform chevron in arrows)
+        {
+            Vector2 tip = chevron.localPosition;
+            Vector2 arms = (Vector2)(chevron.Find("Arm_A").localPosition + chevron.Find("Arm_B").localPosition) * 0.5f;
+            Vector2 travel = -arms; // los brazos quedan detrás de la punta
+            float cross = tip.x * travel.y - tip.y * travel.x; // >0 = antihorario con +X a la derecha y +Y arriba
+            Assert.Greater(cross, 0f, $"{chevron.name} debe apuntar en sentido antihorario.");
+        }
+    }
+
+    [Test]
+    public void Crank_GripIsDistinctFromTheRimAndTheWholeStaysCompact()
+    {
+        Transform wheel = crank.transform.Find("Face/" + CrankBuilder.WheelName);
+        Renderer grip = wheel.Find("Handle_Grip").GetComponentInChildren<Renderer>();
+        Renderer rim = wheel.Find("Rim_0").GetComponentInChildren<Renderer>();
+        Assert.AreNotEqual(rim.sharedMaterial, grip.sharedMaterial, "La empuñadura se distingue del aro.");
+        Bounds all = RenderBounds(crank);
+        Assert.LessOrEqual(all.size.x, 0.9f);
+        Assert.LessOrEqual(all.size.y, 0.9f);
+    }
+
+    // ── Pared completa ──
+
+    [Test]
+    public void SampleScene_RearWallHoldsTwoTanksAndCrankWithoutOverlapping()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        GameObject vehicle = GameObject.Find("Rover_Vehicle");
+        Assert.IsNotNull(vehicle);
+
+        Transform energy = vehicle.transform.Find("EnergyTank");
+        Transform oxy = vehicle.transform.Find("OxygenTank");
+        Transform crankT = vehicle.transform.Find("Crank");
+        Assert.IsNotNull(energy);
+        Assert.IsNotNull(oxy, "OxygenTank debe ser hijo de Rover_Vehicle.");
+        Assert.IsNotNull(crankT, "Crank debe ser hijo de Rover_Vehicle.");
+
+        Bounds e = RenderBounds(energy.gameObject);
+        Bounds o = RenderBounds(oxy.gameObject);
+        Bounds c = RenderBounds(crankT.gameObject);
+        Assert.IsFalse(e.Intersects(o), "Los tanques no se tocan.");
+        Assert.IsFalse(e.Intersects(c), "La manivela no toca el tanque de energía.");
+        Assert.IsFalse(o.Intersects(c), "La manivela no toca el tanque de oxígeno.");
+
+        // Todo dentro de la pared (±3 m) y mirando al asiento.
+        Transform seat = vehicle.transform.Find("PlayerSeat");
+        foreach (Bounds b in new[] { e, o, c })
+        {
+            Assert.GreaterOrEqual(b.min.x - seat.position.x, -3f);
+            Assert.LessOrEqual(b.max.x - seat.position.x, 3f);
+        }
+
+        // La pieza interactuable es la única con collider en la pared.
+        Assert.IsEmpty(energy.GetComponentsInChildren<Collider>(true));
+        Assert.IsEmpty(oxy.GetComponentsInChildren<Collider>(true));
+        Assert.AreEqual(1, crankT.GetComponentsInChildren<Collider>(true).Length);
+        Assert.IsNotNull(crankT.GetComponent<CabinInteractable>());
+        Assert.IsNotNull(oxy.GetComponentInChildren<OxygenGaugeDial>(true));
+    }
+
+    [Test]
+    public void SampleScene_CrankIsWithinReticleReachAndNothingBlocksTheAim()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        CabinCameraLook look = Object.FindFirstObjectByType<CabinCameraLook>();
+        Assert.IsNotNull(look);
+        float reach = new SerializedObject(look).FindProperty("maxInteractDistance").floatValue;
+
+        Collider crankCollider = GameObject.Find("Rover_Vehicle").transform.Find("Crank").GetComponent<Collider>();
+        Physics.SyncTransforms();
+        Vector3 eye = look.transform.position;
+        Vector3 target = crankCollider.bounds.center;
+        Assert.Less(Vector3.Distance(eye, crankCollider.ClosestPoint(eye)), reach - 0.1f,
+            "La rueda debe quedar dentro del alcance de la retícula para poder resaltarse.");
+
+        Assert.IsTrue(Physics.Raycast(eye, (target - eye).normalized, out RaycastHit hit, reach),
+            "La mira debe acertar algo al apuntar a la manivela.");
+        Assert.AreSame(crankCollider, hit.collider, "Ninguna otra pieza debe interponerse en el apuntado.");
+    }
+
+    [Test]
+    public void SampleScene_FromAnyInspectionAngleAtLeastTwoResourcesAreVisible()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        CabinCameraLook look = Object.FindFirstObjectByType<CabinCameraLook>();
+        Camera cam = look.GetComponent<Camera>();
+        Assert.IsNotNull(cam);
+        var so = new SerializedObject(look);
+        float maxYaw = so.FindProperty("maxLocalYaw").floatValue;
+        float maxPitch = so.FindProperty("maxLocalPitch").floatValue;
+
+        Transform vehicle = GameObject.Find("Rover_Vehicle").transform;
+        Bounds[] resources =
+        {
+            RenderBounds(vehicle.Find("EnergyTank").gameObject),
+            RenderBounds(vehicle.Find("OxygenTank").gameObject),
+            RenderBounds(vehicle.Find("Crank").gameObject),
+        };
+
+        cam.aspect = 16f / 9f;
+        Quaternion parent = look.transform.parent != null ? look.transform.parent.rotation : Quaternion.identity;
+        for (float yaw = -maxYaw; yaw <= maxYaw + 0.01f; yaw += maxYaw / 2f)
+        {
+            for (float pitch = -maxPitch; pitch <= maxPitch + 0.01f; pitch += maxPitch)
+            {
+                look.transform.rotation = parent * Quaternion.Euler(pitch, 180f + yaw, 0f);
+                int visible = 0;
+                foreach (Bounds b in resources)
+                {
+                    Vector3 v = cam.WorldToViewportPoint(b.center);
+                    if (v.z > 0f && v.x > 0.05f && v.x < 0.95f && v.y > 0.05f && v.y < 0.95f)
+                        visible++;
+                }
+                Assert.GreaterOrEqual(visible, 2, $"Yaw {yaw:0}°, pitch {pitch:0}°: solo {visible} recursos a la vista.");
+            }
+        }
+    }
+
+    [Test]
+    public void SampleScene_RearWallKeepsTheEnergyTankWiredToVehicleEnergy()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        EnergyGaugeDial dial = GameObject.Find("Rover_Vehicle").transform.Find("EnergyTank").GetComponentInChildren<EnergyGaugeDial>(true);
+        Assert.IsNotNull(dial.EnergyController, "Esta HU solo cambia presencia: el dial de energía sigue enlazado.");
+    }
+}

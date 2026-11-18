@@ -260,7 +260,7 @@ public class EnergyTankBuilderTests
         Vector3 fromSeat = sceneTank.localPosition - seat.localPosition;
         Assert.Less(fromSeat.z, -2.5f, "Debe estar en la pared trasera (180°).");
         Assert.Less(fromSeat.y, -0.5f, "Debe quedar por debajo de la línea de visión.");
-        Assert.AreEqual(0f, fromSeat.x, 0.01f, "Centrado en la pared.");
+        Assert.AreEqual(EnergyTankBuilder.SeatOffset.x, fromSeat.x, 0.01f, "En su lugar del reparto de la pared (S4-04).");
         Assert.Greater(Vector3.Dot(sceneTank.forward, vehicle.transform.forward), 0.95f, "El dial mira hacia el asiento.");
 
         EnergyGaugeDial dial = sceneTank.GetComponentInChildren<EnergyGaugeDial>(true);
