@@ -40,6 +40,10 @@ public static class CabinTestRig
             ? seat.GetComponentInParent<Rigidbody>().transform
             : seat;
         ProvisionalInterestedTargets.Build(vehicle);
+
+        // Monstruo provisional detrás del vehículo (25 m) para ver el marcador azul del Sensor
+        // Trasero (S3-08). Sin IA, sin collider y sin efectos: se adelanta el target de S3-09.
+        ProvisionalRearMonster.Build(vehicle);
     }
 
     /// <summary>

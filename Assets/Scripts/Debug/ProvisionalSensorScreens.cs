@@ -6,9 +6,10 @@ using UnityEngine;
 /// Atrás 180° → Sensor Trasero, Izquierda 270° → Sensor Izquierdo. Cada pantalla tiene marco,
 /// display, texto de estado, collider y <see cref="SensorScreen"/>. La del Frente usa su minijuego
 /// real (<see cref="FrontSensorMinigame"/>, S3-04) con su panel de trazado; la del Izquierdo, el
-/// patrón de puntos y el mapa de terreno firme (<see cref="LeftSensorMinigame"/>, S3-06); las demás,
-/// el <see cref="ProvisionalSensorMinigame"/> hasta S3-08. Se reemplaza cuando exista el modelo de
-/// cabina definitivo.
+/// patrón de puntos y el mapa de terreno firme (<see cref="LeftSensorMinigame"/>, S3-06); la del
+/// Trasero, las tres casillas numeradas y el mapa del terreno firme (<see cref="RearSensorMinigame"/>,
+/// S3-08). Solo la pantalla Derecha conserva el <see cref="ProvisionalSensorMinigame"/>. Se reemplaza
+/// cuando exista el modelo de cabina definitivo.
 /// </summary>
 public static class ProvisionalSensorScreens
 {
@@ -58,6 +59,18 @@ public static class ProvisionalSensorScreens
     private static readonly Color PatternStrokeColor = new Color(0.4f, 0.9f, 1f);
     private static readonly Color CoverageColor = new Color(0.55f, 0.3f, 0.9f);
     private static readonly Color ContourColor = new Color(1f, 0.8f, 0.2f);
+    private static readonly Color MonsterColor = new Color(0.2f, 0.55f, 1f);
+
+    // Panel del Sensor Trasero (S3-08): tres casillas centradas y el mapa debajo.
+    private static readonly Vector2 RearMapVehiclePosition = new Vector2(0f, 0.16f);
+    private const float RearMapScale = 0.005f;
+    private const float RearMapCaptionY = -0.235f;
+    private const int RearMapPoolSize = 91; // media vuelta a paso mínimo de 2°
+    private const float RearCellWidth = 0.18f;
+    private const float RearCellHeight = 0.16f;
+    private const float RearCellDepth = 0.012f;
+    private const float RearCellGap = 0.04f;
+    private const float RearCellY = 0.02f;
 
     /// <summary>
     /// Crea las cuatro pantallas como hijas rígidas de <paramref name="seat"/>, mirando hacia el asiento.
@@ -121,11 +134,12 @@ public static class ProvisionalSensorScreens
 
         bool isFront = type == SensorType.Frente;
         bool isLeft = type == SensorType.Izquierdo;
-        bool hasPanel = isFront || isLeft;
+        bool isRear = type == SensorType.Trasero;
+        bool hasPanel = isFront || isLeft || isRear;
         float labelDepth = BezelDepth * 0.5f + 0.006f;
 
         // TextMesh se lee mirando a lo largo de su +Z: se gira para que el jugador (en +Z) lo lea.
-        // Con panel propio (Frente S3-04, Izquierdo S3-06) el estado sube al borde superior.
+        // Con panel propio (Frente S3-04, Izquierdo S3-06, Trasero S3-08) el estado sube al borde superior.
         TextMesh label = CreateText(
             root.transform,
             "Label",
@@ -135,6 +149,7 @@ public static class ProvisionalSensorScreens
 
         FrontSensorMinigame frontMinigame = null;
         LeftSensorMinigame leftMinigame = null;
+        RearSensorMinigame rearMinigame = null;
         if (isFront)
         {
             frontMinigame = root.AddComponent<FrontSensorMinigame>();
@@ -142,6 +157,10 @@ public static class ProvisionalSensorScreens
         else if (isLeft)
         {
             leftMinigame = root.AddComponent<LeftSensorMinigame>();
+        }
+        else if (isRear)
+        {
+            rearMinigame = root.AddComponent<RearSensorMinigame>();
         }
         else
         {
@@ -159,6 +178,11 @@ public static class ProvisionalSensorScreens
         if (leftMinigame != null)
         {
             BuildLeftPanel(root.transform, screen, leftMinigame, labelDepth);
+        }
+
+        if (rearMinigame != null)
+        {
+            BuildRearPanel(root.transform, screen, rearMinigame, labelDepth);
         }
 
         return screen;
@@ -248,6 +272,92 @@ public static class ProvisionalSensorScreens
             caption,
             LeftMapVehiclePosition,
             LeftMapScale);
+    }
+
+    /// <summary>
+    /// Panel del Sensor Trasero (S3-08): fila de tres casillas numeradas con collider (el clic del
+    /// minijuego las localiza por raycast) y, debajo, el mapa con el icono del vehículo, la capa
+    /// topográfica del abanico de cobertura (puntos), una única línea de terreno firme, el marcador
+    /// azul del monstruo y la leyenda.
+    /// </summary>
+    private static void BuildRearPanel(Transform root, SensorScreen screen, RearSensorMinigame minigame, float depth)
+    {
+        Transform panel = new GameObject("RearPanel").transform;
+        panel.SetParent(root, false);
+        panel.localPosition = new Vector3(0f, 0f, depth);
+        // Girado como el texto: +X = derecha del jugador, +Y = arriba, -Z = hacia el jugador.
+        panel.localRotation = Quaternion.Euler(0f, 180f, 0f);
+
+        var cellsRoot = new GameObject("Cells");
+        cellsRoot.transform.SetParent(panel, false);
+        var cells = new RearSensorCell[RearSensorMinigame.CellCount];
+        float totalWidth = RearSensorMinigame.CellCount * RearCellWidth
+            + (RearSensorMinigame.CellCount - 1) * RearCellGap;
+        float firstX = -(totalWidth - RearCellWidth) * 0.5f;
+        for (int i = 0; i < cells.Length; i++)
+        {
+            float x = firstX + i * (RearCellWidth + RearCellGap);
+            Renderer cube = CreatePart(
+                cellsRoot.transform,
+                "Cell_" + i,
+                new Vector3(x, RearCellY, 0f),
+                new Vector3(RearCellWidth, RearCellHeight, RearCellDepth),
+                PatternPointColor,
+                keepCollider: true);
+            cells[i] = cube.gameObject.AddComponent<RearSensorCell>();
+            cells[i].Index = i;
+
+            // La etiqueta cuelga del grupo de casillas, así que desaparece junto con ellas.
+            cells[i].Label = CreateText(
+                cellsRoot.transform,
+                "CellLabel_" + i,
+                new Vector3(x, RearCellY, -0.008f),
+                Quaternion.identity,
+                0.02f);
+        }
+
+        var map = new GameObject("TerrainMap");
+        map.transform.SetParent(panel, false);
+        CreatePart(map.transform, "VehicleIcon", new Vector3(RearMapVehiclePosition.x, RearMapVehiclePosition.y, -0.002f),
+            new Vector3(0.018f, 0.026f, 0.002f), VehicleIconColor, emission: VehicleIconColor * 0.5f);
+
+        var coverage = new Transform[RearMapPoolSize];
+        var contour = new Transform[RearMapPoolSize];
+        for (int i = 0; i < RearMapPoolSize; i++)
+        {
+            coverage[i] = CreatePart(map.transform, "Coverage_" + i, new Vector3(0f, 0f, -0.001f),
+                new Vector3(0.005f, 0.005f, 0.002f), CoverageColor, emission: CoverageColor).transform;
+            coverage[i].gameObject.SetActive(false);
+
+            contour[i] = CreatePart(map.transform, "Contour_" + i, new Vector3(0f, 0f, -0.003f),
+                new Vector3(0.01f, 0.006f, 0.002f), ContourColor, emission: ContourColor * 1.5f).transform;
+            contour[i].gameObject.SetActive(false);
+        }
+
+        Transform monsterMarker = CreateDisc(
+            map.transform,
+            "MonsterMarker",
+            new Vector3(0f, 0f, -0.004f),
+            0.02f,
+            MonsterColor);
+        monsterMarker.gameObject.SetActive(false);
+
+        TextMesh caption = CreateText(map.transform, "MapCaption",
+            new Vector3(RearMapVehiclePosition.x, RearMapCaptionY, -0.002f), Quaternion.identity, 0.005f);
+
+        RearSensorScreenView view = root.gameObject.AddComponent<RearSensorScreenView>();
+        view.Configure(
+            minigame,
+            screen,
+            cellsRoot,
+            cells,
+            map,
+            coverage,
+            contour,
+            monsterMarker,
+            caption,
+            RearMapVehiclePosition,
+            RearMapScale);
     }
 
     /// <summary>
@@ -378,6 +488,33 @@ public static class ProvisionalSensorScreens
         material.SetColor("_EmissionColor", emission ?? Color.black);
         renderer.sharedMaterial = material;
         return renderer;
+    }
+
+    /// <summary>
+    /// Crea un disco (esfera achatada) coloreado y con emisión. Se usa para el marcador azul del
+    /// monstruo del Sensor Trasero.
+    /// </summary>
+    private static Transform CreateDisc(Transform parent, string name, Vector3 localPosition, float diameter, Color color)
+    {
+        GameObject disc = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        disc.name = name;
+        RemoveCollider(disc);
+        disc.transform.SetParent(parent, false);
+        disc.transform.localPosition = localPosition;
+        disc.transform.localRotation = Quaternion.identity;
+        disc.transform.localScale = new Vector3(diameter, diameter, 0.002f);
+
+        Renderer renderer = disc.GetComponent<Renderer>();
+        Material material = renderer.sharedMaterial != null
+            ? new Material(renderer.sharedMaterial)
+            : new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        material.name = "M_SensorScreen_" + name + "_Provisional";
+        material.SetColor("_BaseColor", color);
+        material.SetColor("_Color", color);
+        material.EnableKeyword("_EMISSION");
+        material.SetColor("_EmissionColor", color * 1.5f);
+        renderer.sharedMaterial = material;
+        return disc.transform;
     }
 
     private static TextMesh CreateText(Transform parent, string name, Vector3 localPosition, Quaternion localRotation, float characterSize)

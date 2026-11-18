@@ -1,0 +1,383 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// Pantalla del Sensor Trasero (S3-08): durante el intento muestra la fila de tres casillas con los
+/// números 1, 2 y 3, sin marcas de selección; al resolverse, las casillas desaparecen y aparece el
+/// mapa con la capa topográfica del abanico de cobertura (puntos morados), una única línea del borde
+/// del terreno firme, el icono del vehículo y la leyenda. Si un <see cref="RearSensorMonster"/> cae
+/// dentro de la cobertura, se pinta además un marcador azul que sigue su posición cada cuadro. El
+/// terreno se sondea solo al iniciar cada escaneo: las actualizaciones de 40 fps del Sensor Trasero
+/// (<see cref="SensorBase.UpdateCountInCurrentScan"/>) no vuelven a sondear ni redibujan la línea.
+/// </summary>
+public class RearSensorScreenView : MonoBehaviour
+{
+    [SerializeField] private RearSensorMinigame minigame;
+    [SerializeField] private SensorScreen screen;
+    [SerializeField] private RearTerrainScanner scanner;
+
+    [Header("Casillas")]
+    [SerializeField] private GameObject cellsRoot;
+    [SerializeField] private RearSensorCell[] cells;
+
+    [Header("Mapa")]
+    [SerializeField] private GameObject mapRoot;
+    [SerializeField] private Transform[] coverageDots;
+    [SerializeField] private Transform[] contourBars;
+    [SerializeField] private Transform monsterMarker;
+    [SerializeField] private RearSensorMonster monster;
+    [SerializeField] private TextMesh mapCaption;
+    [Tooltip("Posición del vehículo en el mapa (m sobre la pantalla).")]
+    [SerializeField] private Vector2 mapVehiclePosition = new Vector2(0f, 0.16f);
+    [Tooltip("Metros de pantalla por metro de terreno.")]
+    [SerializeField] private float mapScale = 0.005f;
+
+    private bool scannerSearchAttempted;
+    private int shownScanId = -1;
+    private int shownSegmentCount;
+
+    /// <summary>Último escaneo del terreno dibujado (null si no hay escáner).</summary>
+    public TerrainEdgeScan CurrentScan { get; private set; }
+
+    /// <summary>Veces que se sondeó el terreno: una por cada escaneo distinto del sensor.</summary>
+    public int TerrainScanCount { get; private set; }
+
+    /// <summary>True mientras se ve la fila de casillas del minijuego.</summary>
+    public bool IsCellsVisible => cellsRoot != null && cellsRoot.activeSelf;
+
+    /// <summary>True mientras se ve el mapa del terreno.</summary>
+    public bool IsMapVisible => mapRoot != null && mapRoot.activeSelf;
+
+    /// <summary>Cantidad de casillas visibles (0 si el grupo está oculto).</summary>
+    public int VisibleCellCount => IsCellsVisible ? CountActiveCells() : 0;
+
+    /// <summary>Cantidad de barras del contorno visibles (0 si el mapa está oculto).</summary>
+    public int VisibleContourSegmentCount => IsMapVisible ? CountActive(contourBars) : 0;
+
+    /// <summary>Cantidad de puntos del abanico de cobertura visibles (0 si el mapa está oculto).</summary>
+    public int VisibleCoverageDotCount => IsMapVisible ? CountActive(coverageDots) : 0;
+
+    /// <summary>True si el marcador azul del monstruo está visible en el mapa.</summary>
+    public bool IsMonsterMarkerVisible => IsMapVisible && monsterMarker != null && monsterMarker.gameObject.activeSelf;
+
+    /// <summary>Leyenda del mapa.</summary>
+    public string MapCaption => mapCaption != null ? mapCaption.text : string.Empty;
+
+    /// <summary>
+    /// Monstruo marcado en la pantalla. Si queda vacío, la vista lo resuelve en la escena la primera
+    /// vez que dibuja el mapa.
+    /// </summary>
+    public RearSensorMonster Monster
+    {
+        get => monster;
+        set => monster = value;
+    }
+
+    /// <summary>Escáner del terreno (se resuelve en el vehículo o en la escena si queda vacío).</summary>
+    public RearTerrainScanner Scanner
+    {
+        get
+        {
+            if (scanner == null && !scannerSearchAttempted)
+            {
+                scannerSearchAttempted = true;
+                VehicleSensorController sensors = screen != null ? screen.SensorController : null;
+                if (sensors != null)
+                {
+                    scanner = sensors.GetComponentInParent<RearTerrainScanner>();
+                }
+
+                if (scanner == null)
+                {
+                    scanner = GetComponentInParent<RearTerrainScanner>();
+                }
+
+                if (scanner == null)
+                {
+                    scanner = FindFirstObjectByType<RearTerrainScanner>();
+                }
+            }
+
+            return scanner;
+        }
+        set => scanner = value;
+    }
+
+    /// <summary>Conecta las piezas visuales (pantallas creadas por código).</summary>
+    public void Configure(
+        RearSensorMinigame target,
+        SensorScreen sensorScreen,
+        GameObject cellsGroup,
+        RearSensorCell[] targetCells,
+        GameObject map,
+        Transform[] coverage,
+        Transform[] contour,
+        Transform monsterMarker,
+        TextMesh caption,
+        Vector2 vehiclePosition,
+        float scale)
+    {
+        minigame = target;
+        screen = sensorScreen;
+        cellsRoot = cellsGroup;
+        cells = targetCells;
+        mapRoot = map;
+        coverageDots = coverage;
+        contourBars = contour;
+        this.monsterMarker = monsterMarker;
+        mapCaption = caption;
+        mapVehiclePosition = vehiclePosition;
+        mapScale = scale;
+        Refresh();
+    }
+
+    /// <summary>Redibuja la pantalla con el estado actual del minijuego y del sensor.</summary>
+    public void Refresh()
+    {
+        DrawCells();
+        DrawMap();
+        DrawMonster();
+    }
+
+    private void LateUpdate()
+    {
+        Refresh();
+    }
+
+    /// <summary>
+    /// Muestra las casillas solo durante el intento y escribe en cada una el número que le tocó. No
+    /// cambia colores ni añade marcas de selección: la pantalla no delata el orden correcto.
+    /// </summary>
+    private void DrawCells()
+    {
+        bool visible = minigame != null && minigame.IsActive;
+        if (cellsRoot != null)
+        {
+            cellsRoot.SetActive(visible);
+        }
+
+        if (!visible || cells == null)
+        {
+            return;
+        }
+
+        int count = Mathf.Min(cells.Length, minigame.Cells.Count);
+        for (int i = 0; i < count; i++)
+        {
+            if (cells[i] != null && cells[i].Label != null)
+            {
+                cells[i].Label.text = minigame.Cells[i].ToString();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Muestra el mapa mientras dura el escaneo y vuelve a sondear el terreno solo cuando cambia
+    /// <see cref="SensorBase.CurrentScanId"/>. Las actualizaciones de 40 fps no alteran el dibujo.
+    /// </summary>
+    private void DrawMap()
+    {
+        SensorBase sensor = screen != null ? screen.Sensor : null;
+        bool scanning = sensor != null && sensor.IsScanActive;
+        if (mapRoot != null)
+        {
+            mapRoot.SetActive(scanning);
+        }
+
+        if (!scanning)
+        {
+            // Fuera del escaneo no queda nada dibujado: el próximo escaneo vuelve a sondear.
+            shownScanId = -1;
+            shownSegmentCount = 0;
+            return;
+        }
+
+        if (sensor.CurrentScanId == shownScanId)
+        {
+            return;
+        }
+
+        shownScanId = sensor.CurrentScanId;
+        RearTerrainScanner currentScanner = Scanner;
+        CurrentScan = currentScanner != null ? currentScanner.Scan() : null;
+        TerrainScanCount++;
+        DrawScan();
+    }
+
+    /// <summary>
+    /// Dibuja la capa topográfica del abanico (un punto por dirección sondeada), la única línea del
+    /// terreno firme y la leyenda.
+    /// </summary>
+    private void DrawScan()
+    {
+        TerrainEdgeScan scan = CurrentScan;
+        int samples = scan != null ? scan.SampleCount : 0;
+
+        if (coverageDots != null)
+        {
+            for (int i = 0; i < coverageDots.Length; i++)
+            {
+                if (coverageDots[i] == null)
+                {
+                    continue;
+                }
+
+                bool active = i < samples;
+                coverageDots[i].gameObject.SetActive(active);
+                if (active)
+                {
+                    coverageDots[i].localPosition = ToMap(scan.GetCoveragePoint(i), coverageDots[i].localPosition.z);
+                }
+            }
+        }
+
+        // Una sola cota: la de la orilla más cercana. Con una única caída es toda la línea; con dos
+        // caídas desconectadas se dibuja solo el trazo más próximo al vehículo (GDD 16.8.3).
+        IReadOnlyList<KeyValuePair<Vector2, Vector2>> contour = scan != null ? scan.NearestContourSegments : null;
+        shownSegmentCount = contour != null ? contour.Count : 0;
+
+        if (contourBars != null)
+        {
+            for (int i = 0; i < contourBars.Length; i++)
+            {
+                if (contourBars[i] == null)
+                {
+                    continue;
+                }
+
+                bool active = i < shownSegmentCount;
+                contourBars[i].gameObject.SetActive(active);
+                if (active)
+                {
+                    PlaceBar(
+                        contourBars[i],
+                        MapPoint(contour[i].Key),
+                        MapPoint(contour[i].Value));
+                }
+            }
+        }
+
+        if (mapCaption != null)
+        {
+            mapCaption.text = CaptionFor(scan, Scanner);
+        }
+    }
+
+    /// <summary>
+    /// Pinta el marcador azul sobre la posición actual del monstruo mientras el mapa está visible. El
+    /// marcador sigue al monstruo cada cuadro, pero el terreno no se vuelve a sondear: solo se
+    /// consulta si su posición local cae dentro de la cobertura trasera. Si no hay monstruo o queda
+    /// fuera, el marcador se oculta.
+    /// </summary>
+    private void DrawMonster()
+    {
+        if (monsterMarker == null)
+        {
+            return;
+        }
+
+        if (!IsMapVisible)
+        {
+            monsterMarker.gameObject.SetActive(false);
+            return;
+        }
+
+        if (monster == null)
+        {
+            monster = FindFirstObjectByType<RearSensorMonster>();
+        }
+
+        RearTerrainScanner currentScanner = Scanner;
+        if (monster == null || currentScanner == null)
+        {
+            monsterMarker.gameObject.SetActive(false);
+            return;
+        }
+
+        Vector3 local = currentScanner.transform.InverseTransformPoint(monster.transform.position);
+        if (!currentScanner.IsInCoverage(local))
+        {
+            monsterMarker.gameObject.SetActive(false);
+            return;
+        }
+
+        Vector2 point = MapPoint(new Vector2(local.x, local.z));
+        monsterMarker.localPosition = new Vector3(point.x, point.y, monsterMarker.localPosition.z);
+        monsterMarker.gameObject.SetActive(true);
+    }
+
+    private static string CaptionFor(TerrainEdgeScan scan, RearTerrainScanner currentScanner)
+    {
+        if (currentScanner == null)
+        {
+            return "SIN ESCÁNER DE TERRENO";
+        }
+
+        if (!currentScanner.IsConfigured)
+        {
+            return "COBERTURA SIN CONFIGURAR";
+        }
+
+        return scan != null && scan.HasEdge ? "BORDE DE TERRENO FIRME" : "SIN BORDE EN LA COBERTURA";
+    }
+
+    private Vector2 MapPoint(Vector2 terrainPoint)
+    {
+        return mapVehiclePosition + terrainPoint * mapScale;
+    }
+
+    private Vector3 ToMap(Vector2 terrainPoint, float z)
+    {
+        Vector2 point = MapPoint(terrainPoint);
+        return new Vector3(point.x, point.y, z);
+    }
+
+    private static void PlaceBar(Transform bar, Vector2 from, Vector2 to)
+    {
+        Vector2 delta = to - from;
+        Vector2 middle = (from + to) * 0.5f;
+        bar.localPosition = new Vector3(middle.x, middle.y, bar.localPosition.z);
+        bar.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+        Vector3 scale = bar.localScale;
+        scale.x = Mathf.Max(0.001f, delta.magnitude);
+        bar.localScale = scale;
+    }
+
+    private int CountActiveCells()
+    {
+        int count = 0;
+        if (cells == null)
+        {
+            return count;
+        }
+
+        foreach (RearSensorCell cell in cells)
+        {
+            if (cell != null && cell.gameObject.activeSelf)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private static int CountActive(Transform[] items)
+    {
+        int count = 0;
+        if (items == null)
+        {
+            return count;
+        }
+
+        foreach (Transform item in items)
+        {
+            if (item != null && item.gameObject.activeSelf)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+}

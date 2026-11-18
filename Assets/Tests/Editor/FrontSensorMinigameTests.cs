@@ -325,7 +325,7 @@ public class FrontSensorMinigameTests
     // ── Conexión con la pantalla y el sensor ───────────────────────────────
 
     [Test]
-    public void FrontScreen_UsesTheRealMinigame_RightAndRearKeepTheProvisionalOne()
+    public void FrontScreen_UsesTheRealMinigame_OnlyTheRightKeepsTheProvisionalOne()
     {
         Assert.AreSame(minigame, frontScreen.Minigame);
         Assert.IsNull(frontScreen.GetComponent<ProvisionalSensorMinigame>());
@@ -335,10 +335,15 @@ public class FrontSensorMinigameTests
 
         foreach (SensorScreen screen in vehicleGO.GetComponentsInChildren<SensorScreen>())
         {
-            // El Izquierdo tiene su minijuego real desde S3-06; Derecho y Trasero siguen con el provisional.
-            if (screen.SensorType == SensorType.Derecho || screen.SensorType == SensorType.Trasero)
+            // El Izquierdo tiene su minijuego real desde S3-06 y el Trasero desde S3-08;
+            // solo la pantalla Derecha sigue con el provisional.
+            if (screen.SensorType == SensorType.Derecho)
             {
                 Assert.IsNotNull(screen.GetComponent<ProvisionalSensorMinigame>(), screen.name);
+            }
+            else
+            {
+                Assert.IsNull(screen.GetComponent<ProvisionalSensorMinigame>(), screen.name);
             }
         }
     }
