@@ -222,7 +222,7 @@ public class DirectionLeverBuilderTests
             Assert.IsNotNull(dirConsole, "DirectionLeverConsole must be child of vehicle");
             Assert.AreEqual(-0.32f, dirConsole.localPosition.x, 0.05f);
             Assert.AreEqual(new Vector3(-0.32f, 0.68f, 1.15f), dirConsole.localPosition, "DirectionLeverConsole debe estar en localPosition (-0.32, 0.68, 1.15)");
-            Assert.AreEqual(15f, dirConsole.localEulerAngles.x, 0.1f, "DirectionLeverConsole debe tener rotación local de 15 grados en X");
+            Assert.AreEqual(345f, dirConsole.localEulerAngles.x, 0.1f, "DirectionLeverConsole debe tener rotación local de -15 grados en X (inclinada hacia el conductor)");
         }
         finally
         {
@@ -394,7 +394,7 @@ public class DirectionLeverBuilderTests
             Assert.GreaterOrEqual(buttonCore.localPosition.y, buttonAccent.localPosition.y, "Button_Core debe proyectarse ligeramente sobre Button_Accent");
 
             // Ubicación del gatillo frontal amarillo dentro del perfil del mango:
-            Assert.Greater(trigger.localPosition.z, grip.localPosition.z, "Joystick_Trigger debe ubicarse en la parte frontal (+Z) de Joystick_Grip");
+            Assert.Less(trigger.localPosition.z, grip.localPosition.z, "Joystick_Trigger debe mirar al conductor (-Z) desde Joystick_Grip (S4-04: mango girado 180°).");
             Assert.GreaterOrEqual(trigger.localPosition.y, gripBottom, "Joystick_Trigger debe coincidir en altura con Joystick_Grip");
             Assert.LessOrEqual(trigger.localPosition.y, gripTop, "Joystick_Trigger no debe exceder la altura de Joystick_Grip");
 

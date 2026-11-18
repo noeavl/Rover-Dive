@@ -21,6 +21,14 @@ public static class GearLeverBuilder
     private const string TexLabelsPath = "Assets/Materials/Lever/T_GearLever_Labels.png";
 
     private static readonly float[] NotchOffsets = { -0.16f, -0.08f, 0.00f, 0.08f, 0.16f };
+    /// <summary>
+    /// Orientación de la consola en la cabina: girada 180° (la R queda al fondo, lejos del conductor, y las
+    /// etiquetas se leen derechas desde el asiento) e inclinada 15° con su cara superior hacia el conductor.
+    /// Empujar la palanca hacia adelante la lleva hacia la R.
+    /// </summary>
+    public static readonly Vector3 ConsoleEuler = new Vector3(15f, 180f, 0f);
+    public static readonly Quaternion ConsoleRotation = Quaternion.Euler(ConsoleEuler);
+
     private static readonly string[] NotchLabels = { "R", "N", "1", "2", "3" };
 
     [MenuItem("Tools/Rover-Dive/Generate Gear Lever Prefab")]
@@ -87,7 +95,7 @@ public static class GearLeverBuilder
         }
 
         instance.transform.position = new Vector3(0.32f, 0.68f, -8.85f);
-        instance.transform.rotation = Quaternion.Euler(15f, 0f, 0f);
+        instance.transform.rotation = ConsoleRotation;
 
         Selection.activeGameObject = instance;
         Debug.Log($"[GearLeverBuilder] Instancia de consola colocada en {instance.transform.position}.");

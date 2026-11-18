@@ -186,7 +186,7 @@ public class SampleSceneHierarchyTests
 
     /// <summary>
     /// Comprueba que tanto GearLeverConsole como DirectionLeverConsole cuenten con la inclinación ergonómica
-    /// local de Euler(15f, 0f, 0f) orientada hacia el conductor y disposición simétrica transversal.
+    /// inclinada 15° hacia el conductor (la marcha además girada 180° para que la R quede al fondo) y disposición simétrica transversal.
     /// </summary>
     [Test]
     public void SampleScene_Consoles_HaveErgonomicTiltRotationOfFifteenDegrees()
@@ -203,11 +203,15 @@ public class SampleSceneHierarchyTests
             Assert.IsNotNull(gear, "GearLeverConsole debe ser hijo directo de Rover_Vehicle");
             Assert.IsNotNull(dir, "DirectionLeverConsole debe ser hijo directo de Rover_Vehicle");
 
-            Quaternion expectedRotation = Quaternion.Euler(15f, 0f, 0f);
-            Assert.Less(Quaternion.Angle(gear.localRotation, expectedRotation), 0.5f,
-                $"GearLeverConsole debe tener rotación local Euler(15, 0, 0). Actual: {gear.localRotation.eulerAngles}");
+            Quaternion expectedRotation = Quaternion.Euler(-15f, 0f, 0f);
+            Assert.Less(Quaternion.Angle(gear.localRotation, GearLeverBuilder.ConsoleRotation), 0.5f,
+                $"GearLeverConsole debe estar girada 180° (R al fondo) e inclinada hacia el conductor. Actual: {gear.localRotation.eulerAngles}");
+            Vector3 gearTop = gear.localRotation * Vector3.up;
+            Assert.Less(gearTop.z, -0.2f, "La cara superior de la marcha debe mirar al conductor (-Z).");
+            Vector3 dirTop = dir.localRotation * Vector3.up;
+            Assert.Less(dirTop.z, -0.2f, "La cara superior del joystick debe mirar al conductor (-Z).");
             Assert.Less(Quaternion.Angle(dir.localRotation, expectedRotation), 0.5f,
-                $"DirectionLeverConsole debe tener rotación local Euler(15, 0, 0). Actual: {dir.localRotation.eulerAngles}");
+                $"DirectionLeverConsole debe tener rotación local Euler(-15, 0, 0). Actual: {dir.localRotation.eulerAngles}");
 
             // Simetría transversal en X
             Assert.AreEqual(0.32f, gear.localPosition.x, 0.05f, "GearLeverConsole debe ubicarse en la derecha (+X)");

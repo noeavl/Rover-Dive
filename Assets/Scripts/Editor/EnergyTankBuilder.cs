@@ -31,28 +31,30 @@ public static class EnergyTankBuilder
     private const string LowestPipeLod = "_LOD2";
     private const string ScenePath = "Assets/Scenes/SampleScene.unity";
 
-    private const string PipesDir = "Assets/Pipes/Prefabs/";
+    internal const string PipesDir = "Assets/Pipes/Prefabs/";
     private const string KitDir = "Assets/Modular_SciFi_Pack (146 Objects, LowPoly)/Prefabs/Metal/Elements/";
 
-    private const string PipeSection = PipesDir + "PipeShort.prefab";
-    private const string PipeInstrument = PipesDir + "PipeShort1Instrument.prefab";
-    private const string PipeElbow = PipesDir + "PipeMiddleShortAngled.prefab";
+    internal const string PipeSection = PipesDir + "PipeShort.prefab";
+    internal const string PipeInstrument = PipesDir + "PipeShort1Instrument.prefab";
+    internal const string PipeElbow = PipesDir + "PipeMiddleShortAngled.prefab";
     private const string PipeValve = PipesDir + "PipeMiddleShort2Valve.prefab";
-    private const string KitDisc = KitDir + "Light.prefab";
-    private const string KitBlock = KitDir + "Element2Corner.prefab";
+    internal const string KitDisc = KitDir + "Light.prefab";
+    internal const string KitBlock = KitDir + "Element2Corner.prefab";
 
     // Escala uniforme de la sección con instrumento: define el diámetro del tanque y del dial.
-    private const float BodyScale = 1.85f;
-    private const float SideSectionLength = 0.80f;
+    internal const float BodyScale = 1.85f;
+    private const float SideSectionLength = 0.30f;
 
     // Posición provisional respecto a PlayerSeat. La cara interior de la pared trasera de pruebas está a
     // 3.475 m del asiento; el tanque cuelga de ella por debajo de la línea de visión, sin tocar el piso.
-    public static readonly Vector3 SeatOffset = new Vector3(0f, -0.62f, -3.11f);
+    // S4-04: se acorta (tramos laterales de 0.30 m) y se corre 1.15 m hacia el lado derecho del observador (-X) para
+    // que la pared completa quede dentro del campo de visión sin deformación de borde; ver Pared3Layout.
+    public static readonly Vector3 SeatOffset = new Vector3(-1.15f, -0.62f, -3.11f);
 
     /// <summary>Distancia del eje del tanque a la pared (hacia -Z del prefab).</summary>
     public const float WallOffset = 0.365f;
 
-    private static readonly float[] MarkAngles = { -110f, -55f, 0f, 55f, 110f };
+    internal static readonly float[] MarkAngles = { -110f, -55f, 0f, 55f, 110f };
 
     [MenuItem("Tools/Rover-Dive/Generate Energy Tank Prefab")]
     public static GameObject BuildEnergyTankPrefab()
@@ -136,14 +138,24 @@ public static class EnergyTankBuilder
     /// <summary>Construye la jerarquía completa del tanque sin guardarla como prefab.</summary>
     public static GameObject BuildTankHierarchy()
     {
+        GameObject tank = BuildTankBody(TankName, SideSectionLength, out Transform dial, out Transform needle);
+
+        EnergyGaugeDial gauge = dial.gameObject.AddComponent<EnergyGaugeDial>();
+        gauge.Configure(null, needle);
+        gauge.SnapToCurrentEnergy();
+        return tank;
+    }
+
+    /// <summary>
+    /// Ensambla el tanque (cuerpo, sujeciones, conexiones y dial sin lógica). Lo comparten el tanque de
+    /// energía (S4-04 reutiliza <see cref="BuildDial"/> y las piezas para el de oxígeno).
+    /// </summary>
+    internal static GameObject BuildTankBody(string tankName, float sideSectionLength,
+        out Transform dialRoot, out Transform needleRoot)
+    {
         EnsureMaterialsDirectory();
 
-        Material face = GetOrCreateFlatMaterial("M_Tank_DialFace", new Color(0.90f, 0.87f, 0.76f), 0f, 0.2f, new Color(0.22f, 0.21f, 0.17f));
-        Material needleMat = GetOrCreateFlatMaterial("M_Tank_Needle", new Color(0.05f, 0.05f, 0.06f), 0.1f, 0.3f, Color.black);
-        Material emptyMat = GetOrCreateFlatMaterial("M_Tank_MarkEmpty", new Color(0.80f, 0.10f, 0.08f), 0f, 0.3f, new Color(0.35f, 0.03f, 0.02f));
-        Material fullMat = GetOrCreateFlatMaterial("M_Tank_MarkFull", new Color(0.12f, 0.62f, 0.20f), 0f, 0.3f, new Color(0.03f, 0.25f, 0.06f));
-
-        GameObject tank = new GameObject(TankName);
+        GameObject tank = new GameObject(tankName);
 
         // ── Cuerpo: tres tramos de tubería embridados, acostados a lo largo de la pared ──
         Transform body = Group(tank.transform, "Body", Vector3.zero, Quaternion.identity);
@@ -151,11 +163,11 @@ public static class EnergyTankBuilder
 
         Vector3 instrumentSize = SourceSize(PipeInstrument) * BodyScale;
         Vector3 sectionSize = SourceSize(PipeSection);
-        Vector3 sideSize = new Vector3(sectionSize.x * BodyScale, SideSectionLength, sectionSize.z * BodyScale);
+        Vector3 sideSize = new Vector3(sectionSize.x * BodyScale, sideSectionLength, sectionSize.z * BodyScale);
 
         float centerHalf = instrumentSize.y * 0.5f;
-        float sideX = centerHalf + SideSectionLength * 0.5f;
-        float endX = centerHalf + SideSectionLength;
+        float sideX = centerHalf + sideSectionLength * 0.5f;
+        float endX = centerHalf + sideSectionLength;
         float radius = sideSize.x * 0.5f;
 
         Piece(body, "Section_Center_Instrument", PipeInstrument, Vector3.zero, alongWall, instrumentSize, null);
@@ -228,11 +240,28 @@ public static class EnergyTankBuilder
         Piece(connections, "Elbow_Right", PipeElbow,
             new Vector3(capOuter + valveSize.y + 0.195f, 0f, pipeZ - 0.079f), Quaternion.LookRotation(Vector3.right, Vector3.back), elbowSize, null);
 
+        Transform dial = BuildDial(tank.transform, instrumentSize.z, out Transform needle);
+        dialRoot = dial;
+        needleRoot = needle;
+        return tank;
+    }
+
+    /// <summary>
+    /// Dial redondo (carátula, marcas de vacío/lleno y aguja) sobre el instrumento de una sección.
+    /// Lo comparten el tanque de energía y el de oxígeno. Se observa desde +Z del tanque.
+    /// </summary>
+    internal static Transform BuildDial(Transform tankRoot, float instrumentDepth, out Transform needle)
+    {
+        Material face = GetOrCreateFlatMaterial("M_Tank_DialFace", new Color(0.90f, 0.87f, 0.76f), 0f, 0.2f, new Color(0.22f, 0.21f, 0.17f));
+        Material needleMat = GetOrCreateFlatMaterial("M_Tank_Needle", new Color(0.05f, 0.05f, 0.06f), 0.1f, 0.3f, Color.black);
+        Material emptyMat = GetOrCreateFlatMaterial("M_Tank_MarkEmpty", new Color(0.80f, 0.10f, 0.08f), 0f, 0.3f, new Color(0.35f, 0.03f, 0.02f));
+        Material fullMat = GetOrCreateFlatMaterial("M_Tank_MarkFull", new Color(0.12f, 0.62f, 0.20f), 0f, 0.3f, new Color(0.03f, 0.25f, 0.06f));
+
         // ── Dial: carátula, marcas y aguja sobre el instrumento de la sección central ──
         // El dial se observa desde +Z del tanque; su eje X local es la derecha del observador.
         float faceRadius = 0.078f * BodyScale;
-        float dialZ = instrumentSize.z * 0.5f + 0.012f;
-        Transform dial = Group(tank.transform, "Dial", new Vector3(0f, 0f, dialZ), Quaternion.Euler(0f, 180f, 0f));
+        float dialZ = instrumentDepth * 0.5f + 0.012f;
+        Transform dial = Group(tankRoot, "Dial", new Vector3(0f, 0f, dialZ), Quaternion.Euler(0f, 180f, 0f));
 
         Quaternion discFacing = Quaternion.Euler(90f, 0f, 0f);
         Piece(dial, "Face", KitDisc, Vector3.zero, discFacing, new Vector3(faceRadius * 2f, 0.012f, faceRadius * 2f), face);
@@ -254,7 +283,7 @@ public static class EnergyTankBuilder
             Piece(dial, name, KitBlock, pos, Quaternion.Euler(0f, 0f, -angle), size, mat);
         }
 
-        Transform needle = Group(dial, "Needle", new Vector3(0f, 0f, -0.020f), Quaternion.identity);
+        needle = Group(dial, "Needle", new Vector3(0f, 0f, -0.020f), Quaternion.identity);
         float needleLength = faceRadius * 0.92f;
         float needleTail = faceRadius * 0.18f;
         Piece(needle, "Needle_Arm", KitBlock, new Vector3(0f, (needleLength - needleTail) * 0.5f, 0f), Quaternion.identity,
@@ -262,14 +291,11 @@ public static class EnergyTankBuilder
         Piece(needle, "Needle_Hub", KitDisc, new Vector3(0f, 0f, -0.004f), discFacing,
             new Vector3(faceRadius * 0.30f, 0.010f, faceRadius * 0.30f), needleMat);
 
-        EnergyGaugeDial gauge = dial.gameObject.AddComponent<EnergyGaugeDial>();
-        gauge.Configure(null, needle);
-        gauge.SnapToCurrentEnergy();
 
-        return tank;
+        return dial;
     }
 
-    private static Transform Group(Transform parent, string name, Vector3 localPos, Quaternion localRot)
+    internal static Transform Group(Transform parent, string name, Vector3 localPos, Quaternion localRot)
     {
         GameObject go = new GameObject(name);
         go.transform.SetParent(parent, false);
@@ -345,17 +371,17 @@ public static class EnergyTankBuilder
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
-    private static Vector3 SourceSize(string prefabPath) => SourceMesh(prefabPath).sharedMesh.bounds.size;
+    internal static Vector3 SourceSize(string prefabPath) => SourceMesh(prefabPath).sharedMesh.bounds.size;
 
     /// <summary>Acabado (ya en URP) que usa una pieza existente en uno de sus submateriales.</summary>
-    private static Material FinishOf(string prefabPath, int index) =>
+    internal static Material FinishOf(string prefabPath, int index) =>
         UrpFinish(SourceMesh(prefabPath).GetComponent<Renderer>().sharedMaterials[index]);
 
     /// <summary>
     /// Coloca la malla de una pieza existente centrada en un contenedor, escalada para ocupar
     /// <paramref name="size"/> (en los ejes propios de la pieza), sin collider ni LODGroup.
     /// </summary>
-    private static Transform Piece(Transform parent, string name, string prefabPath, Vector3 localPos, Quaternion localRot,
+    internal static Transform Piece(Transform parent, string name, string prefabPath, Vector3 localPos, Quaternion localRot,
         Vector3 size, Material overrideMaterial)
     {
         MeshFilter source = SourceMesh(prefabPath);
@@ -448,7 +474,7 @@ public static class EnergyTankBuilder
         return source.GetColor("_Color");
     }
 
-    private static Material GetOrCreateFlatMaterial(string name, Color baseColor, float metallic, float smoothness, Color emission)
+    internal static Material GetOrCreateFlatMaterial(string name, Color baseColor, float metallic, float smoothness, Color emission)
     {
         string path = MaterialsDirectory + "/" + name + ".mat";
         Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
