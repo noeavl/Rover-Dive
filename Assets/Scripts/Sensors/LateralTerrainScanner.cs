@@ -14,31 +14,83 @@ public sealed class TerrainEdgeScan
     private readonly float[] edgeDistances;
     private readonly List<KeyValuePair<Vector2, Vector2>> contour = new List<KeyValuePair<Vector2, Vector2>>();
 
+    /// <summary>Segmentos de la única cota que se conserva: la de la orilla más cercana.</summary>
+    private readonly List<KeyValuePair<Vector2, Vector2>> nearestContour = new List<KeyValuePair<Vector2, Vector2>>();
+
     public TerrainEdgeScan(float[] angles, float[] coverageRadii, float[] edgeDistances)
     {
         this.angles = angles;
         this.coverageRadii = coverageRadii;
         this.edgeDistances = edgeDistances;
 
-        bool inChain = false;
+        // Agrupa las muestras con borde en cadenas contiguas (una por cada caída/desnivel).
+        var chains = new List<List<int>>();
+        var chain = new List<int>();
         for (int i = 0; i < SampleCount; i++)
         {
-            if (!HasEdgeAt(i))
+            if (HasEdgeAt(i))
             {
-                inChain = false;
+                chain.Add(i);
                 continue;
             }
 
-            EdgeSampleCount++;
-            if (!inChain)
+            if (chain.Count > 0)
             {
-                ContourChainCount++;
-                inChain = true;
+                chains.Add(chain);
+                chain = new List<int>();
+            }
+        }
+
+        if (chain.Count > 0)
+        {
+            chains.Add(chain);
+        }
+
+        ContourChainCount = chains.Count;
+
+        EdgeSampleCount = 0;
+        for (int i = 0; i < SampleCount; i++)
+        {
+            if (HasEdgeAt(i))
+            {
+                EdgeSampleCount++;
+            }
+        }
+
+        // Reparte los segmentos de cada cadena y conserva la cota de la orilla más cercana
+        // (criterio S3-08/S4-10: "una sola línea en la orilla más cercana", fiel a la «única cota»
+        // del GDD 16.8.3). Con una sola caída, nearestContour == contour.
+        float nearestChainDistance = float.PositiveInfinity;
+        foreach (List<int> samples in chains)
+        {
+            float chainMinDistance = float.PositiveInfinity;
+            for (int k = 0; k < samples.Count; k++)
+            {
+                float distance = edgeDistances[samples[k]];
+                if (distance < chainMinDistance)
+                {
+                    chainMinDistance = distance;
+                }
             }
 
-            if (i + 1 < SampleCount && HasEdgeAt(i + 1))
+            for (int k = 0; k + 1 < samples.Count; k++)
             {
-                contour.Add(new KeyValuePair<Vector2, Vector2>(GetEdgePoint(i), GetEdgePoint(i + 1)));
+                var segment = new KeyValuePair<Vector2, Vector2>(
+                    GetEdgePoint(samples[k]),
+                    GetEdgePoint(samples[k + 1]));
+                contour.Add(segment);
+            }
+
+            if (chainMinDistance < nearestChainDistance)
+            {
+                nearestChainDistance = chainMinDistance;
+                nearestContour.Clear();
+                for (int k = 0; k + 1 < samples.Count; k++)
+                {
+                    nearestContour.Add(new KeyValuePair<Vector2, Vector2>(
+                        GetEdgePoint(samples[k]),
+                        GetEdgePoint(samples[k + 1])));
+                }
             }
         }
     }
@@ -57,6 +109,14 @@ public sealed class TerrainEdgeScan
 
     /// <summary>Segmentos de la línea de terreno firme (puntos consecutivos con borde).</summary>
     public IReadOnlyList<KeyValuePair<Vector2, Vector2>> ContourSegments => contour;
+
+    /// <summary>
+    /// Segmentos de la única cota que se dibuja: la de la orilla más cercana. Con una sola caída en
+    /// la cobertura es idéntica a <see cref="ContourSegments"/>; con dos caídas desconectadas solo
+    /// conserva la cadena más próxima al vehículo (criterio S3-08: «una sola línea en la orilla más
+    /// cercana», fiel a la «única cota» del GDD 16.8.3).
+    /// </summary>
+    public IReadOnlyList<KeyValuePair<Vector2, Vector2>> NearestContourSegments => nearestContour;
 
     /// <summary>Ángulo (grados desde el frente, en sentido horario) de la muestra <paramref name="index"/>.</summary>
     public float GetAngle(int index) => angles[index];

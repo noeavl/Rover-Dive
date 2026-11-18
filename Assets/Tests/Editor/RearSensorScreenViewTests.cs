@@ -335,6 +335,29 @@ public class RearSensorScreenViewTests
     // ── Conexión con la pantalla y el resto de la cabina ───────────────────
 
     [Test]
+    public void Solving_WithTwoDisconnectedDrops_DrawsOnlyTheNearestShoreLine()
+    {
+        scanner.ConfigureCoverage(62.5f, 45f);
+        // Dos pozos desconectados en el cuadrante trasero (x[-20,-8] y x[8,20], z[-40,-20]).
+        AddGround(-100f, 100f, -20f, 100f);
+        AddGround(-100f, 100f, -100f, -40f);
+        AddGround(-100f, -20f, -40f, -20f);
+        AddGround(-8f, 8f, -40f, -20f);
+        AddGround(20f, 100f, -40f, -20f);
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.AreEqual(2, view.CurrentScan.ContourChainCount, "El terreno tiene dos caídas separadas");
+        Assert.AreEqual(view.CurrentScan.NearestContourSegments.Count, view.VisibleContourSegmentCount,
+            "La pantalla dibuja solo la cota de la orilla más cercana, no las dos");
+        Assert.Less(view.VisibleContourSegmentCount, view.CurrentScan.ContourSegments.Count,
+            "La línea completa traía las dos cadenas; la dibujada conserva solo una");
+        Assert.Greater(view.VisibleContourSegmentCount, 0);
+    }
+
+    [Test]
     public void RearScreen_UsesTheRealMinigame_AndTheRightKeepsTheProvisionalOne()
     {
         rearScreen.BeginFocus();

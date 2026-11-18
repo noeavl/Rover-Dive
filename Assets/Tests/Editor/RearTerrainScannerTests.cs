@@ -144,6 +144,40 @@ public class RearTerrainScannerTests
     }
 
     [Test]
+    public void NearestContour_KeepsOnlyTheClosestShore_WhenTwoDisconnectedDropsExist()
+    {
+        // Dos caídas desconectadas: muestras 0-1 con borde a 5 m (orilla cercana) y muestras 3-4 con
+        // borde a 30 m (orilla lejana); la muestra 2 no tiene borde y separa las dos cadenas.
+        var scan = new TerrainEdgeScan(
+            new[] { 170f, 175f, 180f, 185f, 190f },
+            new[] { 40f, 40f, 40f, 40f, 40f },
+            new[] { 5f, 5f, float.NaN, 30f, 30f });
+
+        Assert.AreEqual(2, scan.ContourChainCount, "Dos cadenas separadas");
+        Assert.AreEqual(2, scan.ContourSegments.Count, "La línea completa trae los dos tramos");
+        Assert.AreEqual(1, scan.NearestContourSegments.Count, "La cota dibujada conserva solo la orilla cercana");
+        Assert.AreEqual(scan.GetEdgePoint(0), scan.NearestContourSegments[0].Key);
+        Assert.AreEqual(scan.GetEdgePoint(1), scan.NearestContourSegments[0].Value);
+    }
+
+    [Test]
+    public void NearestContour_EqualsFullContour_WhenThereIsASingleDrop()
+    {
+        var scan = new TerrainEdgeScan(
+            new[] { 170f, 175f, 180f, 185f, 190f },
+            new[] { 40f, 40f, 40f, 40f, 40f },
+            new[] { 10f, 10f, 10f, 10f, 10f });
+
+        Assert.AreEqual(1, scan.ContourChainCount);
+        Assert.AreEqual(scan.ContourSegments.Count, scan.NearestContourSegments.Count);
+        for (int i = 0; i < scan.ContourSegments.Count; i++)
+        {
+            Assert.AreEqual(scan.ContourSegments[i].Key, scan.NearestContourSegments[i].Key);
+            Assert.AreEqual(scan.ContourSegments[i].Value, scan.NearestContourSegments[i].Value);
+        }
+    }
+
+    [Test]
     public void ConfigureCoverage_ClampsRangeAndHalfAngle_AndKeepsTheFrontOut()
     {
         scanner.ConfigureCoverage(40f, 120f);
