@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -317,7 +318,10 @@ public class LeftSensorScreenView : MonoBehaviour
             }
         }
 
-        shownSegmentCount = scan != null ? scan.ContourSegments.Count : 0;
+        // Una sola cota: la de la orilla más cercana. Con una única caída es toda la línea; con dos
+        // caídas desconectadas se dibuja solo el trazo más próximo al vehículo (GDD 16.8.3).
+        IReadOnlyList<KeyValuePair<Vector2, Vector2>> contour = scan != null ? scan.NearestContourSegments : null;
+        shownSegmentCount = contour != null ? contour.Count : 0;
         if (contourBars != null)
         {
             // Solo se colocan; encenderlas es cosa de ApplyContourVisibility (parpadeo de S3-07).
@@ -325,7 +329,7 @@ public class LeftSensorScreenView : MonoBehaviour
             {
                 if (contourBars[i] != null)
                 {
-                    PlaceBar(contourBars[i], MapPoint(scan.ContourSegments[i].Key), MapPoint(scan.ContourSegments[i].Value));
+                    PlaceBar(contourBars[i], MapPoint(contour[i].Key), MapPoint(contour[i].Value));
                 }
             }
         }
