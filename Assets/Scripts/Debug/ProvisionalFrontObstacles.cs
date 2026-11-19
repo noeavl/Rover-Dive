@@ -62,16 +62,19 @@ public static class ProvisionalFrontObstacles
             new Vector3(GantryHalfWidth, (GantryBarBottom + GantryBarHeight) * 0.5f, gantryZ),
             new Vector3(0.25f, GantryBarBottom + GantryBarHeight, 0.25f), GantryColor);
 
-        // Rocas a ras de suelo, con la cara frontal a la distancia indicada.
+        // Rocas a ras de suelo, con la cara frontal a la distancia indicada. Son rocas obstructoras (S4-05):
+        // detienen al vehículo y suenan el Impacto.
         CreateBlock(root.transform, "TestObstacle_RockLeft",
-            new Vector3(leftOrigin.x, RockSize.y * 0.5f, front + LeftRockDistance + RockSize.z * 0.5f), RockSize, RockColor);
+            new Vector3(leftOrigin.x, RockSize.y * 0.5f, front + LeftRockDistance + RockSize.z * 0.5f), RockSize, RockColor)
+            .AddComponent<TerrainObstacle>();
         CreateBlock(root.transform, "TestObstacle_RockRight",
-            new Vector3(rightOrigin.x, RockSize.y * 0.5f, front + RightRockDistance + RockSize.z * 0.5f), RockSize, RockColor);
+            new Vector3(rightOrigin.x, RockSize.y * 0.5f, front + RightRockDistance + RockSize.z * 0.5f), RockSize, RockColor)
+            .AddComponent<TerrainObstacle>();
 
         return root;
     }
 
-    private static void CreateBlock(Transform parent, string name, Vector3 localPosition, Vector3 size, Color color)
+    private static GameObject CreateBlock(Transform parent, string name, Vector3 localPosition, Vector3 size, Color color)
     {
         GameObject block = GameObject.CreatePrimitive(PrimitiveType.Cube);
         block.name = name;
@@ -82,5 +85,6 @@ public static class ProvisionalFrontObstacles
         var properties = new MaterialPropertyBlock();
         properties.SetColor("_BaseColor", color);
         block.GetComponent<Renderer>().SetPropertyBlock(properties);
+        return block;
     }
 }
