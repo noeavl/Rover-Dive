@@ -63,6 +63,12 @@ public static class ProvisionalRearMonster
         renderer.sharedMaterial = material;
 
         monster.AddComponent<RearSensorMonster>();
+
+        var mover = monster.AddComponent<RearMonsterMover>();
+        mover.Center = monster.transform.position;
+        mover.Amplitude = 8f;
+        mover.Speed = 2f;
+
         return monster;
     }
 }
