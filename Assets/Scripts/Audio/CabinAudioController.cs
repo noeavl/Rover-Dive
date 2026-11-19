@@ -47,7 +47,15 @@ public class CabinAudioController : MonoBehaviour
     [SerializeField, Range(0.1f, 3f)] private float pitchReversa = 0.7f; 
     [SerializeField, Range(0.1f, 3f)] private float pitchUno = 0.85f;    
     [SerializeField, Range(0.1f, 3f)] private float pitchDos = 1.0f;     
-    [SerializeField, Range(0.1f, 3f)] private float pitchTres = 1.35f;   
+    [SerializeField, Range(0.1f, 3f)] private float pitchTres = 1.35f;
+
+    [Header("Efectos de terreno (S4-05)")]
+    [Tooltip("Sonido de Impacto al chocar con un obstáculo del terreno (roca). Sin clip se usa un provisional sintetizado.")]
+    [SerializeField] private AudioClip impactClip;
+    [Tooltip("Sonido de destrucción del vehículo al caer por un barranco. Sin clip se usa un provisional sintetizado.")]
+    [SerializeField] private AudioClip crashClip;
+    [SerializeField, Range(0f, 1f)] private float impactVolume = 0.9f;
+    [SerializeField, Range(0f, 1f)] private float crashVolume = 1f;
 
     private Coroutine ambientFadeCo;
     private Coroutine cabinFadeCo;
@@ -162,6 +170,18 @@ public class CabinAudioController : MonoBehaviour
     {
         if (clip != null && sfxSource != null)
             sfxSource.PlayOneShot(clip, volume);
+    }
+
+    /// <summary>Efecto de Impacto: el vehículo choca con un obstáculo del terreno (S4-05).</summary>
+    public void PlayImpact()
+    {
+        PlaySFX(impactClip != null ? impactClip : TerrainAudioPlaceholders.Impact, impactVolume);
+    }
+
+    /// <summary>Efecto de destrucción: el vehículo cae por un barranco (S4-05).</summary>
+    public void PlayCrash()
+    {
+        PlaySFX(crashClip != null ? crashClip : TerrainAudioPlaceholders.Crash, crashVolume);
     }
 
     public void FadeOutLevel(float duration = 1.5f)
