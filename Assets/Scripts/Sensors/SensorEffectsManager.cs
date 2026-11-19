@@ -253,6 +253,28 @@ public class SensorEffectsManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Descarta los consumos de energía que siguieran corriendo (S4-02). Los efectos de un escaneo se
+    /// registran al empezarlo, no al terminarlo, así que un escaneo cancelado por el apagado dejaría su
+    /// consumo cobrándose solo: se comería las primeras unidades que la manivela devolviera al tanque.
+    /// Conserva deliberadamente los escaneos ya aplicados (la unicidad por scanId debe sobrevivir al
+    /// ciclo de apagado) y los totales acumulados.
+    /// </summary>
+    public void ClearActiveConsumptions()
+    {
+        if (activeConsumptions.Count == 0)
+        {
+            return;
+        }
+
+        foreach (ActiveConsumption consumption in activeConsumptions)
+        {
+            consumption.Record.IsConsuming = false;
+        }
+
+        activeConsumptions.Clear();
+    }
+
     /// <summary>Último escaneo aplicado del sensor indicado, o null si aún no hay ninguno.</summary>
     public SensorImpactRecord GetLastImpact(SensorType type)
     {

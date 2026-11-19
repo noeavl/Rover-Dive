@@ -78,6 +78,22 @@ public class CabinCameraLook : MonoBehaviour
     private Vector3 homeLocalPosition;
     private bool homeCached;
 
+    // Estado de ejecución, no dato de autoría: lo gobierna VehiclePowerController y nunca se serializa.
+    private bool manualActionsOnly;
+
+    /// <summary>
+    /// Con el vehículo apagado por energía 0 (S4-02) solo responden las acciones manuales de la pared
+    /// trasera: la retícula únicamente resalta y arrastra interactuables marcados con
+    /// <see cref="CabinInteractable.WorksWithoutPower"/> —la manivela hoy, la palanca de vaivén en
+    /// S4-03— y ninguna pantalla de sensor se resalta ni se puede abrir. La cámara sigue girando entre
+    /// paredes con normalidad: el jugador tiene que poder darse la vuelta hasta la manivela.
+    /// </summary>
+    public bool ManualActionsOnly
+    {
+        get => manualActionsOnly;
+        set => manualActionsOnly = value;
+    }
+
     /// <summary>Fase actual del modo pantalla de sensor.</summary>
     public ScreenFocusPhase FocusPhase => focusPhase;
 
@@ -98,6 +114,12 @@ public class CabinCameraLook : MonoBehaviour
 
     /// <summary>Pantalla de sensor resaltada por la retícula.</summary>
     public SensorScreen HoveredScreen => hoveredScreen;
+
+    /// <summary>Interactuable resaltado por la retícula.</summary>
+    public CabinInteractable HoveredInteractable => hovered;
+
+    /// <summary>Interactuable que el jugador está arrastrando, o null si no hay arrastre en curso.</summary>
+    public CabinInteractable DraggedInteractable => dragged;
 
     /// <summary>Índice de la pared activa (0 = Frente, 1 = Derecha, 2 = Atrás, 3 = Izquierda).</summary>
     public int CurrentWall => wall;
@@ -194,7 +216,7 @@ public class CabinCameraLook : MonoBehaviour
         {
             if (hovered != null)
             {
-                dragged = hovered;
+                BeginDrag(hovered);
             }
             else if (hoveredScreen != null)
             {
@@ -303,7 +325,7 @@ public class CabinCameraLook : MonoBehaviour
         CabinInteractable target = null;
         SensorScreen screenTarget = null;
         if (Physics.Raycast(ray, out RaycastHit hit, maxInteractDistance))
-            ResolvePointerTarget(hit.collider, out target, out screenTarget);
+            ResolvePointerTarget(hit.collider, manualActionsOnly, out target, out screenTarget);
 
         if (target != hovered)
         {
@@ -325,14 +347,70 @@ public class CabinCameraLook : MonoBehaviour
     /// </summary>
     public static void ResolvePointerTarget(Collider hitCollider, out CabinInteractable interactable, out SensorScreen screen)
     {
+        ResolvePointerTarget(hitCollider, false, out interactable, out screen);
+    }
+
+    /// <summary>
+    /// Igual que la sobrecarga de tres argumentos, pero con el filtro del apagado por energía 0 (S4-02):
+    /// cuando <paramref name="manualActionsOnly"/> es true, solo se resuelve un interactuable que sea
+    /// acción manual y nunca una pantalla de sensor, de modo que marchas, dirección y pantallas ni
+    /// siquiera se resaltan bajo la mira.
+    /// </summary>
+    public static void ResolvePointerTarget(Collider hitCollider, bool manualActionsOnly, out CabinInteractable interactable, out SensorScreen screen)
+    {
         interactable = null;
         screen = null;
         if (hitCollider == null)
             return;
 
         interactable = hitCollider.GetComponentInParent<CabinInteractable>();
+
+        if (manualActionsOnly)
+        {
+            if (interactable != null && !interactable.WorksWithoutPower)
+                interactable = null;
+
+            // Con el vehículo apagado las pantallas están muertas: no se resaltan ni se abren.
+            return;
+        }
+
         if (interactable == null)
             screen = hitCollider.GetComponentInParent<SensorScreen>();
+    }
+
+    /// <summary>
+    /// Suelta de golpe toda interacción que el apagado por energía 0 deja sin sentido (S4-02): el
+    /// arrastre en curso de un mando que necesita energía, el resaltado colgado y la pantalla de sensor
+    /// en la que estuviera el jugador.
+    ///
+    /// Hace falta porque <see cref="Update"/> retorna antes de <see cref="UpdateHover"/> mientras hay un
+    /// arrastre o se está en una pantalla: sin esto, quien estuviera moviendo la palanca de marchas en
+    /// el frame exacto del apagado seguiría moviéndola, y quien estuviera dentro de una pantalla se
+    /// quedaría con el cursor liberado frente a una pantalla muerta, sin poder girarse a la manivela.
+    /// El arrastre cancelado se encaja en su muesca más cercana, igual que al soltar el clic, para no
+    /// dejar la palanca a medio camino ni el <see cref="LeverSnapper"/> con una muesca obsoleta.
+    ///
+    /// Al volver no hace falta ninguna traba extra: iniciar un arrastre exige
+    /// <c>wasPressedThisFrame</c>, así que el botón que siga pulsado no vuelve a enganchar nada.
+    /// </summary>
+    public void CancelUnpoweredInteraction()
+    {
+        if (dragged != null && !dragged.WorksWithoutPower)
+        {
+            dragged.GetComponent<LeverSnapper>()?.SnapOnRelease();
+            dragged = null;
+        }
+
+        if (hovered != null && !hovered.WorksWithoutPower)
+        {
+            hovered.SetHighlighted(false);
+            hovered = null;
+        }
+
+        SetHoveredScreen(null);
+
+        if (IsAtScreen)
+            ExitScreenFocus();
     }
 
     private void SetHoveredScreen(SensorScreen screen)
@@ -350,13 +428,31 @@ public class CabinCameraLook : MonoBehaviour
     }
 
     /// <summary>
+    /// Toma posesión de un mando resaltado para arrastrarlo. Con el vehículo apagado por energía 0
+    /// (S4-02) solo se puede agarrar una acción manual: es la segunda línea de defensa, por detrás del
+    /// filtro de la retícula, para que marchas y dirección no respondan de ninguna manera.
+    /// Devuelve false si no se tomó el mando.
+    /// </summary>
+    public bool BeginDrag(CabinInteractable interactable)
+    {
+        if (interactable == null || dragged != null || IsAtScreen)
+            return false;
+
+        if (manualActionsOnly && !interactable.WorksWithoutPower)
+            return false;
+
+        dragged = interactable;
+        return true;
+    }
+
+    /// <summary>
     /// Acerca la vista a <paramref name="screen"/> (Escenario 2): inicia la transición suavizada,
     /// libera el cursor para el minijuego y suspende la navegación entre paredes (Escenario 3).
     /// Retorna false si ya se está en una pantalla, si hay un drag en curso o si la pantalla es nula.
     /// </summary>
     public bool EnterScreenFocus(SensorScreen screen)
     {
-        if (screen == null || IsAtScreen || dragged != null)
+        if (screen == null || IsAtScreen || dragged != null || manualActionsOnly)
             return false;
 
         EnsureCamera();

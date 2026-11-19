@@ -142,8 +142,24 @@ public class LeftSensorScreenView : MonoBehaviour
     /// <summary>Redibuja la pantalla con el estado actual del minijuego y del sensor.</summary>
     public void Refresh()
     {
+        // Con el vehículo apagado por energía 0 la pantalla se queda a oscuras (S4-02).
+        if (screen != null && !screen.IsPowered)
+        {
+            Blank();
+            return;
+        }
+
         DrawGrid();
         DrawMap();
+    }
+
+    /// <summary>Apaga todo lo que dibuja la pantalla, sin tocar el estado del sensor ni del minijuego.</summary>
+    private void Blank()
+    {
+        if (gridRoot != null) gridRoot.SetActive(false);
+        if (mapRoot != null) mapRoot.SetActive(false);
+        if (liveStrokeBar != null) liveStrokeBar.gameObject.SetActive(false);
+        if (mapCaption != null) mapCaption.text = string.Empty;
     }
 
     /// <summary>

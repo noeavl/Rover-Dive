@@ -45,6 +45,18 @@ public class VehicleEnergyController : MonoBehaviour
     /// <summary>True cuando el tanque está lleno y la manivela ya no puede aportar nada (S4-01).</summary>
     public bool IsFull => currentEnergy >= MaxEnergy;
 
+    /// <summary>
+    /// True cuando el tanque está vacío (GDD 16.8.1: «Si la Energía llega a cero (0)...»). Es el
+    /// único hecho que este controlador aporta al apagado del vehículo (S4-02): quién se apaga y
+    /// cuándo lo decide <see cref="VehiclePowerController"/>, que lee esta propiedad en su
+    /// <c>LateUpdate</c>. Deliberadamente no hay evento: la energía la mutan tres sistemas en tres
+    /// <c>Update</c> distintos sin orden de ejecución definido (consumo por marcha aquí, consumo de
+    /// los sensores en SensorEffectsManager y restauración de la manivela a través de la cámara),
+    /// así que un evento emitido desde cualquiera de ellos llegaría un frame tarde o reentraría en
+    /// mitad de su propio bucle.
+    /// </summary>
+    public bool IsDepleted => currentEnergy <= 0f;
+
     public bool EnableEnergyLogs
     {
         get => enableEnergyLogs;

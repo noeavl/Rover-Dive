@@ -869,6 +869,7 @@ GameObject:
   - component: {fileID: 783399360}
   - component: {fileID: 783399361}
   - component: {fileID: 783399362}
+  - component: {fileID: 783399363}
   m_Layer: 0
   m_Name: Rover_Vehicle
   m_TagString: Untagged
@@ -1085,6 +1086,25 @@ MonoBehaviour:
   shakeDuration: 0.8
   shakeMagnitude: 0.15
   audioFadeOut: 2.5
+--- !u!114 &783399363
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 783399351}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc14c1c8ff9434f148ace3437001fe5d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  energyController: {fileID: 783399356}
+  movementController: {fileID: 783399352}
+  sensorController: {fileID: 783399357}
+  effectsManager: {fileID: 783399358}
+  terrainGuard: {fileID: 783399362}
+  cameraLook: {fileID: 330585548}
+  isShutdown: 0
 --- !u!1 &831134904
 GameObject:
   m_ObjectHideFlags: 0
@@ -1462,7 +1482,7 @@ Transform:
   m_GameObject: {fileID: 1400000001}
   serializedVersion: 2
   m_LocalRotation: {x: -0.0000000057054814, y: 0.9914449, z: -0.1305262, w: -0.000000043337433}
-  m_LocalPosition: {x: 0.32, y: 0.66, z: 0.97}
+  m_LocalPosition: {x: 0.32, y: 0.68, z: 1.15}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -3189,6 +3209,7 @@ MonoBehaviour:
   crankDrag: 0
   crankPivot: {fileID: 0}
   crankRadius: 0.26
+  worksWithoutPower: 0
 --- !u!114 &1400000103
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3739,11 +3760,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 324048003033955110, guid: 26fc4272ae7f64cda9f4d0d6d48dd169, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.66
+      value: 0.68
       objectReference: {fileID: 0}
     - target: {fileID: 324048003033955110, guid: 26fc4272ae7f64cda9f4d0d6d48dd169, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0.97
+      value: 1.15
       objectReference: {fileID: 0}
     - target: {fileID: 324048003033955110, guid: 26fc4272ae7f64cda9f4d0d6d48dd169, type: 3}
       propertyPath: m_LocalRotation.w

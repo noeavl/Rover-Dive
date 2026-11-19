@@ -233,6 +233,34 @@ public class CabinAudioController : MonoBehaviour
         FadeEngine(0f, true); // Fade out y luego Stop
     }
 
+    /// <summary>
+    /// Corta el motor en seco, sin desvanecido (S4-02). La historia pide que el apagado por energía 0
+    /// se note: «el motor calla de golpe» es la señal, y el fundido de <see cref="StopEngine"/> suena
+    /// igual que mover la palanca a N, que es justo lo contrario de lo que hace falta transmitir.
+    /// </summary>
+    public void CutEngine()
+    {
+        engineRunning = false;
+
+        if (enginePitchCo != null)
+        {
+            StopCoroutine(enginePitchCo);
+            enginePitchCo = null;
+        }
+
+        if (engineFadeCo != null)
+        {
+            StopCoroutine(engineFadeCo);
+            engineFadeCo = null;
+        }
+
+        if (engineSource != null)
+        {
+            engineSource.volume = 0f;
+            engineSource.Stop();
+        }
+    }
+
     private void FadeEngine(float targetVolume, bool stopAfterFade)
     {
         if (engineFadeCo != null) StopCoroutine(engineFadeCo);
