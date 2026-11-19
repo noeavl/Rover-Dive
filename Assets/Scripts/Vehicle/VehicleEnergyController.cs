@@ -5,6 +5,8 @@ using UnityEngine.InputSystem;
 /// Controlador de almacenamiento y consumo de energía del vehículo (S2-03).
 /// Drena la energía de la batería de forma independiente de la tasa de cuadros (framerate-independent),
 /// según la marcha actual y la dirección de la palanca. Clampea la energía restante a un piso mínimo de 0.
+/// La única vía de recuperarla es la manivela giratoria del panel trasero (S4-01), que entra por
+/// <see cref="RestoreEnergy"/> con techo en <see cref="MaxEnergy"/>.
 /// Incluye sistema de telemetría por consola alternable con la tecla 9.
 /// </summary>
 public class VehicleEnergyController : MonoBehaviour
@@ -32,6 +34,16 @@ public class VehicleEnergyController : MonoBehaviour
     private float logTimer = 0f;
 
     public float CurrentEnergy => currentEnergy;
+
+    /// <summary>
+    /// Capacidad del tanque de energía (GDD 16.8.1: 1000 unidades). Es el mismo valor con el que
+    /// arranca la partida, para no duplicar la fuente de verdad que ya usan el dial del tanque
+    /// (<see cref="EnergyGaugeDial"/>) y la telemetría de consumo.
+    /// </summary>
+    public float MaxEnergy => settings != null ? settings.InitialEnergy : 1000f;
+
+    /// <summary>True cuando el tanque está lleno y la manivela ya no puede aportar nada (S4-01).</summary>
+    public bool IsFull => currentEnergy >= MaxEnergy;
 
     public bool EnableEnergyLogs
     {
@@ -95,6 +107,25 @@ public class VehicleEnergyController : MonoBehaviour
         float consumed = Mathf.Min(amount, currentEnergy);
         currentEnergy -= consumed;
         return consumed;
+    }
+
+    /// <summary>
+    /// Punto de entrada aditivo para que las acciones manuales de la cabina (la manivela giratoria,
+    /// S4-01) devuelvan energía al tanque. Espejo de <see cref="ConsumeExternal"/>: ignora cantidades
+    /// no positivas, nunca pasa de <see cref="MaxEnergy"/> y retorna la energía realmente restaurada
+    /// (0 si el tanque ya estaba lleno). No altera el consumo por marcha ni el de los sensores.
+    /// </summary>
+    public float RestoreEnergy(float amount)
+    {
+        if (!(amount > 0f))
+            return 0f;
+
+        float restored = Mathf.Min(amount, MaxEnergy - currentEnergy);
+        if (restored <= 0f)
+            return 0f;
+
+        currentEnergy += restored;
+        return restored;
     }
 
     private bool IsConsumptionActive(Marcha marcha, DireccionPalanca direction)
