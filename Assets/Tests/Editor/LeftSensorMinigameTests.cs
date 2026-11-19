@@ -382,7 +382,7 @@ public class LeftSensorMinigameTests
         Assert.IsFalse(view.IsLiveStrokeVisible);
         Assert.IsTrue(view.IsMapVisible);
         Assert.AreEqual("BORDE DE TERRENO FIRME", view.MapCaption);
-        Assert.AreEqual(view.CurrentScan.ContourSegments.Count, view.VisibleContourSegmentCount);
+        Assert.AreEqual(view.CurrentScan.NearestContourSegments.Count, view.VisibleContourSegmentCount);
         Assert.Greater(view.VisibleContourSegmentCount, 0);
 
         sensors.TickSensors(5f);
@@ -488,5 +488,36 @@ public class LeftSensorMinigameTests
         Assert.IsNull(leftScreen.GetComponent<ProvisionalSensorMinigame>());
         Assert.IsNotNull(view);
         Assert.AreSame(scanner, view.Scanner);
+    }
+
+    [Test]
+    public void Screen_WithTwoDisconnectedDrops_DrawsOnlyTheNearestShoreLine()
+    {
+        // Dos caídas desconectadas dentro de la cobertura del Sensor Izquierdo (laterales ~25 m,
+        // atrás corto ~8 m; el frente se excluye). Se abren dos hoyos en la banda lateral z[-3,3]:
+        //   - hoyo cercano a la izquierda en x[-14,-6]  (orilla firme a 6 m),
+        //   - hoyo lejano a la derecha en   x[10,20]    (orilla firme a 10 m).
+        // El resto del suelo es firme, así que el sondeo encuentra exactamente dos cadenas.
+        AddGround(-100f, 100f, -100f, -3f);            // banda trasera (z ≤ -3)
+        AddGround(-100f, 100f,   3f,  100f);           // banda frontal (z ≥ 3)
+        AddGround(-100f, -14f,  -3f,   3f);            // franja media, a la izquierda del hoyo cercano
+        AddGround(  -6f,  10f,  -3f,   3f);            // franja media, pilar central entre los dos hoyos
+        AddGround(  20f, 100f,  -3f,   3f);            // franja media, a la derecha del hoyo lejano
+        Physics.SyncTransforms();
+
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.AreEqual(2, view.CurrentScan.ContourChainCount,
+            "El terreno tiene dos caídas separadas");
+        Assert.AreEqual(view.CurrentScan.NearestContourSegments.Count,
+            view.VisibleContourSegmentCount,
+            "La pantalla dibuja solo la cota de la orilla más cercana, no las dos");
+        Assert.Less(view.VisibleContourSegmentCount,
+            view.CurrentScan.ContourSegments.Count,
+            "La línea completa traía las dos cadenas; la dibujada conserva solo una");
+        Assert.Greater(view.VisibleContourSegmentCount, 0);
     }
 }
