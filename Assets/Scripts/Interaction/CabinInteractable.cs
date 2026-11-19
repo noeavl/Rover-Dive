@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 /// <summary>
@@ -42,6 +43,14 @@ public class CabinInteractable : MonoBehaviour
     [Tooltip("Ángulo máximo de inclinación (grados) en torno al pivote.")]
     [SerializeField] private float maxTiltAngle = 22f;
 
+    [Header("Giro de manivela (rueda que gira sobre su propio eje)")]
+    [Tooltip("Si es true, el arrastre no desplaza el objeto: hace girar crankPivot sobre su eje Z local.")]
+    [SerializeField] private bool crankDrag;
+    [Tooltip("Pivote que rota al arrastrar (la rueda). Su eje Z local es el eje de giro.")]
+    [SerializeField] private Transform crankPivot;
+    [Tooltip("Radio del asidero (metros): a esa distancia del centro el mouse arrastra la rueda 1:1.")]
+    [SerializeField] private float crankRadius = 0.26f;
+
     private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
     private Renderer[] renderers;
@@ -50,6 +59,7 @@ public class CabinInteractable : MonoBehaviour
     private float offset;
     private bool isOffsetInitialized;
     private Quaternion visualRotation = Quaternion.identity;
+    private Vector2 handleDirection = Vector2.up;   // Posición angular del asidero en el plano de la rueda.
 
     /// <summary>Desplazamiento actual sobre el eje (metros). Solo lectura.</summary>
     public float CurrentOffset => isOffsetInitialized ? offset : initialOffset;
@@ -138,6 +148,36 @@ public class CabinInteractable : MonoBehaviour
 
     /// <summary>Eje de arrastre normalizado (espacio local del padre). Solo lectura.</summary>
     public Vector3 DragAxis => dragAxis.sqrMagnitude > 0f ? dragAxis.normalized : Vector3.up;
+
+    /// <summary>Indica si el interactuable se opera girando una rueda sobre su propio eje (manivela, S4-01).</summary>
+    public bool UsesCrankDrag => crankDrag;
+
+    /// <summary>Pivote que gira al arrastrar la manivela.</summary>
+    public Transform CrankPivot => crankPivot;
+
+    /// <summary>Grados girados por la manivela en el último frame de arrastre. Positivo = antihorario.</summary>
+    public event Action<float> OnCrankRotated;
+
+    /// <summary>
+    /// Configura el objeto como manivela: el arrastre hace girar <paramref name="wheel"/> sobre su eje Z
+    /// local en lugar de desplazar el objeto. Llamar justo tras AddComponent (lo usa CrankBuilder).
+    /// </summary>
+    public void ConfigureCrankDrag(Transform wheel, float radius = 0.26f)
+    {
+        crankDrag = true;
+        planarDrag = false;
+        pivotDrag = false;
+        crankPivot = wheel;
+        crankRadius = radius > 0f ? radius : 0.26f;
+        handleDirection = Vector2.up;
+        minOffset = 0f;
+        maxOffset = 0f;
+        offset = 0f;
+        initialOffset = 0f;
+        isOffsetInitialized = true;
+        anchorLocalPosition = transform.localPosition;
+        startLocalPosition = anchorLocalPosition;
+    }
 
     private void Awake()
     {
@@ -274,6 +314,12 @@ public class CabinInteractable : MonoBehaviour
         if (cam == null)
             return;
 
+        if (crankDrag)
+        {
+            DragCrank(mouseDelta, cam);
+            return;
+        }
+
         if (planarDrag)
         {
             DragPlanar(mouseDelta, cam);
@@ -289,6 +335,79 @@ public class CabinInteractable : MonoBehaviour
         isOffsetInitialized = true;
         transform.localPosition = anchorLocalPosition + DragAxis * offset;
         transform.localRotation = visualRotation;
+    }
+
+    /// <summary>
+    /// Signo del giro antihorario sobre el eje Z local del pivote. El grupo "Face" de la manivela está
+    /// rotado 180° en Y, así que wheel.right es la derecha del jugador, wheel.up su arriba y wheel.forward
+    /// la dirección en la que mira: esa base coincide con la de una cámara estándar y un giro Z positivo
+    /// se ve antihorario en pantalla. Si en Play Mode saliera invertido, este es el único sitio a tocar.
+    /// </summary>
+    private const float CounterClockwiseSign = 1f;
+
+    /// <summary>
+    /// Grados que gira la rueda al mover el mouse, midiendo el ángulo que barre el asidero alrededor
+    /// del centro (no el recorrido circular del cursor): el 100% del movimiento del ratón se transfiere
+    /// al mecanismo (GDD 16.8.4). Positivo = antihorario visto por el jugador.
+    /// Sin velocidad mínima ni máxima: solo cuenta cuánto trayecto se recorre (GDD 16.8.1).
+    /// </summary>
+    /// <param name="mouseDelta">Delta del ratón en píxeles.</param>
+    /// <param name="cam">Cámara de la cabina, que define la intención del movimiento.</param>
+    /// <param name="wheel">Pivote de la rueda; su eje Z local es el eje de giro.</param>
+    /// <param name="handleDir">Dirección actual del asidero en el plano de la rueda (x = wheel.right, y = wheel.up).</param>
+    /// <param name="radiusMeters">Radio del asidero en metros.</param>
+    /// <param name="metersPerPixel">Metros que recorre el asidero por píxel de ratón.</param>
+    public static float CalculateCrankDegrees(Vector2 mouseDelta, Camera cam, Transform wheel,
+        Vector2 handleDir, float radiusMeters, float metersPerPixel)
+    {
+        if (cam == null || wheel == null || radiusMeters <= 1e-6f || handleDir.sqrMagnitude < 1e-6f)
+            return 0f;
+
+        // Misma intención de movimiento que el resto de los mandos de la cabina (ver CalculateDragPixels3D).
+        Vector3 mouseIntent = cam.transform.right * mouseDelta.x
+            + (cam.transform.up * 0.5f + cam.transform.forward) * mouseDelta.y;
+
+        // Proyección al plano de la rueda, que es el plano de pantalla del jugador frente a la pared.
+        Vector2 planar = new Vector2(
+            Vector3.Dot(mouseIntent, wheel.right),
+            Vector3.Dot(mouseIntent, wheel.up)) * metersPerPixel;
+
+        Vector2 from = handleDir.normalized * radiusMeters;
+        Vector2 to = from + planar;
+        if (to.sqrMagnitude < 1e-10f)
+            return 0f;
+
+        // SignedAngle es positivo cuando el giro de "from" a "to" es antihorario en la base (right, up).
+        return Vector2.SignedAngle(from, to);
+    }
+
+    /// <summary>
+    /// Gira el pivote de la manivela siguiendo el ratón y publica los grados recorridos en
+    /// <see cref="OnCrankRotated"/>. La posición del objeto no cambia: la manivela solo gira.
+    /// </summary>
+    private void DragCrank(Vector2 mouseDelta, Camera cam)
+    {
+        if (crankPivot == null)
+            return;
+
+        float degrees = CalculateCrankDegrees(mouseDelta, cam, crankPivot, handleDirection, crankRadius, dragSensitivity);
+        if (Mathf.Approximately(degrees, 0f))
+            return;
+
+        // El asidero acompaña al ratón, así que la siguiente medida parte de su nueva posición angular.
+        handleDirection = Rotate(handleDirection, degrees).normalized;
+        crankPivot.localRotation *= Quaternion.Euler(0f, 0f, degrees * CounterClockwiseSign);
+
+        OnCrankRotated?.Invoke(degrees);
+    }
+
+    /// <summary>Rota un vector del plano de la rueda los grados indicados en sentido antihorario.</summary>
+    private static Vector2 Rotate(Vector2 v, float degrees)
+    {
+        float rad = degrees * Mathf.Deg2Rad;
+        float cos = Mathf.Cos(rad);
+        float sin = Mathf.Sin(rad);
+        return new Vector2(v.x * cos - v.y * sin, v.x * sin + v.y * cos);
     }
 
     private void DragPlanar(Vector2 mouseDelta, Camera cam)
