@@ -30,6 +30,10 @@ public class VehicleMovementController : MonoBehaviour
     private bool isGearSubscribed = false;
     private bool isDirectionSubscribed = false;
 
+    // Estado de ejecución, no dato de autoría: lo gobierna VehiclePowerController y nunca se serializa,
+    // para que una escena o un prefab no puedan quedar guardados con el vehículo apagado.
+    private bool propulsionEnabled = true;
+
     public Rigidbody Rigidbody => rb != null ? rb : (rb = GetComponent<Rigidbody>());
 
     public VehicleMovementSettings Settings
@@ -66,6 +70,25 @@ public class VehicleMovementController : MonoBehaviour
     {
         get => currentDirection;
         set => currentDirection = value;
+    }
+
+    /// <summary>
+    /// Permite o suprime la propulsión del vehículo sin tocar las palancas (S4-02). Con energía 0 el
+    /// vehículo queda apagado: <see cref="ApplyMovementStep"/> resuelve entonces como
+    /// <see cref="Marcha.N"/> + <see cref="DireccionPalanca.Ninguna"/>, que anula de golpe la velocidad
+    /// lineal y angular conservando la gravedad en Y. La marcha y la dirección seleccionadas no se
+    /// modifican, de modo que al volver la energía el vehículo retoma exactamente lo que el jugador
+    /// había dejado puesto.
+    ///
+    /// No se desactiva el componente (como sí hace <see cref="VehicleTerrainGuard"/> al destruirlo por
+    /// caída) porque eso detendría <c>FixedUpdate</c> y dejaría la velocidad residual congelada.
+    /// Queda un único paso de física de inercia: la energía llega a 0 durante <c>Update</c>, cuando el
+    /// <c>FixedUpdate</c> de ese frame ya corrió; el siguiente paso ya anula la velocidad.
+    /// </summary>
+    public bool PropulsionEnabled
+    {
+        get => propulsionEnabled;
+        set => propulsionEnabled = value;
     }
 
     private void Awake()
@@ -285,9 +308,15 @@ public class VehicleMovementController : MonoBehaviour
         if (settings == null) settings = Settings;
         if (rb == null || settings == null) return;
 
+        // Con el vehículo apagado por energía 0 (S4-02) se resuelve el paso como si la palanca
+        // estuviera en N y la de dirección en reposo. Nunca se retorna antes de tiempo: la rama sin
+        // acción es la que anula la velocidad residual.
+        Marcha marcha = propulsionEnabled ? currentMarcha : Marcha.N;
+        DireccionPalanca direccion = propulsionEnabled ? currentDirection : DireccionPalanca.Ninguna;
+
         // 1. Obtener velocidades objetivo lineal (longitudinal) y angular (yaw) según la calibración de marcha y dirección
-        float targetSpeed = settings.CalculateTargetLinearSpeed(currentMarcha, currentDirection);
-        float targetAngularDeg = settings.CalculateTargetAngularSpeed(currentMarcha, currentDirection);
+        float targetSpeed = settings.CalculateTargetLinearSpeed(marcha, direccion);
+        float targetAngularDeg = settings.CalculateTargetAngularSpeed(marcha, direccion);
 
         // Diagnóstico: imprime marcha activa, multiplicadores y velocidades objetivo (Tecla 0)
         if (debugMovementLogs)
@@ -296,7 +325,8 @@ public class VehicleMovementController : MonoBehaviour
             if (debugLogTimer >= DebugLogInterval)
             {
                 debugLogTimer = 0f;
-                Debug.Log($"[MovDiag] Marcha={currentMarcha} Dir={currentDirection} | turnMult={settings.GetTurnSpeedMultiplier(currentMarcha):F2} speedMult={settings.GetSpeedMultiplier(currentMarcha):F2} | targetSpeed={targetSpeed:F2} targetAngDeg={targetAngularDeg:F2} | angVel.y={rb.angularVelocity.y * Mathf.Rad2Deg:F2}°/s");
+                string power = propulsionEnabled ? string.Empty : " | APAGADO (energía 0)";
+                Debug.Log($"[MovDiag] Marcha={marcha} Dir={direccion} | turnMult={settings.GetTurnSpeedMultiplier(marcha):F2} speedMult={settings.GetSpeedMultiplier(marcha):F2} | targetSpeed={targetSpeed:F2} targetAngDeg={targetAngularDeg:F2} | angVel.y={rb.angularVelocity.y * Mathf.Rad2Deg:F2}°/s{power}");
             }
         }
 

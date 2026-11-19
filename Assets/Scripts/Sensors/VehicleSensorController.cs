@@ -19,6 +19,21 @@ public class VehicleSensorController : MonoBehaviour
     /// <summary>Sensor trasero de proximidad del vehículo.</summary>
     public RearSensor RearSensor { get; private set; }
 
+    // Estado de ejecución, no dato de autoría: lo gobierna VehiclePowerController y nunca se serializa.
+    private bool sensorsEnabled = true;
+
+    /// <summary>
+    /// Permite o suprime el funcionamiento de los cuatro sensores (S4-02). Con energía 0 el GDD 16.8.1
+    /// los deshabilita por completo: <see cref="TickSensors"/> deja de avanzar los escaneos.
+    /// Cancelar lo que estuviera en curso es responsabilidad de quien apaga, vía
+    /// <see cref="CancelAllScans"/>.
+    /// </summary>
+    public bool SensorsEnabled
+    {
+        get => sensorsEnabled;
+        set => sensorsEnabled = value;
+    }
+
     /// <summary>
     /// Asegura que los cuatro componentes de sensor existan en este GameObject y los cachea.
     /// No carga configuración: eso ocurre en <see cref="Start"/> o en <see cref="Initialize"/>.
@@ -51,7 +66,7 @@ public class VehicleSensorController : MonoBehaviour
     /// </summary>
     public void TickSensors(float deltaTime)
     {
-        if (deltaTime <= 0f)
+        if (deltaTime <= 0f || !sensorsEnabled)
         {
             return;
         }
@@ -86,6 +101,26 @@ public class VehicleSensorController : MonoBehaviour
         FrontSensor.Initialize(SensorConfigLoader.LoadConfig(FrontSensor.Type, configDirectory));
         RightSensor.Initialize(SensorConfigLoader.LoadConfig(RightSensor.Type, configDirectory));
         RearSensor.Initialize(SensorConfigLoader.LoadConfig(RearSensor.Type, configDirectory));
+    }
+
+    /// <summary>
+    /// Cancela el escaneo en curso de los cuatro sensores y los devuelve a reposo (S4-02: el apagado
+    /// por energía 0 no deja ningún sensor a medias). Es seguro invocarlo con los sensores inactivos.
+    /// </summary>
+    public void CancelAllScans()
+    {
+        CancelScan(LeftSensor);
+        CancelScan(FrontSensor);
+        CancelScan(RightSensor);
+        CancelScan(RearSensor);
+    }
+
+    private static void CancelScan(SensorBase sensor)
+    {
+        if (sensor != null)
+        {
+            sensor.CancelScan();
+        }
     }
 
     /// <summary>

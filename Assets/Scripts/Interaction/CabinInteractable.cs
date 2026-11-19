@@ -51,6 +51,10 @@ public class CabinInteractable : MonoBehaviour
     [Tooltip("Radio del asidero (metros): a esa distancia del centro el mouse arrastra la rueda 1:1.")]
     [SerializeField] private float crankRadius = 0.26f;
 
+    [Header("Acción manual")]
+    [Tooltip("Si es true, el mando sigue disponible con el vehículo apagado por energía 0 (manivela, palanca de vaivén).")]
+    [SerializeField] private bool worksWithoutPower;
+
     private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
     private Renderer[] renderers;
@@ -155,6 +159,25 @@ public class CabinInteractable : MonoBehaviour
     /// <summary>Pivote que gira al arrastrar la manivela.</summary>
     public Transform CrankPivot => crankPivot;
 
+    /// <summary>
+    /// True si es una «acción manual» de la pared trasera y por tanto sigue viva con el vehículo
+    /// apagado por energía 0 (S4-02, GDD 16.8.1): girar la manivela y, cuando llegue S4-03, reiniciar
+    /// el oxígeno con la palanca de vaivén. Todo lo demás —marchas, dirección, pantallas— deja de
+    /// responder durante el apagado.
+    ///
+    /// El respaldo <c>|| crankDrag</c> es intencional: <c>Crank.prefab</c> ya viene serializado de S4-01
+    /// con <c>crankDrag: 1</c> y sin este campo, de modo que la manivela queda cubierta sin regenerar
+    /// el prefab. Se asigna con <see cref="SetWorksWithoutPower"/>, no con un setter, para que nadie
+    /// espere poder apagárselo a la manivela.
+    /// </summary>
+    public bool WorksWithoutPower => worksWithoutPower || crankDrag;
+
+    /// <summary>Marca el mando como acción manual, disponible con el vehículo apagado (S4-02).</summary>
+    public void SetWorksWithoutPower(bool value)
+    {
+        worksWithoutPower = value;
+    }
+
     /// <summary>Grados girados por la manivela en el último frame de arrastre. Positivo = antihorario.</summary>
     public event Action<float> OnCrankRotated;
 
@@ -167,6 +190,7 @@ public class CabinInteractable : MonoBehaviour
         crankDrag = true;
         planarDrag = false;
         pivotDrag = false;
+        worksWithoutPower = true;   // La manivela nunca se apaga (S4-02, GDD 16.8.1).
         crankPivot = wheel;
         crankRadius = radius > 0f ? radius : 0.26f;
         handleDirection = Vector2.up;
