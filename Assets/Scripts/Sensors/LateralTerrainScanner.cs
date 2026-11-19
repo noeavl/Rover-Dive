@@ -147,8 +147,9 @@ public sealed class TerrainEdgeScan
 /// Detección del Sensor Izquierdo (S3-06, GDD 16.8.3): cubre el suelo de los laterales a distancia
 /// media y una distancia corta hacia atrás, con un recorte en «V» que excluye toda la parte delantera.
 /// Por cada dirección cubierta sondea el suelo hacia abajo, desde fuera de la carrocería hacia afuera;
-/// el primer punto sin suelo o con un desnivel mayor que <see cref="DropThreshold"/> bajo la base del
-/// vehículo marca el borde del terreno firme (refinado por bisección). Ignora los colliders del propio
+/// el primer punto sin suelo o con un desnivel igual o mayor que <see cref="DropThreshold"/> bajo la base
+/// del vehículo marca el borde del terreno firme (refinado por bisección). Qué es firme lo decide
+/// <see cref="TerrainGround"/> (S4-05), el mismo dato que usa el filo físico del mundo. Ignora los colliders del propio
 /// vehículo y los triggers.
 /// </summary>
 public class LateralTerrainScanner : MonoBehaviour
@@ -173,15 +174,6 @@ public class LateralTerrainScanner : MonoBehaviour
     [Tooltip("Paso (m) del sondeo a lo largo de cada dirección.")]
     [SerializeField] private float radialStep = 0.5f;
 
-    [Tooltip("Desnivel (m) bajo la base del vehículo a partir del cual el suelo deja de ser firme (barranco).")]
-    [SerializeField] private float dropThreshold = 0.75f;
-
-    [Tooltip("Altura (m) sobre la base del vehículo desde la que se sondea el suelo.")]
-    [SerializeField] private float probeHeight = 3f;
-
-    [Tooltip("Profundidad (m) bajo la base del vehículo que alcanza el sondeo.")]
-    [SerializeField] private float probeDepth = 30f;
-
     [Tooltip("Capas que cuentan como suelo.")]
     [SerializeField] private LayerMask groundLayers = ~0;
 
@@ -194,8 +186,8 @@ public class LateralTerrainScanner : MonoBehaviour
     /// <summary>Mitad del recorte frontal (grados).</summary>
     public float FrontExclusionHalfAngle => frontExclusionHalfAngle;
 
-    /// <summary>Desnivel (m) que cuenta como barranco.</summary>
-    public float DropThreshold => dropThreshold;
+    /// <summary>Desnivel (m) que cuenta como barranco: el umbral compartido con el terreno (S4-05).</summary>
+    public float DropThreshold => TerrainRulesLoader.Current.cliffDropThreshold;
 
     /// <summary>True si la dirección <paramref name="angle"/> (grados desde el frente, horario) está cubierta.</summary>
     public bool IsAngleCovered(float angle)
@@ -243,36 +235,13 @@ public class LateralTerrainScanner : MonoBehaviour
     }
 
     /// <summary>
-    /// True si hay suelo firme en (<paramref name="localX"/>, <paramref name="localZ"/>) del vehículo:
-    /// existe suelo y no está más de <see cref="DropThreshold"/> por debajo de la base del vehículo.
+    /// True si hay suelo firme en (<paramref name="localX"/>, <paramref name="localZ"/>) del vehículo.
+    /// Delega en el único definidor del terreno (<see cref="TerrainGround"/>, S4-05): existe suelo y su
+    /// desnivel bajo la base del vehículo es menor que el umbral de barranco compartido.
     /// </summary>
     public bool IsFirmGround(float localX, float localZ)
     {
-        float baseY = transform.position.y;
-        Vector3 origin = transform.TransformPoint(new Vector3(localX, 0f, localZ));
-        origin.y = baseY + probeHeight;
-
-        RaycastHit[] hits = Physics.RaycastAll(
-            origin,
-            Vector3.down,
-            probeHeight + probeDepth,
-            groundLayers,
-            QueryTriggerInteraction.Ignore);
-
-        float nearest = float.PositiveInfinity;
-        float groundY = float.NegativeInfinity;
-        foreach (RaycastHit hit in hits)
-        {
-            if (hit.collider == null || hit.collider.transform.IsChildOf(transform) || hit.distance >= nearest)
-            {
-                continue;
-            }
-
-            nearest = hit.distance;
-            groundY = hit.point.y;
-        }
-
-        return !float.IsPositiveInfinity(nearest) && groundY >= baseY - dropThreshold;
+        return TerrainGround.IsFirmGround(transform, localX, localZ, groundLayers);
     }
 
     /// <summary>Sondea toda la cobertura y devuelve el borde del terreno firme en cada dirección.</summary>

@@ -5,8 +5,9 @@ using UnityEngine;
 /// desde 180° − semiángulo hasta 180° + semiángulo (0° = frente, 90° = derecha, 180° = atrás,
 /// 270° = izquierda). El semiángulo se limita a 90° para que la cobertura nunca incluya el frente.
 /// Por cada dirección sondea el suelo hacia abajo, de dentro hacia fuera de la cobertura; el primer
-/// punto sin suelo o con un desnivel mayor que <see cref="dropThreshold"/> bajo la base del vehículo
-/// marca el borde del terreno firme (refinado por bisección). Ignora los colliders del propio
+/// punto sin suelo o con un desnivel igual o mayor que <see cref="DropThreshold"/> bajo la base del
+/// vehículo marca el borde del terreno firme (refinado por bisección). Qué es firme lo decide
+/// <see cref="TerrainGround"/> (S4-05), el mismo dato que usa el filo físico del mundo. Ignora los colliders del propio
 /// vehículo y los triggers. La cobertura queda sin calibrar mientras el alcance o el semiángulo
 /// sean 0: en ese estado no se sondea ni se inventa ninguna línea.
 /// </summary>
@@ -30,15 +31,6 @@ public class RearTerrainScanner : MonoBehaviour
     [Tooltip("Paso (m) del sondeo a lo largo de cada dirección.")]
     [SerializeField] private float radialStep = 0.5f;
 
-    [Tooltip("Desnivel (m) bajo la base del vehículo a partir del cual el suelo deja de ser firme (barranco).")]
-    [SerializeField] private float dropThreshold = 0.75f;
-
-    [Tooltip("Altura (m) sobre la base del vehículo desde la que se sondea el suelo.")]
-    [SerializeField] private float probeHeight = 3f;
-
-    [Tooltip("Profundidad (m) bajo la base del vehículo que alcanza el sondeo.")]
-    [SerializeField] private float probeDepth = 30f;
-
     [Tooltip("Capas que cuentan como suelo.")]
     [SerializeField] private LayerMask groundLayers = ~0;
 
@@ -47,6 +39,9 @@ public class RearTerrainScanner : MonoBehaviour
 
     /// <summary>Mitad del abanico trasero (grados a cada lado del eje trasero).</summary>
     public float CoverageHalfAngle => coverageHalfAngle;
+
+    /// <summary>Desnivel (m) que cuenta como barranco: el umbral compartido con el terreno (S4-05).</summary>
+    public float DropThreshold => TerrainRulesLoader.Current.cliffDropThreshold;
 
     /// <summary>True si la cobertura tiene alcance y semiángulo distintos de 0.</summary>
     public bool IsConfigured => coverageRange > 0f && coverageHalfAngle > 0f;
@@ -102,36 +97,13 @@ public class RearTerrainScanner : MonoBehaviour
     }
 
     /// <summary>
-    /// True si hay suelo firme en (<paramref name="localX"/>, <paramref name="localZ"/>) del vehículo:
-    /// existe suelo y no está más de <see cref="dropThreshold"/> por debajo de la base del vehículo.
+    /// True si hay suelo firme en (<paramref name="localX"/>, <paramref name="localZ"/>) del vehículo.
+    /// Delega en el único definidor del terreno (<see cref="TerrainGround"/>, S4-05): existe suelo y su
+    /// desnivel bajo la base del vehículo es menor que el umbral de barranco compartido.
     /// </summary>
     public bool IsFirmGround(float localX, float localZ)
     {
-        float baseY = transform.position.y;
-        Vector3 origin = transform.TransformPoint(new Vector3(localX, 0f, localZ));
-        origin.y = baseY + probeHeight;
-
-        RaycastHit[] hits = Physics.RaycastAll(
-            origin,
-            Vector3.down,
-            probeHeight + probeDepth,
-            groundLayers,
-            QueryTriggerInteraction.Ignore);
-
-        float nearest = float.PositiveInfinity;
-        float groundY = float.NegativeInfinity;
-        foreach (RaycastHit hit in hits)
-        {
-            if (hit.collider == null || hit.collider.transform.IsChildOf(transform) || hit.distance >= nearest)
-            {
-                continue;
-            }
-
-            nearest = hit.distance;
-            groundY = hit.point.y;
-        }
-
-        return !float.IsPositiveInfinity(nearest) && groundY >= baseY - dropThreshold;
+        return TerrainGround.IsFirmGround(transform, localX, localZ, groundLayers);
     }
 
     /// <summary>Sondea toda la cobertura trasera y devuelve el borde del terreno firme en cada dirección.</summary>
