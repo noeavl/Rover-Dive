@@ -21,6 +21,7 @@ public static class LevelGeometryBuilder
     public const string GoalsName = "Metas";
     public const string LessonsName = "Lecciones";
     public const string AtmosphereName = "Atmosfera";
+    public const string LaRocaName = "LaRoca";
 
     /// <summary>
     /// Construye el nivel bajo un nuevo GameObject raíz en <paramref name="worldOrigin"/> y devuelve su
@@ -33,20 +34,22 @@ public static class LevelGeometryBuilder
         Vector3 worldOrigin,
         Material groundMaterial,
         Material rockMaterial,
-        AudioClip presenceLoop)
+        AudioClip presenceLoop,
+        bool hasThreats = false,
+        Material laRocaMaterial = null)
     {
         var root = new GameObject(layout.Id);
         root.transform.position = worldOrigin;
 
         BuildTerrain(layout, root.transform, groundMaterial);
-        BuildRocks(layout, root.transform, rockMaterial);
+        BuildRocks(layout, root.transform, rockMaterial, laRocaMaterial != null ? laRocaMaterial : rockMaterial);
         Transform start = BuildStart(layout, root.transform);
         LevelGoal[] goals = BuildGoals(layout, root.transform);
         BuildLessons(layout, root.transform);
         BuildAtmosphere(root.transform, presenceLoop);
 
         LevelDefinition definition = root.AddComponent<LevelDefinition>();
-        definition.Configure(missionNumber, displayName, false, start, goals);
+        definition.Configure(missionNumber, displayName, hasThreats, start, goals);
         return definition;
     }
 
@@ -131,7 +134,7 @@ public static class LevelGeometryBuilder
         }
     }
 
-    private static void BuildRocks(LevelLayout layout, Transform root, Material material)
+    private static void BuildRocks(LevelLayout layout, Transform root, Material material, Material laRocaMaterial)
     {
         var rocks = new GameObject(RocksName).transform;
         rocks.SetParent(root, false);
@@ -140,19 +143,67 @@ public static class LevelGeometryBuilder
             LevelRock data = layout.Rocks[i];
             var cell = new Vector2Int(data.col, data.row);
             Vector3 center = layout.CellCenter(cell);
+            var position = new Vector3(center.x + data.offset.x, center.y, center.z + data.offset.y);
+            if (data.kind == LevelRockKind.LaRoca)
+            {
+                BuildLaRoca(rocks, position, data, laRocaMaterial);
+                continue;
+            }
+
             GameObject rock = GameObject.CreatePrimitive(PrimitiveType.Cube);
             rock.name = $"Roca_{data.col}_{data.row}";
             rock.transform.SetParent(rocks, false);
-            rock.transform.localPosition = new Vector3(
-                center.x + data.offset.x,
-                center.y + data.size.y * 0.5f,
-                center.z + data.offset.y);
+            rock.transform.localPosition = position + Vector3.up * (data.size.y * 0.5f);
             rock.transform.localRotation = Quaternion.Euler(0f, data.yaw, 0f);
             rock.transform.localScale = data.size;
             rock.isStatic = true;
             rock.AddComponent<TerrainObstacle>();
             ApplyMaterial(rock, material);
         }
+    }
+
+    /// <summary>
+    /// La Roca (S4-07): un núcleo con collider (obstáculo, X en el Sensor Frente) y dos bloques girados sin
+    /// collider que le dan una silueta escarpada distinta de los peñascos comunes. Su raíz queda a ras de
+    /// suelo, en el centro del Área de Atracción.
+    /// </summary>
+    private static void BuildLaRoca(Transform parent, Vector3 groundPosition, LevelRock data, Material material)
+    {
+        var root = new GameObject(LaRocaName);
+        root.transform.SetParent(parent, false);
+        root.transform.localPosition = groundPosition;
+        root.transform.localRotation = Quaternion.Euler(0f, data.yaw, 0f);
+        root.isStatic = true;
+
+        BoxCollider core = root.AddComponent<BoxCollider>();
+        core.size = data.size;
+        core.center = new Vector3(0f, data.size.y * 0.5f, 0f);
+        root.AddComponent<TerrainObstacle>();
+        root.AddComponent<AttractionBody>().ConfigId = AttractionConfig.LaRocaId;
+        root.AddComponent<LaRoca>();
+
+        AddLaRocaBlock(root.transform, "Bloque_Nucleo", new Vector3(0f, data.size.y * 0.5f, 0f), data.size, Vector3.zero, material);
+        AddLaRocaBlock(root.transform, "Bloque_Cresta",
+            new Vector3(data.size.x * 0.12f, data.size.y * 0.85f, -data.size.z * 0.1f),
+            new Vector3(data.size.x * 0.7f, data.size.y * 0.55f, data.size.z * 0.6f),
+            new Vector3(18f, 35f, -12f), material);
+        AddLaRocaBlock(root.transform, "Bloque_Flanco",
+            new Vector3(-data.size.x * 0.25f, data.size.y * 0.3f, data.size.z * 0.2f),
+            new Vector3(data.size.x * 0.75f, data.size.y * 0.6f, data.size.z * 0.75f),
+            new Vector3(-10f, -25f, 14f), material);
+    }
+
+    private static void AddLaRocaBlock(Transform parent, string name, Vector3 localPosition, Vector3 size, Vector3 euler, Material material)
+    {
+        GameObject block = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        block.name = name;
+        Object.DestroyImmediate(block.GetComponent<Collider>());
+        block.transform.SetParent(parent, false);
+        block.transform.localPosition = localPosition;
+        block.transform.localRotation = Quaternion.Euler(euler);
+        block.transform.localScale = size;
+        block.isStatic = true;
+        ApplyMaterial(block, material);
     }
 
     private static Transform BuildStart(LevelLayout layout, Transform root)

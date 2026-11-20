@@ -2,6 +2,16 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>Tipo de roca del mapa.</summary>
+public enum LevelRockKind
+{
+    /// <summary>Peñasco común: obstáculo infranqueable (S4-05).</summary>
+    Boulder,
+
+    /// <summary>La Roca (S4-07): obstáculo único con Atracción propia.</summary>
+    LaRoca
+}
+
 /// <summary>Roca obstructora colocada a mano dentro de una celda del mapa (S4-06).</summary>
 [Serializable]
 public struct LevelRock
@@ -18,13 +28,17 @@ public struct LevelRock
     [Tooltip("Giro (grados) de la roca sobre el eje vertical, solo estético.")]
     public float yaw;
 
-    public LevelRock(int col, int row, Vector2 offset, Vector3 size, float yaw = 0f)
+    [Tooltip("Peñasco común o La Roca (S4-07).")]
+    public LevelRockKind kind;
+
+    public LevelRock(int col, int row, Vector2 offset, Vector3 size, float yaw = 0f, LevelRockKind kind = LevelRockKind.Boulder)
     {
         this.col = col;
         this.row = row;
         this.offset = offset;
         this.size = size;
         this.yaw = yaw;
+        this.kind = kind;
     }
 
     /// <summary>True si la roca ocupa el centro de su celda (no se puede cruzar la celda por el centro).</summary>
