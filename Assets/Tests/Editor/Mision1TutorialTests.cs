@@ -13,13 +13,9 @@ using Object = UnityEngine.Object;
 /// </summary>
 public class Mision1TutorialTests
 {
-    private const float Dt = 0.02f;
     private const float EdgeProbe = 0.4f;
 
-    // Modelo de ritmo de un jugador que ya conoce las mecánicas: conduce en Marcha 2 y cada
-    // ScanEveryMeters se detiene, gira 90° para apuntar un lateral, escanea con el Sensor Izquierdo y
-    // vuelve a girar (S1-06/S3-03/S3-07).
-    private const float ScanEveryMeters = 24f;
+    // Ritmo de sesión: ver LevelTestDriver.EstimatedSessionSeconds.
     private const float MinSessionSeconds = 5f * 60f;
     private const float MaxSessionSeconds = 8f * 60f;
 
@@ -258,12 +254,12 @@ public class Mision1TutorialTests
     {
         foreach (Vector2Int exit in layout.Exits())
         {
-            DriveResult result = DriveRoute(exit);
+            LevelTestDriver.DriveResult result = LevelTestDriver.DriveRoute(layout, LoadPrefab(), exit);
 
             Assert.IsFalse(result.Destroyed, $"Salida {exit}: el vehículo cayó en {result.FinalCell}");
             Assert.IsTrue(result.ReachedGoal, $"Salida {exit}: no llegó a la meta (quedó en {result.FinalCell})");
 
-            float session = EstimatedSessionSeconds(result);
+            float session = LevelTestDriver.EstimatedSessionSeconds(result);
             Assert.GreaterOrEqual(session, MinSessionSeconds, $"Salida {exit}: sesión de {session:F0} s");
             Assert.LessOrEqual(session, MaxSessionSeconds, $"Salida {exit}: sesión de {session:F0} s");
             TestContext.WriteLine($"Salida {exit}: {result.RouteMeters:F0} m, conducción {result.DriveSeconds:F0} s, sesión estimada {session:F0} s");
@@ -275,8 +271,8 @@ public class Mision1TutorialTests
     {
         Vector2Int exit = layout.Exits().First();
 
-        DriveResult first = DriveRoute(exit);
-        DriveResult second = DriveRoute(exit);
+        LevelTestDriver.DriveResult first = LevelTestDriver.DriveRoute(layout, LoadPrefab(), exit);
+        LevelTestDriver.DriveResult second = LevelTestDriver.DriveRoute(layout, LoadPrefab(), exit);
 
         Assert.IsTrue(first.ReachedGoal && second.ReachedGoal);
         Assert.AreEqual(first.DriveSeconds, second.DriveSeconds, 0.5f, "Mismo cruce, mismo resultado");
@@ -329,153 +325,5 @@ public class Mision1TutorialTests
         box.size = new Vector3(2.4f, 2f, 3.5f);
         box.center = new Vector3(0f, 1f, 0f);
         return vehicle;
-    }
-
-    private struct DriveResult
-    {
-        public bool Destroyed;
-        public bool ReachedGoal;
-        public float DriveSeconds;
-        public float RouteMeters;
-        public Vector3 FinalPosition;
-        public Vector2Int FinalCell;
-    }
-
-    private float EstimatedSessionSeconds(DriveResult result)
-    {
-        SensorConfig lateral = SensorConfig.CreateDefault(SensorType.Izquierdo);
-        var settings = ScriptableObject.CreateInstance<VehicleMovementSettings>();
-        float turnSpeed = settings.BaseTurnSpeed;
-        Object.DestroyImmediate(settings);
-        float scanCycle = 2f * (90f / turnSpeed) + lateral.scanDuration + 2f * lateral.screenFocusDuration;
-        int scans = Mathf.CeilToInt(result.RouteMeters / ScanEveryMeters);
-        return result.DriveSeconds + scans * scanCycle;
-    }
-
-    /// <summary>
-    /// Piloto automático: sigue la ruta más corta hacia <paramref name="exit"/> con los mismos mandos del
-    /// jugador (giro en el sitio en Marcha 1, avance en Marcha 2), con física simulada.
-    /// </summary>
-    private DriveResult DriveRoute(Vector2Int exit)
-    {
-        SimulationMode previousMode = Physics.simulationMode;
-        Physics.simulationMode = SimulationMode.Script;
-        LevelDefinition level = Object.Instantiate(LoadPrefab());
-        GameObject vehicle = CreateVehicle();
-        Rigidbody body = vehicle.AddComponent<Rigidbody>();
-        body.mass = 800f;
-        var movement = vehicle.AddComponent<VehicleMovementController>();
-        var settings = ScriptableObject.CreateInstance<VehicleMovementSettings>();
-        movement.Settings = settings;
-        movement.EnforceRigidbodySetup();
-        var guard = vehicle.AddComponent<VehicleTerrainGuard>();
-
-        try
-        {
-            level.PlaceAtStart(vehicle.transform);
-            List<Vector2Int> route = layout.FindRoute(layout.Start, exit);
-            List<Vector3> waypoints = Waypoints(route).Select(p => level.transform.TransformPoint(p)).ToList();
-            float meters = 0f;
-            Vector3 previous = vehicle.transform.position;
-            foreach (Vector3 w in waypoints)
-            {
-                meters += Vector2.Distance(new Vector2(previous.x, previous.z), new Vector2(w.x, w.z));
-                previous = w;
-            }
-
-            int steps = 0;
-            const int maxSteps = 60000;
-            int index = 0;
-            while (index < waypoints.Count && steps < maxSteps && !guard.IsDestroyed)
-            {
-                if (level.IsInsideAnyGoal(vehicle.transform.position) && index == waypoints.Count - 1)
-                {
-                    break;
-                }
-
-                Vector3 target = waypoints[index];
-                Vector3 to = target - vehicle.transform.position;
-                to.y = 0f;
-                float distance = to.magnitude;
-                Vector3 forward = vehicle.transform.forward;
-                forward.y = 0f;
-                if (distance < 0.5f || (distance < 2f && Vector3.Dot(to, forward) < 0f))
-                {
-                    index++;
-                    continue;
-                }
-
-                float error = Vector3.SignedAngle(forward, to, Vector3.up);
-                bool turning = Mathf.Abs(error) > (distance > 3f ? 2f : 6f) ||
-                               (movement.CurrentDirection != DireccionPalanca.Frente && Mathf.Abs(error) > 0.75f);
-                if (turning)
-                {
-                    movement.CurrentMarcha = Marcha.Uno;
-                    movement.CurrentDirection = error > 0f ? DireccionPalanca.Derecha : DireccionPalanca.Izquierda;
-                }
-                else
-                {
-                    movement.CurrentMarcha = distance < 2f ? Marcha.Uno : Marcha.Dos;
-                    movement.CurrentDirection = DireccionPalanca.Frente;
-                }
-
-                if (guard.EvaluateTerrain())
-                {
-                    break;
-                }
-
-                movement.ApplyMovementStep(Dt);
-                Physics.Simulate(Dt);
-                steps++;
-            }
-
-            guard.EvaluateTerrain();
-            Vector3 local = level.transform.InverseTransformPoint(vehicle.transform.position);
-            return new DriveResult
-            {
-                Destroyed = guard.IsDestroyed,
-                ReachedGoal = !guard.IsDestroyed && level.IsInsideAnyGoal(vehicle.transform.position),
-                DriveSeconds = steps * Dt,
-                RouteMeters = meters,
-                FinalPosition = vehicle.transform.position,
-                FinalCell = new Vector2Int(Mathf.FloorToInt(local.x / layout.CellSize), Mathf.FloorToInt(local.z / layout.CellSize)),
-            };
-        }
-        finally
-        {
-            Object.DestroyImmediate(vehicle);
-            Object.DestroyImmediate(settings);
-            Object.DestroyImmediate(level.gameObject);
-            Physics.simulationMode = previousMode;
-        }
-    }
-
-    /// <summary>
-    /// Puntos locales a seguir: el centro de cada celda donde la ruta gira o hay que esquivar una roca
-    /// (por el lado libre del carril).
-    /// </summary>
-    private IEnumerable<Vector3> Waypoints(List<Vector2Int> route)
-    {
-        for (int i = 1; i < route.Count; i++)
-        {
-            Vector2Int cell = route[i];
-            Vector3 point = layout.CellCenter(cell);
-            bool hasRock = false;
-            foreach (LevelRock rock in layout.RocksIn(cell))
-            {
-                Vector2 away = -rock.offset.normalized * 3f;
-                point += new Vector3(away.x, 0f, away.y);
-                hasRock = true;
-            }
-
-            bool last = i == route.Count - 1;
-            bool corner = !last && (route[i + 1] - cell) != (cell - route[i - 1]);
-            bool beforeRock = !last && layout.RocksIn(route[i + 1]).Any();
-            bool afterRock = layout.RocksIn(route[i - 1]).Any();
-            if (last || corner || hasRock || beforeRock || afterRock)
-            {
-                yield return point;
-            }
-        }
     }
 }

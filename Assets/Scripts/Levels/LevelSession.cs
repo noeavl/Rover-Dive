@@ -1,9 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// Instala el nivel vigente al dar Play (S4-06): instancia el prefab de la misión desde
-/// <c>Resources/Levels</c> y coloca el vehículo en su inicio. Por ahora siempre es la Misión 1, el
-/// tutorial obligatorio; el paso a la Misión 2, la victoria y el reinicio son de S4-08.
+/// Instala el nivel vigente al dar Play (S4-06, S4-07): instancia el prefab de la misión desde
+/// <c>Resources/Levels</c> y coloca el vehículo en su inicio. En el juego es la Misión 1, el tutorial
+/// obligatorio; el paso a la Misión 2, la victoria y el reinicio son de S4-08.
 /// <para>
 /// Se ejecuta tras cargar la escena y antes de <see cref="CabinTestRig"/>, que lo llama primero para que
 /// el foco colgante y los elementos de prueba se creen ya en el inicio del nivel. Con el tutorial activo,
@@ -15,13 +15,35 @@ public static class LevelSession
     /// <summary>Ruta en Resources del prefab de la Misión 1.</summary>
     public const string Mission1ResourcePath = "Levels/" + Mision1TutorialLayout.LevelId;
 
+    /// <summary>Ruta en Resources del prefab de la Misión 2 (S4-07).</summary>
+    public const string Mission2ResourcePath = "Levels/" + Mision2PlanoLayout.LevelId;
+
     private static bool attempted;
 
     /// <summary>
-    /// Si es false, la escena se juega sin nivel (suelo de pruebas de SampleScene, con el monstruo y los
-    /// Interesados provisionales de S3). En el Editor se cambia desde Tools/Rover-Dive/Niveles.
+    /// Misión que se instala al dar Play: 1 (tutorial, la del juego), 2 (para probar el nivel 2 hasta que
+    /// S4-08 gestione el paso entre misiones) o 0 (sin nivel: suelo de pruebas de SampleScene con el monstruo
+    /// y los Interesados provisionales de S3). En el Editor se elige desde Tools/Rover-Dive/Niveles.
     /// </summary>
-    public static bool AutoInstallEnabled { get; set; } = true;
+    public static int MissionToInstall { get; set; } = 1;
+
+    /// <summary>Atajo: false equivale a <see cref="MissionToInstall"/> = 0.</summary>
+    public static bool AutoInstallEnabled
+    {
+        get => MissionToInstall != 0;
+        set => MissionToInstall = value ? (MissionToInstall == 0 ? 1 : MissionToInstall) : 0;
+    }
+
+    /// <summary>Ruta en Resources del prefab de <paramref name="mission"/>, o null si no existe.</summary>
+    public static string ResourcePathFor(int mission)
+    {
+        switch (mission)
+        {
+            case 1: return Mission1ResourcePath;
+            case 2: return Mission2ResourcePath;
+            default: return null;
+        }
+    }
 
     /// <summary>Nivel instalado, o null si la escena se juega sin nivel.</summary>
     public static LevelDefinition Current { get; private set; }
@@ -33,7 +55,14 @@ public static class LevelSession
     public static bool AllowsThreats => Current == null || Current.HasThreats;
 
     /// <summary>
-    /// Instala la Misión 1 si aún no se intentó en esta carga de escena. Es idempotente: lo llaman tanto
+    /// True solo sin nivel instalado: el monstruo y los Interesados provisionales de S3 son herramientas del
+    /// suelo de pruebas. Ningún nivel los usa: el tutorial no admite amenazas y el nivel 2 recibe al monstruo
+    /// definitivo en S5.
+    /// </summary>
+    public static bool SpawnsProvisionalThreats => Current == null;
+
+    /// <summary>
+    /// Instala la misión elegida (<see cref="MissionToInstall"/>) si aún no se intentó en esta carga de escena. Es idempotente: lo llaman tanto
     /// su propio arranque como <see cref="CabinTestRig"/>.
     /// </summary>
     public static LevelDefinition EnsureInstalled()
@@ -61,11 +90,12 @@ public static class LevelSession
             return Install(existing, vehicle.transform);
         }
 
-        LevelDefinition prefab = Resources.Load<LevelDefinition>(Mission1ResourcePath);
+        string resourcePath = ResourcePathFor(MissionToInstall);
+        LevelDefinition prefab = resourcePath != null ? Resources.Load<LevelDefinition>(resourcePath) : null;
         if (prefab == null)
         {
-            Debug.LogWarning($"[LevelSession] No se encontró el prefab 'Resources/{Mission1ResourcePath}'. " +
-                             "Genera la Misión 1 desde Tools/Rover-Dive/Niveles.");
+            Debug.LogWarning($"[LevelSession] No se encontró el prefab de la Misión {MissionToInstall} " +
+                             $"('Resources/{resourcePath}'). Genéralo desde Tools/Rover-Dive/Niveles.");
             return null;
         }
 
