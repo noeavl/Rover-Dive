@@ -286,4 +286,74 @@ public class VehicleEnergyControllerTests
         // 1000 − 10 (externo) − 4.2 (Marcha 3: 140% × 3 u/s)
         Assert.AreEqual(985.8f, controller.CurrentEnergy, 1e-4f);
     }
+
+    // ── S4-01: restauración manual con la manivela ─────────────────────
+    [Test]
+    public void RestoreEnergy_AddsTheRequestedAmount()
+    {
+        controller.ConsumeExternal(200f);
+
+        float restored = controller.RestoreEnergy(74f);
+
+        Assert.AreEqual(74f, restored, 1e-4f);
+        Assert.AreEqual(874f, controller.CurrentEnergy, 1e-4f);
+    }
+
+    [Test]
+    public void RestoreEnergy_ClampsAtMaxEnergy()
+    {
+        controller.ConsumeExternal(30f);
+
+        float restored = controller.RestoreEnergy(74f);
+
+        Assert.AreEqual(30f, restored, 1e-4f, "Solo debe restaurarse lo que cabe en el tanque.");
+        Assert.AreEqual(1000f, controller.CurrentEnergy, 1e-4f, "La energía nunca pasa del máximo.");
+    }
+
+    [Test]
+    public void RestoreEnergy_ReturnsZeroWhenTheTankIsFull()
+    {
+        Assert.IsTrue(controller.IsFull);
+
+        float restored = controller.RestoreEnergy(74f);
+
+        Assert.AreEqual(0f, restored, 1e-4f);
+        Assert.AreEqual(1000f, controller.CurrentEnergy, 1e-4f);
+    }
+
+    [Test]
+    public void RestoreEnergy_IgnoresNonPositiveAmounts()
+    {
+        controller.ConsumeExternal(200f);
+
+        Assert.AreEqual(0f, controller.RestoreEnergy(0f), 1e-4f);
+        Assert.AreEqual(0f, controller.RestoreEnergy(-50f), 1e-4f);
+        Assert.AreEqual(800f, controller.CurrentEnergy, 1e-4f);
+    }
+
+    [Test]
+    public void RestoreEnergy_WorksFromAnEmptyTank()
+    {
+        controller.ConsumeExternal(1000f);
+        Assert.AreEqual(0f, controller.CurrentEnergy, 1e-4f);
+
+        float restored = controller.RestoreEnergy(74f);
+
+        Assert.AreEqual(74f, restored, 1e-4f, "Con energía en cero la manivela sigue siendo la vía de recuperación.");
+        Assert.AreEqual(74f, controller.CurrentEnergy, 1e-4f);
+    }
+
+    [Test]
+    public void MaxEnergy_MatchesTheInitialCapacity()
+    {
+        Assert.AreEqual(1000f, controller.MaxEnergy, 1e-4f);
+    }
+
+    [Test]
+    public void IsFull_IsFalseAfterAnyConsumption()
+    {
+        Assert.IsTrue(controller.IsFull);
+        controller.ConsumeExternal(0.5f);
+        Assert.IsFalse(controller.IsFull);
+    }
 }

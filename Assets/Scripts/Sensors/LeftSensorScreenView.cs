@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -142,8 +143,24 @@ public class LeftSensorScreenView : MonoBehaviour
     /// <summary>Redibuja la pantalla con el estado actual del minijuego y del sensor.</summary>
     public void Refresh()
     {
+        // Con el vehículo apagado por energía 0 la pantalla se queda a oscuras (S4-02).
+        if (screen != null && !screen.IsPowered)
+        {
+            Blank();
+            return;
+        }
+
         DrawGrid();
         DrawMap();
+    }
+
+    /// <summary>Apaga todo lo que dibuja la pantalla, sin tocar el estado del sensor ni del minijuego.</summary>
+    private void Blank()
+    {
+        if (gridRoot != null) gridRoot.SetActive(false);
+        if (mapRoot != null) mapRoot.SetActive(false);
+        if (liveStrokeBar != null) liveStrokeBar.gameObject.SetActive(false);
+        if (mapCaption != null) mapCaption.text = string.Empty;
     }
 
     /// <summary>
@@ -317,7 +334,10 @@ public class LeftSensorScreenView : MonoBehaviour
             }
         }
 
-        shownSegmentCount = scan != null ? scan.ContourSegments.Count : 0;
+        // Una sola cota: la de la orilla más cercana. Con una única caída es toda la línea; con dos
+        // caídas desconectadas se dibuja solo el trazo más próximo al vehículo (GDD 16.8.3).
+        IReadOnlyList<KeyValuePair<Vector2, Vector2>> contour = scan != null ? scan.NearestContourSegments : null;
+        shownSegmentCount = contour != null ? contour.Count : 0;
         if (contourBars != null)
         {
             // Solo se colocan; encenderlas es cosa de ApplyContourVisibility (parpadeo de S3-07).
@@ -325,7 +345,7 @@ public class LeftSensorScreenView : MonoBehaviour
             {
                 if (contourBars[i] != null)
                 {
-                    PlaceBar(contourBars[i], MapPoint(scan.ContourSegments[i].Key), MapPoint(scan.ContourSegments[i].Value));
+                    PlaceBar(contourBars[i], MapPoint(contour[i].Key), MapPoint(contour[i].Value));
                 }
             }
         }

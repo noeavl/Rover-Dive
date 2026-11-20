@@ -377,4 +377,19 @@ public class RearSensorScreenViewTests
             .First(screen => screen.SensorType == SensorType.Derecho);
         Assert.IsNotNull(right.GetComponent<ProvisionalSensorMinigame>(), "La pantalla Derecha conserva el provisional");
     }
+
+    [Test]
+    public void ProvisionalRearMonster_HasRearMonsterMover()
+    {
+        var vehicle = new GameObject("Vehicle_Mover_Test");
+        vehicle.transform.position = new Vector3(300f, 0f, 0f);
+
+        GameObject monster = ProvisionalRearMonster.Build(vehicle.transform);
+
+        Assert.IsNotNull(monster.GetComponent<RearMonsterMover>(),
+            "Build debe agregar RearMonsterMover al monstruo provisional");
+
+        Object.DestroyImmediate(monster);
+        Object.DestroyImmediate(vehicle);
+    }
 }

@@ -15,11 +15,17 @@ public class SensorScreen : MonoBehaviour
 {
     private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
+    /// <summary>Texto que muestra la pantalla con el vehículo apagado por energía 0 (S4-02).</summary>
+    public const string OffStateText = "SIN ENERGÍA";
+
     [Tooltip("Sensor cuya información muestra esta pantalla.")]
     [SerializeField] private SensorType sensorType;
 
     [Tooltip("Sensores del vehículo. Vacío = se busca en los padres o en la escena.")]
     [SerializeField] private VehicleSensorController sensorController;
+
+    [Tooltip("Estado de energía del vehículo. Vacío = se busca en los padres o en la escena.")]
+    [SerializeField] private VehiclePowerController powerController;
 
     [Tooltip("Distancia (m) frente a la pantalla a la que se coloca la cámara al acercarse.")]
     [SerializeField] private float focusDistance = 0.8f;
@@ -36,6 +42,7 @@ public class SensorScreen : MonoBehaviour
     private MaterialPropertyBlock block;
     private ISensorMinigame minigame;
     private bool controllerSearchAttempted;
+    private bool powerSearchAttempted;
 
     /// <summary>Sensor cuya información muestra esta pantalla.</summary>
     public SensorType SensorType
@@ -53,6 +60,32 @@ public class SensorScreen : MonoBehaviour
             return sensorController;
         }
         set => sensorController = value;
+    }
+
+    /// <summary>Estado de energía del vehículo (se resuelve solo si queda vacío).</summary>
+    public VehiclePowerController PowerController
+    {
+        get
+        {
+            ResolvePowerController();
+            return powerController;
+        }
+        set => powerController = value;
+    }
+
+    /// <summary>
+    /// True mientras el vehículo tenga energía. Con el vehículo apagado (S4-02) la pantalla muere: no
+    /// se resalta, no se puede abrir, no arranca minijuegos y muestra su estado apagado. Sin
+    /// <see cref="VehiclePowerController"/> en escena se asume que hay energía, de modo que la cabina
+    /// de pruebas y los tests que no lo montan siguen comportándose igual que antes.
+    /// </summary>
+    public bool IsPowered
+    {
+        get
+        {
+            VehiclePowerController power = PowerController;
+            return power == null || !power.IsShutdown;
+        }
     }
 
     /// <summary>Sensor conectado a la pantalla, o null si no hay sensores en el vehículo.</summary>
@@ -140,6 +173,12 @@ public class SensorScreen : MonoBehaviour
     /// <summary>Activa o desactiva el resaltado por emisión (Escenario 1).</summary>
     public void SetHighlighted(bool highlighted)
     {
+        // Una pantalla muerta no se enciende por apuntarla.
+        if (highlighted && !IsPowered)
+        {
+            highlighted = false;
+        }
+
         IsHighlighted = highlighted;
 
         if (block == null)
@@ -163,6 +202,11 @@ public class SensorScreen : MonoBehaviour
     /// </summary>
     public void BeginFocus()
     {
+        if (!IsPowered)
+        {
+            return;
+        }
+
         IsFocused = true;
         if (IsHighlighted)
         {
@@ -234,7 +278,7 @@ public class SensorScreen : MonoBehaviour
     {
         ISensorMinigame current = Minigame;
         SensorBase sensor = Sensor;
-        if (!IsFocused || current == null || sensor == null)
+        if (!IsFocused || current == null || sensor == null || !IsPowered)
         {
             return;
         }
@@ -263,6 +307,11 @@ public class SensorScreen : MonoBehaviour
 
     private string DescribeState()
     {
+        if (!IsPowered)
+        {
+            return OffStateText;
+        }
+
         SensorBase sensor = Sensor;
         if (sensor == null)
         {
@@ -286,6 +335,23 @@ public class SensorScreen : MonoBehaviour
         }
 
         return current.IsActive ? "Minijuego en curso" : "En reposo";
+    }
+
+    private void ResolvePowerController()
+    {
+        if (powerController != null)
+        {
+            return;
+        }
+
+        // Mismo patrón que ResolveSensorController: las cuatro pantallas cuelgan de PlayerSeat, hijo de
+        // Rover_Vehicle, así que la búsqueda por padres acierta y el barrido de escena no llega a correr.
+        powerController = GetComponentInParent<VehiclePowerController>();
+        if (powerController == null && !powerSearchAttempted)
+        {
+            powerSearchAttempted = true;
+            powerController = FindFirstObjectByType<VehiclePowerController>();
+        }
     }
 
     private void ResolveSensorController()
