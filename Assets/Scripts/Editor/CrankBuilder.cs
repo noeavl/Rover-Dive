@@ -1,6 +1,8 @@
 using System.IO;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Ensamblador de la manivela de recarga de la pared trasera (S4-04).
@@ -9,7 +11,8 @@ using UnityEngine;
 ///
 /// Legibilidad: la empuñadura amarilla sobresale del aro (se ve dónde agarrar) y tres chevrones sobre la
 /// placa, alrededor de la rueda, apuntan en sentido ANTIHORARIO (la dirección de uso) sin texto alguno.
-/// El modelo solo muestra: la mecánica de giro es de S4-01 y rotará el pivote "Wheel" sobre su eje Z.
+/// Giro y restauración de energía (S4-01): el pivote "Wheel" rota sobre su eje Z y
+/// <see cref="HandCrankController"/> acredita la energía de cada vuelta completa.
 ///
 /// Convención del prefab (igual que el tanque): origen en el eje de la rueda, +Z hacia el asiento, la pared en -Z.
 /// </summary>
@@ -23,6 +26,9 @@ public static class CrankBuilder
     private const string KitDir = "Assets/Modular_SciFi_Pack (146 Objects, LowPoly)/Prefabs/Metal/Elements/";
     private const string KitDisc = KitDir + "Light.prefab";
     private const string KitBlock = KitDir + "Element2Corner.prefab";
+
+    /// <summary>Zumbido eléctrico provisional de la restauración; la mezcla definitiva es de audio.</summary>
+    private const string ElectricLoopClip = "Assets/Audio/SFX/crank_electric_loop.wav";
 
     /// <summary>
     /// Distancia de la rueda a la pared (hacia -Z del prefab). La retícula solo alcanza 3 m desde el asiento
@@ -59,6 +65,19 @@ public static class CrankBuilder
         AssetDatabase.Refresh();
         Debug.Log($"[CrankBuilder] Prefab de la manivela generado en '{PrefabPath}'.");
         return saved;
+    }
+
+    /// <summary>
+    /// Regenera el prefab e instala (o reemplaza) únicamente la manivela en SampleScene, sin tocar el
+    /// resto de la pared trasera. Equivalente de un solo elemento al menú completo de <see cref="Pared3Layout"/>.
+    /// </summary>
+    [MenuItem("Tools/Rover-Dive/Generate Crank Prefab and Install in SampleScene")]
+    public static void BuildAndInstallCrank()
+    {
+        BuildCrankPrefab();
+        Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        Pared3Layout.CrankInstall(scene);
+        EditorSceneManager.SaveScene(scene);
     }
 
     /// <summary>Construye la jerarquía completa de la manivela sin guardarla como prefab.</summary>
@@ -133,7 +152,7 @@ public static class CrankBuilder
         EnergyTankBuilder.Piece(wheel, "Handle_Grip", PipeSection, handleBase + new Vector3(0f, 0f, -0.17f), discFacing,
             new Vector3(0.085f, 0.20f, 0.085f), gripMat);
 
-        // ── Interacción: un collider ajustado a la rueda (la mira lo resalta; nada más lo usa en S4-04) ──
+        // ── Interacción: un collider ajustado a la rueda (la mira lo resalta y permite sujetarla) ──
         BoxCollider box = crank.AddComponent<BoxCollider>();
         float side = (RimRadius + 0.07f) * 2f;
         // Trigger: la mira lo apunta igual (Physics.Raycast acierta triggers) pero no aporta masa ni empuja el
@@ -142,8 +161,25 @@ public static class CrankBuilder
         box.size = new Vector3(side, side, 0.42f);
         box.center = new Vector3(0f, 0f, -0.08f);
 
+        // Sonido eléctrico de la restauración: fuente propia del dispositivo, en loop y sin espacializar,
+        // como el resto del audio de la cabina. Arranca y para desde HandCrankController.
+        GameObject audioHost = new GameObject("CrankSource");
+        audioHost.transform.SetParent(crank.transform, false);
+        AudioSource loopSource = audioHost.AddComponent<AudioSource>();
+        loopSource.clip = AssetDatabase.LoadAssetAtPath<AudioClip>(ElectricLoopClip);
+        loopSource.loop = true;
+        loopSource.playOnAwake = false;
+        loopSource.spatialBlend = 0f;
+        loopSource.volume = 0.5f;
+        if (loopSource.clip == null)
+            Debug.LogWarning($"[CrankBuilder] No se encontró el sonido provisional en '{ElectricLoopClip}'.");
+
+        // La manivela no se desplaza: el arrastre hace girar el pivote "Wheel" sobre su eje Z (S4-01).
         CabinInteractable interactable = crank.AddComponent<CabinInteractable>();
-        interactable.ConfigureDrag(Vector3.up, 0f, 0f); // resaltado sí, desplazamiento no (la manivela GIRA: S4-01)
+        interactable.ConfigureCrankDrag(wheel, RimRadius);
+
+        HandCrankController controller = crank.AddComponent<HandCrankController>();
+        controller.ConfigureCrank(interactable, loopSource);
 
         return crank;
     }

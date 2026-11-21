@@ -134,9 +134,25 @@ public class RearSensorScreenView : MonoBehaviour
     /// <summary>Redibuja la pantalla con el estado actual del minijuego y del sensor.</summary>
     public void Refresh()
     {
+        // Con el vehículo apagado por energía 0 la pantalla se queda a oscuras (S4-02).
+        if (screen != null && !screen.IsPowered)
+        {
+            Blank();
+            return;
+        }
+
         DrawCells();
         DrawMap();
         DrawMonster();
+    }
+
+    /// <summary>Apaga todo lo que dibuja la pantalla, sin tocar el estado del sensor ni del minijuego.</summary>
+    private void Blank()
+    {
+        if (cellsRoot != null) cellsRoot.SetActive(false);
+        if (mapRoot != null) mapRoot.SetActive(false);
+        if (monsterMarker != null) monsterMarker.gameObject.SetActive(false);
+        if (mapCaption != null) mapCaption.text = string.Empty;
     }
 
     private void LateUpdate()

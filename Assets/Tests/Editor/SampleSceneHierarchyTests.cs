@@ -75,6 +75,28 @@ public class SampleSceneHierarchyTests
     }
 
     /// <summary>
+    /// El apagado por energía 0 (S4-02) vive en un componente de Rover_Vehicle. Un merge ya dejó una
+    /// vez la manivela fuera de la escena, así que aquí se comprueba que el componente sigue puesto y
+    /// con sus referencias resueltas; si falla, se repara con
+    /// <c>Tools/Rover-Dive/Install Vehicle Power Controller in SampleScene</c>.
+    /// </summary>
+    [Test]
+    public void SampleScene_RoverVehicleHasVehiclePowerControllerWired()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+
+        var vehicle = GameObject.Find("Rover_Vehicle");
+        Assert.IsNotNull(vehicle, "Rover_Vehicle debe existir en SampleScene");
+
+        var power = vehicle.GetComponent<VehiclePowerController>();
+        Assert.IsNotNull(power, "Rover_Vehicle debe llevar VehiclePowerController (S4-02)");
+        Assert.IsNotNull(power.EnergyController, "VehiclePowerController necesita el tanque de energía");
+        Assert.IsNotNull(power.MovementController, "VehiclePowerController necesita el movimiento del vehículo");
+        Assert.IsNotNull(power.SensorController, "VehiclePowerController necesita los sensores");
+        Assert.IsNotNull(power.CameraLook, "VehiclePowerController necesita la cámara de la cabina");
+    }
+
+    /// <summary>
     /// Valida que cuando fuerzas o desplazamientos afectan a Rover_Vehicle, las posiciones y rotaciones
     /// locales de PlayerSeat, GearLeverConsole y DirectionLeverConsole se mantengan estrictamente invariantes.
     /// </summary>

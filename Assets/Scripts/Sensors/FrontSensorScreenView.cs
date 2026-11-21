@@ -12,6 +12,8 @@ public class FrontSensorScreenView : MonoBehaviour
     private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
     [SerializeField] private FrontSensorMinigame minigame;
+    [Tooltip("Pantalla a la que pertenece la vista. Vacío = se busca en los padres.")]
+    [SerializeField] private SensorScreen screen;
     [SerializeField] private TextMesh distanceText;
     [SerializeField] private GameObject[] leftDots;
     [SerializeField] private GameObject[] rightDots;
@@ -104,6 +106,13 @@ public class FrontSensorScreenView : MonoBehaviour
     /// <summary>Redibuja la pantalla con el estado actual del minijuego.</summary>
     public void Refresh()
     {
+        // Con el vehículo apagado por energía 0 la pantalla se queda a oscuras (S4-02).
+        if (!IsPowered)
+        {
+            Blank();
+            return;
+        }
+
         if (minigame == null)
         {
             return;
@@ -123,6 +132,49 @@ public class FrontSensorScreenView : MonoBehaviour
     private void LateUpdate()
     {
         Refresh();
+    }
+
+    /// <summary>Pantalla a la que pertenece la vista (se resuelve sola si queda vacía).</summary>
+    private SensorScreen Screen => screen != null ? screen : (screen = GetComponentInParent<SensorScreen>());
+
+    private bool IsPowered
+    {
+        get
+        {
+            SensorScreen owner = Screen;
+            return owner == null || owner.IsPowered;
+        }
+    }
+
+    /// <summary>Apaga todo lo que dibuja la pantalla, el botón del minijuego incluido.</summary>
+    private void Blank()
+    {
+        if (distanceText != null) distanceText.text = string.Empty;
+
+        HideAll(leftDots);
+        HideAll(rightDots);
+        Hide(leftBlockedMark);
+        Hide(leftClearMark);
+        Hide(rightBlockedMark);
+        Hide(rightClearMark);
+
+        if (buttonRenderer != null)
+        {
+            if (block == null) block = new MaterialPropertyBlock();
+            block.SetColor(EmissionColorId, Color.black);
+            buttonRenderer.SetPropertyBlock(block);
+        }
+    }
+
+    private static void HideAll(GameObject[] objects)
+    {
+        if (objects == null) return;
+        foreach (GameObject target in objects) Hide(target);
+    }
+
+    private static void Hide(GameObject target)
+    {
+        if (target != null && target.activeSelf) target.SetActive(false);
     }
 
     private void DrawTrace(TrackTrace trace, GameObject[] dots, GameObject blockedMark, GameObject clearMark, float max)

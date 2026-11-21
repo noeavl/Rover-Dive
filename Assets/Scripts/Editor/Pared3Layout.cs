@@ -35,6 +35,9 @@ public static class Pared3Layout
         EnergyTankBuilder.InstallInScene(scene);
         OxygenTankBuilder.InstallInScene(scene);
         CrankInstall(scene);
+        // El apagado por energía 0 (S4-02) vive en Rover_Vehicle: se reinstala junto con la pared para
+        // que un merge no pueda dejarlo fuera sin que nadie se entere.
+        VehiclePowerInstaller.InstallInScene(scene);
         EditorSceneManager.SaveScene(scene);
     }
 
