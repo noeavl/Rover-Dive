@@ -7,7 +7,6 @@ using UnityEngine;
 /// <see cref="Mision1TutorialLayout"/>. Para editar el nivel se cambia el mapa (filas, rocas, lecciones)
 /// y se vuelve a generar: así el prefab nunca se desincroniza del diseño probado.
 /// </summary>
-[InitializeOnLoad]
 public static class Mision1TutorialBuilder
 {
     public const string PrefabPath = "Assets/Resources/Levels/" + Mision1TutorialLayout.LevelId + ".prefab";
@@ -15,15 +14,7 @@ public static class Mision1TutorialBuilder
     public const string RockMaterialPath = "Assets/Materials/Level/M_Level_Rock.mat";
     public const string PresenceLoopPath = "Assets/Audio/Ambient/ambient_1_loop.wav";
 
-    private const string AutoInstallMenu = "Tools/Rover-Dive/Niveles/Cargar Misión 1 al dar Play";
-    private const string AutoInstallPrefKey = "RoverDive.Levels.AutoInstallMission1";
-
     private static readonly Color RockColor = new Color(0.36f, 0.32f, 0.29f);
-
-    static Mision1TutorialBuilder()
-    {
-        LevelSession.AutoInstallEnabled = EditorPrefs.GetBool(AutoInstallPrefKey, true);
-    }
 
     [MenuItem("Tools/Rover-Dive/Niveles/Generar Misión 1 (Tutorial)")]
     public static void BuildPrefab()
@@ -55,22 +46,7 @@ public static class Mision1TutorialBuilder
             : $"[Mision1TutorialBuilder] No se pudo guardar {PrefabPath}.");
     }
 
-    [MenuItem(AutoInstallMenu)]
-    private static void ToggleAutoInstall()
-    {
-        bool enabled = !EditorPrefs.GetBool(AutoInstallPrefKey, true);
-        EditorPrefs.SetBool(AutoInstallPrefKey, enabled);
-        LevelSession.AutoInstallEnabled = enabled;
-    }
-
-    [MenuItem(AutoInstallMenu, true)]
-    private static bool ToggleAutoInstallValidate()
-    {
-        Menu.SetChecked(AutoInstallMenu, EditorPrefs.GetBool(AutoInstallPrefKey, true));
-        return true;
-    }
-
-    private static Material EnsureRockMaterial()
+    internal static Material EnsureRockMaterial()
     {
         Material material = AssetDatabase.LoadAssetAtPath<Material>(RockMaterialPath);
         if (material != null)
@@ -93,7 +69,7 @@ public static class Mision1TutorialBuilder
         return material;
     }
 
-    private static void EnsureFolder(string folder)
+    internal static void EnsureFolder(string folder)
     {
         folder = folder.Replace('\\', '/');
         if (AssetDatabase.IsValidFolder(folder))

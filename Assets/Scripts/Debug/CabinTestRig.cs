@@ -5,7 +5,7 @@ using UnityEngine;
 /// interactuables con distintos ejes de drag (horizontal, vertical) en las paredes,
 /// copiando el material del primer CabinInteractable de la escena, y una pantalla de sensor
 /// provisional por pared (S3-03, <see cref="ProvisionalSensorScreens"/>).
-/// Con un nivel sin amenazas instalado (tutorial, S4-06) no crea el monstruo ni los Interesados provisionales.
+/// Con un nivel instalado (S4-06, S4-07) no crea el monstruo ni los Interesados provisionales.
 /// Todos los elementos se emparentan de forma rígida a PlayerSeat para acompañar el movimiento del vehículo.
 /// Se puede borrar cuando exista el modelo de cabina definitivo.
 /// </summary>
@@ -39,8 +39,9 @@ public static class CabinTestRig
 
         BuildTestCabin(seat, interactMat);
 
-        // El tutorial (S4-06) no admite amenazas: ni Interesados ni monstruo, tampoco los provisionales.
-        if (!LevelSession.AllowsThreats)
+        // Monstruo e Interesados provisionales solo en el suelo de pruebas: el tutorial (S4-06) no admite
+        // amenazas y el nivel 2 (S4-07) recibe al monstruo definitivo en S5.
+        if (!LevelSession.SpawnsProvisionalThreats)
             return;
 
         // Interesados de prueba para ver el efecto de Reacción del Sensor Izquierdo (S3-07).
