@@ -1390,6 +1390,8 @@ MonoBehaviour:
   crashClip: {fileID: 0}
   impactVolume: 0.9
   crashVolume: 1
+  victoryClip: {fileID: 0}
+  victoryVolume: 0.85
 --- !u!1001 &1280090334
 PrefabInstance:
   m_ObjectHideFlags: 0

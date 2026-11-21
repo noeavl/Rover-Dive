@@ -57,6 +57,11 @@ public class CabinAudioController : MonoBehaviour
     [SerializeField, Range(0f, 1f)] private float impactVolume = 0.9f;
     [SerializeField, Range(0f, 1f)] private float crashVolume = 1f;
 
+    [Header("Flujo de niveles (S4-08)")]
+    [Tooltip("Sonido de nivel superado (todo interno: la cabina libera presión). Sin clip se usa un provisional sintetizado.")]
+    [SerializeField] private AudioClip victoryClip;
+    [SerializeField, Range(0f, 1f)] private float victoryVolume = 0.85f;
+
     private Coroutine ambientFadeCo;
     private Coroutine cabinFadeCo;
     private Coroutine engineFadeCo;
@@ -182,6 +187,12 @@ public class CabinAudioController : MonoBehaviour
     public void PlayCrash()
     {
         PlaySFX(crashClip != null ? crashClip : TerrainAudioPlaceholders.Crash, crashVolume);
+    }
+
+    /// <summary>Señal de nivel superado (S4-08): sonido interno de la cabina, sin nada del exterior.</summary>
+    public void PlayVictory()
+    {
+        PlaySFX(victoryClip != null ? victoryClip : FlowAudioPlaceholders.Victory, victoryVolume);
     }
 
     public void FadeOutLevel(float duration = 1.5f)

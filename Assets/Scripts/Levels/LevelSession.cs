@@ -1,13 +1,17 @@
+using System;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
 
 /// <summary>
-/// Instala el nivel vigente al dar Play (S4-06, S4-07): instancia el prefab de la misión desde
-/// <c>Resources/Levels</c> y coloca el vehículo en su inicio. En el juego es la Misión 1, el tutorial
-/// obligatorio; el paso a la Misión 2, la victoria y el reinicio son de S4-08.
+/// Instala el nivel vigente en cada carga de escena (S4-06, S4-07, S4-08): instancia el prefab de la misión
+/// desde <c>Resources/Levels</c> y coloca el vehículo en su inicio. El juego empieza en la Misión 1, el
+/// tutorial obligatorio; <see cref="GameFlow"/> cambia <see cref="MissionToInstall"/> y recarga la escena para
+/// pasar a la Misión 2 o para reiniciar un nivel tras una caída.
 /// <para>
 /// Se ejecuta tras cargar la escena y antes de <see cref="CabinTestRig"/>, que lo llama primero para que
-/// el foco colgante y los elementos de prueba se creen ya en el inicio del nivel. Con el tutorial activo,
-/// <see cref="AllowsThreats"/> es false y no se crean el monstruo ni los Interesados provisionales.
+/// el foco colgante y los elementos de prueba se creen ya en el inicio del nivel. Con un nivel instalado no
+/// se crean el monstruo ni los Interesados provisionales.
 /// </para>
 /// </summary>
 public static class LevelSession
@@ -18,7 +22,11 @@ public static class LevelSession
     /// <summary>Ruta en Resources del prefab de la Misión 2 (S4-07).</summary>
     public const string Mission2ResourcePath = "Levels/" + Mision2PlanoLayout.LevelId;
 
-    private static bool attempted;
+    // Escena (handle) en la que ya se intentó instalar: cada recarga es una escena nueva.
+    private static int attemptedSceneHandle = -1;
+
+    /// <summary>Se invoca cada vez que se instala un nivel (al empezar, al pasar de misión o al reiniciar).</summary>
+    public static event Action<LevelDefinition> Installed;
 
     /// <summary>
     /// Misión que se instala al dar Play: 1 (tutorial, la del juego), 2 (para probar el nivel 2 hasta que
@@ -62,17 +70,20 @@ public static class LevelSession
     public static bool SpawnsProvisionalThreats => Current == null;
 
     /// <summary>
-    /// Instala la misión elegida (<see cref="MissionToInstall"/>) si aún no se intentó en esta carga de escena. Es idempotente: lo llaman tanto
-    /// su propio arranque como <see cref="CabinTestRig"/>.
+    /// Instala la misión elegida (<see cref="MissionToInstall"/>) si aún no se intentó en esta carga de escena.
+    /// Es idempotente dentro de una misma carga: lo llaman tanto su propio arranque como
+    /// <see cref="CabinTestRig"/>, en cualquier orden.
     /// </summary>
     public static LevelDefinition EnsureInstalled()
     {
-        if (attempted)
+        int sceneHandle = SceneManager.GetActiveScene().handle;
+        if (attemptedSceneHandle == sceneHandle)
         {
             return Current;
         }
 
-        attempted = true;
+        attemptedSceneHandle = sceneHandle;
+        Current = null;
         if (!AutoInstallEnabled)
         {
             return null;
@@ -112,34 +123,34 @@ public static class LevelSession
         {
             level.PlaceAtStart(vehicle);
             Debug.Log($"[LevelSession] {level.DisplayName} instalado.");
+            Installed?.Invoke(level);
         }
 
         return level;
     }
 
-    /// <summary>Olvida el nivel vigente (pruebas o recarga de escena).</summary>
+    /// <summary>Olvida el nivel vigente y permite volver a instalar en la escena actual (pruebas).</summary>
     public static void Reset()
     {
         Current = null;
-        attempted = false;
+        attemptedSceneHandle = -1;
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetOnPlay()
     {
         Reset();
-        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= HandleSceneLoaded;
-        UnityEngine.SceneManagement.SceneManager.sceneLoaded += HandleSceneLoaded;
+        SceneManager.sceneLoaded -= HandleSceneLoaded;
+        SceneManager.sceneLoaded += HandleSceneLoaded;
     }
 
-    private static void HandleSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+    // Recargas de escena (paso de misión o reinicio por caída): el arranque AfterSceneLoad solo corre
+    // con la primera escena.
+    private static void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        // Al cambiar de escena el nivel anterior se destruye: se permite instalar otro. Si el nivel sigue
-        // vivo (p. ej. este aviso llega después de instalarlo en la primera escena), no se toca.
-        if (mode == UnityEngine.SceneManagement.LoadSceneMode.Single && Current == null)
+        if (mode == LoadSceneMode.Single)
         {
-            Current = null;
-            attempted = false;
+            EnsureInstalled();
         }
     }
 

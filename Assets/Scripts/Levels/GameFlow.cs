@@ -1,0 +1,421 @@
+using System;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+/// <summary>Fase del flujo de niveles (S4-08).</summary>
+public enum GameFlowPhase
+{
+    /// <summary>Sin nivel vigente (suelo de pruebas).</summary>
+    Idle,
+
+    /// <summary>El jugador conduce.</summary>
+    Playing,
+
+    /// <summary>Meta cruzada: motor apagándose y sonido de nivel superado.</summary>
+    Celebrating,
+
+    /// <summary>Vehículo destruido: se deja terminar la sacudida y el estruendo.</summary>
+    CrashPerceiving,
+
+    /// <summary>Fundido a negro antes de cargar el siguiente intento o el final.</summary>
+    FadingOut,
+
+    /// <summary>Recargando la escena con la misión que toca.</summary>
+    Loading,
+
+    /// <summary>Volviendo del negro al empezar un nivel.</summary>
+    FadingIn,
+
+    /// <summary>Partida terminada: negro, sin título ni créditos.</summary>
+    Finished
+}
+
+/// <summary>
+/// Flujo de niveles (S4-08): misión 1 → misión 2 → final, en orden fijo y sin elecciones.
+/// <list type="bullet">
+/// <item><b>Meta:</b> el nivel queda completado al instante. La señal es toda interna: se apaga el motor,
+/// suena la cabina y la pantalla funde a negro. Tras la misión 1 empieza la misión 2; tras la 2 la partida
+/// termina en negro (decisión de PM: sin título, sin pantalla de cierre y sin créditos).</item>
+/// <item><b>Caída:</b> cuando el vehículo queda destruido (<see cref="VehicleTerrainGuard"/>) se deja terminar la
+/// percepción del accidente, se funde a negro y el nivel reinicia desde su inicio.</item>
+/// </list>
+/// Pasar de misión y reiniciar recargan la escena: vehículo, cámara, palancas, energía, oxígeno y peligros
+/// vuelven a su estado inicial sin restaurar cada sistema a mano, y el intento anterior no deja ventaja ni
+/// castigo. Lo único que sobrevive a la recarga es este objeto (la misión en curso y el fundido).
+/// </summary>
+[DisallowMultipleComponent]
+public class GameFlow : MonoBehaviour
+{
+    public const int NoMission = 0;
+    public const int FirstMission = 1;
+    public const int FinalMission = 2;
+
+    /// <summary>Tiempo máximo (s) esperando a que la escena recargada instale el nivel antes de volver del negro.</summary>
+    public const float LoadTimeoutSeconds = 6f;
+
+    [Tooltip("Duración (s) de la señal de nivel superado antes del fundido: motor apagándose y sonido.")]
+    [SerializeField, Min(0f)] private float victorySignalSeconds = 2.5f;
+
+    [Tooltip("Duración (s) de la percepción del accidente antes del fundido: sacudida (0.8 s) y estruendo (1.6 s).")]
+    [SerializeField, Min(0f)] private float crashPerceptionSeconds = 2.5f;
+
+    [Tooltip("Duración (s) del fundido a negro.")]
+    [SerializeField, Min(0.01f)] private float fadeOutSeconds = 1.5f;
+
+    [Tooltip("Duración (s) del regreso desde el negro al empezar un nivel.")]
+    [SerializeField, Min(0.01f)] private float fadeInSeconds = 1.2f;
+
+    [Tooltip("Segundos en negro tras el final antes de cerrar el juego (solo en builds).")]
+    [SerializeField, Min(0f)] private float quitAfterEndSeconds = 3f;
+
+    private ScreenFader fader;
+    private LevelDefinition level;
+    private VehicleTerrainGuard guard;
+    private float timer;
+    private int targetMission;
+    private bool quitRequested;
+
+    public static GameFlow Instance { get; private set; }
+
+    public GameFlowPhase Phase { get; private set; } = GameFlowPhase.Idle;
+
+    /// <summary>Misión en curso (1 o 2).</summary>
+    public int CurrentMission { get; private set; } = NoMission;
+
+    /// <summary>Misión que se cargará al terminar el fundido (0 = final de la partida).</summary>
+    public int TargetMission => targetMission;
+
+    public LevelDefinition CurrentLevel => level;
+
+    public ScreenFader Fader => fader != null ? fader : (fader = GetOrAddFader());
+
+    public float VictorySignalSeconds => victorySignalSeconds;
+
+    public float CrashPerceptionSeconds => crashPerceptionSeconds;
+
+    public float FadeOutSeconds => fadeOutSeconds;
+
+    public float FadeInSeconds => fadeInSeconds;
+
+    /// <summary>Carga la misión indicada. Por defecto fija la misión y recarga la escena activa.</summary>
+    public Action<int> LoadMission { get; set; } = DefaultLoadMission;
+
+    /// <summary>Cierra el juego al terminar. Por defecto, <see cref="Application.Quit()"/> fuera del Editor.</summary>
+    public Action QuitGame { get; set; } = DefaultQuit;
+
+    /// <summary>Nivel completado (misión). Se emite al cruzar la meta.</summary>
+    public event Action<int> LevelCompleted;
+
+    /// <summary>Nivel reiniciado por caída (misión). Se emite al quedar destruido el vehículo.</summary>
+    public event Action<int> LevelRestarting;
+
+    /// <summary>Partida terminada tras la misión final.</summary>
+    public event Action GameFinished;
+
+    /// <summary>Misión que sigue a <paramref name="mission"/>: 1 → 2 → final (0).</summary>
+    public static int NextMission(int mission)
+    {
+        return mission >= FinalMission || mission < FirstMission ? NoMission : mission + 1;
+    }
+
+    /// <summary>Devuelve el flujo vigente, creándolo (persistente entre escenas) si no existe.</summary>
+    public static GameFlow EnsureExists()
+    {
+        if (Instance != null)
+        {
+            return Instance;
+        }
+
+        var go = new GameObject("GameFlow");
+        if (Application.isPlaying)
+        {
+            DontDestroyOnLoad(go);
+        }
+
+        return go.AddComponent<GameFlow>();
+    }
+
+    private void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        Instance = this;
+        fader = GetOrAddFader();
+    }
+
+    private void OnDestroy()
+    {
+        Unbind();
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+    }
+
+    private void Update()
+    {
+        Tick(Time.unscaledDeltaTime);
+    }
+
+    /// <summary>
+    /// Conecta el flujo con un nivel recién instalado: escucha su meta y la destrucción del vehículo. Si la
+    /// pantalla venía en negro (paso de misión o reinicio), vuelve de él.
+    /// </summary>
+    public void Bind(LevelDefinition newLevel, VehicleTerrainGuard vehicleGuard)
+    {
+        Unbind();
+        level = newLevel;
+        guard = vehicleGuard;
+        if (level == null)
+        {
+            Phase = GameFlowPhase.Idle;
+            return;
+        }
+
+        CurrentMission = level.MissionNumber;
+        level.GoalReached += HandleGoalReached;
+        if (guard != null)
+        {
+            guard.Destroyed += HandleVehicleDestroyed;
+        }
+
+        timer = 0f;
+        Phase = Fader.Alpha > 0.001f ? GameFlowPhase.FadingIn : GameFlowPhase.Playing;
+    }
+
+    /// <summary>Meta cruzada. Devuelve true si completa el nivel (solo una vez y solo mientras se juega).</summary>
+    public bool NotifyGoalReached()
+    {
+        if (Phase != GameFlowPhase.Playing)
+        {
+            return false;
+        }
+
+        Phase = GameFlowPhase.Celebrating;
+        timer = 0f;
+        EndVehicleControl();
+        CabinAudioController audio = CabinAudioController.Instance;
+        if (audio != null)
+        {
+            audio.SetMarcha(Marcha.N);
+            audio.PlayVictory();
+        }
+
+        LevelCompleted?.Invoke(CurrentMission);
+        return true;
+    }
+
+    /// <summary>Vehículo destruido. Devuelve true si inicia el reinicio del nivel.</summary>
+    public bool NotifyVehicleDestroyed()
+    {
+        if (Phase != GameFlowPhase.Playing)
+        {
+            return false;
+        }
+
+        Phase = GameFlowPhase.CrashPerceiving;
+        timer = 0f;
+        LevelRestarting?.Invoke(CurrentMission);
+        return true;
+    }
+
+    /// <summary>Avanza el flujo <paramref name="deltaTime"/> segundos (tiempo real, sin escala).</summary>
+    public void Tick(float deltaTime)
+    {
+        if (deltaTime <= 0f)
+        {
+            return;
+        }
+
+        timer += deltaTime;
+        switch (Phase)
+        {
+            case GameFlowPhase.Celebrating:
+                if (timer >= victorySignalSeconds)
+                {
+                    BeginFadeOut(NextMission(CurrentMission));
+                }
+
+                break;
+
+            case GameFlowPhase.CrashPerceiving:
+                if (timer >= crashPerceptionSeconds)
+                {
+                    BeginFadeOut(CurrentMission);
+                }
+
+                break;
+
+            case GameFlowPhase.FadingOut:
+                Fader.Alpha = timer / fadeOutSeconds;
+                if (timer >= fadeOutSeconds)
+                {
+                    Fader.Alpha = 1f;
+                    if (targetMission == NoMission)
+                    {
+                        Finish();
+                    }
+                    else
+                    {
+                        Phase = GameFlowPhase.Loading;
+                        timer = 0f;
+                        Unbind();
+                        LoadMission?.Invoke(targetMission);
+                    }
+                }
+
+                break;
+
+            case GameFlowPhase.Loading:
+                // Si la escena recargada no instaló ningún nivel, no se queda en negro para siempre.
+                if (timer >= LoadTimeoutSeconds)
+                {
+                    Phase = GameFlowPhase.FadingIn;
+                    timer = 0f;
+                }
+
+                break;
+
+            case GameFlowPhase.FadingIn:
+                Fader.Alpha = 1f - timer / fadeInSeconds;
+                if (timer >= fadeInSeconds)
+                {
+                    Fader.Alpha = 0f;
+                    Phase = level != null ? GameFlowPhase.Playing : GameFlowPhase.Idle;
+                }
+
+                break;
+
+            case GameFlowPhase.Finished:
+                if (!quitRequested && timer >= quitAfterEndSeconds)
+                {
+                    quitRequested = true;
+                    QuitGame?.Invoke();
+                }
+
+                break;
+        }
+    }
+
+    private void BeginFadeOut(int mission)
+    {
+        targetMission = mission;
+        Phase = GameFlowPhase.FadingOut;
+        timer = 0f;
+        CabinAudioController audio = CabinAudioController.Instance;
+        if (audio != null)
+        {
+            audio.FadeOutLevel(fadeOutSeconds);
+        }
+    }
+
+    private void Finish()
+    {
+        Phase = GameFlowPhase.Finished;
+        timer = 0f;
+        Unbind();
+        Debug.Log("[GameFlow] Fin de la partida.");
+        GameFinished?.Invoke();
+    }
+
+    /// <summary>
+    /// Fin del control al completar el nivel: marcha N, sin propulsión y sin cámara. La destrucción por caída
+    /// ya lo hace <see cref="VehicleTerrainGuard"/>.
+    /// </summary>
+    private void EndVehicleControl()
+    {
+        VehicleMovementController movement = guard != null
+            ? guard.GetComponent<VehicleMovementController>()
+            : Object.FindFirstObjectByType<VehicleMovementController>();
+        if (movement == null)
+        {
+            return;
+        }
+
+        movement.CurrentMarcha = Marcha.N;
+        movement.CurrentDirection = DireccionPalanca.Ninguna;
+        movement.enabled = false;
+
+        Rigidbody body = movement.GetComponent<Rigidbody>();
+        if (body != null && !body.isKinematic)
+        {
+            body.linearVelocity = new Vector3(0f, body.linearVelocity.y, 0f);
+            body.angularVelocity = Vector3.zero;
+        }
+
+        CabinCameraLook look = movement.GetComponentInChildren<CabinCameraLook>(true);
+        if (look != null)
+        {
+            look.enabled = false;
+        }
+    }
+
+    private void HandleGoalReached(LevelDefinition reached, LevelGoal goal)
+    {
+        NotifyGoalReached();
+    }
+
+    private void HandleVehicleDestroyed(VehicleTerrainGuard destroyed)
+    {
+        NotifyVehicleDestroyed();
+    }
+
+    private void Unbind()
+    {
+        if (level != null)
+        {
+            level.GoalReached -= HandleGoalReached;
+        }
+
+        if (guard != null)
+        {
+            guard.Destroyed -= HandleVehicleDestroyed;
+        }
+
+        level = null;
+        guard = null;
+    }
+
+    private ScreenFader GetOrAddFader()
+    {
+        ScreenFader existing = GetComponent<ScreenFader>();
+        return existing != null ? existing : gameObject.AddComponent<ScreenFader>();
+    }
+
+    private static void DefaultLoadMission(int mission)
+    {
+        LevelSession.MissionToInstall = mission;
+        SceneManager.LoadScene(SceneManager.GetActiveScene().name, LoadSceneMode.Single);
+    }
+
+    private static void DefaultQuit()
+    {
+#if !UNITY_EDITOR
+        Application.Quit();
+#endif
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetOnPlay()
+    {
+        Instance = null;
+        LevelSession.Installed -= HandleLevelInstalled;
+        LevelSession.Installed += HandleLevelInstalled;
+    }
+
+    private static void HandleLevelInstalled(LevelDefinition installed)
+    {
+        if (!Application.isPlaying || installed == null)
+        {
+            return;
+        }
+
+        VehicleTerrainGuard vehicleGuard = Object.FindFirstObjectByType<VehicleTerrainGuard>();
+        EnsureExists().Bind(installed, vehicleGuard);
+    }
+}
