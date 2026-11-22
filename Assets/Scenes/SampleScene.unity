@@ -870,6 +870,7 @@ GameObject:
   - component: {fileID: 783399361}
   - component: {fileID: 783399362}
   - component: {fileID: 783399363}
+  - component: {fileID: 783399364}
   m_Layer: 0
   m_Name: Rover_Vehicle
   m_TagString: Untagged
@@ -960,6 +961,7 @@ Transform:
   - {fileID: 1280090335}
   - {fileID: 1644780518}
   - {fileID: 168196372}
+  - {fileID: 1722495220}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &783399356
@@ -1105,6 +1107,28 @@ MonoBehaviour:
   terrainGuard: {fileID: 783399362}
   cameraLook: {fileID: 330585548}
   isShutdown: 0
+--- !u!114 &783399364
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 783399351}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc9fa28e35c06436bb892d002849103c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  dial: {fileID: 1644780519}
+  terrainGuard: {fileID: 783399362}
+  currentOxygen: 0
+  currentDrainRate: 0
+  consecutiveIncrements: 0
+  secondsToNextIncrement: 0
+  isCritical: 0
+  isDead: 0
+  enableOxygenLogs: 0
+  logInterval: 5
 --- !u!1 &831134904
 GameObject:
   m_ObjectHideFlags: 0
@@ -1390,6 +1414,14 @@ MonoBehaviour:
   crashClip: {fileID: 0}
   impactVolume: 0.9
   crashVolume: 1
+  alarmClip: {fileID: 0}
+  breathingClip: {fileID: 0}
+  deathClip: {fileID: 0}
+  alarmSource: {fileID: 0}
+  breathingSource: {fileID: 0}
+  alarmVolume: 0.85
+  breathingVolume: 0.7
+  deathVolume: 1
 --- !u!1001 &1280090334
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3876,6 +3908,79 @@ PrefabInstance:
 Transform:
   m_CorrespondingSourceObject: {fileID: 1674740960496984099, guid: c35574e21b63544a38430bf71c1e08b4, type: 3}
   m_PrefabInstance: {fileID: 1644780517}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1644780519 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6671403742365107911, guid: c35574e21b63544a38430bf71c1e08b4, type: 3}
+  m_PrefabInstance: {fileID: 1644780517}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 70f7413cbfb104358bf0a4203e691c94, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!1001 &1722495219
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 783399355}
+    m_Modifications:
+    - target: {fileID: 5165975604915027197, guid: df8437bdbbfd748c39128506b3a38085, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 1.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 5165975604915027197, guid: df8437bdbbfd748c39128506b3a38085, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1.25
+      objectReference: {fileID: 0}
+    - target: {fileID: 5165975604915027197, guid: df8437bdbbfd748c39128506b3a38085, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -2.475
+      objectReference: {fileID: 0}
+    - target: {fileID: 5165975604915027197, guid: df8437bdbbfd748c39128506b3a38085, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5165975604915027197, guid: df8437bdbbfd748c39128506b3a38085, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5165975604915027197, guid: df8437bdbbfd748c39128506b3a38085, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5165975604915027197, guid: df8437bdbbfd748c39128506b3a38085, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5165975604915027197, guid: df8437bdbbfd748c39128506b3a38085, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5165975604915027197, guid: df8437bdbbfd748c39128506b3a38085, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5165975604915027197, guid: df8437bdbbfd748c39128506b3a38085, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7120938750665160708, guid: df8437bdbbfd748c39128506b3a38085, type: 3}
+      propertyPath: m_Name
+      value: SeesawLever
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: df8437bdbbfd748c39128506b3a38085, type: 3}
+--- !u!4 &1722495220 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 5165975604915027197, guid: df8437bdbbfd748c39128506b3a38085, type: 3}
+  m_PrefabInstance: {fileID: 1722495219}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &1938833329
 GameObject:

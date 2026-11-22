@@ -97,6 +97,55 @@ public class SampleSceneHierarchyTests
     }
 
     /// <summary>
+    /// S4-03: Rover_Vehicle lleva el tanque de oxígeno con su dial enganchado; si falla, se repara con
+    /// <c>Tools/Rover-Dive/Install Vehicle Oxygen Controller in SampleScene</c>.
+    /// </summary>
+    [Test]
+    public void SampleScene_RoverVehicleHasVehicleOxygenControllerWired()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+
+        var vehicle = GameObject.Find("Rover_Vehicle");
+        Assert.IsNotNull(vehicle, "Rover_Vehicle debe existir en SampleScene");
+
+        var oxygen = vehicle.GetComponent<VehicleOxygenController>();
+        Assert.IsNotNull(oxygen, "Rover_Vehicle debe llevar VehicleOxygenController (S4-03)");
+        Assert.IsNotNull(oxygen.Dial, "El tanque de oxígeno necesita el dial de la pared trasera (S4-04)");
+        Assert.AreEqual(1500f, oxygen.MaxOxygen, 1e-3f, "La capacidad del tanque es la del GDD");
+    }
+
+    /// <summary>
+    /// S4-03: la palanca de vaivén está instalada en la pared trasera, al alcance de la retícula y
+    /// marcada como acción manual, de modo que siga viva con el vehículo apagado (S4-02). Si falla, se
+    /// repara con <c>Tools/Rover-Dive/Install Rear Wall (Pared 3) in SampleScene</c>.
+    /// </summary>
+    [Test]
+    public void SampleScene_SeesawLeverIsInstalledOnTheRearWallAsAManualAction()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+
+        var vehicle = GameObject.Find("Rover_Vehicle");
+        Assert.IsNotNull(vehicle, "Rover_Vehicle debe existir en SampleScene");
+
+        Transform lever = vehicle.transform.Find("SeesawLever");
+        Assert.IsNotNull(lever, "La palanca de vaivén debe colgar de Rover_Vehicle (S4-03)");
+
+        var seesaw = lever.GetComponentInChildren<SeesawLeverController>(true);
+        Assert.IsNotNull(seesaw, "La palanca necesita su controlador de recorrido");
+        Assert.IsNotNull(seesaw.Lever, "El controlador necesita el interactuable de la empuñadura");
+        Assert.IsTrue(seesaw.Lever.WorksWithoutPower,
+            "La palanca es una acción manual: debe seguir disponible con energía cero (S4-02)");
+        Assert.IsNotNull(seesaw.Lever.GetComponent<Collider>(),
+            "La empuñadura necesita un collider para que la retícula la detecte");
+
+        Transform seat = vehicle.transform.Find("PlayerSeat");
+        Assert.IsNotNull(seat, "PlayerSeat debe existir para medir el alcance de la retícula");
+        float distance = Vector3.Distance(seat.position, seesaw.Lever.transform.position);
+        Assert.Less(distance, 3f,
+            $"La palanca debe quedar dentro de los 3 m que alcanza la retícula (está a {distance:F2} m)");
+    }
+
+    /// <summary>
     /// Valida que cuando fuerzas o desplazamientos afectan a Rover_Vehicle, las posiciones y rotaciones
     /// locales de PlayerSeat, GearLeverConsole y DirectionLeverConsole se mantengan estrictamente invariantes.
     /// </summary>

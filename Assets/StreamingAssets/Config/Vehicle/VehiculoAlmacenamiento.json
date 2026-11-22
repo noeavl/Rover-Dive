@@ -1,3 +1,11 @@
 {
-    "energyPerTurn": 74.0
+    "energyPerTurn": 74.0,
+    "oxygenCapacity": 1500.0,
+    "oxygenInitialDrainRate": 0.5,
+    "oxygenIncrementPercent": 30.0,
+    "oxygenIncrementMinSeconds": 10.0,
+    "oxygenIncrementMaxSeconds": 15.0,
+    "oxygenAlarmIncrementCount": 9,
+    "oxygenAlarmSeconds": 5.0,
+    "oxygenCriticalPercent": 20.0
 }

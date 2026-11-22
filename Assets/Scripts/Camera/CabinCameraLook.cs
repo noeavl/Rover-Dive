@@ -233,6 +233,7 @@ public class CabinCameraLook : MonoBehaviour
                 return; // Cámara, cursor y hover congelados durante el drag.
             }
             dragged.GetComponent<LeverSnapper>()?.SnapOnRelease();
+            dragged.NotifyDragEnded();
             dragged = null; // Soltó el clic: la cámara responde de inmediato en este mismo frame.
         }
 
@@ -398,6 +399,7 @@ public class CabinCameraLook : MonoBehaviour
         if (dragged != null && !dragged.WorksWithoutPower)
         {
             dragged.GetComponent<LeverSnapper>()?.SnapOnRelease();
+            dragged.NotifyDragEnded();
             dragged = null;
         }
 
@@ -442,6 +444,7 @@ public class CabinCameraLook : MonoBehaviour
             return false;
 
         dragged = interactable;
+        dragged.NotifyDragBegan();
         return true;
     }
 
