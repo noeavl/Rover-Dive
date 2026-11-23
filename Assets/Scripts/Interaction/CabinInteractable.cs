@@ -153,6 +153,25 @@ public class CabinInteractable : MonoBehaviour
     /// <summary>Eje de arrastre normalizado (espacio local del padre). Solo lectura.</summary>
     public Vector3 DragAxis => dragAxis.sqrMagnitude > 0f ? dragAxis.normalized : Vector3.up;
 
+    /// <summary>Extremo inferior del recorrido sobre el eje (metros). Solo lectura.</summary>
+    public float MinOffset => minOffset;
+
+    /// <summary>Extremo superior del recorrido sobre el eje (metros). Solo lectura.</summary>
+    public float MaxOffset => maxOffset;
+
+    /// <summary>
+    /// Posición dentro del recorrido, de 0 (extremo inferior) a 1 (extremo superior). Es lo que mira la
+    /// palanca de vaivén del oxígeno (S4-03) para saber si el jugador completó el trayecto.
+    /// </summary>
+    public float NormalizedOffset
+    {
+        get
+        {
+            float span = maxOffset - minOffset;
+            return span > 1e-6f ? Mathf.Clamp01((CurrentOffset - minOffset) / span) : 0f;
+        }
+    }
+
     /// <summary>Indica si el interactuable se opera girando una rueda sobre su propio eje (manivela, S4-01).</summary>
     public bool UsesCrankDrag => crankDrag;
 
@@ -180,6 +199,45 @@ public class CabinInteractable : MonoBehaviour
 
     /// <summary>Grados girados por la manivela en el último frame de arrastre. Positivo = antihorario.</summary>
     public event Action<float> OnCrankRotated;
+
+    /// <summary>
+    /// Se emite cuando el jugador toma posesión del mando y cuando lo suelta, lo haya movido o no.
+    /// Los dispara <see cref="CabinCameraLook"/>, que es quien gestiona el clic.
+    ///
+    /// Hacen falta porque hay mandos cuyo efecto depende de si el recorrido se completó <i>antes</i> de
+    /// soltar: la palanca de vaivén del oxígeno (S4-03) solo reinicia el ritmo si el jugador llega
+    /// arriba y después abajo sin soltar. <see cref="HandCrankController"/> se las arregla declarando el
+    /// giro frame a frame, pero eso solo le sirve para encender y apagar un sonido.
+    /// </summary>
+    public event Action DragBegan;
+
+    /// <inheritdoc cref="DragBegan"/>
+    public event Action DragEnded;
+
+    private bool isDragged;
+
+    /// <summary>True mientras el jugador tiene agarrado este mando.</summary>
+    public bool IsDragged => isDragged;
+
+    /// <summary>Anuncia el agarre del mando. Idempotente.</summary>
+    public void NotifyDragBegan()
+    {
+        if (isDragged)
+            return;
+
+        isDragged = true;
+        DragBegan?.Invoke();
+    }
+
+    /// <summary>Anuncia que se soltó el mando. Idempotente.</summary>
+    public void NotifyDragEnded()
+    {
+        if (!isDragged)
+            return;
+
+        isDragged = false;
+        DragEnded?.Invoke();
+    }
 
     /// <summary>
     /// Configura el objeto como manivela: el arrastre hace girar <paramref name="wheel"/> sobre su eje Z

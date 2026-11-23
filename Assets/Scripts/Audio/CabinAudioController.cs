@@ -57,6 +57,21 @@ public class CabinAudioController : MonoBehaviour
     [SerializeField, Range(0f, 1f)] private float impactVolume = 0.9f;
     [SerializeField, Range(0f, 1f)] private float crashVolume = 1f;
 
+    [Header("Soporte vital (S4-03)")]
+    [Tooltip("Alarma de peligro crítico del oxígeno. Sin clip se usa un provisional sintetizado.")]
+    [SerializeField] private AudioClip alarmClip;
+    [Tooltip("Respiración de apoyo del estado crítico (bucle). Sin clip se usa un provisional sintetizado.")]
+    [SerializeField] private AudioClip breathingClip;
+    [Tooltip("Golpe del instante de la muerte. Sin clip se usa un provisional sintetizado.")]
+    [SerializeField] private AudioClip deathClip;
+    [Tooltip("Fuente de la alarma. Vacía: se crea una al arrancar, para no tener que tocar la escena.")]
+    [SerializeField] private AudioSource alarmSource;
+    [Tooltip("Fuente en bucle de la respiración. Vacía: se crea una al arrancar.")]
+    [SerializeField] private AudioSource breathingSource;
+    [SerializeField, Range(0f, 1f)] private float alarmVolume = 0.85f;
+    [SerializeField, Range(0f, 1f)] private float breathingVolume = 0.7f;
+    [SerializeField, Range(0f, 1f)] private float deathVolume = 1f;
+
     private Coroutine ambientFadeCo;
     private Coroutine cabinFadeCo;
     private Coroutine engineFadeCo;
@@ -79,6 +94,7 @@ public class CabinAudioController : MonoBehaviour
         SetupSource(cabinSource, cabinGroup, true);
         SetupSource(engineSource, engineGroup, true);
         SetupSource(sfxSource, sfxGroup, false);
+        EnsureLifeSupportSources();
 
         if (ambientSource != null) ambientSource.volume = 0f;
         if (cabinSource != null) cabinSource.volume = 0f;
@@ -182,6 +198,110 @@ public class CabinAudioController : MonoBehaviour
     public void PlayCrash()
     {
         PlaySFX(crashClip != null ? crashClip : TerrainAudioPlaceholders.Crash, crashVolume);
+    }
+
+    /// <summary>
+    /// Alarma de peligro crítico del oxígeno (S4-03, GDD 16.8.1: suena durante 5 segundos a la novena
+    /// subida consecutiva del ritmo de bajada). Va en su propia fuente y no por <see cref="PlaySFX"/>
+    /// porque dura varios segundos y debe poder cortarse: un one-shot de la fuente compartida de SFX
+    /// seguiría sonando sobre la muerte del jugador.
+    /// </summary>
+    public void PlayAlarm(float seconds)
+    {
+        EnsureLifeSupportSources();
+        if (alarmSource == null)
+        {
+            return;
+        }
+
+        AudioClip clip = alarmClip != null ? alarmClip : OxygenAudioPlaceholders.Alarm(seconds);
+        if (clip == null)
+        {
+            return;
+        }
+
+        alarmSource.Stop();
+        alarmSource.clip = clip;
+        alarmSource.loop = false;
+        alarmSource.volume = alarmVolume;
+        alarmSource.Play();
+    }
+
+    /// <summary>Corta la alarma aunque no haya terminado (muerte del jugador, fin del intento).</summary>
+    public void StopAlarm()
+    {
+        if (alarmSource != null && alarmSource.isPlaying)
+        {
+            alarmSource.Stop();
+        }
+    }
+
+    /// <summary>
+    /// Arranca o detiene la respiración de apoyo del estado crítico (S4-03: el oxígeno baja del 20 % de
+    /// su capacidad). Es un bucle ligado al estado, no al gesto, igual que el zumbido de la manivela.
+    /// </summary>
+    public void SetCriticalBreathing(bool active)
+    {
+        EnsureLifeSupportSources();
+        if (breathingSource == null)
+        {
+            return;
+        }
+
+        if (!active)
+        {
+            if (breathingSource.isPlaying)
+            {
+                breathingSource.Stop();
+            }
+            return;
+        }
+
+        AudioClip clip = breathingClip != null ? breathingClip : OxygenAudioPlaceholders.Breathing;
+        if (clip == null)
+        {
+            return;
+        }
+
+        if (breathingSource.clip != clip)
+        {
+            breathingSource.clip = clip;
+        }
+
+        breathingSource.loop = true;
+        breathingSource.volume = breathingVolume;
+
+        if (!breathingSource.isPlaying)
+        {
+            breathingSource.Play();
+        }
+    }
+
+    /// <summary>Instante exacto en que el jugador muere (S4-03: el oxígeno llegó a 0).</summary>
+    public void PlayDeath()
+    {
+        PlaySFX(deathClip != null ? deathClip : OxygenAudioPlaceholders.Death, deathVolume);
+    }
+
+    /// <summary>
+    /// Garantiza las dos fuentes del soporte vital. Se crean aquí y no en la escena a propósito: añadir
+    /// AudioSource serializadas al AudioManager obligaría a editar el YAML de SampleScene, que es
+    /// justo lo que el proyecto evita (ver VehiclePowerInstaller). Es idempotente.
+    /// </summary>
+    private void EnsureLifeSupportSources()
+    {
+        if (alarmSource == null)
+        {
+            alarmSource = gameObject.AddComponent<AudioSource>();
+        }
+
+        if (breathingSource == null)
+        {
+            breathingSource = gameObject.AddComponent<AudioSource>();
+        }
+
+        SetupSource(alarmSource, sfxGroup, false);
+        SetupSource(breathingSource, sfxGroup, true);
     }
 
     public void FadeOutLevel(float duration = 1.5f)
