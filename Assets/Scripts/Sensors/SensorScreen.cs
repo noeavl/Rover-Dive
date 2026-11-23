@@ -199,6 +199,9 @@ public class SensorScreen : MonoBehaviour
 
     /// <summary>
     /// La vista se acercó a la pantalla: si el sensor está en reposo empieza un intento del minijuego.
+    /// Además, si esta es la pantalla del Sensor Frente o del Trasero, suena el zumbido de luz
+    /// fluorescente del diseño (S5-17): es el momento exacto en que el jugador activa o vuelve a revisar
+    /// el sensor, y vale igual para los dos (Regla 2 y 4). No cambia nada del minijuego: solo le pone voz.
     /// </summary>
     public void BeginFocus()
     {
@@ -213,17 +216,42 @@ public class SensorScreen : MonoBehaviour
             SetHighlighted(false);
         }
 
+        PlayScreenActivationSound();
         EnsureMinigameAttempt();
         RefreshStatus();
     }
 
     /// <summary>
+    /// Zumbido de encendido de la pantalla (S5-17). Solo lo tienen el Sensor Frente y el Trasero: el
+    /// topográfico, el panel de energía/oxígeno y la interferencia llevan su propio sonido en otras HUs,
+    /// así que una pantalla de otro tipo se queda callada. En la cabina sin <see cref="CabinAudioController"/>
+    /// (tests, escena de pruebas) no hace nada.
+    /// </summary>
+    private void PlayScreenActivationSound()
+    {
+        if (sensorType != SensorType.Frente && sensorType != SensorType.Trasero)
+        {
+            return;
+        }
+
+        CabinAudioController audio = CabinAudioController.Instance;
+        if (audio != null)
+        {
+            audio.PlayFluorescent();
+        }
+    }
+
+    /// <summary>
     /// La vista sale de la pantalla: un intento sin resolver se abandona y no inicia escaneo
-    /// (Escenario 5); un escaneo en curso no se toca (Escenario 4).
+    /// (Escenario 5); un escaneo en curso no se toca (Escenario 4). Si esta es la pantalla del Sensor
+    /// Frente o del Trasero, el zumbido de luz fluorescente se apaga con un fundido (S5-17): la lámpara
+    /// se apaga cuando el jugador deja de mirarla, con la misma duración que el alejamiento de la cámara.
     /// </summary>
     public void EndFocus()
     {
         IsFocused = false;
+
+        StopScreenActivationSound();
 
         ISensorMinigame current = Minigame;
         if (current != null && current.IsActive)
@@ -232,6 +260,25 @@ public class SensorScreen : MonoBehaviour
         }
 
         RefreshStatus();
+    }
+
+    /// <summary>
+    /// Apaga el zumbido de encendido de la pantalla (S5-17), con un fundido de la misma duración que la
+    /// transición de cámara para que el sonido y la imagen se apaguen juntos. Solo el Sensor Frente y el
+    /// Trasero tienen este sonido; en una cabina sin <see cref="CabinAudioController"/> no hace nada.
+    /// </summary>
+    private void StopScreenActivationSound()
+    {
+        if (sensorType != SensorType.Frente && sensorType != SensorType.Trasero)
+        {
+            return;
+        }
+
+        CabinAudioController audio = CabinAudioController.Instance;
+        if (audio != null)
+        {
+            audio.StopFluorescent(FocusTransitionDuration);
+        }
     }
 
     /// <summary>Recalcula el texto de estado a partir del sensor y del minijuego.</summary>

@@ -1422,6 +1422,9 @@ MonoBehaviour:
   alarmVolume: 0.85
   breathingVolume: 0.7
   deathVolume: 1
+  fluorescentClip: {fileID: 8300000, guid: 86fe0dcf5a29642159aa1b184737cbea, type: 3}
+  fluorescentSource: {fileID: 0}
+  fluorescentVolume: 0.55
   victoryClip: {fileID: 0}
   victoryVolume: 0.85
 --- !u!1001 &1280090334

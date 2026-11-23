@@ -1,0 +1,120 @@
+# Referencia de niveles de audio (rover-dive)
+
+Guía de niveles para que todos los sonidos del proyecto convivan sin taparse. Es la referencia que se
+usó para la revisión de mezcla de S5-17; cuando se añada un clip nuevo, se mide y se ubica aquí antes de
+meterlo al mixer.
+
+## El estándar
+
+**Sony ASWG-R001** — *Average Loudness and Peak Levels of Audio Content on Sony Interactive
+Entertainment Platforms* (v1.2, marzo 2024). Es la recomendación que sigue PlayStation Studios y la que
+citan Wwise/AudioKinetic para mezclar juegos.
+
+| Concepto | Valor | Nota |
+|---|---|---|
+| Loudness de programa (consola) | **−24 LUFS** ±2 | El objetivo global del juego |
+| Loudness de programa (portátil/móvil) | **−18 LUFS** ±2 | |
+| Pico máximo (true peak) | **−1 dBTP** | Nunca 0 dBFS: el ASWG lo llama "mala práctica de ingeniería" |
+
+Fuente: <https://github.com/Sony-ASWG/Loudness> · Wwise: *Mastering a Game with Wwise, Part 1*
+(<https://www.audiokinetic.com/en/blog/mastering-a-game-with-wwise-part1/>)
+
+### Terminología
+
+- **LUFS / LKFS** — son la misma unidad. Loudness K-weighted relativo a escala completa. Es la medida
+  perceptual del volumen (más negativo = más bajo).
+- **dBTP** — true peak relativo a escala completa. El pico real de la señal, que puede estar *entre*
+  muestras (por eso el pico de muestra no basta).
+- **dBFS** — dB relativos a escala completa, medida de amplitud de muestra. No equivale a dBTP.
+
+## Cómo se mide
+
+Con ffmpeg y el filtro `loudnorm`, que implementa ITU-R BS.1770 / EBU R128:
+
+```bash
+ffmpeg -hide_banner -nostats -i clip.wav \
+  -af loudnorm=I=-24:TP=-1:print_format=json -f null - 2>&1 \
+  | grep -E '"input_i"|"input_tp"'
+```
+
+`input_i` es el LUFS integrado y `input_tp` el true peak.
+
+Para corregir un clip (con `I` = loudness objetivo, `TP` = techo de pico):
+
+```bash
+ffmpeg -i entrada.wav -af loudnorm=I=-23:TP=-2:LRA=11 -ar 44100 -ac 2 salida.wav
+```
+
+## Los WAV del proyecto
+
+Medidos con `loudnorm`. "Resultante" = LUFS del clip + 20·log10(volumen del Inspector) + grupo + master.
+
+| Clip | LUFS | True Peak | Volumen Inspector | Grupo | Resultante |
+|---|---|---|---|---|---|
+| `Assets/Audio/Ambient/ambient_1_loop.wav` | −23.0 | −9.11 | 0.45 | Ambient | −38.9 LUFS |
+| `Assets/Audio/Cabin/cabin_loop.wav` | −23.1 | −13.01 | 0.55 | Cabin | −39.3 LUFS |
+| `Assets/Audio/Engine/engine_loop.wav` | −25.5 | −14.73 | 0.60 | Engine | −38.9 LUFS |
+| `Assets/Audio/Engine/reverse_loop.wav` | −25.3 | −11.80 | 0.60 | Engine | −38.7 LUFS |
+| `Assets/Audio/SFX/crank_electric_loop.wav` | −20.6 | −9.90 | 0.50 | SFX | −29.7 LUFS |
+| `Assets/Audio/SFX/fluorescent_light.wav` | −20.4 | −7.08 | 0.55 | SFX | −28.6 LUFS |
+
+### Cómo leer esta tabla
+
+- **Loops de fondo** (ambient, cabina, motor, reversa) alrededor de **−39 LUFS** en la mezcla.
+- **Efectos de interfaz** (crank, zumbido) alrededor de **−29 LUFS**: unos 10 dB por encima del fondo,
+  para que la acción siempre se oiga sin tapar el ambiente.
+- **Avisos críticos** (alarma de oxígeno, muerte) van por encima de todo: son volumen 0.85 y 1.0 en la
+  fuente, con su propio punto en la cadena.
+
+Ningún sonido satura: el clip más caliente queda en −7.08 dBTP y el techo del proyecto es −1 dBTP.
+
+## Grupos del mixer
+
+`Assets/Scripts/Audio/RoverAudioMixer.mixer`
+
+| Grupo | fileID | Ganancia | Qué va ahí |
+|---|---|---|---|
+| Master | `25790ef1c4f484a3fa61d50a8241a676` | −3 dB | Todo |
+| SFX | `3aece1753e53b478498de73f0b3a0e1f` | 0 dB | Interfaz, avisos, efectos |
+| Ambient | `9c74d111b75bb4ce69139a8e3c1e3261` | −6 dB | Ambiente exterior |
+| Cabin | `e30905efcda5445e1b91095a158a57a4` | −8 dB | Cabina |
+| Engine | `d874d1639db0a4caf8df90eb09154fb7` | −6 dB | Motor y reversa |
+
+### Reglas de uso
+
+1. **El fader del grupo no es la herramienta para subir un sonido suelto.** Si un clip no se oye, el
+   problema casi siempre está en el WAV (nivel de origen), no en el fader: subir el grupo levanta
+   también todo lo demás. Se normaliza el clip y el grupo se deja cerca de 0 dB.
+2. **Todo `AudioSource` debe llevar grupo.** Una fuente con `OutputAudioMixerGroup: {fileID: 0}` va
+   directa al AudioListener y el volumen maestro no la toca. Revisar los prefabs además de los
+   controladores: `Crank.prefab` y `SeesawLever.prefab` estuvieron así hasta S5-17.
+3. **Los builders deben reasignar el grupo.** Si el componente se crea por código
+   (`CrankBuilder`, `SeesawLeverBuilder`, `FluorescentLightInstaller`), el grupo va en el builder, o un
+   rebuild lo deja fuera del mixer.
+
+## Errores ya corregidos (S5-17)
+
+Sirven de aviso para no repetirlos:
+
+- **`ambient_1_loop` a −0.99 dBTP con DC offset 0.0201.** Iba a saturar y el offset le robaba
+  headroom. Normalizado a −23 LUFS con `highpass` de 15 Hz, que quitó el DC (0.0201 → 0.000026).
+- **`cabin_loop` a −44.9 LUFS.** 32 dB por debajo del ambiente: era un loop permanente que no se oía.
+- **`Crank.prefab` y `SeesawLever.prefab` sin grupo.** El volumen maestro no los afectaba.
+- **`seesaw_lever_clack.wav` referenciado pero inexistente.** El `SeesawLeverController` ya cae a su
+  golpe sintetizado; se quitó la referencia muerta.
+- **`fluorescent_light.wav` a −42.5 LUFS.** El clip del GDD venía muy bajo; normalizado a −20.4 LUFS.
+
+## Pendiente para la mezcla final
+
+Estos sonidos se sintetizan en código (`OxygenAudioPlaceholders`, `TerrainAudioPlaceholders`,
+`FlowAudioPlaceholders`), no son archivos, así que `loudnorm` no los mide. Sus amplitudes van de 0.45 a
+0.8 sobre la envolvente, con `Mathf.Clamp` a ±1, así que no saturan, pero su balance fino es parte de la
+mezcla final del juego — fuera del alcance de S5-17.
+
+## Enlaces
+
+- Sony ASWG-R001: <https://github.com/Sony-ASWG/Loudness>
+- Wwise, *Mastering a Game with Wwise Part 1*: <https://www.audiokinetic.com/en/blog/mastering-a-game-with-wwise-part1/>
+- ITU-R BS.1770 (base de la medición LUFS / dBTP)
+- EBU R128 (misma familia de recomendaciones)
+- Tim Reichert, *Your game is too loud!*: <https://tim-reichert.com/your-game-is-too-loud/>
