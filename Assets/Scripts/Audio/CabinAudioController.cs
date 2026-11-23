@@ -72,6 +72,14 @@ public class CabinAudioController : MonoBehaviour
     [SerializeField, Range(0f, 1f)] private float breathingVolume = 0.7f;
     [SerializeField, Range(0f, 1f)] private float deathVolume = 1f;
 
+    [Header("Pantallas de sensores (S5-17)")]
+    [Tooltip("Zumbido de luz fluorescente del Sensor Frente y del Sensor Trasero (GDD 12). Suena al activar o revisar la pantalla.")]
+    [SerializeField] private AudioClip fluorescentClip;
+    [Tooltip("Fuente del zumbido. Vacía: se crea una al arrancar, para no tener que tocar la escena.")]
+    [SerializeField] private AudioSource fluorescentSource;
+    [Tooltip("Volumen de interfaz del zumbido: por encima del ambiente y del motor, por debajo de los avisos críticos.")]
+    [SerializeField, Range(0f, 1f)] private float fluorescentVolume = 0.55f;
+
     [Header("Flujo de niveles (S4-08)")]
     [Tooltip("Sonido de nivel superado (todo interno: la cabina libera presión). Sin clip se usa un provisional sintetizado.")]
     [SerializeField] private AudioClip victoryClip;
@@ -81,6 +89,7 @@ public class CabinAudioController : MonoBehaviour
     private Coroutine cabinFadeCo;
     private Coroutine engineFadeCo;
     private Coroutine enginePitchCo; // Corrutina para suavizar el pitch
+    private Coroutine fluorescentFadeCo; // Fundido de salida del zumbido de las pantallas (S5-17)
 
     private bool engineRunning;
     private bool levelStarted;
@@ -286,6 +295,113 @@ public class CabinAudioController : MonoBehaviour
     public void PlayDeath()
     {
         PlaySFX(deathClip != null ? deathClip : OxygenAudioPlaceholders.Death, deathVolume);
+    }
+
+    /// <summary>
+    /// Zumbido de luz fluorescente de las pantallas del Sensor Frente y del Sensor Trasero (S5-17,
+    /// GDD 12): suena al activar o revisar cualquiera de las dos. Es el mismo clip para los dos sensores
+    /// porque son la misma máquina vista en dos paredes (Regla 2), y suena una sola vez por acción, nunca
+    /// en bucle (Regla 1).
+    ///
+    /// Va en su propia fuente y no por <see cref="PlaySFX"/>: un <c>PlayOneShot</c> de la fuente compartida
+    /// mezcla voces y no se puede cortar, así que dos activaciones seguidas se solaparían (Escenario 2).
+    /// Con fuente propia, volver a activar la pantalla mientras el zumbido aún suena lo reinicia en vez de
+    /// superponer otro.
+    ///
+    /// Volumen de interfaz (<see cref="fluorescentVolume"/>) por debajo de los avisos críticos: la alarma
+    /// de oxígeno y la muerte suenan a 0.85 y 1.0, de modo que el zumbido se oye por encima del ambiente,
+    /// la cabina y el motor sin taparlos (Escenario 4, Regla 3).
+    /// </summary>
+    public void PlayFluorescent()
+    {
+        EnsureFluorescentSource();
+        if (fluorescentSource == null || fluorescentClip == null)
+        {
+            return;
+        }
+
+        // Una activación nueva manda sobre un apagado en curso: si el fundido de salida siguiera vivo,
+        // cortaría el zumbido que se acaba de encender.
+        CancelFluorescentFade();
+
+        fluorescentSource.Stop();
+        fluorescentSource.clip = fluorescentClip;
+        fluorescentSource.loop = false;
+        fluorescentSource.volume = fluorescentVolume;
+        fluorescentSource.Play();
+    }
+
+    /// <summary>
+    /// Funde el zumbido y lo apaga (S5-17). Al salir de la pantalla la lámpara se apaga con el mismo
+    /// movimiento que la cámara, en vez de cortar en seco o dejar sonando los 15 s del clip: el sonido
+    /// dura exactamente lo que el jugador está mirando la pantalla.
+    ///
+    /// El fundido va en la fuente del zumbido, no en el grupo SFX: el grupo mezcla todos los efectos de
+    /// interfaz y bajarlo aquí bajaría también la alarma de oxígeno y el golpe de muerte.
+    /// </summary>
+    /// <param name="fadeSeconds">
+    /// Duración del fundido en segundos; con un valor no positivo el zumbido se corta en seco.
+    /// </param>
+    public void StopFluorescent(float fadeSeconds)
+    {
+        // Sin fuente no hubo zumbido que apagar: no se crea una aquí, solo se apaga lo que ya suena.
+        if (fluorescentSource == null)
+        {
+            return;
+        }
+
+        CancelFluorescentFade();
+
+        if (!(fadeSeconds > 0f))
+        {
+            fluorescentSource.Stop();
+            fluorescentSource.volume = 0f;
+            return;
+        }
+
+        fluorescentFadeCo = StartCoroutine(FadeOutFluorescent(fadeSeconds));
+    }
+
+    /// <summary>
+    /// Corta el fundido de salida en curso, si lo hay. Lo llama tanto el encendido como el apagado para
+    /// que dos acciones seguidas no se pisen.
+    /// </summary>
+    private void CancelFluorescentFade()
+    {
+        if (fluorescentFadeCo == null)
+        {
+            return;
+        }
+
+        StopCoroutine(fluorescentFadeCo);
+        fluorescentFadeCo = null;
+    }
+
+    /// <summary>
+    /// Funde el zumbido hasta el silencio y se detiene. Deja el volumen a cero para que un encendido
+    /// posterior arranque desde <see cref="fluorescentVolume"/> y no desde un resto del fundido.
+    /// </summary>
+    private IEnumerator FadeOutFluorescent(float duration)
+    {
+        yield return FadeTo(fluorescentSource, 0f, duration, true);
+
+        fluorescentSource.volume = 0f;
+        fluorescentFadeCo = null;
+    }
+
+    /// <summary>
+    /// Garantiza la fuente del zumbido de las pantallas. Se crea aquí y no en la escena por el mismo motivo
+    /// que <see cref="EnsureLifeSupportSources"/>: añadir AudioSource serializadas al gestor obligaría a
+    /// editar el YAML de SampleScene. Es idempotente.
+    /// </summary>
+    private void EnsureFluorescentSource()
+    {
+        if (fluorescentSource == null)
+        {
+            fluorescentSource = gameObject.AddComponent<AudioSource>();
+        }
+
+        SetupSource(fluorescentSource, sfxGroup, false);
     }
 
     /// <summary>

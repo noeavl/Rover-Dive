@@ -2,6 +2,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
 
 /// <summary>
@@ -171,6 +172,12 @@ public static class CrankBuilder
         loopSource.playOnAwake = false;
         loopSource.spatialBlend = 0f;
         loopSource.volume = 0.5f;
+        // Al grupo de efectos de interfaz, no al AudioListener: así el control de volumen del mixer
+        // (y su fader) también manda sobre este sonido, igual que sobre el resto de la cabina.
+        AudioMixer mixer = AssetDatabase.LoadAssetAtPath<AudioMixer>(
+            "Assets/Scripts/Audio/RoverAudioMixer.mixer");
+        AudioMixerGroup[] sfxGroups = mixer != null ? mixer.FindMatchingGroups("SFX") : null;
+        loopSource.outputAudioMixerGroup = sfxGroups != null && sfxGroups.Length > 0 ? sfxGroups[0] : null;
         if (loopSource.clip == null)
             Debug.LogWarning($"[CrankBuilder] No se encontró el sonido provisional en '{ElectricLoopClip}'.");
 

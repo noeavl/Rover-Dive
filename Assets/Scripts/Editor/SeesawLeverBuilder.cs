@@ -2,6 +2,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
 
 /// <summary>
@@ -26,9 +27,6 @@ public static class SeesawLeverBuilder
     private const string KitDir = "Assets/Modular_SciFi_Pack (146 Objects, LowPoly)/Prefabs/Metal/Elements/";
     private const string KitDisc = KitDir + "Light.prefab";
     private const string KitBlock = KitDir + "Element2Corner.prefab";
-
-    /// <summary>Chasquido provisional del mando; sin él, el controlador usa el golpe sintetizado.</summary>
-    private const string ClackClip = "Assets/Audio/SFX/seesaw_lever_clack.wav";
 
     /// <summary>
     /// Distancia de la empuñadura a la pared (hacia -Z del prefab). La retícula solo alcanza 3 m desde
@@ -145,11 +143,17 @@ public static class SeesawLeverBuilder
         GameObject audioHost = new GameObject("SeesawSource");
         audioHost.transform.SetParent(handle, false);
         AudioSource clack = audioHost.AddComponent<AudioSource>();
-        clack.clip = AssetDatabase.LoadAssetAtPath<AudioClip>(ClackClip);
+        // Sin clip propio: el controlador usa su golpe sintetizado de respaldo. Se deja el AudioSource
+        // porque la fuente tiene que existir para el one-shot y para que el volumen del mixer la alcance.
         clack.loop = false;
         clack.playOnAwake = false;
         clack.spatialBlend = 0f;
         clack.volume = 0.7f;
+        // Al grupo de efectos de interfaz: así el fader del mixer manda también sobre este golpe.
+        AudioMixer mixer = AssetDatabase.LoadAssetAtPath<AudioMixer>(
+            "Assets/Scripts/Audio/RoverAudioMixer.mixer");
+        AudioMixerGroup[] sfxGroups = mixer != null ? mixer.FindMatchingGroups("SFX") : null;
+        clack.outputAudioMixerGroup = sfxGroups != null && sfxGroups.Length > 0 ? sfxGroups[0] : null;
 
         CabinInteractable interactable = handle.gameObject.AddComponent<CabinInteractable>();
         // Riel vertical: el recorrido empieza ABAJO, de modo que el primer reinicio también exija subir
