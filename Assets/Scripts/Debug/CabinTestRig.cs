@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Solo para pruebas: al iniciar crea un panel de color por pared, piso interior, techo,
@@ -19,9 +20,32 @@ public static class CabinTestRig
         new Color(0.8f, 0.65f, 0.2f),  // Izquierda
     };
 
+    // Escena (handle) ya construida: el reinicio de nivel y el paso de misión (S4-08) recargan la escena y
+    // la cabina de pruebas debe volver a construirse una vez por carga.
+    private static int builtSceneHandle = -1;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetOnPlay()
+    {
+        builtSceneHandle = -1;
+        SceneManager.sceneLoaded -= HandleSceneLoaded;
+        SceneManager.sceneLoaded += HandleSceneLoaded;
+    }
+
+    private static void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (mode == LoadSceneMode.Single)
+            Build();
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Build()
     {
+        int sceneHandle = SceneManager.GetActiveScene().handle;
+        if (sceneHandle == builtSceneHandle)
+            return;
+        builtSceneHandle = sceneHandle;
+
         // Primero el nivel (S4-06): el vehículo debe estar ya en el inicio cuando se cuelgan el foco y
         // los elementos de prueba.
         LevelSession.EnsureInstalled();

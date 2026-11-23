@@ -1422,6 +1422,8 @@ MonoBehaviour:
   alarmVolume: 0.85
   breathingVolume: 0.7
   deathVolume: 1
+  victoryClip: {fileID: 0}
+  victoryVolume: 0.85
 --- !u!1001 &1280090334
 PrefabInstance:
   m_ObjectHideFlags: 0
