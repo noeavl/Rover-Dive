@@ -39,6 +39,15 @@ public class RearSensorMinigame : MonoBehaviour, ISensorMinigame
     public event Action<float> Solved;
 
     /// <inheritdoc/>
+    public event Action Clicked;
+
+    /// <inheritdoc/>
+    public event Action Failed;
+
+    /// <inheritdoc/>
+    public event Action Restarted;
+
+    /// <inheritdoc/>
     public bool IsActive { get; private set; }
 
     /// <summary>Número que muestra cada casilla, en el orden de la fila (de izquierda a derecha).</summary>
@@ -95,12 +104,16 @@ public class RearSensorMinigame : MonoBehaviour, ISensorMinigame
             return CellSelectionOutcome.Ignored;
         }
 
+        Clicked?.Invoke();
+
         if (cells[index] != ExpectedNumber)
         {
             FailedAttempts++;
             ExpectedNumber = 1;
             CorrectSelections = 0;
+            Failed?.Invoke();
             GenerateArrangement();
+            // No se emite Restarted aquí: suena al terminar el escaneo del sensor (S5-20).
             return CellSelectionOutcome.Failed;
         }
 
@@ -118,10 +131,32 @@ public class RearSensorMinigame : MonoBehaviour, ISensorMinigame
         return CellSelectionOutcome.Correct;
     }
 
+    private SensorScreen cachedScreen;
+    private bool screenResolved;
+
+    private bool IsScreenFocused
+    {
+        get
+        {
+            if (!screenResolved)
+            {
+                cachedScreen = GetComponent<SensorScreen>();
+                screenResolved = true;
+            }
+            return cachedScreen == null || cachedScreen.IsFocused;
+        }
+    }
+
     private void Update()
     {
         if (!IsActive)
         {
+            return;
+        }
+
+        if (!IsScreenFocused)
+        {
+            Abort();
             return;
         }
 

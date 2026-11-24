@@ -36,6 +36,15 @@ public class LeftSensorMinigame : MonoBehaviour, ISensorMinigame
     public event Action<float> Solved;
 
     /// <inheritdoc/>
+    public event Action Clicked;
+
+    /// <inheritdoc/>
+    public event Action Failed;
+
+    /// <inheritdoc/>
+    public event Action Restarted;
+
+    /// <inheritdoc/>
     public bool IsActive { get; private set; }
 
     /// <summary>Lógica del patrón actual.</summary>
@@ -113,7 +122,13 @@ public class LeftSensorMinigame : MonoBehaviour, ISensorMinigame
         lastPointer = panelPoint;
 
         int point = FindPointAt(panelPoint);
-        return point < 0 ? PatternStrokeOutcome.Ignored : Handle(pattern.BeginStroke(point));
+        if (point < 0)
+        {
+            return PatternStrokeOutcome.Ignored;
+        }
+
+        Clicked?.Invoke();
+        return Handle(pattern.BeginStroke(point));
     }
 
     /// <summary>
@@ -157,10 +172,32 @@ public class LeftSensorMinigame : MonoBehaviour, ISensorMinigame
         return IsActive && pattern.IsDrawing ? Handle(pattern.EndStroke()) : PatternStrokeOutcome.Ignored;
     }
 
+    private SensorScreen cachedScreen;
+    private bool screenResolved;
+
+    private bool IsScreenFocused
+    {
+        get
+        {
+            if (!screenResolved)
+            {
+                cachedScreen = GetComponent<SensorScreen>();
+                screenResolved = true;
+            }
+            return cachedScreen == null || cachedScreen.IsFocused;
+        }
+    }
+
     private void Update()
     {
         if (!IsActive)
         {
+            return;
+        }
+
+        if (!IsScreenFocused)
+        {
+            Abort();
             return;
         }
 
@@ -202,7 +239,9 @@ public class LeftSensorMinigame : MonoBehaviour, ISensorMinigame
         else if (outcome == PatternStrokeOutcome.Failed)
         {
             FailureCount++;
+            Failed?.Invoke();
             GenerateNewPattern();
+            // No se emite Restarted aquí: suena al terminar el escaneo del sensor (S5-20).
             // Tras un fallo hay que soltar antes de volver a trazar.
             awaitingRelease = pointerDown;
         }

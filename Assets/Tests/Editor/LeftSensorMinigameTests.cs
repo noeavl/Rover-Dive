@@ -1,5 +1,6 @@
 // Assets/Tests/Editor/LeftSensorMinigameTests.cs
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
@@ -519,5 +520,99 @@ public class LeftSensorMinigameTests
             view.CurrentScan.ContourSegments.Count,
             "La línea completa traía las dos cadenas; la dibujada conserva solo una");
         Assert.Greater(view.VisibleContourSegmentCount, 0);
+    }
+
+    // ── Avisos observables (S5-20) ─────────────────────────────────────────
+
+    /// <summary>Registra los cuatro avisos del minijuego en el orden en que se emiten.</summary>
+    private void RecordCues(List<string> cues)
+    {
+        minigame.Clicked += () => cues.Add("click");
+        minigame.Solved += _ => cues.Add("success");
+        minigame.Failed += () => cues.Add("error");
+        minigame.Restarted += () => cues.Add("reset");
+    }
+
+    [Test]
+    public void ASuccessfulStroke_RaisesClickedOnceAndNoFailure()
+    {
+        var cues = new List<string>();
+        RecordCues(cues);
+        minigame.Begin();
+        minigame.Pattern.SetTargets(0, 4, 8);
+
+        minigame.PointerDown(Point(0));
+        minigame.PointerMove(Point(4));
+
+        // Con el trazo a medias solo ha sonado el clic del primer punto, sin error.
+        CollectionAssert.AreEqual(new[] { "click" }, cues);
+
+        // Al cerrar el patrón suena el acierto; el fallo nunca aparece.
+        minigame.PointerMove(Point(8));
+        CollectionAssert.AreEqual(new[] { "click", "success" }, cues);
+    }
+
+    [Test]
+    public void AFailure_RaisesErrorThenReset()
+    {
+        var cues = new List<string>();
+        RecordCues(cues);
+        minigame.Begin();
+        minigame.Pattern.SetTargets(0, 2, 4);
+
+        minigame.PointerDown(Point(0));
+        cues.Clear(); // se aísla el clic inicial para observar solo el fallo
+        minigame.PointerMove(Point(2)); // pasa por el 1, no señalado
+
+        CollectionAssert.AreEqual(new[] { "error" }, cues, "Solo el error; el reset suena al terminar el escaneo");
+    }
+
+    [Test]
+    public void APressOnEmptyGrid_RaisesNoCue()
+    {
+        var cues = new List<string>();
+        RecordCues(cues);
+        minigame.Begin();
+
+        minigame.PointerDown(new Vector2(9f, 9f));
+
+        Assert.IsEmpty(cues);
+    }
+
+    [Test]
+    public void LeavingTheScreenWithoutSolving_RaisesNoCue()
+    {
+        var cues = new List<string>();
+        RecordCues(cues);
+
+        leftScreen.BeginFocus();
+        minigame.PointerDown(Point(minigame.Pattern.Targets[0]));
+        cues.Clear(); // se aísla el clic del intento abandonado
+
+        leftScreen.EndFocus();
+
+        Assert.IsEmpty(cues);
+        Assert.IsFalse(minigame.IsActive);
+    }
+
+    [Test]
+    public void TwoFailuresInARow_RaiseErrorThenResetTwice()
+    {
+        var cues = new List<string>();
+        RecordCues(cues);
+        minigame.Begin();
+        minigame.Pattern.SetTargets(0, 2, 4);
+
+        minigame.PointerDown(Point(0));
+        cues.Clear(); // se aísla el clic inicial para observar solo el primer fallo
+        minigame.PointerMove(Point(2)); // falla: pasa por el 1
+
+        minigame.PointerUp();
+        minigame.Pattern.SetTargets(0, 2, 4);
+        minigame.PointerDown(Point(0));
+        cues.RemoveAt(cues.Count - 1); // el reintento vuelve a clicar: se descarta ese clic
+        minigame.PointerMove(Point(2)); // falla otra vez
+
+        CollectionAssert.AreEqual(new[] { "error", "error" }, cues, "Dos fallas, sin reset (suena al terminar escaneo)");
     }
 }

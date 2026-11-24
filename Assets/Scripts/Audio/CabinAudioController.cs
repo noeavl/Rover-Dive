@@ -11,7 +11,7 @@ public enum Marcha
     Tres = 4
 }
 
-public class CabinAudioController : MonoBehaviour
+public class CabinAudioController : MonoBehaviour, IUiCueSink
 {
     public static CabinAudioController Instance { get; private set; }
 
@@ -84,6 +84,15 @@ public class CabinAudioController : MonoBehaviour
     [Tooltip("Sonido de nivel superado (todo interno: la cabina libera presión). Sin clip se usa un provisional sintetizado.")]
     [SerializeField] private AudioClip victoryClip;
     [SerializeField, Range(0f, 1f)] private float victoryVolume = 0.85f;
+
+    [Header("Avisos de minijuegos (S5-20)")]
+    [SerializeField] private AudioClip uiClickClip;    // clic sobre un control de la pantalla
+    [SerializeField] private AudioClip uiSuccessClip;  // jingle de 2.23 s: solo al resolver
+    [SerializeField] private AudioClip uiErrorClip;    // el intento falló
+    [SerializeField] private AudioClip uiResetClip;    // el minijuego volvió a empezar
+    [SerializeField, Range(0f, 1f)] private float uiVolume = 0.7f;
+    private AudioSource uiSource;
+    private readonly UiCueQueue uiCues = new UiCueQueue();
 
     private Coroutine ambientFadeCo;
     private Coroutine cabinFadeCo;
@@ -425,10 +434,89 @@ public class CabinAudioController : MonoBehaviour
         SetupSource(breathingSource, sfxGroup, true);
     }
 
+    /// <summary>
+    /// Garantiza la fuente exclusiva de los avisos de interfaz (S5-20). Se crea aquí en runtime, como
+    /// la alarma y la respiración, para no editar el YAML de la escena; es idempotente. Es una única
+    /// voz en serie (una sola AudioSource): los cuatro avisos suenan uno tras otro y nunca se enciman.
+    /// </summary>
+    private void EnsureUiSource()
+    {
+        if (uiSource == null)
+        {
+            uiSource = gameObject.AddComponent<AudioSource>();
+        }
+
+        SetupSource(uiSource, sfxGroup, false);
+    }
+
     /// <summary>Señal de nivel superado (S4-08): sonido interno de la cabina, sin nada del exterior.</summary>
     public void PlayVictory()
     {
         PlaySFX(victoryClip != null ? victoryClip : FlowAudioPlaceholders.Victory, victoryVolume);
+    }
+
+    /// <summary>Volumen único de los cuatro avisos de interfaz (S5-20), por debajo de los avisos críticos.</summary>
+    public float UiVolume => uiVolume;
+
+    /// <summary>Clic sobre un control de la pantalla del minijuego (S5-20).</summary>
+    public void PlayUIClick()
+    {
+        EnqueueUiCue(uiClickClip);
+    }
+
+    /// <summary>Acierto resuelto (S5-20): el jingle suena solo al resolver.</summary>
+    public void PlayUISuccess()
+    {
+        EnqueueUiCue(uiSuccessClip);
+    }
+
+    /// <summary>El intento del minijuego falló (S5-20).</summary>
+    public void PlayUIError()
+    {
+        EnqueueUiCue(uiErrorClip);
+    }
+
+    /// <summary>El minijuego volvió a empezar (S5-20).</summary>
+    public void PlayUIReset()
+    {
+        EnqueueUiCue(uiResetClip);
+    }
+
+    /// <summary>
+    /// Saca el siguiente aviso si la voz está libre (S5-20). La llama <see cref="Update"/> cuando se
+    /// libera y <see cref="EnqueueUiCue"/> para que el primer aviso suene en el mismo frame. Una sola
+    /// voz en serie: si ya hay algo sonando, espera; nunca corta ni encima avisos.
+    /// </summary>
+    public void TickUiCues()
+    {
+        if (uiSource == null || uiSource.isPlaying || uiCues.Count == 0)
+        {
+            return;
+        }
+
+        uiSource.clip = uiCues.Dequeue();
+        uiSource.loop = false;
+        uiSource.volume = uiVolume;
+        uiSource.Play();
+    }
+
+    private void EnqueueUiCue(AudioClip clip)
+    {
+        if (clip == null)
+        {
+            return;
+        }
+
+        EnsureUiSource();
+        if (uiCues.TryEnqueue(clip))
+        {
+            TickUiCues();
+        }
+    }
+
+    private void Update()
+    {
+        TickUiCues();
     }
 
     public void FadeOutLevel(float duration = 1.5f)

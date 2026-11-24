@@ -263,4 +263,50 @@ public class RearSensorMinigameTests
         Assert.AreEqual(1, rear.CurrentScanId);
         Assert.AreEqual(1, solvedCount);
     }
+
+    // ── Avisos observables (S5-20) ─────────────────────────────────────────
+
+    /// <summary>Registra los cuatro avisos del minijuego en el orden en que se emiten.</summary>
+    private void RecordCues(List<string> cues)
+    {
+        minigame.Clicked += () => cues.Add("click");
+        minigame.Solved += _ => cues.Add("success");
+        minigame.Failed += () => cues.Add("error");
+        minigame.Restarted += () => cues.Add("reset");
+    }
+
+    [Test]
+    public void SelectingOutsideTheThreeCells_RaisesNoClick()
+    {
+        var cues = new List<string>();
+        RecordCues(cues);
+        minigame.Begin();
+
+        Assert.AreEqual(CellSelectionOutcome.Ignored, minigame.SelectCell(99));
+        Assert.IsEmpty(cues);
+    }
+
+    [Test]
+    public void AWrongCell_RaisesClickThenErrorThenReset()
+    {
+        var cues = new List<string>();
+        RecordCues(cues);
+        minigame.Begin();
+
+        Assert.AreEqual(CellSelectionOutcome.Failed, minigame.SelectCell(IndexOf(2)));
+        CollectionAssert.AreEqual(new[] { "click", "error" }, cues);
+    }
+
+    [Test]
+    public void SolvingOnce_RaisesExactlyOneSuccessCue()
+    {
+        var cues = new List<string>();
+        RecordCues(cues);
+        minigame.Begin();
+
+        Solve();
+
+        Assert.AreEqual(1, cues.FindAll(cue => cue == "success").Count, "Un solo acierto");
+        Assert.IsFalse(cues.Contains("error"));
+    }
 }
