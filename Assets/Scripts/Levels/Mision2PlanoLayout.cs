@@ -81,14 +81,14 @@ public static class Mision2PlanoLayout
 
     private static readonly LevelLesson[] Marks =
     {
-        new LevelLesson("ZonaDeCaza_Sur", 7, 4, "Campo abierto de ~96 m sin barrancos: espacio para el monstruo (S5)."),
-        new LevelLesson("Barranco1_PasoOeste", 1, 13, "Paso de dos celdas sobre el barranco 1, pegado al borde oeste."),
-        new LevelLesson("Barranco1_PasoEste", 14, 13, "Paso de una celda sobre el barranco 1, al este."),
-        new LevelLesson("ZonaDeCaza_Central", 8, 17, "Campo abierto central, dentro del Área de La Roca."),
-        new LevelLesson("LaRoca", 10, 22, "La Roca: obstáculo único con Atracción propia (120 m), junto al paso central."),
-        new LevelLesson("Barranco2_PasoCentral", 8, 23, "Paso central de dos celdas sobre el barranco 2, junto a La Roca."),
-        new LevelLesson("Barranco2_PasoEste", 15, 23, "Paso alternativo de una celda al este del barranco 2."),
-        new LevelLesson("ZonaDeCaza_Norte", 8, 28, "Campo abierto norte antes de la meta."),
+        new LevelLesson("ZonaDeCaza_Sur", 7, 4, "Campo abierto de ~96 m sin barrancos: espacio para el monstruo (S5).", SensorType.Frente),
+        new LevelLesson("Barranco1_PasoOeste", 1, 13, "Paso de dos celdas sobre el barranco 1, pegado al borde oeste.", SensorType.Izquierdo),
+        new LevelLesson("Barranco1_PasoEste", 14, 13, "Paso de una celda sobre el barranco 1, al este.", SensorType.Derecho),
+        new LevelLesson("ZonaDeCaza_Central", 8, 17, "Campo abierto central, dentro del Área de La Roca.", SensorType.Frente),
+        new LevelLesson("LaRoca", 10, 22, "La Roca: obstáculo único con Atracción propia (120 m), junto al paso central.", SensorType.Frente),
+        new LevelLesson("Barranco2_PasoCentral", 8, 23, "Paso central de dos celdas sobre el barranco 2, junto a La Roca.", SensorType.Trasero),
+        new LevelLesson("Barranco2_PasoEste", 15, 23, "Paso alternativo de una celda al este del barranco 2.", SensorType.Izquierdo),
+        new LevelLesson("ZonaDeCaza_Norte", 8, 28, "Campo abierto norte antes de la meta.", SensorType.Frente),
     };
 
     /// <summary>Crea el mapa de la Misión 2.</summary>

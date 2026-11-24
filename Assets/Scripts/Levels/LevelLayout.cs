@@ -56,13 +56,15 @@ public struct LevelLesson
     public int col;
     public int row;
     public string description;
+    public SensorType sensor;
 
-    public LevelLesson(string id, int col, int row, string description)
+    public LevelLesson(string id, int col, int row, string description, SensorType sensor = SensorType.Frente)
     {
         this.id = id;
         this.col = col;
         this.row = row;
         this.description = description;
+        this.sensor = sensor;
     }
 }
 
