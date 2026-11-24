@@ -61,13 +61,13 @@ public class VehicleMovementControllerTests
             Physics.Simulate(0.02f);
         }
 
-        // Velocidad lineal estacionaria en +Z debe alcanzar ~5.0 m/s
-        Assert.AreEqual(5.0f, rb.linearVelocity.z, 0.01f, "Marcha 2 + Frente debe alcanzar ~5.0 m/s en +Z");
+        // Velocidad lineal estacionaria en +Z debe alcanzar ~4.0 m/s
+        Assert.AreEqual(4.0f, rb.linearVelocity.z, 0.01f, "Marcha 2 + Frente debe alcanzar ~4.0 m/s en +Z");
         Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "No debe haber strafe lateral en X");
         Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, "No debe girar sobre el eje Y");
 
         // Desplazamiento continuo hacia adelante en +Z
-        Assert.Greater(roverGO.transform.position.z, initialPos.z + 1.0f, "El vehículo debe desplazarse continuamente hacia adelante en +Z");
+        Assert.Greater(roverGO.transform.position.z, initialPos.z + 0.5f, "El vehículo debe desplazarse continuamente hacia adelante en +Z");
         Assert.AreEqual(initialPos.x, roverGO.transform.position.x, 1e-4f, "No debe haber desviación lateral en posición X");
     }
 
@@ -91,9 +91,9 @@ public class VehicleMovementControllerTests
             Physics.Simulate(0.02f);
         }
 
-        // Rotación continua a +45°/s (en radianes/s)
-        float expectedAngularRad = 45.0f * Mathf.Deg2Rad;
-        Assert.AreEqual(expectedAngularRad, rb.angularVelocity.y, 0.01f, "Marcha 2 + Derecha debe rotar a +45°/s en Y");
+        // Rotación continua a +36°/s (en radianes/s)
+        float expectedAngularRad = 36.0f * Mathf.Deg2Rad;
+        Assert.AreEqual(expectedAngularRad, rb.angularVelocity.y, 0.01f, "Marcha 2 + Derecha debe rotar a +36°/s en Y");
         Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f, "No debe avanzar ni retroceder linealmente en Z");
         Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "No debe haber strafe lateral en X");
 
@@ -123,9 +123,9 @@ public class VehicleMovementControllerTests
             Physics.Simulate(0.02f);
         }
 
-        // Rotación continua a -45°/s (en radianes/s)
-        float expectedAngularRad = -45.0f * Mathf.Deg2Rad;
-        Assert.AreEqual(expectedAngularRad, rb.angularVelocity.y, 0.01f, "Marcha 2 + Izquierda debe rotar a -45°/s en Y");
+        // Rotación continua a -36°/s (en radianes/s)
+        float expectedAngularRad = -36.0f * Mathf.Deg2Rad;
+        Assert.AreEqual(expectedAngularRad, rb.angularVelocity.y, 0.01f, "Marcha 2 + Izquierda debe rotar a -36°/s en Y");
         Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f, "No debe avanzar ni retroceder linealmente en Z");
         Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "No debe haber strafe lateral en X");
 
@@ -186,17 +186,30 @@ public class VehicleMovementControllerTests
         {
             controller.CurrentDirection = dir;
 
-            // Inyectar velocidades residuales previas para verificar que N las cancela completamente
+            // Inyectar velocidades residuales previas para verificar que N las cancela gradualmente
             rb.linearVelocity = new Vector3(3.0f, 0f, 4.0f);
             rb.angularVelocity = new Vector3(0f, 2.0f, 0f);
 
             controller.ApplyMovementStep(0.02f);
             Physics.Simulate(0.02f);
 
-            Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, $"En N con dirección {dir}, velocidad lineal X debe ser 0");
-            Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f, $"En N con dirección {dir}, velocidad lineal Z debe ser 0");
-            Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, $"En N con dirección {dir}, velocidad angular Y debe ser 0");
-            Assert.AreEqual(0f, rb.angularVelocity.sqrMagnitude, 1e-4f, $"En N con dirección {dir}, velocidad angular total debe ser 0");
+            Assert.LessOrEqual(rb.linearVelocity.x, 3.0f + 1e-4f, $"En N con dirección {dir}, velocidad lineal X debe reducirse");
+            Assert.GreaterOrEqual(rb.linearVelocity.x, 0f, $"En N con dirección {dir}, velocidad lineal X no debe invertirse");
+            Assert.LessOrEqual(rb.linearVelocity.z, 4.0f + 1e-4f, $"En N con dirección {dir}, velocidad lineal Z debe reducirse");
+            Assert.GreaterOrEqual(rb.linearVelocity.z, 0f, $"En N con dirección {dir}, velocidad lineal Z no debe invertirse");
+            Assert.LessOrEqual(rb.angularVelocity.y, 2.0f + 1e-4f, $"En N con dirección {dir}, velocidad angular Y debe reducirse");
+            Assert.GreaterOrEqual(rb.angularVelocity.y, 0f, $"En N con dirección {dir}, velocidad angular Y no debe invertirse");
+
+            // Simular hasta convergencia a cero (75 pasos * 0.02s = 1.5s, suficiente para disipar 2 rad/s a 90°/s²)
+            for (int i = 0; i < 75; i++)
+            {
+                controller.ApplyMovementStep(0.02f);
+                Physics.Simulate(0.02f);
+            }
+
+            Assert.AreEqual(0f, rb.linearVelocity.x, 0.01f, $"En N con dirección {dir}, velocidad lineal X debe converger a 0");
+            Assert.AreEqual(0f, rb.linearVelocity.z, 0.01f, $"En N con dirección {dir}, velocidad lineal Z debe converger a 0");
+            Assert.AreEqual(0f, rb.angularVelocity.y, 0.01f, $"En N con dirección {dir}, velocidad angular Y debe converger a 0");
         }
     }
 
@@ -248,13 +261,13 @@ public class VehicleMovementControllerTests
         }
 
         // 3. Verificar que si el vehículo tenía velocidad de avance residual previa (+4 m/s),
-        // entrar a Marcha Reversa suprime de inmediato el avance y comienza a retroceder en el primer paso
+        // entrar a Marcha Reversa reduce gradualmente el avance en el primer paso
         rb.linearVelocity = new Vector3(0f, 0f, 4.0f);
         controller.CurrentDirection = DireccionPalanca.Frente;
 
         controller.ApplyMovementStep(0.02f);
 
-        Assert.Less(rb.linearVelocity.z, 0f, "Marcha Reversa debe reemplazar de inmediato la velocidad de avance residual y comenzar a retroceder");
+        Assert.Less(rb.linearVelocity.z, 4f, "Marcha Reversa debe reducir gradualmente la velocidad de avance residual");
         Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f);
     }
 
@@ -266,25 +279,25 @@ public class VehicleMovementControllerTests
     public void SpeedScaling_Marchas123_ScalesLinearSpeedCorrectly()
     {
         // Base Speed = 5.0 m/s
-        // Marcha 1 = 50%  -> 2.5 m/s (Frente), 0 m/s (Detrás)
-        // Marcha 2 = 100% -> 5.0 m/s (Frente), 0 m/s (Detrás)
-        // Marcha 3 = 160% -> 8.0 m/s (Frente), 0 m/s (Detrás)
+        // Marcha 1 = 25%  -> 1.25 m/s (Frente), 0 m/s (Detrás)
+        // Marcha 2 = 80% -> 4.0 m/s (Frente), 0 m/s (Detrás)
+        // Marcha 3 = 120% -> 6.0 m/s (Frente), 0 m/s (Detrás)
 
-        Assert.AreEqual(2.5f, settings.CalculateTargetLinearSpeed(Marcha.Uno, DireccionPalanca.Frente), 1e-4f);
+        Assert.AreEqual(1.25f, settings.CalculateTargetLinearSpeed(Marcha.Uno, DireccionPalanca.Frente), 1e-4f);
         Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Uno, DireccionPalanca.Detras), 1e-4f);
 
-        Assert.AreEqual(5.0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Frente), 1e-4f);
+        Assert.AreEqual(4.0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Frente), 1e-4f);
         Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Detras), 1e-4f);
 
-        Assert.AreEqual(8.0f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Frente), 1e-4f);
+        Assert.AreEqual(6.0f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Frente), 1e-4f);
         Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Detras), 1e-4f);
 
         // Validar convergencia física en el controlador para cada marcha
         (Marcha marcha, float expectedSpeed)[] testCases = new[]
         {
-            (Marcha.Uno, 2.5f),
-            (Marcha.Dos, 5.0f),
-            (Marcha.Tres, 8.0f)
+            (Marcha.Uno, 1.25f),
+            (Marcha.Dos, 4.0f),
+            (Marcha.Tres, 6.0f)
         };
 
         foreach (var (marcha, expectedSpeed) in testCases)
@@ -306,9 +319,9 @@ public class VehicleMovementControllerTests
     public void SpeedScaling_Marchas123_ScalesAngularSpeedCorrectly()
     {
         // Base Turn Speed = 45.0 °/s
-        // Marcha 1 = 50%  -> 22.5 °/s (Derecha), -22.5 °/s (Izquierda)
-        // Marcha 2 = 100% -> 45.0 °/s (Derecha), -45.0 °/s (Izquierda)
-        // Marcha 3 = 160% -> 72.0 °/s (Derecha), -72.0 °/s (Izquierda)
+        // Marcha 1 = 25%  -> 11.25 °/s (Derecha), -11.25 °/s (Izquierda)
+        // Marcha 2 = 80% -> 36.0 °/s (Derecha), -36.0 °/s (Izquierda)
+        // Marcha 3 = 120% -> 54.0 °/s (Derecha), -54.0 °/s (Izquierda)
         // Las expectativas se calculan con GetTurnSpeedMultiplier para que la prueba
         // falle si el controlador deja de usar el multiplicador de rotación.
 
@@ -316,9 +329,9 @@ public class VehicleMovementControllerTests
         float expectedDos = settings.BaseTurnSpeed * settings.GetTurnSpeedMultiplier(Marcha.Dos);
         float expectedTres = settings.BaseTurnSpeed * settings.GetTurnSpeedMultiplier(Marcha.Tres);
 
-        Assert.AreEqual(22.5f, expectedUno, 1e-4f);
-        Assert.AreEqual(45.0f, expectedDos, 1e-4f);
-        Assert.AreEqual(72.0f, expectedTres, 1e-4f);
+        Assert.AreEqual(11.25f, expectedUno, 1e-4f);
+        Assert.AreEqual(36.0f, expectedDos, 1e-4f);
+        Assert.AreEqual(54.0f, expectedTres, 1e-4f);
 
         Assert.AreEqual(expectedUno, settings.CalculateTargetAngularSpeed(Marcha.Uno, DireccionPalanca.Derecha), 1e-4f);
         Assert.AreEqual(-expectedUno, settings.CalculateTargetAngularSpeed(Marcha.Uno, DireccionPalanca.Izquierda), 1e-4f);
@@ -385,8 +398,8 @@ public class VehicleMovementControllerTests
             controller.ApplyMovementStep(0.02f);
         }
 
-        Assert.AreEqual(8.0f, rb.linearVelocity.z, 0.01f,
-            "Cambiar el multiplicador de rotación no debe alterar la velocidad lineal de Marcha 3 (8.0 m/s)");
+        Assert.AreEqual(6.0f, rb.linearVelocity.z, 0.01f,
+            "Cambiar el multiplicador de rotación no debe alterar la velocidad lineal de Marcha 3 (6.0 m/s)");
     }
 
     [Test]
@@ -396,7 +409,7 @@ public class VehicleMovementControllerTests
         controller.CurrentDirection = DireccionPalanca.Frente;
 
         // Establecer velocidad de régimen hacia adelante con perturbación lateral significativa
-        rb.linearVelocity = new Vector3(4.0f, 0f, 5.0f);
+        rb.linearVelocity = new Vector3(4.0f, 0f, 4.0f);
 
         // Aplicar varios pasos de amortiguación lateral
         for (int i = 0; i < 20; i++)
@@ -405,7 +418,7 @@ public class VehicleMovementControllerTests
         }
 
         Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "La deriva lateral X debe amortiguarse a 0");
-        Assert.AreEqual(5.0f, rb.linearVelocity.z, 0.01f, "La velocidad longitudinal hacia adelante Z debe preservarse en 5.0 m/s");
+        Assert.AreEqual(4.0f, rb.linearVelocity.z, 0.01f, "La velocidad longitudinal hacia adelante Z debe preservarse en 4.0 m/s");
     }
 
     [Test]
@@ -551,10 +564,9 @@ public class VehicleMovementControllerTests
 
         controller.ApplyMovementStep(0.02f);
 
-        Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f);
+        Assert.Less(rb.linearVelocity.z, 4f, "La velocidad debe reducirse en el primer paso");
+        Assert.GreaterOrEqual(rb.linearVelocity.z, 0f, "No debe invertir el sentido");
         Assert.AreEqual(-2f, rb.linearVelocity.y, 1e-4f);
-        Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f);
-        Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f);
     }
 
     [Test]
@@ -566,9 +578,40 @@ public class VehicleMovementControllerTests
 
         controller.ApplyMovementStep(0.02f);
 
-        Assert.Less(rb.linearVelocity.z, 0f);
+        Assert.Less(rb.linearVelocity.z, 4f, "Al entrar en Reversa, la velocidad debe reducirse en el primer paso");
         Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f);
         Assert.AreEqual(-1f, rb.linearVelocity.y, 1e-4f);
+    }
+
+    [Test]
+    public void Reversa_WithResidualForwardVelocity_DeceleratesSmoothly()
+    {
+        controller.CurrentMarcha = Marcha.Reversa;
+        controller.CurrentDirection = DireccionPalanca.Ninguna;
+        rb.linearVelocity = new Vector3(0f, 0f, 4f);
+
+        controller.ApplyMovementStep(0.02f);
+
+        Assert.Greater(rb.linearVelocity.z, 0f,
+            "Al entrar en Reversa con impulso de avance, la velocidad debe reducirse gradualmente, no invertirse de golpe");
+        Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "No debe haber deriva lateral");
+    }
+
+    [Test]
+    public void Reversa_EventuallyReachesTargetReverseSpeed()
+    {
+        controller.CurrentMarcha = Marcha.Reversa;
+        controller.CurrentDirection = DireccionPalanca.Ninguna;
+        rb.linearVelocity = new Vector3(0f, 0f, 4f);
+
+        for (int i = 0; i < 100; i++)
+        {
+            controller.ApplyMovementStep(0.02f);
+            Physics.Simulate(0.02f);
+        }
+
+        Assert.AreEqual(-2.5f, rb.linearVelocity.z, 0.05f,
+            "Después de desacelerar, el vehículo debe alcanzar la velocidad de Reversa (-2.5 m/s)");
     }
 
     [Test]
@@ -580,10 +623,18 @@ public class VehicleMovementControllerTests
 
         controller.ApplyMovementStep(0.02f);
 
-        Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f);
-        Assert.AreEqual(-1f, rb.linearVelocity.y, 1e-4f);
-        Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f);
-        Assert.Greater(rb.angularVelocity.y, 0f);
+        Assert.Less(rb.linearVelocity.x, 2f, "La velocidad lateral debe reducirse progresivamente");
+        Assert.AreEqual(-1f, rb.linearVelocity.y, 1e-4f, "La velocidad vertical debe conservarse");
+        Assert.Less(rb.linearVelocity.z, 4f, "La velocidad longitudinal debe reducirse progresivamente");
+        Assert.Greater(rb.angularVelocity.y, 0f, "Debe iniciar el giro a la derecha");
+
+        for (int i = 0; i < 50; i++)
+        {
+            controller.ApplyMovementStep(0.02f);
+        }
+
+        Assert.AreEqual(0f, rb.linearVelocity.x, 0.01f, "La velocidad lateral debe converger a 0");
+        Assert.AreEqual(0f, rb.linearVelocity.z, 0.01f, "La velocidad longitudinal debe converger a 0");
     }
 
     [Test]
@@ -598,6 +649,40 @@ public class VehicleMovementControllerTests
         Assert.Greater(rb.linearVelocity.z, 0f);
         Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f);
         Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f);
+    }
+
+    [Test]
+    public void Braking_WhenPalancaSuelta_LinearVelocityDecreasesByDecelerationStep()
+    {
+        controller.CurrentMarcha = Marcha.N;
+        controller.CurrentDirection = DireccionPalanca.Ninguna;
+        rb.linearVelocity = new Vector3(0f, 0f, 4f);
+
+        controller.ApplyMovementStep(0.02f);
+
+        float expected = Mathf.MoveTowards(4f, 0f, settings.Deceleration * 0.02f);
+        Assert.AreEqual(expected, rb.linearVelocity.z, 1e-4f,
+            "Al soltar la palanca la velocidad debe reducirse con Deceleration * dt, no cortar a 0");
+        Assert.Greater(rb.linearVelocity.z, 0f, "La velocidad no debe cortar a 0 en un único paso");
+    }
+
+    [Test]
+    public void Braking_WhenChangingToMarchaN_SlowsToZeroOverMultipleSteps()
+    {
+        controller.CurrentMarcha = Marcha.N;
+        controller.CurrentDirection = DireccionPalanca.Ninguna;
+        rb.linearVelocity = new Vector3(0f, 0f, 4f);
+        float prevZ = 4f;
+
+        for (int i = 0; i < 50; i++)
+        {
+            controller.ApplyMovementStep(0.02f);
+            Assert.LessOrEqual(rb.linearVelocity.z, prevZ + 1e-4f,
+                $"Paso {i}: la velocidad no debe subir durante el frenado");
+            prevZ = rb.linearVelocity.z;
+        }
+
+        Assert.AreEqual(0f, rb.linearVelocity.z, 0.01f, "El vehículo debe detenerse completamente");
     }
 
     [Test]
@@ -624,6 +709,57 @@ public class VehicleMovementControllerTests
 
         Assert.AreEqual(1.8f * Mathf.Deg2Rad, rb.angularVelocity.y, 1e-4f,
             "El giro debe avanzar con AngularAcceleration * fixedDeltaTime, no saltar a la velocidad objetivo");
+    }
+
+    [Test]
+    public void TurnBraking_WhenDirectionReleased_AngularVelocityDecreasesProgressively()
+    {
+        controller.CurrentMarcha = Marcha.N;
+        controller.CurrentDirection = DireccionPalanca.Ninguna;
+        rb.angularVelocity = new Vector3(0f, 36f * Mathf.Deg2Rad, 0f);
+
+        controller.ApplyMovementStep(0.02f);
+
+        float expectedRad = Mathf.MoveTowards(
+            36f * Mathf.Deg2Rad, 0f, settings.AngularDeceleration * Mathf.Deg2Rad * 0.02f);
+        Assert.AreEqual(expectedRad, rb.angularVelocity.y, 1e-4f,
+            "Al soltar el giro, la velocidad angular debe reducirse con AngularDeceleration * dt");
+        Assert.Greater(rb.angularVelocity.y, 0f, "No debe cortar el giro a 0 en un único paso");
+    }
+
+    [Test]
+    public void TurnBraking_SlowsToZeroOverTime()
+    {
+        controller.CurrentMarcha = Marcha.N;
+        controller.CurrentDirection = DireccionPalanca.Ninguna;
+        rb.angularVelocity = new Vector3(0f, 36f * Mathf.Deg2Rad, 0f);
+
+        for (int i = 0; i < 60; i++)
+        {
+            controller.ApplyMovementStep(0.02f);
+        }
+
+        Assert.AreEqual(0f, rb.angularVelocity.y, 0.01f, "El giro debe detenerse completamente");
+    }
+
+    [Test]
+    public void Scenario7_AdjustingDecelerationAtRuntime_AffectsBrakingRate()
+    {
+        var serializedSettings = new SerializedObject(settings);
+        SerializedProperty dec = serializedSettings.FindProperty("deceleration");
+        Assert.IsNotNull(dec, "El campo serializado 'deceleration' debe existir en VehicleMovementSettings");
+
+        dec.floatValue = 1.0f;
+        serializedSettings.ApplyModifiedPropertiesWithoutUndo();
+
+        controller.CurrentMarcha = Marcha.N;
+        controller.CurrentDirection = DireccionPalanca.Ninguna;
+        rb.linearVelocity = new Vector3(0f, 0f, 4f);
+
+        controller.ApplyMovementStep(0.02f);
+
+        Assert.AreEqual(4f - 0.02f, rb.linearVelocity.z, 1e-4f,
+            "Un deceleration de 1 m/s² debe reducir la velocidad 0.02 m/s en un paso de 0.02s");
     }
 
     [Test]
@@ -859,49 +995,49 @@ public class VehicleMovementControllerTests
     [Test]
     public void CalibrateGearSpeeds_AllMarchas_VerifySpeedAndRotationConvergence()
     {
-        // 1. Marcha 3: 160% velocidad base
-        // Avance: 8.00 m/s, Rotación: 72.00 °/s
+        // 1. Marcha 3: 120% velocidad base
+        // Avance: 6.00 m/s, Rotación: 54.00 °/s
         controller.CurrentMarcha = Marcha.Tres;
         controller.CurrentDirection = DireccionPalanca.Frente;
         rb.linearVelocity = Vector3.zero;
         for (int i = 0; i < 60; i++) controller.ApplyMovementStep(0.02f);
-        Assert.AreEqual(8.00f, rb.linearVelocity.z, 0.01f, "Marcha 3 Avance debe alcanzar 8.00 m/s");
+        Assert.AreEqual(6.00f, rb.linearVelocity.z, 0.01f, "Marcha 3 Avance debe alcanzar 6.00 m/s");
 
         controller.CurrentDirection = DireccionPalanca.Derecha;
         rb.angularVelocity = Vector3.zero;
         for (int i = 0; i < 60; i++) controller.ApplyMovementStep(0.02f);
-        Assert.AreEqual(72.00f * Mathf.Deg2Rad, rb.angularVelocity.y, 0.01f, "Marcha 3 Giro Derecha debe alcanzar 72.00 °/s");
+        Assert.AreEqual(54.00f * Mathf.Deg2Rad, rb.angularVelocity.y, 0.01f, "Marcha 3 Giro Derecha debe alcanzar 54.00 °/s");
 
         controller.CurrentDirection = DireccionPalanca.Izquierda;
         rb.angularVelocity = Vector3.zero;
         for (int i = 0; i < 60; i++) controller.ApplyMovementStep(0.02f);
-        Assert.AreEqual(-72.00f * Mathf.Deg2Rad, rb.angularVelocity.y, 0.01f, "Marcha 3 Giro Izquierda debe alcanzar -72.00 °/s");
+        Assert.AreEqual(-54.00f * Mathf.Deg2Rad, rb.angularVelocity.y, 0.01f, "Marcha 3 Giro Izquierda debe alcanzar -54.00 °/s");
 
-        // 2. Marcha 2: 100% velocidad base
-        // Avance: 5.00 m/s, Rotación: 45.00 °/s
+        // 2. Marcha 2: 80% velocidad base
+        // Avance: 4.00 m/s, Rotación: 36.00 °/s
         controller.CurrentMarcha = Marcha.Dos;
         controller.CurrentDirection = DireccionPalanca.Frente;
         rb.linearVelocity = Vector3.zero;
         for (int i = 0; i < 60; i++) controller.ApplyMovementStep(0.02f);
-        Assert.AreEqual(5.00f, rb.linearVelocity.z, 0.01f, "Marcha 2 Avance debe alcanzar 5.00 m/s");
+        Assert.AreEqual(4.00f, rb.linearVelocity.z, 0.01f, "Marcha 2 Avance debe alcanzar 4.00 m/s");
 
         controller.CurrentDirection = DireccionPalanca.Derecha;
         rb.angularVelocity = Vector3.zero;
         for (int i = 0; i < 60; i++) controller.ApplyMovementStep(0.02f);
-        Assert.AreEqual(45.00f * Mathf.Deg2Rad, rb.angularVelocity.y, 0.01f, "Marcha 2 Giro Derecha debe alcanzar 45.00 °/s");
+        Assert.AreEqual(36.00f * Mathf.Deg2Rad, rb.angularVelocity.y, 0.01f, "Marcha 2 Giro Derecha debe alcanzar 36.00 °/s");
 
-        // 3. Marcha 1: 50% velocidad base
-        // Avance: 2.50 m/s, Rotación: 22.50 °/s
+        // 3. Marcha 1: 25% velocidad base
+        // Avance: 1.25 m/s, Rotación: 11.25 °/s
         controller.CurrentMarcha = Marcha.Uno;
         controller.CurrentDirection = DireccionPalanca.Frente;
         rb.linearVelocity = Vector3.zero;
         for (int i = 0; i < 60; i++) controller.ApplyMovementStep(0.02f);
-        Assert.AreEqual(2.50f, rb.linearVelocity.z, 0.01f, "Marcha 1 Avance debe alcanzar 2.50 m/s");
+        Assert.AreEqual(1.25f, rb.linearVelocity.z, 0.01f, "Marcha 1 Avance debe alcanzar 1.25 m/s");
 
         controller.CurrentDirection = DireccionPalanca.Derecha;
         rb.angularVelocity = Vector3.zero;
         for (int i = 0; i < 60; i++) controller.ApplyMovementStep(0.02f);
-        Assert.AreEqual(22.50f * Mathf.Deg2Rad, rb.angularVelocity.y, 0.01f, "Marcha 1 Giro Derecha debe alcanzar 22.50 °/s");
+        Assert.AreEqual(11.25f * Mathf.Deg2Rad, rb.angularVelocity.y, 0.01f, "Marcha 1 Giro Derecha debe alcanzar 11.25 °/s");
 
         // 4. Marcha N: 0% velocidad (0 m/s, 0 °/s)
         controller.CurrentMarcha = Marcha.N;
@@ -909,12 +1045,13 @@ public class VehicleMovementControllerTests
         rb.linearVelocity = new Vector3(2f, 0f, 5f);
         rb.angularVelocity = new Vector3(0f, 1f, 0f);
         controller.ApplyMovementStep(0.02f);
-        Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f, "Marcha N debe suprimir el avance inmediatamente");
-        Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, "Marcha N debe suprimir la rotación inmediatamente");
+        Assert.Less(rb.linearVelocity.z, 5f, "Marcha N debe reducir el avance en el primer paso");
+        Assert.Less(rb.angularVelocity.y, 1f, "Marcha N debe reducir la rotación en el primer paso");
 
         controller.CurrentDirection = DireccionPalanca.Derecha;
-        controller.ApplyMovementStep(0.02f);
-        Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, "Marcha N no permite rotación angular alguna");
+        for (int i = 0; i < 50; i++) controller.ApplyMovementStep(0.02f);
+        Assert.AreEqual(0f, rb.angularVelocity.y, 0.01f, "Marcha N debe converger a rotación cero");
+        Assert.AreEqual(0f, rb.linearVelocity.z, 0.01f, "Marcha N debe converger a velocidad lineal cero");
 
         // 5. Marcha R: 50% hacia atrás (-2.50 m/s), 0 °/s rotación
         controller.CurrentMarcha = Marcha.Reversa;

@@ -51,7 +51,7 @@
 - Consumes: nada de tareas anteriores.
 - Produces: multiplicadores recalibrados: `speedMultiplierUno=0.25`, `speedMultiplierDos=0.80`, `speedMultiplierTres=1.20`, `turnMultiplierUno=0.25`, `turnMultiplierDos=0.80`, `turnMultiplierTres=1.20`. El resto no cambia.
 
-- [ ] **Step 1: Escribir el test de los nuevos multiplicadores que falla**
+- [x] **Step 1: Escribir el test de los nuevos multiplicadores que falla**
 
 Reemplazar los valores esperados en `SpeedMultipliersMatchGDDParameters` dentro de `VehicleMovementSettingsTests.cs`:
 
@@ -81,12 +81,12 @@ public void TurnSpeedMultipliersMatchGDDParameters()
 }
 ```
 
-- [ ] **Step 2: Ejecutar los tests y verificar que fallan**
+- [x] **Step 2: Ejecutar los tests y verificar que fallan**
 
   Run: Unity Test Runner → `SpeedMultipliersMatchGDDParameters`, `TurnSpeedMultipliersMatchGDDParameters`
   Expected: FAIL (los multiplicadores aún son los antiguos)
 
-- [ ] **Step 3: Cambiar los valores por defecto en `VehicleMovementSettings.cs`**
+- [x] **Step 3: Cambiar los valores por defecto en `VehicleMovementSettings.cs`**
 
   Localizar los campos serializados y cambiar:
 
@@ -107,12 +107,12 @@ public void TurnSpeedMultipliersMatchGDDParameters()
   - Marcha 2 = 80% → 4.00 m/s, 36.00 °/s
   - Marcha 3 = 120% → 6.00 m/s, 54.00 °/s
 
-- [ ] **Step 4: Ejecutar los tests de multiplicadores y verificar que pasan**
+- [x] **Step 4: Ejecutar los tests de multiplicadores y verificar que pasan**
 
   Run: Unity Test Runner → `SpeedMultipliersMatchGDDParameters`, `TurnSpeedMultipliersMatchGDDParameters`
   Expected: PASS
 
-- [ ] **Step 5: Actualizar todos los tests con valores absolutos obsoletos**
+- [x] **Step 5: Actualizar todos los tests con valores absolutos obsoletos**
 
   **En `VehicleMovementSettingsTests.cs`:**
 
@@ -148,12 +148,12 @@ public void TurnSpeedMultipliersMatchGDDParameters()
   | `TranslationUsesLocalAxesAndPreservesWorldVerticalVelocity`        | `1.24` → no cambia (empieza en 1.0 + 0.24 step); `1.6` → no cambia (lateral damping step)                                               |
   | `CalibrateGearSpeeds_AllMarchas_VerifySpeedAndRotationConvergence` | `8.00, 72.00, −72.00` → `6.00, 54.00, −54.00`; `5.00, 45.00` → `4.00, 36.00`; `2.50, 22.50` → `1.25, 11.25`                             |
 
-- [ ] **Step 6: Ejecutar la suite completa de los 2 archivos de test**
+- [x] **Step 6: Ejecutar la suite completa de los 2 archivos de test**
 
   Run: Unity Test Runner → `VehicleMovementSettingsTests` + `VehicleMovementControllerTests`
   Expected: todos pasan.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
   ```bash
   git add Assets/Scripts/Vehicle/VehicleMovementSettings.cs \
@@ -178,7 +178,7 @@ public void TurnSpeedMultipliersMatchGDDParameters()
   - `float VehicleMovementSettings.Deceleration` — tasa de frenado lineal (m/s²), `[SerializeField] private float deceleration = 12.0f`.
   - `float VehicleMovementSettings.AngularDeceleration` — tasa de frenado angular (°/s²), `[SerializeField] private float angularDeceleration = 90.0f`.
 
-- [ ] **Step 1: Escribir el test que falla**
+- [x] **Step 1: Escribir el test que falla**
 
 Agregar en `VehicleMovementSettingsTests`:
 
@@ -191,12 +191,12 @@ public void DefaultDecelerationParameters_MatchAcceleration()
 }
 ```
 
-- [ ] **Step 2: Ejecutar el test y verificar que falla**
+- [x] **Step 2: Ejecutar el test y verificar que falla**
 
   Run: Unity Test Runner → `DefaultDecelerationParameters_MatchAcceleration`
   Expected: FAIL — `'VehicleMovementSettings' does not contain a definition for 'Deceleration'`
 
-- [ ] **Step 3: Implementar los dos campos en `VehicleMovementSettings`**
+- [x] **Step 3: Implementar los dos campos en `VehicleMovementSettings`**
 
   Dentro del `[Header("Velocidades y Aceleraciones Base")]`:
 
@@ -215,17 +215,17 @@ public void DefaultDecelerationParameters_MatchAcceleration()
   public float AngularDeceleration  => angularDeceleration;
   ```
 
-- [ ] **Step 4: Ejecutar el test y verificar que pasa**
+- [x] **Step 4: Ejecutar el test y verificar que pasa**
 
   Run: Unity Test Runner → `DefaultDecelerationParameters_MatchAcceleration`
   Expected: PASS
 
-- [ ] **Step 5: Verificar que toda la suite sigue pasando**
+- [x] **Step 5: Verificar que toda la suite sigue pasando**
 
   Run: Unity Test Runner → `VehicleMovementSettingsTests` (suite completa)
   Expected: todos pasan.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
   ```bash
   git add Assets/Scripts/Vehicle/VehicleMovementSettings.cs \
@@ -247,7 +247,7 @@ public void DefaultDecelerationParameters_MatchAcceleration()
 - Consumes: `settings.Deceleration` (Task 2).
 - Produces: rama `!hasLinearAction && !hasTurnAction` de `ApplyMovementStep` usa `Mathf.MoveTowards` en lugar de asignación directa a cero.
 
-- [ ] **Step 1: Escribir los tests que fallan**
+- [x] **Step 1: Escribir los tests que fallan**
 
 ```csharp
 [Test]
@@ -285,12 +285,12 @@ public void Braking_WhenChangingToMarchaN_SlowsToZeroOverMultipleSteps()
 }
 ```
 
-- [ ] **Step 2: Ejecutar los tests y verificar que fallan**
+- [x] **Step 2: Ejecutar los tests y verificar que fallan**
 
   Run: Unity Test Runner → `Braking_WhenPalancaSuelta_LinearVelocityDecreasesByDecelerationStep`, `Braking_WhenChangingToMarchaN_SlowsToZeroOverMultipleSteps`
   Expected: FAIL
 
-- [ ] **Step 3: Modificar la rama sin acción lineal de `ApplyMovementStep`**
+- [x] **Step 3: Modificar la rama sin acción lineal de `ApplyMovementStep`**
 
   Reemplazar `rb.linearVelocity = Vector3.up * currentY` por:
 
@@ -304,12 +304,12 @@ public void Braking_WhenChangingToMarchaN_SlowsToZeroOverMultipleSteps()
   rb.linearVelocity  = forward * newFwdBrake + right * newRightBrake + Vector3.up * currentY;
   ```
 
-- [ ] **Step 4: Ejecutar los tests nuevos y verificar que pasan**
+- [x] **Step 4: Ejecutar los tests nuevos y verificar que pasan**
 
   Run: Unity Test Runner → ambos tests de Braking
   Expected: PASS
 
-- [ ] **Step 5: Ajustar tests existentes que esperaban frenado instantáneo con Marcha N**
+- [x] **Step 5: Ajustar tests existentes que esperaban frenado instantáneo con Marcha N**
 
   Los tests que fallarán ahora:
   - `MarchaNStopsResidualPlanarAndAngularVelocityImmediately` — asertaba `z == 0` en un paso. Cambiar:
@@ -326,12 +326,12 @@ public void Braking_WhenChangingToMarchaN_SlowsToZeroOverMultipleSteps()
 
   - `CalibrateGearSpeeds...` — la sección de Marcha N (líneas 907-917) aserta `z == 0` en un paso con velocidad residual. Cambiar a: verificar que `z < 5f`, y luego en un bucle de 50 pasos confirmar convergencia a 0.
 
-- [ ] **Step 6: Ejecutar la suite completa de movimiento**
+- [x] **Step 6: Ejecutar la suite completa de movimiento**
 
   Run: Unity Test Runner → `VehicleMovementControllerTests` (suite completa)
   Expected: todos pasan.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
   ```bash
   git add Assets/Scripts/Vehicle/VehicleMovementController.cs \
@@ -353,7 +353,7 @@ public void Braking_WhenChangingToMarchaN_SlowsToZeroOverMultipleSteps()
 - Consumes: `settings.Deceleration` (Task 2); rama lineal de `ApplyMovementStep`.
 - Produces: la supresión brusca de inercia contraria (`currentForward = 0f`) se elimina; `Mathf.MoveTowards` gestiona el cruce por cero.
 
-- [ ] **Step 1: Escribir el test que falla**
+- [x] **Step 1: Escribir el test que falla**
 
 ```csharp
 [Test]
@@ -388,12 +388,12 @@ public void Reversa_EventuallyReachesTargetReverseSpeed()
 }
 ```
 
-- [ ] **Step 2: Ejecutar los tests y verificar que fallan**
+- [x] **Step 2: Ejecutar los tests y verificar que fallan**
 
   Run: Unity Test Runner → `Reversa_WithResidualForwardVelocity_DeceleratesSmoothly`
   Expected: FAIL (la velocidad salta a negativo en el paso actual)
 
-- [ ] **Step 3: Eliminar la supresión brusca de inercia contraria**
+- [x] **Step 3: Eliminar la supresión brusca de inercia contraria**
 
   Localizar y **eliminar completamente** el bloque:
 
@@ -406,7 +406,7 @@ public void Reversa_EventuallyReachesTargetReverseSpeed()
 
   `Mathf.MoveTowards` ya gestiona el cruce por cero de forma natural.
 
-- [ ] **Step 4: Ajustar tests existentes que esperaban inversión instantánea**
+- [x] **Step 4: Ajustar tests existentes que esperaban inversión instantánea**
   - `MarchaReversaReplacesResidualForwardVelocityImmediately` — asertaba `z < 0` con velocidad inicial +4. Cambiar a:
 
     ```csharp
@@ -420,12 +420,12 @@ public void Reversa_EventuallyReachesTargetReverseSpeed()
         "Marcha Reversa debe reducir gradualmente la velocidad de avance residual");
     ```
 
-- [ ] **Step 5: Ejecutar la suite completa**
+- [x] **Step 5: Ejecutar la suite completa**
 
   Run: Unity Test Runner → `VehicleMovementControllerTests` (suite completa)
   Expected: todos pasan.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
   ```bash
   git add Assets/Scripts/Vehicle/VehicleMovementController.cs \
@@ -447,7 +447,7 @@ public void Reversa_EventuallyReachesTargetReverseSpeed()
 - Consumes: `settings.AngularDeceleration` (Task 2).
 - Produces: rama `!hasTurnAction` usa `Mathf.MoveTowards` en lugar de `Vector3.zero`.
 
-- [ ] **Step 1: Escribir los tests que fallan**
+- [x] **Step 1: Escribir los tests que fallan**
 
 ```csharp
 [Test]
@@ -482,12 +482,12 @@ public void TurnBraking_SlowsToZeroOverTime()
 }
 ```
 
-- [ ] **Step 2: Ejecutar los tests y verificar que fallan**
+- [x] **Step 2: Ejecutar los tests y verificar que fallan**
 
   Run: Unity Test Runner → ambos tests de TurnBraking
   Expected: FAIL
 
-- [ ] **Step 3: Reemplazar el corte brusco de angular velocity**
+- [x] **Step 3: Reemplazar el corte brusco de angular velocity**
 
   Localizar el `else` interior (dentro de `!hasLinearAction`):
 
@@ -510,19 +510,19 @@ public void TurnBraking_SlowsToZeroOverTime()
   }
   ```
 
-- [ ] **Step 4: Ejecutar los tests nuevos y verificar que pasan**
+- [x] **Step 4: Ejecutar los tests nuevos y verificar que pasan**
 
   Run: Unity Test Runner → ambos tests de TurnBraking
   Expected: PASS
 
-- [ ] **Step 5: Verificar tests existentes relacionados con giro y la suite completa**
+- [x] **Step 5: Verificar tests existentes relacionados con giro y la suite completa**
 
   > `ChangingFromTurnToForwardClearsResidualAngularVelocity` está en la rama `hasLinearAction=true` (línea 373), que ya asigna `Vector3.zero` y no cambia aquí. Debe seguir pasando.
 
   Run: Unity Test Runner → `VehicleMovementControllerTests` + `VehicleMovementSettingsTests`
   Expected: todos pasan.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
   ```bash
   git add Assets/Scripts/Vehicle/VehicleMovementController.cs \
@@ -543,7 +543,7 @@ public void TurnBraking_SlowsToZeroOverTime()
 - Consumes: todo lo producido en Tasks 1-5.
 - Produces: suite de tests que mapea uno a uno con los 7 escenarios de aceptación de la HU.
 
-- [ ] **Step 1: Mapear cada escenario a un test**
+- [x] **Step 1: Mapear cada escenario a un test**
 
   | Escenario HU                   | Test que lo cubre                                                                  |
   | ------------------------------ | ---------------------------------------------------------------------------------- |
@@ -555,7 +555,7 @@ public void TurnBraking_SlowsToZeroOverTime()
   | 6 — Sin drift lateral          | `TankControl_LateralDriftDampedToZero_PreservesForwardVelocity` (existente)        |
   | 7 — Parámetros ajustables      | `DefaultDecelerationParameters_MatchAcceleration` (Task 2)                         |
 
-- [ ] **Step 2: Escribir el test de ajuste de parámetros en caliente (Escenario 7 completo)**
+- [x] **Step 2: Escribir el test de ajuste de parámetros en caliente (Escenario 7 completo)**
 
 ```csharp
 [Test]
@@ -579,17 +579,17 @@ public void Scenario7_AdjustingDecelerationAtRuntime_AffectsBrakingRate()
 }
 ```
 
-- [ ] **Step 3: Ejecutar el test y verificar que pasa**
+- [x] **Step 3: Ejecutar el test y verificar que pasa**
 
   Run: Unity Test Runner → `Scenario7_AdjustingDecelerationAtRuntime_AffectsBrakingRate`
   Expected: PASS
 
-- [ ] **Step 4: Ejecutar la suite completa**
+- [x] **Step 4: Ejecutar la suite completa**
 
   Run: Unity Test Runner → Edit Mode → todos los tests
   Expected: todos pasan.
 
-- [ ] **Step 5: Revisar diff final**
+- [x] **Step 5: Revisar diff final**
 
   ```bash
   git diff main..HEAD --stat

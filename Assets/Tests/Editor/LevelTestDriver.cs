@@ -110,7 +110,7 @@ public static class LevelTestDriver
                                (movement.CurrentDirection != DireccionPalanca.Frente && Mathf.Abs(error) > 0.75f);
                 if (turning)
                 {
-                    movement.CurrentMarcha = Marcha.Uno;
+                    movement.CurrentMarcha = Marcha.Dos;
                     movement.CurrentDirection = error > 0f ? DireccionPalanca.Derecha : DireccionPalanca.Izquierda;
                 }
                 else

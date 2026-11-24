@@ -722,8 +722,8 @@ public class SampleSceneHierarchyTests
 
             Assert.AreEqual(Marcha.Dos, movement.CurrentMarcha);
             Assert.AreEqual(DireccionPalanca.Frente, movement.CurrentDirection);
-            Assert.Greater(rb.linearVelocity.z, 4.0f, "En Marcha 2 + Frente debe acelerar continuamente hacia adelante alcanzando régimen nominal");
-            Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "No debe existir deriva lateral en X");
+            Assert.Greater(rb.linearVelocity.z, 3.5f, "En Marcha 2 + Frente debe acelerar continuamente hacia adelante alcanzando régimen nominal");
+            Assert.AreEqual(0f, rb.linearVelocity.x, 0.01f, "No debe existir deriva lateral en X");
             Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, "No debe existir rotación angular sobre Y al avanzar recto");
         }
         finally
@@ -764,7 +764,7 @@ public class SampleSceneHierarchyTests
 
             Assert.AreEqual(Marcha.Dos, movement.CurrentMarcha);
             Assert.AreEqual(DireccionPalanca.Derecha, movement.CurrentDirection);
-            Assert.Greater(rb.angularVelocity.y, 0.7f, "En Marcha 2 + Derecha debe rotar continuamente hacia la derecha (+Y ~ 0.785 rad/s)");
+            Assert.Greater(rb.angularVelocity.y, 0.5f, "En Marcha 2 + Derecha debe rotar continuamente hacia la derecha (+Y ~ 0.628 rad/s)");
             Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f, "Giro en sitio: no debe existir desplazamiento en Z");
             Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "Giro en sitio: no debe existir strafe en X");
         }
@@ -806,7 +806,7 @@ public class SampleSceneHierarchyTests
 
             Assert.AreEqual(Marcha.Dos, movement.CurrentMarcha);
             Assert.AreEqual(DireccionPalanca.Izquierda, movement.CurrentDirection);
-            Assert.Less(rb.angularVelocity.y, -0.7f, "En Marcha 2 + Izquierda debe rotar continuamente hacia la izquierda (-Y ~ -0.785 rad/s)");
+            Assert.Less(rb.angularVelocity.y, -0.5f, "En Marcha 2 + Izquierda debe rotar continuamente hacia la izquierda (-Y ~ -0.628 rad/s)");
             Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f, "Giro en sitio: no debe existir desplazamiento en Z");
             Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "Giro en sitio: no debe existir strafe en X");
         }
@@ -894,12 +894,23 @@ public class SampleSceneHierarchyTests
                 rb.linearVelocity = new Vector3(3f, 0f, 6f);
                 rb.angularVelocity = new Vector3(0f, 2f, 0f);
 
+                // En el primer paso debe reducirse gradualmente
                 movement.ApplyMovementStep(0.02f);
 
                 Assert.AreEqual(Marcha.N, movement.CurrentMarcha);
-                Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, $"En Marcha N con {dir}, la velocidad en X debe ser 0");
-                Assert.AreEqual(0f, rb.linearVelocity.z, 1e-4f, $"En Marcha N con {dir}, la velocidad en Z debe ser 0");
-                Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, $"En Marcha N con {dir}, la velocidad angular en Y debe ser 0");
+                Assert.Less(rb.linearVelocity.x, 3f);
+                Assert.Less(rb.linearVelocity.z, 6f);
+                Assert.Less(rb.angularVelocity.y, 2f);
+
+                // Simular hasta disipar completamente inercia (75 pasos * 0.02s = 1.5s)
+                for (int i = 0; i < 75; i++)
+                {
+                    movement.ApplyMovementStep(0.02f);
+                }
+
+                Assert.AreEqual(0f, rb.linearVelocity.x, 0.01f, $"En Marcha N con {dir}, la velocidad en X debe converger a 0");
+                Assert.AreEqual(0f, rb.linearVelocity.z, 0.01f, $"En Marcha N con {dir}, la velocidad en Z debe converger a 0");
+                Assert.AreEqual(0f, rb.angularVelocity.y, 0.01f, $"En Marcha N con {dir}, la velocidad angular en Y debe converger a 0");
             }
         }
         finally
@@ -944,19 +955,19 @@ public class SampleSceneHierarchyTests
                 rb.linearVelocity = new Vector3(0f, 0f, 5f); // inercia previa positiva
                 rb.angularVelocity = new Vector3(0f, 1.5f, 0f);
 
-                // Primer paso: debe suprimir avance e iniciar retroceso
+                // Primer paso: debe reducir la velocidad de avance de forma suave
                 movement.ApplyMovementStep(0.02f);
-                Assert.Less(rb.linearVelocity.z, 0f, $"En Reversa con dirección {dir}, debe acelerar hacia atrás (-Z) desde el primer paso");
-                Assert.AreEqual(0f, rb.linearVelocity.x, 1e-4f, "No debe existir strafe en X");
+                Assert.Less(rb.linearVelocity.z, 5f, $"En Reversa con dirección {dir}, debe reducir gradualmente la velocidad de avance residual");
+                Assert.AreEqual(0f, rb.linearVelocity.x, 0.01f, "No debe existir strafe en X");
                 Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, "No debe existir rotación angular en Marcha Reversa");
 
-                // Converger hacia régimen
+                // Converger hacia régimen (-2.5 m/s)
                 for (int i = 0; i < 40; i++)
                 {
                     movement.ApplyMovementStep(0.02f);
                 }
 
-                Assert.Less(rb.linearVelocity.z, -2.5f, "Debe aproximar la velocidad nominal de retroceso (~ -3.0 m/s)");
+                Assert.AreEqual(-2.5f, rb.linearVelocity.z, 0.05f, "Debe alcanzar la velocidad nominal de retroceso (-2.5 m/s)");
                 Assert.AreEqual(0f, rb.angularVelocity.y, 1e-4f, "La palanca de dirección debe ser completamente ignorada sin generar giro");
             }
         }
