@@ -11,6 +11,7 @@ using Object = UnityEngine.Object;
 /// planicie abierta con bordes irregulares, 5 rampas, 6 rocas + 3 paredes, 5 hoyos interiores,
 /// 13 lecciones que cubren 3 sensores sin Derecho), que no haya amenazas, y con física simulada
 /// que un piloto automático cruce el mapa de inicio a meta sin caer (Tareas 5 y 6).
+/// Ritmo de sesión: 5–9 min.
 /// </summary>
 public class Mision1TutorialTests
 {
@@ -153,20 +154,18 @@ public class Mision1TutorialTests
     // ================================================================= Escenarios 5 y 6 — Cruce constante en 5–9 min (se ejecutan en Tareas 5 y 6)
 
     [Test]
-    public void Scenario4And6_AutopilotCrossesToEveryExit_WithoutFalling_InFiveToEightMinutes()
+    public void Scenario4And6_AutopilotCrossesToTheSingleExit_WithoutFalling_InFiveToNineMinutes()
     {
-        foreach (Vector2Int exit in layout.Exits())
-        {
-            LevelTestDriver.DriveResult result = LevelTestDriver.DriveRoute(layout, LoadPrefab(), exit);
+        Vector2Int exit = layout.Exits().First();
+        LevelTestDriver.DriveResult result = LevelTestDriver.DriveRoute(layout, LoadPrefab(), exit);
 
-            Assert.IsFalse(result.Destroyed, $"Salida {exit}: el vehículo cayó en {result.FinalCell}");
-            Assert.IsTrue(result.ReachedGoal, $"Salida {exit}: no llegó a la meta (quedó en {result.FinalCell})");
+        Assert.IsFalse(result.Destroyed, $"El vehículo cayó en {result.FinalCell}");
+        Assert.IsTrue(result.ReachedGoal, $"No llegó a la meta (quedó en {result.FinalCell})");
 
-            float session = LevelTestDriver.EstimatedSessionSeconds(result);
-            Assert.GreaterOrEqual(session, MinSessionSeconds, $"Salida {exit}: sesión de {session:F0} s");
-            Assert.LessOrEqual(session, MaxSessionSeconds, $"Salida {exit}: sesión de {session:F0} s");
-            TestContext.WriteLine($"Salida {exit}: {result.RouteMeters:F0} m, conducción {result.DriveSeconds:F0} s, sesión estimada {session:F0} s");
-        }
+        float session = LevelTestDriver.EstimatedSessionSeconds(result);
+        Assert.GreaterOrEqual(session, MinSessionSeconds, $"Sesión de {session:F0} s");
+        Assert.LessOrEqual(session, MaxSessionSeconds, $"Sesión de {session:F0} s");
+        TestContext.WriteLine($"{result.RouteMeters:F0} m, conducción {result.DriveSeconds:F0} s, sesión estimada {session:F0} s");
     }
 
     [Test]
@@ -379,6 +378,11 @@ public class Mision1TutorialTests
                 int index = route.FindIndex(c => c.y == row);
                 Assert.GreaterOrEqual(index, 0, $"La ruta pasa por la fila {row}");
                 Assert.Less(index + 1, route.Count, $"Hay celda posterior a la fila {row} en la ruta");
+                if (index < 0 || index + 1 >= route.Count)
+                {
+                    Assert.Fail($"Invalid route index for row {row}: index={index}, route.Count={route.Count}");
+                    return;
+                }
                 Vector2Int after = route[index + 1];
                 vehicle.transform.SetPositionAndRotation(
                     level.transform.TransformPoint(layout.CellCenter(after)), Quaternion.identity);
@@ -415,23 +419,30 @@ public class Mision1TutorialTests
             for (int x = 1; x < layout.Width - 1; x++)
             {
                 var cell = new Vector2Int(x, y);
-                if (!layout.IsFloor(cell))
+                if (IsInteriorVoid(layout, cell))
                 {
-                    bool surrounded = true;
-                    foreach (Vector2Int d in LevelLayout.Neighbours(cell))
-                    {
-                        if (!layout.IsFloor(d))
-                        {
-                            surrounded = false;
-                            break;
-                        }
-                    }
-                    if (surrounded)
-                        count++;
+                    count++;
                 }
             }
         }
         return count;
+    }
+
+    /// <summary>True si la celda es un hoyo interior (vacía y rodeada de suelo por los 4 lados).</summary>
+    private static bool IsInteriorVoid(LevelLayout layout, Vector2Int cell)
+    {
+        if (layout.IsFloor(cell))
+        {
+            return false;
+        }
+        foreach (Vector2Int d in LevelLayout.Neighbours(cell))
+        {
+            if (!layout.IsFloor(d))
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     /// <summary>Primera celda vacía interior (hoyo rodeado de suelo por los 4 lados).</summary>
@@ -442,19 +453,9 @@ public class Mision1TutorialTests
             for (int x = 1; x < layout.Width - 1; x++)
             {
                 var cell = new Vector2Int(x, y);
-                if (!layout.IsFloor(cell))
+                if (IsInteriorVoid(layout, cell))
                 {
-                    bool surrounded = true;
-                    foreach (Vector2Int d in LevelLayout.Neighbours(cell))
-                    {
-                        if (!layout.IsFloor(d))
-                        {
-                            surrounded = false;
-                            break;
-                        }
-                    }
-                    if (surrounded)
-                        return cell;
+                    return cell;
                 }
             }
         }
@@ -470,19 +471,9 @@ public class Mision1TutorialTests
             for (int x = 1; x < layout.Width - 1; x++)
             {
                 var cell = new Vector2Int(x, y);
-                if (!layout.IsFloor(cell))
+                if (IsInteriorVoid(layout, cell))
                 {
-                    bool surrounded = true;
-                    foreach (Vector2Int d in LevelLayout.Neighbours(cell))
-                    {
-                        if (!layout.IsFloor(d))
-                        {
-                            surrounded = false;
-                            break;
-                        }
-                    }
-                    if (surrounded)
-                        voids.Add(cell);
+                    voids.Add(cell);
                 }
             }
         }

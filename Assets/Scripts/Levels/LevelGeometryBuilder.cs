@@ -103,6 +103,7 @@ public static class LevelGeometryBuilder
             var cell = new Vector2Int(ramp.col, ramp.row);
             if (layout.IsFloor(cell))
             {
+                used[cell.x, cell.y] = true;
                 rects.Add(new RectInt(cell.x, cell.y, 1, 1));
             }
         }

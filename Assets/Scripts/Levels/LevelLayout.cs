@@ -127,6 +127,13 @@ public sealed class LevelLayout
         Rocks = new List<LevelRock>(rocks ?? Array.Empty<LevelRock>());
         Lessons = new List<LevelLesson>(lessons ?? Array.Empty<LevelLesson>());
         Ramps = new List<LevelRamp>(ramps ?? Array.Empty<LevelRamp>());
+
+        // O(1) ramp lookup by low cell
+        rampByCell = new Dictionary<Vector2Int, LevelRamp>(Ramps.Count);
+        foreach (LevelRamp ramp in Ramps)
+        {
+            rampByCell[new Vector2Int(ramp.col, ramp.row)] = ramp;
+        }
     }
 
     public string Id { get; }
@@ -148,28 +155,17 @@ public sealed class LevelLayout
     /// <summary>Rampas de 1 m transitables hacia arriba (S5-11).</summary>
     public IReadOnlyList<LevelRamp> Ramps { get; }
 
+    private readonly Dictionary<Vector2Int, LevelRamp> rampByCell;
+
     /// <summary>True si la celda es el extremo bajo de una rampa.</summary>
-    public bool IsRamp(Vector2Int cell)
-    {
-        foreach (LevelRamp ramp in Ramps)
-        {
-            if (ramp.col == cell.x && ramp.row == cell.y)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
+    public bool IsRamp(Vector2Int cell) => rampByCell.ContainsKey(cell);
 
     /// <summary>Devuelve la rampa que empieza en <paramref name="cell"/>, o null si no hay.</summary>
     public LevelRamp? RampAt(Vector2Int cell)
     {
-        foreach (LevelRamp ramp in Ramps)
+        if (rampByCell.TryGetValue(cell, out LevelRamp ramp))
         {
-            if (ramp.col == cell.x && ramp.row == cell.y)
-            {
-                return ramp;
-            }
+            return ramp;
         }
         return null;
     }
@@ -177,13 +173,12 @@ public sealed class LevelLayout
     /// <summary>Celda vecina hacia la que sube la rampa (extremo alto).</summary>
     public Vector2Int RampHighCell(Vector2Int cell)
     {
-        LevelRamp? ramp = RampAt(cell);
-        if (!ramp.HasValue)
+        if (!rampByCell.TryGetValue(cell, out LevelRamp ramp))
         {
-            return cell;
+            throw new InvalidOperationException($"Cell {cell} is not a ramp low cell.");
         }
 
-        Vector2Int offset = ramp.Value.direction switch
+        Vector2Int offset = ramp.direction switch
         {
             RampDirection.North => new Vector2Int(0, 1),
             RampDirection.East => new Vector2Int(1, 0),
@@ -198,29 +193,24 @@ public sealed class LevelLayout
     /// <summary>Nivel de altura de la celda alta de la rampa (subir = nivel menor).</summary>
     public int RampHighLevel(Vector2Int cell)
     {
-        LevelRamp? ramp = RampAt(cell);
-        if (!ramp.HasValue)
+        if (!rampByCell.TryGetValue(cell, out LevelRamp ramp))
         {
-            return LevelOf(cell);
+            throw new InvalidOperationException($"Cell {cell} is not a ramp low cell.");
         }
-        return LevelOf(cell) - ramp.Value.riseLevels;
+        return LevelOf(cell) - ramp.riseLevels;
     }
 
     /// <summary>Altura (m) del suelo de la celda baja de la rampa.</summary>
-    public float RampLowHeight(Vector2Int cell)
-    {
-        return FloorHeight(cell);
-    }
+    public float RampLowHeight(Vector2Int cell) => FloorHeight(cell);
 
     /// <summary>Altura (m) del suelo de la celda alta de la rampa.</summary>
     public float RampHighHeight(Vector2Int cell)
     {
-        LevelRamp? ramp = RampAt(cell);
-        if (!ramp.HasValue)
+        if (!rampByCell.TryGetValue(cell, out LevelRamp ramp))
         {
-            return FloorHeight(cell);
+            throw new InvalidOperationException($"Cell {cell} is not a ramp low cell.");
         }
-        return RampLowHeight(cell) + ramp.Value.riseLevels * StepHeight;
+        return RampLowHeight(cell) + ramp.riseLevels * StepHeight;
     }
 
     /// <summary>Filas tal como se escribieron (sur → norte).</summary>

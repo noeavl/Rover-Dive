@@ -1,76 +1,310 @@
 {
-  "id": "Mision1_Tutorial",
-  "missionNumber": 1,
-  "displayName": "Misión 1 — Tutorial",
-  "cellSize": 12.0,
-  "worldOrigin": { "x": 1000.0, "y": 0.0, "z": 0.0 },
-  "rows": [
-    ".............",
-    "......S......",
-    ".....000.....",
-    "....00000....",
-    "...0.00000...",
-    "...0000000...",
-    "......1......",
-    "....11111....",
-    "...1111111...",
-    "..111111111..",
-    "..111111.11..",
-    "...1111111...",
-    "...1.........",
-    "..0000000....",
-    ".000000000...",
-    ".000000000...",
-    ".0.0000000...",
-    "..0000000....",
-    "........2....",
-    "...2222222...",
-    "..222222222..",
-    "..2222222.2..",
-    "...2222222...",
-    "...2222222...",
-    ".....2.......",
-    "...111111....",
-    "..11111111...",
-    "..11111111...",
-    "...1.1111....",
-    "...111111....",
-    "........3....",
-    "......3333...",
-    "......3333...",
-    "......3......"
-  ],
-  "rocks": [
-    { "col": 6, "row": 3, "offset": { "x": -3.0, "y": 0.0 }, "size": { "x": 3.0, "y": 2.0, "z": 3.0 }, "yaw": 12.0, "kind": 0 },
-    { "col": 6, "row": 4, "offset": { "x": 3.0, "y": 0.0 }, "size": { "x": 10.0, "y": 3.0, "z": 2.0 }, "yaw": 90.0, "kind": 2 },
-    { "col": 6, "row": 9, "offset": { "x": 3.0, "y": 0.0 }, "size": { "x": 3.0, "y": 2.2, "z": 3.0 }, "yaw": -18.0, "kind": 0 },
-    { "col": 3, "row": 15, "offset": { "x": -3.0, "y": 0.0 }, "size": { "x": 3.0, "y": 2.0, "z": 3.0 }, "yaw": 25.0, "kind": 0 },
-    { "col": 8, "row": 20, "offset": { "x": 0.0, "y": 3.0 }, "size": { "x": 9.0, "y": 2.8, "z": 2.0 }, "yaw": -12.0, "kind": 2 },
-    { "col": 8, "row": 21, "offset": { "x": 3.0, "y": 0.0 }, "size": { "x": 3.0, "y": 2.0, "z": 3.0 }, "yaw": -10.0, "kind": 0 },
-    { "col": 5, "row": 26, "offset": { "x": -3.0, "y": 0.0 }, "size": { "x": 8.0, "y": 3.0, "z": 2.0 }, "yaw": 20.0, "kind": 2 },
-    { "col": 5, "row": 27, "offset": { "x": -3.0, "y": 0.0 }, "size": { "x": 3.0, "y": 2.0, "z": 3.0 }, "yaw": 30.0, "kind": 0 },
-    { "col": 6, "row": 32, "offset": { "x": 3.0, "y": 0.0 }, "size": { "x": 3.0, "y": 2.0, "z": 3.0 }, "yaw": 15.0, "kind": 0 }
-  ],
-  "ramps": [
-    { "col": 6, "row": 6, "direction": 2, "riseLevels": 1 },
-    { "col": 3, "row": 12, "direction": 0, "riseLevels": 1 },
-    { "col": 8, "row": 18, "direction": 2, "riseLevels": 2 },
-    { "col": 5, "row": 24, "direction": 0, "riseLevels": 1 },
-    { "col": 8, "row": 30, "direction": 2, "riseLevels": 2 }
-  ],
-  "lessons": [
-    { "id": "Leccion_SensorTrasero_Inicio", "col": 6, "row": 1, "description": "Barranco 6 m detrás del inicio", "sensor": 3 },
-    { "id": "Leccion_SensorFrente_RocaInicio", "col": 6, "row": 2, "description": "Roca a ~12 m", "sensor": 1 },
-    { "id": "Leccion_SensorIzquierdo_HoyoOeste", "col": 6, "row": 4, "description": "Hoyo al oeste", "sensor": 0 },
-    { "id": "Leccion_SensorTrasero_CruceBajada", "col": 6, "row": 6, "description": "Cruce de barranco y bajada", "sensor": 3 },
-    { "id": "Leccion_SensorFrente_RocaEste", "col": 6, "row": 9, "description": "Roca al este", "sensor": 1 },
-    { "id": "Leccion_SensorIzquierdo_CruceSubida", "col": 3, "row": 12, "description": "Cruce y subida", "sensor": 0 },
-    { "id": "Leccion_SensorFrente_RocaOeste", "col": 3, "row": 15, "description": "Roca al oeste", "sensor": 1 },
-    { "id": "Leccion_SensorTrasero_Bajada1m", "col": 8, "row": 18, "description": "Bajada de 1 m", "sensor": 3 },
-    { "id": "Leccion_SensorFrente_ParedIrregular", "col": 8, "row": 20, "description": "Pared irregular", "sensor": 1 },
-    { "id": "Leccion_SensorIzquierdo_Subida", "col": 5, "row": 24, "description": "Subida", "sensor": 0 },
-    { "id": "Leccion_SensorFrente_ParedOeste", "col": 5, "row": 26, "description": "Pared al oeste", "sensor": 1 },
-    { "id": "Leccion_SensorTrasero_BajadaFinal", "col": 8, "row": 30, "description": "Bajada final", "sensor": 3 },
-    { "id": "Leccion_SensorFrente_UltimaRoca", "col": 6, "row": 32, "description": "Última roca antes de la meta", "sensor": 1 }
-  ]
+    "id": "Mision1_Tutorial",
+    "missionNumber": 1,
+    "displayName": "Misi\u00f3n 1 \u2014 Tutorial",
+    "cellSize": 12.0,
+    "worldOrigin": {
+        "x": 1000.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "rows": [
+        ".............",
+        "......S......",
+        ".....000.....",
+        "....00000....",
+        "...0.00000...",
+        "...0000000...",
+        "......1......",
+        "....11111....",
+        "...1111111...",
+        "..111111111..",
+        "..111111.11..",
+        "...1111111...",
+        "...1.........",
+        "..0000000....",
+        ".000000000...",
+        ".000000000...",
+        ".0.0000000...",
+        "..0000000....",
+        "........2....",
+        "...2222222...",
+        "..222222222..",
+        "..2222222.2..",
+        "...2222222...",
+        "...2222222...",
+        ".....2.......",
+        "...111111....",
+        "..11111111...",
+        "..11111111...",
+        "...1.1111....",
+        "...111111....",
+        "........3....",
+        "......3333...",
+        "......3333...",
+        "......3......"
+    ],
+    "rocks": [
+        {
+            "col": 6,
+            "row": 3,
+            "offset": {
+                "x": -3.0,
+                "y": 0.0
+            },
+            "size": {
+                "x": 3.0,
+                "y": 2.0,
+                "z": 3.0
+            },
+            "yaw": 12.0,
+            "kind": 0
+        },
+        {
+            "col": 6,
+            "row": 4,
+            "offset": {
+                "x": 3.0,
+                "y": 0.0
+            },
+            "size": {
+                "x": 10.0,
+                "y": 3.0,
+                "z": 2.0
+            },
+            "yaw": 90.0,
+            "kind": 2
+        },
+        {
+            "col": 6,
+            "row": 9,
+            "offset": {
+                "x": 3.0,
+                "y": 0.0
+            },
+            "size": {
+                "x": 3.0,
+                "y": 2.2,
+                "z": 3.0
+            },
+            "yaw": -18.0,
+            "kind": 0
+        },
+        {
+            "col": 3,
+            "row": 15,
+            "offset": {
+                "x": -3.0,
+                "y": 0.0
+            },
+            "size": {
+                "x": 3.0,
+                "y": 2.0,
+                "z": 3.0
+            },
+            "yaw": 25.0,
+            "kind": 0
+        },
+        {
+            "col": 8,
+            "row": 20,
+            "offset": {
+                "x": 0.0,
+                "y": 3.0
+            },
+            "size": {
+                "x": 9.0,
+                "y": 2.8,
+                "z": 2.0
+            },
+            "yaw": -12.0,
+            "kind": 2
+        },
+        {
+            "col": 8,
+            "row": 21,
+            "offset": {
+                "x": 3.0,
+                "y": 0.0
+            },
+            "size": {
+                "x": 3.0,
+                "y": 2.0,
+                "z": 3.0
+            },
+            "yaw": -10.0,
+            "kind": 0
+        },
+        {
+            "col": 5,
+            "row": 26,
+            "offset": {
+                "x": -3.0,
+                "y": 0.0
+            },
+            "size": {
+                "x": 8.0,
+                "y": 3.0,
+                "z": 2.0
+            },
+            "yaw": 20.0,
+            "kind": 2
+        },
+        {
+            "col": 5,
+            "row": 27,
+            "offset": {
+                "x": -3.0,
+                "y": 0.0
+            },
+            "size": {
+                "x": 3.0,
+                "y": 2.0,
+                "z": 3.0
+            },
+            "yaw": 30.0,
+            "kind": 0
+        },
+        {
+            "col": 6,
+            "row": 32,
+            "offset": {
+                "x": 3.0,
+                "y": 0.0
+            },
+            "size": {
+                "x": 3.0,
+                "y": 2.0,
+                "z": 3.0
+            },
+            "yaw": 15.0,
+            "kind": 0
+        }
+    ],
+    "ramps": [
+        {
+            "col": 6,
+            "row": 6,
+            "direction": 2,
+            "riseLevels": 1
+        },
+        {
+            "col": 3,
+            "row": 12,
+            "direction": 0,
+            "riseLevels": 1
+        },
+        {
+            "col": 8,
+            "row": 18,
+            "direction": 2,
+            "riseLevels": 2
+        },
+        {
+            "col": 5,
+            "row": 24,
+            "direction": 0,
+            "riseLevels": 1
+        },
+        {
+            "col": 8,
+            "row": 30,
+            "direction": 2,
+            "riseLevels": 2
+        }
+    ],
+    "lessons": [
+        {
+            "id": "Leccion_SensorTrasero_Inicio",
+            "col": 6,
+            "row": 1,
+            "description": "Barranco 6 m detr\u00e1s del inicio",
+            "sensor": 3
+        },
+        {
+            "id": "Leccion_SensorFrente_RocaInicio",
+            "col": 6,
+            "row": 2,
+            "description": "Roca a ~12 m",
+            "sensor": 1
+        },
+        {
+            "id": "Leccion_SensorIzquierdo_HoyoOeste",
+            "col": 6,
+            "row": 4,
+            "description": "Hoyo al oeste",
+            "sensor": 0
+        },
+        {
+            "id": "Leccion_SensorTrasero_CruceBajada",
+            "col": 6,
+            "row": 6,
+            "description": "Cruce de barranco y bajada",
+            "sensor": 3
+        },
+        {
+            "id": "Leccion_SensorFrente_RocaEste",
+            "col": 6,
+            "row": 9,
+            "description": "Roca al este",
+            "sensor": 1
+        },
+        {
+            "id": "Leccion_SensorIzquierdo_CruceSubida",
+            "col": 3,
+            "row": 12,
+            "description": "Cruce y subida",
+            "sensor": 0
+        },
+        {
+            "id": "Leccion_SensorFrente_RocaOeste",
+            "col": 3,
+            "row": 15,
+            "description": "Roca al oeste",
+            "sensor": 1
+        },
+        {
+            "id": "Leccion_SensorTrasero_Bajada1m",
+            "col": 8,
+            "row": 18,
+            "description": "Bajada de 1 m",
+            "sensor": 3
+        },
+        {
+            "id": "Leccion_SensorFrente_ParedIrregular",
+            "col": 8,
+            "row": 20,
+            "description": "Pared irregular",
+            "sensor": 1
+        },
+        {
+            "id": "Leccion_SensorIzquierdo_Subida",
+            "col": 5,
+            "row": 24,
+            "description": "Subida",
+            "sensor": 0
+        },
+        {
+            "id": "Leccion_SensorFrente_ParedOeste",
+            "col": 5,
+            "row": 26,
+            "description": "Pared al oeste",
+            "sensor": 1
+        },
+        {
+            "id": "Leccion_SensorTrasero_BajadaFinal",
+            "col": 8,
+            "row": 30,
+            "description": "Bajada final",
+            "sensor": 3
+        },
+        {
+            "id": "Leccion_SensorFrente_UltimaRoca",
+            "col": 6,
+            "row": 32,
+            "description": "\u00daltima roca antes de la meta",
+            "sensor": 1
+        }
+    ]
 }
+
