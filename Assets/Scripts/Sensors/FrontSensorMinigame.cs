@@ -48,7 +48,8 @@ public sealed class TrackTrace
 /// traza una línea por oruga que se detiene en el primer obstáculo (X) o, si recorre toda la
 /// distancia sin chocar, recibe una palomita (✓). Al soltar el botón (o al llegar al máximo) el
 /// minijuego se resuelve con la distancia alcanzada y la pantalla inicia el escaneo del sensor.
-/// El resultado queda visible <see cref="ResultHoldDuration"/> segundos y luego se limpia (S3-05).
+/// El resultado queda visible <see cref="ResultHoldDuration"/> segundos y luego se limpia (S3-05);
+/// mientras está visible el botón se ignora: no se puede volver a jugar hasta que el escaneo termina.
 /// Ritmo y distancia máxima salen de la configuración del Sensor Frente (S3-01).
 /// </summary>
 public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
@@ -205,21 +206,14 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
 
     /// <summary>
     /// Empieza a mantener el botón: el indicador arranca en 0 y ambas líneas empiezan a trazarse.
-    /// Con un resultado visible, la misma pulsación lo descarta y se consume (S3-05): no inicia el
-    /// sostenido, de modo que un clic de descarte no avanza el trazado ni resuelve un escaneo; la
-    /// siguiente pulsación empieza el intento nuevo. Retorna false si no hay un intento en curso o
-    /// si ya se está manteniendo.
+    /// Mientras el resultado del intento anterior está visible (el Sensor Frente sigue escaneando) la
+    /// pulsación se ignora: no se puede volver a jugar hasta que termine el tiempo de escaneo, así que
+    /// no inicia el sostenido ni descarta nada. Retorna false si no hay un intento en curso, si ya se
+    /// está manteniendo o si el resultado sigue visible.
     /// </summary>
     public bool PressButton()
     {
-        if (IsResultVisible)
-        {
-            Clicked?.Invoke();   // la pulsación de cancelación se consume: no empieza a sostener
-            CancelResult();
-            return true;
-        }
-
-        if (!IsActive || IsHolding)
+        if (!IsActive || IsHolding || IsResultVisible)
         {
             return false;
         }
@@ -236,6 +230,8 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
     /// Descarta el resultado visible o el trazado en curso (S3-05): borra líneas, marcas y
     /// distancia, cancela el escaneo del Sensor Frente sin iniciar otro y deja un intento nuevo
     /// activo listo para la siguiente pulsación. No resuelve ni registra efectos.
+    /// El botón de la pantalla ya no la llama —el jugador no puede cancelar, solo esperar a que
+    /// termine el escaneo—, pero sigue disponible como API para quien necesite reiniciar a limpio.
     /// Retorna false si no había nada que cancelar.
     /// </summary>
     public bool CancelResult()
@@ -345,19 +341,8 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
 
         if (IsResultVisible)
         {
-            Mouse resultMouse = Mouse.current;
-            bool overButton = resultMouse != null
-                && resultMouse.leftButton.wasPressedThisFrame
-                && IsPointerOverButton(resultMouse.position.ReadValue());
-            SensorScreen screen = GetComponent<SensorScreen>();
-            bool focused = screen == null || screen.IsFocused;
-
-            if (overButton && focused)
-            {
-                PressButton();   // cancela el resultado; la pulsación se consume
-                return;          // no avanzar: aunque el clic siga pulsado, no debe resolver nada
-            }
-
+            // El resultado no se cancela con el botón: el jugador no puede volver a jugar hasta que
+            // termine el tiempo de escaneo. Se descuenta la permanencia y el botón se ignora.
             Tick(Time.deltaTime);
             return;
         }
