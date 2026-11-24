@@ -387,10 +387,11 @@ public class VehicleMovementController : MonoBehaviour
                     currentYawDeg = 0f;
                 }
 
+                float turnAcceleration = settings.GetAngularAcceleration(marcha);
                 float newYawSpeed = Mathf.MoveTowards(
                     currentYawDeg,
                     targetAngularDeg,
-                    settings.AngularAcceleration * fixedDeltaTime);
+                    turnAcceleration * fixedDeltaTime);
                 rb.angularVelocity = new Vector3(0f, newYawSpeed * Mathf.Deg2Rad, 0f);
             }
             else

@@ -2,8 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// Configuración de parámetros físicos del vehículo y calibración de marchas:
-/// Marcha 2 = velocidad normal base (51.2% lineal, 80% rotación), Marcha 1 = 25%, Marcha 3 = 120% lineal (307.2% rotación), Marcha N = 0%, Marcha R = 50% reversa.
-/// Multiplicadores de rotación: Marcha 1 = 25% → 11.25 °/s, Marcha 2 = 80% → 36.00 °/s, Marcha 3 = 307.2% → 138.24 °/s.
+/// Marcha 2 = velocidad normal base (51.2% lineal, 80% rotación), Marcha 1 = 25%, Marcha 3 = 84% lineal hacia delante (221.184% rotación), Marcha N = 0%, Marcha R = 50% reversa.
+/// Multiplicadores de rotación: Marcha 1 = 25% → 11.25 °/s, Marcha 2 = 80% → 36.00 °/s, Marcha 3 = 221.184% → 99.5328 °/s.
 /// </summary>
 [CreateAssetMenu(fileName = "VehicleMovementSettings", menuName = "Rover-Dive/Vehicle/Movement Settings")]
 public class VehicleMovementSettings : ScriptableObject
@@ -53,8 +53,8 @@ public class VehicleMovementSettings : ScriptableObject
     [Tooltip("Multiplicador de velocidad lineal en Marcha 2 (51.2%, 20% más lenta que su valor actual).")]
     [SerializeField] private float speedMultiplierDos = 0.512f;
 
-    [Tooltip("Multiplicador de velocidad lineal en Marcha 3 (120%).")]
-    [SerializeField] private float speedMultiplierTres = 1.20f;
+    [Tooltip("Multiplicador de velocidad lineal hacia delante en Marcha 3 (84%, 30% más lento que su velocidad anterior).")]
+    [SerializeField] private float speedMultiplierTres = 0.84f;
 
     [Tooltip("Multiplicador de velocidad lineal en Marcha Reversa (50%).")]
     [SerializeField] private float speedMultiplierReversa = 0.50f;
@@ -66,8 +66,11 @@ public class VehicleMovementSettings : ScriptableObject
     [Tooltip("Multiplicador de velocidad angular en Marcha 2 (80%).")]
     [SerializeField] private float turnMultiplierDos = 0.80f;
 
-    [Tooltip("Multiplicador de velocidad angular en Marcha 3 (307.2%, 60% más rápido que su velocidad de giro anterior).")]
-    [SerializeField] private float turnMultiplierTres = 3.072f;
+    [Tooltip("Multiplicador de velocidad angular en Marcha 3 (221.184%, equivalente a 1/2 de su velocidad angular anterior).")]
+    [SerializeField] private float turnMultiplierTres = 2.21184f;
+
+    [Tooltip("Aceleración angular específica de Marcha 3 al girar (grados/s²).")]
+    [SerializeField] private float turnAccelerationTres = 600.0f;
 
     public float BaseSpeed => baseSpeed;
     public float BaseTurnSpeed => baseTurnSpeed;
@@ -78,6 +81,7 @@ public class VehicleMovementSettings : ScriptableObject
     public float BaseForce => baseForce;
     public float BaseTorque => baseTorque;
     public float LateralDamping => lateralDamping;
+    public float TurnAccelerationTres => turnAccelerationTres;
 
     public float GetSpeedMultiplier(Marcha marcha)
     {
@@ -102,6 +106,15 @@ public class VehicleMovementSettings : ScriptableObject
             Marcha.Tres => turnMultiplierTres,
             Marcha.Reversa => 0f,
             _ => 0f
+        };
+    }
+
+    public float GetAngularAcceleration(Marcha marcha)
+    {
+        return marcha switch
+        {
+            Marcha.Tres => turnAccelerationTres,
+            _ => angularAcceleration
         };
     }
 

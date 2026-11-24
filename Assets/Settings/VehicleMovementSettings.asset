@@ -23,8 +23,9 @@ MonoBehaviour:
   lateralDamping: 20
   speedMultiplierUno: 0.25
   speedMultiplierDos: 0.512
-  speedMultiplierTres: 1.2
+  speedMultiplierTres: 0.84
   speedMultiplierReversa: 0.5
   turnMultiplierUno: 0.25
   turnMultiplierDos: 0.8
-  turnMultiplierTres: 3.072
+  turnMultiplierTres: 2.21184
+  turnAccelerationTres: 600
