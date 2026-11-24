@@ -236,14 +236,15 @@ public class SensorScreen : MonoBehaviour
     }
 
     /// <summary>
-    /// Zumbido de encendido de la pantalla (S5-17). Solo lo tienen el Sensor Frente y el Trasero: el
-    /// topográfico, el panel de energía/oxígeno y la interferencia llevan su propio sonido en otras HUs,
-    /// así que una pantalla de otro tipo se queda callada. En la cabina sin <see cref="CabinAudioController"/>
-    /// (tests, escena de pruebas) no hace nada.
+    /// Zumbido de encendido de la pantalla (S5-17). Lo tienen el Sensor Frente, el Trasero y el
+    /// Izquierdo (topográfico): son las tres pantallas que el jugador mira para «ver» el exterior, y
+    /// la lámpara se enciende con la vista. El panel de energía/oxígeno y la interferencia llevan su
+    /// propio sonido en otras HUs, así que una pantalla de otro tipo se queda callada. En la cabina sin
+    /// <see cref="CabinAudioController"/> (tests, escena de pruebas) no hace nada.
     /// </summary>
     private void PlayScreenActivationSound()
     {
-        if (sensorType != SensorType.Frente && sensorType != SensorType.Trasero)
+        if (!HasScreenActivationSound)
         {
             return;
         }
@@ -252,6 +253,36 @@ public class SensorScreen : MonoBehaviour
         if (audio != null)
         {
             audio.PlayFluorescent();
+        }
+    }
+
+    /// <summary>
+    /// True si esta pantalla lleva el zumbido de luz fluorescente: el Sensor Frente, el Trasero y el
+    /// Izquierdo (topográfico). Las demás pantallas tienen su propio sonido en otras HUs.
+    /// </summary>
+    private bool HasScreenActivationSound =>
+        sensorType == SensorType.Frente ||
+        sensorType == SensorType.Trasero ||
+        sensorType == SensorType.Izquierdo;
+
+    /// <summary>
+    /// Radar del sensor topográfico (S5-16, GDD 12): suena cuando el jugador resuelve el patrón de
+    /// puntos de la pantalla lateral. Solo el Sensor Izquierdo lo tiene; el frontal, el trasero y la
+    /// interferencia llevan su propio sonido en otras HUs, así que una pantalla de otro tipo se queda
+    /// callada. En la cabina sin <see cref="CabinAudioController"/> (tests, escena de pruebas) no hace
+    /// nada: el minijuego sigue funcionando igual.
+    /// </summary>
+    private void PlayRadarConfirmation()
+    {
+        if (sensorType != SensorType.Izquierdo)
+        {
+            return;
+        }
+
+        CabinAudioController audio = CabinAudioController.Instance;
+        if (audio != null)
+        {
+            audio.PlayRadar();
         }
     }
 
@@ -278,12 +309,13 @@ public class SensorScreen : MonoBehaviour
 
     /// <summary>
     /// Apaga el zumbido de encendido de la pantalla (S5-17), con un fundido de la misma duración que la
-    /// transición de cámara para que el sonido y la imagen se apaguen juntos. Solo el Sensor Frente y el
-    /// Trasero tienen este sonido; en una cabina sin <see cref="CabinAudioController"/> no hace nada.
+    /// transición de cámara para que el sonido y la imagen se apaguen juntos. Lo tienen el Sensor Frente,
+    /// el Trasero y el Izquierdo (topográfico); en una cabina sin <see cref="CabinAudioController"/> no
+    /// hace nada.
     /// </summary>
     private void StopScreenActivationSound()
     {
-        if (sensorType != SensorType.Frente && sensorType != SensorType.Trasero)
+        if (!HasScreenActivationSound)
         {
             return;
         }
@@ -385,6 +417,8 @@ public class SensorScreen : MonoBehaviour
         {
             sensor.NotifyMinigameCompleted(scanParameter);
         }
+
+        PlayRadarConfirmation();
 
         RefreshStatus();
     }

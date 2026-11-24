@@ -94,6 +94,14 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     private AudioSource uiSource;
     private readonly UiCueQueue uiCues = new UiCueQueue();
 
+    [Header("Sensor topográfico (S5-16)")]
+    [Tooltip("Radar que confirma que el patrón de puntos del sensor lateral quedó resuelto (GDD 12).")]
+    [SerializeField] private AudioClip radarClip;
+    [Tooltip("Fuente del radar. Vacía: se crea una al arrancar, para no tener que tocar la escena.")]
+    [SerializeField] private AudioSource radarSource;
+    [Tooltip("Volumen de interfaz del radar: por encima del ambiente y del motor, por debajo de los avisos críticos.")]
+    [SerializeField, Range(0f, 1f)] private float radarVolume = 0.7f;
+
     private Coroutine ambientFadeCo;
     private Coroutine cabinFadeCo;
     private Coroutine engineFadeCo;
@@ -411,6 +419,45 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
         }
 
         SetupSource(fluorescentSource, sfxGroup, false);
+    }
+
+    /// <summary>Volumen de interfaz del radar (S5-16), por debajo de los avisos críticos.</summary>
+    public float RadarVolume => radarVolume;
+
+    /// <summary>
+    /// Radar del sensor topográfico (S5-16, GDD 12): suena al resolver el patrón de puntos. Va en su
+    /// propia fuente y no por <see cref="PlaySFX"/>: un <c>PlayOneShot</c> de la fuente compartida mezcla
+    /// voces y no se puede cortar, así que dos resoluciones seguidas solaparían dos radares de 5 s. Con
+    /// fuente propia, la segunda reinicia la primera. Es un one-shot: nunca en bucle (Regla 1).
+    /// </summary>
+    public void PlayRadar()
+    {
+        EnsureRadarSource();
+        if (radarSource == null || radarClip == null)
+        {
+            return;
+        }
+
+        radarSource.Stop();
+        radarSource.clip = radarClip;
+        radarSource.loop = false;
+        radarSource.volume = radarVolume;
+        radarSource.Play();
+    }
+
+    /// <summary>
+    /// Garantiza la fuente del radar. Se crea aquí y no en la escena por el mismo motivo que
+    /// <see cref="EnsureFluorescentSource"/>: añadir AudioSource serializadas al gestor obligaría a
+    /// editar el YAML de SampleScene. Es idempotente.
+    /// </summary>
+    private void EnsureRadarSource()
+    {
+        if (radarSource == null)
+        {
+            radarSource = gameObject.AddComponent<AudioSource>();
+        }
+
+        SetupSource(radarSource, sfxGroup, false);
     }
 
     /// <summary>

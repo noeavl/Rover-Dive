@@ -7,9 +7,10 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 /// <summary>
-/// S5-17 — Zumbido de luz fluorescente de las pantallas del Sensor Frente y del Sensor Trasero.
+/// S5-17 — Zumbido de luz fluorescente de las pantallas del Sensor Frente, del Sensor Trasero y del
+/// Sensor Izquierdo (topográfico).
 /// Cubre los cuatro escenarios de la HU (suena al activar, suena al revisar sin solaparse, un solo
-/// efecto para los dos sensores y no tapa el ambiente ni los avisos críticos) mas el apagado por
+/// efecto para los tres sensores y no tapa el ambiente ni los avisos críticos) mas el apagado por
 /// energía 0, que deja la pantalla muda.
 ///
 /// El zumbido se comprueba por el estado de la fuente dedicada del <see cref="CabinAudioController"/>,
@@ -123,7 +124,7 @@ public class FluorescentLightTests
         front.BeginFocus();
         front.EndFocus();
 
-        // El lateral no tiene este sonido: salir de él no debe tocar el zumbido del frontal.
+        // El lateral también lleva este zumbido: salir de él no debe tocar el del frontal.
         lateral.BeginFocus();
         lateral.EndFocus();
 
@@ -211,17 +212,46 @@ public class FluorescentLightTests
         Object.DestroyImmediate(powerGO);
     }
 
-    // ── Las otras pantallas no llevan este sonido ──────────────────────────
+    // ── El zumbido también suena en el sensor topográfico (lateral) ────────
 
     [Test]
-    public void NonOrientationScreens_StaySilent()
+    public void OpeningTheLateralSensor_PlaysTheSameFluorescentSound()
     {
         SensorScreen lateral = NewScreen(SensorType.Izquierdo);
 
         lateral.BeginFocus();
 
-        Assert.IsTrue(lateral.IsFocused, "La pantalla lateral sí se comporta como una pantalla normal");
-        Assert.IsFalse(HasVoice(), "El sensor lateral lleva su propio sonido en otra HU");
+        AudioSource voice = FluorescentVoice();
+        Assert.IsNotNull(voice, "Abrir el Sensor Izquierdo debe prender la voz del zumbido");
+        Assert.AreEqual(LoadDesignClip(), voice.clip, "El lateral usa el mismo clip que el Frente");
+        Assert.IsFalse(voice.loop, "Es un efecto de una sola vez, nunca en bucle");
+        Assert.AreEqual(FluorescentVolume(), voice.volume, 1e-3f, "Debe sonar al volumen de interfaz configurado");
+    }
+
+    [Test]
+    public void LeavingTheLateralSensor_FadesTheHumOut()
+    {
+        SensorScreen lateral = NewScreen(SensorType.Izquierdo);
+
+        lateral.BeginFocus();
+        lateral.EndFocus();
+
+        Assert.IsTrue(IsFading(), "Salir del lateral debe arrancar el fundido de salida, no cortar en seco");
+    }
+
+    // ── Las otras pantallas no llevan este sonido ──────────────────────────
+
+    [Test]
+    public void NonOrientationScreens_StaySilent()
+    {
+        // El Sensor Derecho es «SIN SEÑAL» (no entra en esta versión): es la pantalla que no lleva
+        // este zumbido. El lateral sí lo lleva, así que ya no sirve para probar el silencio.
+        SensorScreen right = NewScreen(SensorType.Derecho);
+
+        right.BeginFocus();
+
+        Assert.IsTrue(right.IsFocused, "La pantalla del Sensor Derecho sí se comporta como una pantalla normal");
+        Assert.IsFalse(HasVoice(), "El Sensor Derecho lleva su propio sonido en otra HU");
     }
 
     // ── El clip del diseño está importado en el proyecto ───────────────────

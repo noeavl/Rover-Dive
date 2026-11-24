@@ -1432,6 +1432,9 @@ MonoBehaviour:
   uiErrorClip: {fileID: 8300000, guid: 395be4bcd42d541b1aa906e8d11bae99, type: 3}
   uiResetClip: {fileID: 8300000, guid: 6ce57e02806b64e479cd0a749f884f33, type: 3}
   uiVolume: 0.7
+  radarClip: {fileID: 8300000, guid: ffedd0f116d8a4879b381e969d1bb213, type: 3}
+  radarSource: {fileID: 0}
+  radarVolume: 0.7
 --- !u!1001 &1280090334
 PrefabInstance:
   m_ObjectHideFlags: 0
