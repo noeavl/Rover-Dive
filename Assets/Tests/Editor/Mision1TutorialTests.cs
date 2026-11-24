@@ -277,7 +277,7 @@ public class Mision1TutorialTests
     // ================================================================= Escenario 5 y 6 — Autopiloto cruza en 5–9 min
 
     [Test]
-    public void Scenario5And6_AutopilotCrossesTheSinglePath_WithoutFalling_InFiveToEightMinutes()
+    public void Scenario5And6_AutopilotCrossesTheSinglePath_WithoutFalling_InFiveToNineMinutes()
     {
         Vector2Int goal = layout.Exits().First();
         LevelTestDriver.DriveResult result = LevelTestDriver.DriveRoute(layout, LoadPrefab(), goal);
@@ -348,12 +348,13 @@ public class Mision1TutorialTests
             List<Vector2Int> route = layout.FindRoute(layout.Start, layout.Exits().First());
             foreach (Vector2Int pit in InteriorVoids(layout))
             {
-                Vector2Int from = route.First(c => c.y == pit.y && Mathf.Abs(c.x - pit.x) <= 2);
+                Vector2Int? from = route.FirstOrDefault(c => c.y == pit.y && Mathf.Abs(c.x - pit.x) <= 2);
+                Assert.IsTrue(from.HasValue, $"No hay celda de ruta cerca del hoyo {pit} (y={pit.y}, |x-pit.x|<=2)");
                 vehicle.transform.SetPositionAndRotation(
-                    level.transform.TransformPoint(layout.CellCenter(from)), Quaternion.identity);
+                    level.transform.TransformPoint(layout.CellCenter(from.Value)), Quaternion.identity);
                 Physics.SyncTransforms();
 
-                Assert.IsTrue(lateral.Scan().HasEdge, $"El Sensor Izquierdo ve el hoyo {pit} desde {from}");
+                Assert.IsTrue(lateral.Scan().HasEdge, $"El Sensor Izquierdo ve el hoyo {pit} desde {from.Value}");
             }
         }
         finally
@@ -376,6 +377,8 @@ public class Mision1TutorialTests
             foreach (int row in new[] { 6, 12, 18, 24, 30 })
             {
                 int index = route.FindIndex(c => c.y == row);
+                Assert.GreaterOrEqual(index, 0, $"La ruta pasa por la fila {row}");
+                Assert.Less(index + 1, route.Count, $"Hay celda posterior a la fila {row} en la ruta");
                 Vector2Int after = route[index + 1];
                 vehicle.transform.SetPositionAndRotation(
                     level.transform.TransformPoint(layout.CellCenter(after)), Quaternion.identity);
