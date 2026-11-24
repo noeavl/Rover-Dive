@@ -56,7 +56,7 @@ public class VehicleMovementSettingsTests
     {
         Assert.AreEqual(0f, settings.GetSpeedMultiplier(Marcha.N), 1e-4f);
         Assert.AreEqual(0.25f, settings.GetSpeedMultiplier(Marcha.Uno), 1e-4f);
-        Assert.AreEqual(0.80f, settings.GetSpeedMultiplier(Marcha.Dos), 1e-4f);
+        Assert.AreEqual(0.64f, settings.GetSpeedMultiplier(Marcha.Dos), 1e-4f);
         Assert.AreEqual(1.20f, settings.GetSpeedMultiplier(Marcha.Tres), 1e-4f);
         Assert.AreEqual(0.50f, settings.GetSpeedMultiplier(Marcha.Reversa), 1e-4f);
     }
@@ -68,7 +68,7 @@ public class VehicleMovementSettingsTests
         Assert.AreEqual(0f, settings.GetTurnSpeedMultiplier(Marcha.Reversa), 1e-4f);
         Assert.AreEqual(0.25f, settings.GetTurnSpeedMultiplier(Marcha.Uno), 1e-4f);
         Assert.AreEqual(0.80f, settings.GetTurnSpeedMultiplier(Marcha.Dos), 1e-4f);
-        Assert.AreEqual(1.20f, settings.GetTurnSpeedMultiplier(Marcha.Tres), 1e-4f);
+        Assert.AreEqual(3.072f, settings.GetTurnSpeedMultiplier(Marcha.Tres), 1e-4f);
     }
 
     [Test]
@@ -92,7 +92,7 @@ public class VehicleMovementSettingsTests
     {
         Vector3 forward = Vector3.forward;
         Vector3 force = settings.CalculateLinearForce(Marcha.Dos, DireccionPalanca.Frente, forward);
-        Assert.AreEqual(forward * (50f * 0.80f), force);
+        Assert.AreEqual(forward * (50f * 0.64f), force);
     }
 
     [Test]
@@ -144,7 +144,7 @@ public class VehicleMovementSettingsTests
 
         Assert.AreEqual(up * (40f * 0.25f), torqueM1);
         Assert.AreEqual(up * (40f * 0.80f), torqueM2);
-        Assert.AreEqual(up * (40f * 1.20f), torqueM3);
+        Assert.AreEqual(up * (40f * 3.072f), torqueM3);
     }
 
     [Test]
@@ -159,7 +159,7 @@ public class VehicleMovementSettingsTests
     public void CalculateTargetLinearSpeed_MarchaDosFrente_ReturnsBaseSpeed()
     {
         float speed = settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Frente);
-        Assert.AreEqual(4.0f, speed, 1e-4f, "Marcha 2 al frente debe retornar exactamente 4.0 m/s");
+        Assert.AreEqual(3.20f, speed, 1e-4f, "Marcha 2 al frente debe retornar exactamente 3.20 m/s");
     }
 
     [Test]
@@ -259,7 +259,7 @@ public class VehicleMovementSettingsTests
 
         Assert.AreEqual(11.25f, speedM1, 1e-4f, "Marcha 1 derecha debe retornar 11.25 °/s (25% de 45.0)");
         Assert.AreEqual(36.0f, speedM2, 1e-4f, "Marcha 2 derecha debe retornar 36.0 °/s (80% de 45.0)");
-        Assert.AreEqual(54.0f, speedM3, 1e-4f, "Marcha 3 derecha debe retornar 54.0 °/s (120% de 45.0)");
+        Assert.AreEqual(138.24f, speedM3, 1e-4f, "Marcha 3 derecha debe retornar 138.24 °/s (60% más rápido que su giro anterior)");
     }
 
     [Test]
@@ -267,7 +267,7 @@ public class VehicleMovementSettingsTests
     {
         Assert.AreEqual(-11.25f, settings.CalculateTargetAngularSpeed(Marcha.Uno, DireccionPalanca.Izquierda), 1e-4f, "Marcha 1 izquierda debe retornar -11.25 °/s");
         Assert.AreEqual(-36.0f, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Izquierda), 1e-4f, "Marcha 2 izquierda debe retornar -36.0 °/s");
-        Assert.AreEqual(-54.0f, settings.CalculateTargetAngularSpeed(Marcha.Tres, DireccionPalanca.Izquierda), 1e-4f, "Marcha 3 izquierda debe retornar -54.0 °/s");
+        Assert.AreEqual(-138.24f, settings.CalculateTargetAngularSpeed(Marcha.Tres, DireccionPalanca.Izquierda), 1e-4f, "Marcha 3 izquierda debe retornar -138.24 °/s");
     }
 
     [Test]
@@ -304,14 +304,14 @@ public class VehicleMovementSettingsTests
     public void Calibrations_MatchExactPercentageFormulas()
     {
         // Base: speed = 5.0 m/s, turnSpeed = 45.0 °/s
-        // Marcha 3: 120% -> 6.00 m/s avance, 54.00 °/s rotación; Detrás sin efecto
+        // Marcha 3: 120% -> 6.00 m/s avance, 307.2% -> 138.24 °/s rotación; Detrás sin efecto
         Assert.AreEqual(6.00f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Frente), 1e-4f);
         Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Tres, DireccionPalanca.Detras), 1e-4f);
-        Assert.AreEqual(54.00f, settings.CalculateTargetAngularSpeed(Marcha.Tres, DireccionPalanca.Derecha), 1e-4f);
-        Assert.AreEqual(-54.00f, settings.CalculateTargetAngularSpeed(Marcha.Tres, DireccionPalanca.Izquierda), 1e-4f);
+        Assert.AreEqual(138.24f, settings.CalculateTargetAngularSpeed(Marcha.Tres, DireccionPalanca.Derecha), 1e-4f);
+        Assert.AreEqual(-138.24f, settings.CalculateTargetAngularSpeed(Marcha.Tres, DireccionPalanca.Izquierda), 1e-4f);
 
-        // Marcha 2: 80% -> 4.00 m/s avance, 36.00 °/s rotación; Detrás sin efecto
-        Assert.AreEqual(4.00f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Frente), 1e-4f);
+        // Marcha 2: 64% -> 3.20 m/s avance, 80% -> 36.00 °/s rotación; Detrás sin efecto
+        Assert.AreEqual(3.20f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Frente), 1e-4f);
         Assert.AreEqual(0f, settings.CalculateTargetLinearSpeed(Marcha.Dos, DireccionPalanca.Detras), 1e-4f);
         Assert.AreEqual(36.00f, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Derecha), 1e-4f);
         Assert.AreEqual(-36.00f, settings.CalculateTargetAngularSpeed(Marcha.Dos, DireccionPalanca.Izquierda), 1e-4f);

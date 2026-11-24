@@ -2,8 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// Configuración de parámetros físicos del vehículo y calibración de marchas:
-/// Marcha 2 = velocidad normal base (80%), Marcha 1 = 25%, Marcha 3 = 120%, Marcha N = 0%, Marcha R = 50% reversa.
-/// Multiplicadores de rotación proporcionales a la velocidad: Marcha 1 = 25% → 11.25 °/s, Marcha 2 = 80% → 36.00 °/s, Marcha 3 = 120% → 54.00 °/s.
+/// Marcha 2 = velocidad normal base (64% lineal, 80% rotación), Marcha 1 = 25%, Marcha 3 = 120% lineal (307.2% rotación), Marcha N = 0%, Marcha R = 50% reversa.
+/// Multiplicadores de rotación: Marcha 1 = 25% → 11.25 °/s, Marcha 2 = 80% → 36.00 °/s, Marcha 3 = 307.2% → 138.24 °/s.
 /// </summary>
 [CreateAssetMenu(fileName = "VehicleMovementSettings", menuName = "Rover-Dive/Vehicle/Movement Settings")]
 public class VehicleMovementSettings : ScriptableObject
@@ -50,8 +50,8 @@ public class VehicleMovementSettings : ScriptableObject
     [Tooltip("Multiplicador de velocidad lineal en Marcha 1 (25%).")]
     [SerializeField] private float speedMultiplierUno = 0.25f;
 
-    [Tooltip("Multiplicador de velocidad lineal en Marcha 2 (80%).")]
-    [SerializeField] private float speedMultiplierDos = 0.80f;
+    [Tooltip("Multiplicador de velocidad lineal en Marcha 2 (64%).")]
+    [SerializeField] private float speedMultiplierDos = 0.64f;
 
     [Tooltip("Multiplicador de velocidad lineal en Marcha 3 (120%).")]
     [SerializeField] private float speedMultiplierTres = 1.20f;
@@ -66,8 +66,8 @@ public class VehicleMovementSettings : ScriptableObject
     [Tooltip("Multiplicador de velocidad angular en Marcha 2 (80%).")]
     [SerializeField] private float turnMultiplierDos = 0.80f;
 
-    [Tooltip("Multiplicador de velocidad angular en Marcha 3 (120%).")]
-    [SerializeField] private float turnMultiplierTres = 1.20f;
+    [Tooltip("Multiplicador de velocidad angular en Marcha 3 (307.2%, 60% más rápido que su velocidad de giro anterior).")]
+    [SerializeField] private float turnMultiplierTres = 3.072f;
 
     public float BaseSpeed => baseSpeed;
     public float BaseTurnSpeed => baseTurnSpeed;
