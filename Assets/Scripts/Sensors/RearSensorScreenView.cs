@@ -134,8 +134,8 @@ public class RearSensorScreenView : MonoBehaviour
     /// <summary>Redibuja la pantalla con el estado actual del minijuego y del sensor.</summary>
     public void Refresh()
     {
-        // Con el vehículo apagado por energía 0 la pantalla se queda a oscuras (S4-02).
-        if (screen != null && !screen.IsPowered)
+        // Apagado por energía 0 o pantalla sin foco: se queda a oscuras (S4-02, S5-20).
+        if (screen != null && (!screen.IsPowered || !screen.IsFocused))
         {
             Blank();
             return;

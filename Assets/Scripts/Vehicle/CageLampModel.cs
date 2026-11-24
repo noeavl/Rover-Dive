@@ -88,6 +88,7 @@ public static class CageLampModel
         spot.intensity = 3f;
         spot.range = 9f;
         spot.shadows = LightShadows.None;
+        spotGO.AddComponent<FlickeringLight>(); // parpadeo ocasional (S5-20)
 
         var fillGO = new GameObject("Luz_Relleno");
         fillGO.transform.SetParent(root, false);
@@ -98,6 +99,7 @@ public static class CageLampModel
         fill.intensity = 0.5f;
         fill.range = 5f;
         fill.shadows = LightShadows.None;
+        fillGO.AddComponent<FlickeringLight>(); // parpadeo ocasional (S5-20)
 
         // Tapa inferior donde convergen las varillas de la jaula.
         Piece(root, "Tapa_Inferior", Lathe(new[]

@@ -608,7 +608,7 @@ public class CabinCameraLook : MonoBehaviour
         Cursor.visible = true;
     }
 
-    private static readonly string[] WallNames = { "FRENTE 0°", "DERECHA 90°", "ATRÁS 180°", "IZQUIERDA 270°" };
+
 
     // Dibuja las guías (si están activas) y la retícula (un punto blanco) en la posición del cursor flotante.
     // En una pantalla de sensor no hay retícula (el cursor del sistema está libre) y se dibuja el botón de salida.
@@ -628,44 +628,23 @@ public class CabinCameraLook : MonoBehaviour
         GUI.DrawTexture(dot, Texture2D.whiteTexture);
     }
 
-    // Dibuja la franja central de inspección (sin tinte), los bordes laterales y el progreso del giro; también muestra información de depuración.
+    // Dibuja las guías visuales del borde lateral (líneas separadoras, muy sutiles).
     private void DrawGuides()
     {
         float w = Screen.width, h = Screen.height, edge = w * edgeFraction;
         Color old = GUI.color;
 
-        // Bordes laterales: se tiñen de ámbar y se intensifican con la presión sostenida.
-        float progress = edgeDirection != 0 ? Mathf.Clamp01(edgeTimer / edgeHoldTime) : 0f;
-        Color zone = new Color(1f, 0.7f, 0.1f, 0.12f);
-        Color active = new Color(1f, 0.7f, 0.1f, 0.12f + 0.4f * progress);
-        GUI.color = edgeDirection == -1 ? active : zone;
-        GUI.DrawTexture(new Rect(0f, 0f, edge, h), Texture2D.whiteTexture);
-        GUI.color = edgeDirection == 1 ? active : zone;
-        GUI.DrawTexture(new Rect(w - edge, 0f, edge, h), Texture2D.whiteTexture);
-
         // Líneas que separan el borde de la franja central de inspección.
-        GUI.color = new Color(1f, 1f, 1f, 0.5f);
+        GUI.color = new Color(1f, 1f, 1f, 0.12f);
         GUI.DrawTexture(new Rect(edge, 0f, 1f, h), Texture2D.whiteTexture);
         GUI.DrawTexture(new Rect(w - edge, 0f, 1f, h), Texture2D.whiteTexture);
 
-        GUI.color = Color.white;
-        GUI.Label(new Rect(10f, 8f, 300f, 24f), "Pared: " + WallNames[wall]);
-        GUI.Label(new Rect(10f, 28f, 420f, 24f),
-            $"Inspección Yaw ±{maxLocalYaw:0}° Pitch ±{maxLocalPitch:0}°  |  Borde: {edgeFraction:P0}, {edgeHoldTime:0.00}s");
-        int pct = Mathf.RoundToInt(edgeFraction * 100f);
-        var center = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold };
-        GUI.Label(new Rect(0f, 56f, edge, 40f), $"GIRO ◀\n0–{pct}%", center);
-        GUI.Label(new Rect(edge, 56f, w - 2f * edge, 40f), $"INSPECCIÓN\n{pct}–{100 - pct}%", center);
-        GUI.Label(new Rect(w - edge, 56f, edge, 40f), $"▶ GIRO\n{100 - pct}–100%", center);
         GUI.color = old;
     }
 
     // Botón inferior de desconexión, siempre visible mientras la vista está en una pantalla (Regla 4).
     private void DrawScreenFocusGui()
     {
-        if (focusedScreen != null)
-            GUI.Label(new Rect(10f, 8f, 420f, 24f), "Pantalla: SENSOR " + focusedScreen.SensorType.ToString().ToUpperInvariant());
-
         if (!IsExitButtonVisible)
             return;
 

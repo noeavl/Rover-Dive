@@ -36,6 +36,9 @@ public class SensorScreen : MonoBehaviour
     [Tooltip("Renderers que se iluminan al resaltar (vacío = todos los hijos).")]
     [SerializeField] private Renderer[] highlightRenderers;
 
+    [Tooltip("Contorno tipo cell-shading que se dibuja al resaltar. Vacío = se crea automáticamente.")]
+    [SerializeField] private OutlineHighlighter outlineHighlighter;
+
     [Tooltip("Texto opcional donde se muestra el estado del sensor.")]
     [SerializeField] private TextMesh infoLabel;
 
@@ -43,6 +46,7 @@ public class SensorScreen : MonoBehaviour
     private ISensorMinigame minigame;
     private bool controllerSearchAttempted;
     private bool powerSearchAttempted;
+    private bool wasScanning;
 
     /// <summary>Sensor cuya información muestra esta pantalla.</summary>
     public SensorType SensorType
@@ -109,6 +113,7 @@ public class SensorScreen : MonoBehaviour
                 if (minigame != null)
                 {
                     minigame.Solved += HandleMinigameSolved;
+                    MinigameUiAudio.Attach(minigame);
                 }
             }
 
@@ -170,7 +175,7 @@ public class SensorScreen : MonoBehaviour
         RefreshStatus();
     }
 
-    /// <summary>Activa o desactiva el resaltado por emisión (Escenario 1).</summary>
+    /// <summary>Activa o desactiva el resaltado: contorno cell-shading (Escenario 1).</summary>
     public void SetHighlighted(bool highlighted)
     {
         // Una pantalla muerta no se enciende por apuntarla.
@@ -181,19 +186,28 @@ public class SensorScreen : MonoBehaviour
 
         IsHighlighted = highlighted;
 
-        if (block == null)
+        // Contorno tipo cell-shading: bordes del mesh, no todo el objeto pintado.
+        OutlineHighlighter outline = Outline;
+        if (outline != null)
         {
-            block = new MaterialPropertyBlock();
+            outline.SetOutline(highlighted);
         }
+    }
 
-        block.SetColor(EmissionColorId, highlighted ? highlightColor : Color.black);
-
-        foreach (Renderer target in GetHighlightRenderers())
+    /// <summary>Contorno cell-shading de la pantalla. Se crea automáticamente si se deja vacío.</summary>
+    public OutlineHighlighter Outline
+    {
+        get
         {
-            if (target != null)
+            if (outlineHighlighter == null)
             {
-                target.SetPropertyBlock(block);
+                outlineHighlighter = GetComponent<OutlineHighlighter>();
+                if (outlineHighlighter == null)
+                {
+                    outlineHighlighter = gameObject.AddComponent<OutlineHighlighter>();
+                }
             }
+            return outlineHighlighter;
         }
     }
 
@@ -237,7 +251,7 @@ public class SensorScreen : MonoBehaviour
     /// <summary>Recalcula el texto de estado a partir del sensor y del minijuego.</summary>
     public void RefreshStatus()
     {
-        string status = "SENSOR " + sensorType.ToString().ToUpperInvariant() + "\n" + DescribeState();
+        string status = IsFocused ? DescribeState() : string.Empty;
         if (status == StatusText)
         {
             return;
@@ -258,9 +272,31 @@ public class SensorScreen : MonoBehaviour
 
     private void Update()
     {
+        // Detectar fin del escaneo del sensor: emitir reset del minijuego (S5-20).
+        // El Frente ya lo emite en CompleteResultHold; el Izquierdo y Trasero lo emiten aquí.
+        SensorBase sensor = Sensor;
+        bool isScanning = sensor != null && sensor.IsScanActive;
+        if (wasScanning && !isScanning)
+        {
+            ISensorMinigame current = Minigame;
+            if (current != null && !(current is FrontSensorMinigame))
+            {
+                MinigameUiAudio.Sink.PlayUIReset();
+            }
+        }
+        wasScanning = isScanning;
+
         if (IsFocused)
         {
             EnsureMinigameAttempt();
+        }
+        else
+        {
+            ISensorMinigame current = Minigame;
+            if (current != null && current.IsActive)
+            {
+                current.Abort();
+            }
         }
 
         RefreshStatus();
@@ -271,6 +307,7 @@ public class SensorScreen : MonoBehaviour
         if (minigame != null)
         {
             minigame.Solved -= HandleMinigameSolved;
+            MinigameUiAudio.Detach(minigame);
         }
     }
 
@@ -320,21 +357,16 @@ public class SensorScreen : MonoBehaviour
 
         if (sensor.IsScanActive)
         {
-            return "Escaneando " + Format(sensor.CurrentScanElapsedTime) + " / " + Format(sensor.TotalScanDuration) + " s";
+            float remaining = Mathf.Max(0f, sensor.TotalScanDuration - sensor.CurrentScanElapsedTime);
+            return Format(remaining) + " s";
         }
 
         if (!IsFocused)
         {
-            return "En reposo";
+            return string.Empty;
         }
 
-        ISensorMinigame current = Minigame;
-        if (current == null)
-        {
-            return "Sin minijuego";
-        }
-
-        return current.IsActive ? "Minijuego en curso" : "En reposo";
+        return string.Empty;
     }
 
     private void ResolvePowerController()

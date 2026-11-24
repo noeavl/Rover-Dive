@@ -57,6 +57,9 @@ public class FrontSensorMinigameTests
         minigame.Solved += distance => solvedDistances.Add(distance);
         solvedDistances.Clear();
 
+        // La pantalla debe estar enfocada para mostrar contenido (S5-20).
+        frontScreen.BeginFocus();
+
         Physics.SyncTransforms();
     }
 
@@ -170,6 +173,7 @@ public class FrontSensorMinigameTests
     [Test]
     public void PressWithoutAnAttemptInProgress_IsIgnored()
     {
+        minigame.Abort(); // el setup enfocó la pantalla y arrancó un intento; se descarta
         Assert.IsFalse(minigame.PressButton());
         minigame.Tick(1f);
         Assert.AreEqual(0f, minigame.CurrentDistance);
@@ -656,5 +660,82 @@ public class FrontSensorMinigameTests
         Assert.IsFalse(minigame.CancelResult());
         Assert.IsTrue(minigame.IsActive);
         Assert.IsFalse(minigame.IsHolding);
+    }
+
+    // ── Avisos observables (S5-20) ─────────────────────────────────────────
+
+    /// <summary>Registra los cuatro avisos del minijuego en el orden en que se emiten.</summary>
+    private void RecordCues(List<string> cues)
+    {
+        minigame.Clicked += () => cues.Add("click");
+        minigame.Solved += _ => cues.Add("success");
+        minigame.Failed += () => cues.Add("error");
+        minigame.Restarted += () => cues.Add("reset");
+    }
+
+    [Test]
+    public void PressingTheButton_RaisesOneClick_AndCompletingTheScanRaisesReset()
+    {
+        var cues = new List<string>();
+        RecordCues(cues);
+        minigame.Begin();
+
+        Assert.IsTrue(minigame.PressButton());
+        CollectionAssert.AreEqual(new[] { "click" }, cues);
+
+        minigame.Tick(0.5f);
+        minigame.ReleaseButton();
+        cues.Clear(); // se aísla el acierto del trazado para observar solo el reinicio
+        minigame.Tick(minigame.ResultHoldDuration + 0.1f); // completa el hold del resultado
+
+        CollectionAssert.AreEqual(new[] { "reset" }, cues);
+    }
+
+    [Test]
+    public void SolvingOnce_RaisesExactlyOneSuccessCue()
+    {
+        var cues = new List<string>();
+        RecordCues(cues);
+        minigame.Begin();
+
+        Assert.IsTrue(minigame.PressButton());
+        minigame.Tick(0.5f);
+        minigame.ReleaseButton();
+
+        Assert.AreEqual(1, cues.FindAll(cue => cue == "success").Count, "Un solo acierto");
+        Assert.IsFalse(cues.Contains("error"), "Sin error al resolver");
+    }
+
+    [Test]
+    public void BlockedTrack_RaisesErrorNotSuccess()
+    {
+        AddObstacleInFront(-0.95f, 50f, Rock);
+
+        var cues = new List<string>();
+        RecordCues(cues);
+        minigame.Begin();
+
+        minigame.PressButton();
+        minigame.Tick(2f);
+        minigame.ReleaseButton();
+
+        Assert.AreEqual(1, cues.FindAll(cue => cue == "error").Count, "Un error");
+        Assert.IsFalse(cues.Contains("success"), "Sin acierto cuando hay bloqueo");
+    }
+
+    [Test]
+    public void CancellingResult_DoesNotRaiseReset()
+    {
+        var cues = new List<string>();
+        RecordCues(cues);
+        minigame.Begin();
+
+        minigame.PressButton();
+        minigame.Tick(0.5f);
+        minigame.ReleaseButton();
+        cues.Clear();
+
+        Assert.IsTrue(minigame.CancelResult());
+        CollectionAssert.AreEqual(new string[0], cues); // cancelar no es reiniciar
     }
 }

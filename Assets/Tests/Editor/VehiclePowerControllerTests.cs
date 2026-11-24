@@ -555,6 +555,7 @@ public class VehiclePowerControllerTests
     public void UnpoweredScreen_ShowsTheOffState()
     {
         SensorScreen rear = ScreenOf(SensorType.Trasero);
+        rear.BeginFocus(); // sin foco la pantalla está en negro
         Drain();
         rear.RefreshStatus();
 
@@ -565,6 +566,7 @@ public class VehiclePowerControllerTests
     public void PoweredScreen_GoesBackToItsNormalState()
     {
         SensorScreen rear = ScreenOf(SensorType.Trasero);
+        rear.BeginFocus(); // sin foco la pantalla está en negro
         Drain();
         rear.RefreshStatus();
         StringAssert.Contains(SensorScreen.OffStateText, rear.StatusText);

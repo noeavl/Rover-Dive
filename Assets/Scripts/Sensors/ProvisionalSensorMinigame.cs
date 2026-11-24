@@ -35,6 +35,15 @@ public class ProvisionalSensorMinigame : MonoBehaviour, ISensorMinigame
     public event Action<float> Solved;
 
     /// <inheritdoc/>
+    public event Action Clicked;
+
+    /// <inheritdoc/>
+    public event Action Failed;
+
+    /// <inheritdoc/>
+    public event Action Restarted;
+
+    /// <inheritdoc/>
     public void Begin()
     {
         IsActive = true;
@@ -65,23 +74,25 @@ public class ProvisionalSensorMinigame : MonoBehaviour, ISensorMinigame
         Solved?.Invoke(scanParameter);
     }
 
+    private SensorScreen cachedScreen;
+    private bool screenResolved;
+
+    private bool IsScreenFocused
+    {
+        get
+        {
+            if (!screenResolved)
+            {
+                cachedScreen = GetComponent<SensorScreen>();
+                screenResolved = true;
+            }
+            return cachedScreen == null || cachedScreen.IsFocused;
+        }
+    }
+
     private void OnGUI()
     {
-        if (!IsActive)
-        {
-            return;
-        }
-
-        var panel = new Rect(
-            (Screen.width - PanelWidth) / 2f,
-            Screen.height - PanelBottomMargin,
-            PanelWidth,
-            PanelHeight);
-
-        GUI.Box(panel, "Minijuego provisional (lo reemplazan S3-04 / S3-06 / S3-08)");
-        if (GUI.Button(new Rect(panel.x + 20f, panel.y + 30f, panel.width - 40f, 32f), "Resolver minijuego"))
-        {
-            Solve();
-        }
+        // El Sensor Derecho no es operable: no dibuja nada.
+        // "SIN SEÑAL" lo muestra NoSignalScreenView en el TextMesh de la pantalla.
     }
 }

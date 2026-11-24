@@ -55,6 +55,9 @@ public class CabinInteractable : MonoBehaviour
     [Tooltip("Si es true, el mando sigue disponible con el vehículo apagado por energía 0 (manivela, palanca de vaivén).")]
     [SerializeField] private bool worksWithoutPower;
 
+    [Tooltip("Contorno tipo cell-shading que se dibuja al resaltar. Vacío = se crea automáticamente.")]
+    [SerializeField] private OutlineHighlighter outlineHighlighter;
+
     private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
     private Renderer[] renderers;
@@ -609,10 +612,13 @@ public class CabinInteractable : MonoBehaviour
         transform.localRotation = visualRotation;
     }
 
-    /// <summary>Configura el color de resaltado de emisión.</summary>
+    /// <summary>Configura el color del contorno de resaltado.</summary>
     public void SetHighlightColor(Color color)
     {
         highlightColor = color;
+        OutlineHighlighter outline = Outline;
+        if (outline != null)
+            outline.SetOutlineColor(color);
     }
 
     /// <summary>Establece y sincroniza el offset y posición local (usado por LeverSnapper).</summary>
@@ -657,18 +663,27 @@ public class CabinInteractable : MonoBehaviour
 
     public void SetHighlighted(bool highlighted)
     {
-        if (block == null)
-            block = new MaterialPropertyBlock();
-
-        block.SetColor(EmissionColorId, highlighted ? highlightColor : Color.black);
-
-        if (renderers != null)
+        OutlineHighlighter outline = Outline;
+        if (outline != null)
         {
-            foreach (Renderer r in renderers)
+            outline.SetOutline(highlighted);
+        }
+    }
+
+    /// <summary>Contorno cell-shading del interactuable. Se crea automáticamente si se deja vacío.</summary>
+    public OutlineHighlighter Outline
+    {
+        get
+        {
+            if (outlineHighlighter == null)
             {
-                if (r != null)
-                    r.SetPropertyBlock(block);
+                outlineHighlighter = GetComponent<OutlineHighlighter>();
+                if (outlineHighlighter == null)
+                {
+                    outlineHighlighter = gameObject.AddComponent<OutlineHighlighter>();
+                }
             }
+            return outlineHighlighter;
         }
     }
 }

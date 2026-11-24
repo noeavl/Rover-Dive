@@ -76,6 +76,15 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
     public event Action<float> Solved;
 
     /// <inheritdoc/>
+    public event Action Clicked;
+
+    /// <inheritdoc/>
+    public event Action Failed;
+
+    /// <inheritdoc/>
+    public event Action Restarted;
+
+    /// <inheritdoc/>
     public bool IsActive { get; private set; }
 
     /// <summary>True mientras el jugador mantiene pulsado el botón.</summary>
@@ -205,8 +214,9 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
     {
         if (IsResultVisible)
         {
+            Clicked?.Invoke();   // la pulsación de cancelación se consume: no empieza a sostener
             CancelResult();
-            return true;   // la pulsación de cancelación se consume: no empieza a sostener
+            return true;
         }
 
         if (!IsActive || IsHolding)
@@ -214,6 +224,7 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
             return false;
         }
 
+        Clicked?.Invoke();
         ResetTraces();
         IsHolding = true;
         leftTrace.Result = TrackTraceResult.Tracing;
@@ -245,7 +256,7 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
             front.RequestImmediateCancelAndReset();
         }
 
-        Begin();   // intento nuevo, sin trazado y sin escaneo
+        Begin();
         return true;
     }
 
@@ -297,10 +308,38 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
         FinishTrace();
     }
 
+    private SensorScreen cachedScreen;
+    private bool screenResolved;
+
+    private bool IsScreenFocused
+    {
+        get
+        {
+            if (!screenResolved)
+            {
+                cachedScreen = GetComponent<SensorScreen>();
+                screenResolved = true;
+            }
+            return cachedScreen == null || cachedScreen.IsFocused;
+        }
+    }
+
     private void Update()
     {
         if (!IsActive && !IsResultVisible)
         {
+            return;
+        }
+
+        if (!IsScreenFocused)
+        {
+            if (IsResultVisible)
+            {
+                IsResultVisible = false;
+                resultHoldRemaining = 0f;
+                ResetTraces();
+            }
+            Abort();
             return;
         }
 
@@ -380,12 +419,24 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
             return;
         }
 
+        // Si alguna oruga chocó (bloqueada = X), el intento falla: suena error, no acierto.
+        bool anyBlocked = leftTrace.Result == TrackTraceResult.Blocked
+                       || rightTrace.Result == TrackTraceResult.Blocked;
+
         CompleteTrace(leftTrace, distance);
         CompleteTrace(rightTrace, distance);
         IsActive = false;
         IsResultVisible = true;
         resultHoldRemaining = ResultHoldDuration;
-        Solved?.Invoke(distance);
+
+        if (anyBlocked)
+        {
+            Failed?.Invoke();
+        }
+        else
+        {
+            Solved?.Invoke(distance);
+        }
     }
 
     /// <summary>
@@ -403,6 +454,8 @@ public class FrontSensorMinigame : MonoBehaviour, ISensorMinigame
         {
             front.CompleteScan();
         }
+
+        Restarted?.Invoke();
     }
 
     /// <summary>Sensor Frente de la pantalla a la que pertenece este minijuego (null si no hay).</summary>

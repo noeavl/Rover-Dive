@@ -185,6 +185,13 @@ public static class ProvisionalSensorScreens
             BuildRearPanel(root.transform, screen, rearMinigame, labelDepth);
         }
 
+        // Sensor Derecho (descartado): pantalla de "SIN SEÑAL" con estática.
+        if (type == SensorType.Derecho)
+        {
+            var noSignal = root.AddComponent<NoSignalScreenView>();
+            noSignal.Configure(screen, label, display, null); // clip se asigna en el Inspector
+        }
+
         return screen;
     }
 
@@ -391,7 +398,7 @@ public static class ProvisionalSensorScreens
             new Vector3(0.34f, 0.05f, 0.012f),
             ButtonColor,
             keepCollider: true);
-        CreateText(panel, "HoldButtonLabel", new Vector3(0f, FrontButtonY, -0.012f), Quaternion.identity, 0.005f).text = "MANTENER PULSADO";
+        // El botón es solo un rectángulo de color, sin texto (S5-20).
         minigame.HoldButton = button.GetComponent<Collider>();
 
         FrontSensorScreenView view = root.gameObject.AddComponent<FrontSensorScreenView>();
@@ -405,6 +412,7 @@ public static class ProvisionalSensorScreens
             rightBlocked,
             rightClear,
             button,
+            panel.gameObject,
             FrontTraceBottomY,
             FrontTraceTopY);
     }

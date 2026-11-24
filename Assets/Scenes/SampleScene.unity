@@ -1424,6 +1424,11 @@ MonoBehaviour:
   deathVolume: 1
   victoryClip: {fileID: 0}
   victoryVolume: 0.85
+  uiClickClip: {fileID: 8300000, guid: f5aa2b1ec12f24d84a0eea9fc46e1ef0, type: 3}
+  uiSuccessClip: {fileID: 8300000, guid: 6eb4759b41a45437abb3e59805309829, type: 3}
+  uiErrorClip: {fileID: 8300000, guid: 395be4bcd42d541b1aa906e8d11bae99, type: 3}
+  uiResetClip: {fileID: 8300000, guid: 6ce57e02806b64e479cd0a749f884f33, type: 3}
+  uiVolume: 0.7
 --- !u!1001 &1280090334
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3244,6 +3249,7 @@ MonoBehaviour:
   crankPivot: {fileID: 0}
   crankRadius: 0.26
   worksWithoutPower: 0
+  outlineHighlighter: {fileID: 0}
 --- !u!114 &1400000103
 MonoBehaviour:
   m_ObjectHideFlags: 0

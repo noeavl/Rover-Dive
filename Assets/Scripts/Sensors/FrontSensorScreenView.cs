@@ -23,6 +23,9 @@ public class FrontSensorScreenView : MonoBehaviour
     [SerializeField] private GameObject rightClearMark;
     [SerializeField] private Renderer buttonRenderer;
 
+    [Tooltip("Raíz del panel de trazado del Sensor Frente. Se oculta al desenfocar.")]
+    [SerializeField] private GameObject tracePanel;
+
     [Tooltip("Altura local del inicio de las líneas (0 m, frente del vehículo).")]
     [SerializeField] private float traceBottomY = -0.16f;
 
@@ -51,6 +54,7 @@ public class FrontSensorScreenView : MonoBehaviour
         GameObject rightBlocked,
         GameObject rightClear,
         Renderer button,
+        GameObject panel,
         float bottomY,
         float topY)
     {
@@ -63,6 +67,7 @@ public class FrontSensorScreenView : MonoBehaviour
         rightBlockedMark = rightBlocked;
         rightClearMark = rightClear;
         buttonRenderer = button;
+        tracePanel = panel;
         traceBottomY = bottomY;
         traceTopY = topY;
         Refresh();
@@ -106,12 +111,15 @@ public class FrontSensorScreenView : MonoBehaviour
     /// <summary>Redibuja la pantalla con el estado actual del minijuego.</summary>
     public void Refresh()
     {
-        // Con el vehículo apagado por energía 0 la pantalla se queda a oscuras (S4-02).
-        if (!IsPowered)
+        // Apagado por energía 0 o pantalla sin foco: se queda a oscuras (S4-02, S5-20).
+        if (!IsPowered || !IsFocused)
         {
             Blank();
             return;
         }
+
+        if (tracePanel != null && !tracePanel.activeSelf)
+            tracePanel.SetActive(true);
 
         if (minigame == null)
         {
@@ -146,9 +154,21 @@ public class FrontSensorScreenView : MonoBehaviour
         }
     }
 
+    private bool IsFocused
+    {
+        get
+        {
+            SensorScreen owner = Screen;
+            return owner == null || owner.IsFocused;
+        }
+    }
+
     /// <summary>Apaga todo lo que dibuja la pantalla, el botón del minijuego incluido.</summary>
     private void Blank()
     {
+        if (tracePanel != null)
+            tracePanel.SetActive(false);
+
         if (distanceText != null) distanceText.text = string.Empty;
 
         HideAll(leftDots);

@@ -17,6 +17,15 @@ public interface ISensorMinigame
     /// </summary>
     event Action<float> Solved;
 
+    /// <summary>Se emite al pulsar un control de la pantalla (un punto del patrón, una casilla o el botón).</summary>
+    event Action Clicked;
+
+    /// <summary>Se emite cuando el intento en curso falla.</summary>
+    event Action Failed;
+
+    /// <summary>Se emite cuando el minijuego vuelve a empezar tras un fallo.</summary>
+    event Action Restarted;
+
     /// <summary>Empieza un intento nuevo desde cero.</summary>
     void Begin();
 
