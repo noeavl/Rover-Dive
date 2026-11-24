@@ -56,6 +56,7 @@ public static class LevelGeometryBuilder
     /// <summary>
     /// Rectángulos (columna, fila, ancho, alto) de celdas contiguas al mismo nivel, fusionados de forma
     /// voraz: primero a lo ancho y luego hacia el norte mientras el tramo completo coincida.
+    /// Las celdas de rampa no se fusionan: cada rampa es su propio rectángulo de 1×1.
     /// </summary>
     public static List<RectInt> MergeFloorRects(LevelLayout layout)
     {
@@ -66,14 +67,14 @@ public static class LevelGeometryBuilder
             for (int c = 0; c < layout.Width; c++)
             {
                 var cell = new Vector2Int(c, r);
-                if (used[c, r] || !layout.IsFloor(cell))
+                if (used[c, r] || !layout.IsFloor(cell) || layout.IsRamp(cell))
                 {
                     continue;
                 }
 
                 int level = layout.LevelOf(cell);
                 int width = 1;
-                while (c + width < layout.Width && !used[c + width, r] && layout.LevelOf(new Vector2Int(c + width, r)) == level)
+                while (c + width < layout.Width && !used[c + width, r] && !layout.IsRamp(new Vector2Int(c + width, r)) && layout.LevelOf(new Vector2Int(c + width, r)) == level)
                 {
                     width++;
                 }
@@ -96,6 +97,16 @@ public static class LevelGeometryBuilder
             }
         }
 
+        // Add 1x1 rects for ramp cells
+        foreach (LevelRamp ramp in layout.Ramps)
+        {
+            var cell = new Vector2Int(ramp.col, ramp.row);
+            if (layout.IsFloor(cell))
+            {
+                rects.Add(new RectInt(cell.x, cell.y, 1, 1));
+            }
+        }
+
         return rects;
     }
 
@@ -103,7 +114,7 @@ public static class LevelGeometryBuilder
     {
         for (int x = col; x < col + width; x++)
         {
-            if (used[x, row] || layout.LevelOf(new Vector2Int(x, row)) != level)
+            if (used[x, row] || layout.IsRamp(new Vector2Int(x, row)) || layout.LevelOf(new Vector2Int(x, row)) != level)
             {
                 return false;
             }
@@ -119,19 +130,76 @@ public static class LevelGeometryBuilder
         foreach (RectInt rect in MergeFloorRects(layout))
         {
             var corner = new Vector2Int(rect.x, rect.y);
-            float top = layout.FloorHeight(corner);
-            float thickness = top - SlabBottom;
-            GameObject slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            slab.name = $"Suelo_N{layout.LevelOf(corner)}_{rect.x}_{rect.y}";
-            slab.transform.SetParent(terrain, false);
-            slab.transform.localPosition = new Vector3(
-                (rect.x + rect.width * 0.5f) * layout.CellSize,
-                top - thickness * 0.5f,
-                (rect.y + rect.height * 0.5f) * layout.CellSize);
-            slab.transform.localScale = new Vector3(rect.width * layout.CellSize, thickness, rect.height * layout.CellSize);
-            slab.isStatic = true;
-            ApplyMaterial(slab, material);
+            if (layout.IsRamp(corner))
+            {
+                BuildRamp(layout, terrain, corner, material);
+            }
+            else
+            {
+                float top = layout.FloorHeight(corner);
+                float thickness = top - SlabBottom;
+                GameObject slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                slab.name = $"Suelo_N{layout.LevelOf(corner)}_{rect.x}_{rect.y}";
+                slab.transform.SetParent(terrain, false);
+                slab.transform.localPosition = new Vector3(
+                    (rect.x + rect.width * 0.5f) * layout.CellSize,
+                    top - thickness * 0.5f,
+                    (rect.y + rect.height * 0.5f) * layout.CellSize);
+                slab.transform.localScale = new Vector3(rect.width * layout.CellSize, thickness, rect.height * layout.CellSize);
+                slab.isStatic = true;
+                ApplyMaterial(slab, material);
+            }
         }
+    }
+
+    private static void BuildRamp(LevelLayout layout, Transform parent, Vector2Int cell, Material material)
+    {
+        float lowY = layout.RampLowHeight(cell);
+        float highY = layout.RampHighHeight(cell);
+        float rise = highY - lowY;
+        float angle = Mathf.Atan2(rise, layout.CellSize) * Mathf.Rad2Deg;
+        float length = Mathf.Sqrt(layout.CellSize * layout.CellSize + rise * rise);
+        float midY = (lowY + highY) * 0.5f;
+        float thickness = Mathf.Max(1f, midY - SlabBottom);
+
+        Quaternion rotation;
+        Vector3 scale;
+        switch (layout.RampAt(cell).Value.direction)
+        {
+            case RampDirection.North:
+                rotation = Quaternion.Euler(-angle, 0f, 0f);
+                scale = new Vector3(layout.CellSize, thickness, length);
+                break;
+            case RampDirection.South:
+                rotation = Quaternion.Euler(angle, 0f, 0f);
+                scale = new Vector3(layout.CellSize, thickness, length);
+                break;
+            case RampDirection.East:
+                rotation = Quaternion.Euler(0f, 0f, angle);
+                scale = new Vector3(length, thickness, layout.CellSize);
+                break;
+            case RampDirection.West:
+                rotation = Quaternion.Euler(0f, 0f, -angle);
+                scale = new Vector3(length, thickness, layout.CellSize);
+                break;
+            default:
+                rotation = Quaternion.identity;
+                scale = new Vector3(layout.CellSize, thickness, layout.CellSize);
+                break;
+        }
+
+        Vector3 topCenter = new Vector3((cell.x + 0.5f) * layout.CellSize, midY, (cell.y + 0.5f) * layout.CellSize);
+        Vector3 center = topCenter - rotation * new Vector3(0f, thickness * 0.5f, 0f);
+
+        GameObject ramp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        ramp.name = $"Rampa_{cell.x}_{cell.y}";
+        ramp.transform.SetParent(parent, false);
+        ramp.transform.localPosition = center;
+        ramp.transform.localRotation = rotation;
+        ramp.transform.localScale = scale;
+        ramp.isStatic = true;
+        ApplyMaterial(ramp, material);
+        // No TerrainObstacle on ramps
     }
 
     private static void BuildRocks(LevelLayout layout, Transform root, Material material, Material laRocaMaterial)
