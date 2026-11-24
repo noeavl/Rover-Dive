@@ -16,11 +16,23 @@ public struct LevelRamp
     /// <summary>Dirección en la que sube la rampa (desde la celda de origen hacia la vecina).</summary>
     public RampDirection direction;
 
+    /// <summary>Niveles que sube la rampa (1 = 1 m = 2 escalones de 0.5 m).</summary>
+    public int riseLevels;
+
     public LevelRamp(int col, int row, RampDirection direction)
     {
         this.col = col;
         this.row = row;
         this.direction = direction;
+        this.riseLevels = 1;
+    }
+
+    public LevelRamp(int col, int row, RampDirection direction, int riseLevels)
+    {
+        this.col = col;
+        this.row = row;
+        this.direction = direction;
+        this.riseLevels = riseLevels;
     }
 }
 

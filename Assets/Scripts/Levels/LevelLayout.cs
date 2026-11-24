@@ -9,7 +9,10 @@ public enum LevelRockKind
     Boulder,
 
     /// <summary>La Roca (S4-07): obstáculo único con Atracción propia.</summary>
-    LaRoca
+    LaRoca,
+
+    /// <summary>Pared vertical infranqueable (S5-11, Tarea 4).</summary>
+    Wall
 }
 
 /// <summary>Roca obstructora colocada a mano dentro de una celda del mapa (S4-06).</summary>
@@ -143,6 +146,81 @@ public sealed class LevelLayout
     /// <summary>Rampas de 1 m transitables hacia arriba (S5-11).</summary>
     public IReadOnlyList<LevelRamp> Ramps { get; }
 
+    /// <summary>True si la celda es el extremo bajo de una rampa.</summary>
+    public bool IsRamp(Vector2Int cell)
+    {
+        foreach (LevelRamp ramp in Ramps)
+        {
+            if (ramp.col == cell.x && ramp.row == cell.y)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Devuelve la rampa que empieza en <paramref name="cell"/>, o null si no hay.</summary>
+    public LevelRamp? RampAt(Vector2Int cell)
+    {
+        foreach (LevelRamp ramp in Ramps)
+        {
+            if (ramp.col == cell.x && ramp.row == cell.y)
+            {
+                return ramp;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Celda vecina hacia la que sube la rampa (extremo alto).</summary>
+    public Vector2Int RampHighCell(Vector2Int cell)
+    {
+        LevelRamp? ramp = RampAt(cell);
+        if (!ramp.HasValue)
+        {
+            return cell;
+        }
+
+        Vector2Int offset = ramp.Value.direction switch
+        {
+            RampDirection.North => new Vector2Int(0, 1),
+            RampDirection.East => new Vector2Int(1, 0),
+            RampDirection.South => new Vector2Int(0, -1),
+            RampDirection.West => new Vector2Int(-1, 0),
+            _ => Vector2Int.zero
+        };
+
+        return cell + offset;
+    }
+
+    /// <summary>Nivel de altura de la celda alta de la rampa (subir = nivel menor).</summary>
+    public int RampHighLevel(Vector2Int cell)
+    {
+        LevelRamp? ramp = RampAt(cell);
+        if (!ramp.HasValue)
+        {
+            return LevelOf(cell);
+        }
+        return LevelOf(cell) - ramp.Value.riseLevels;
+    }
+
+    /// <summary>Altura (m) del suelo de la celda baja de la rampa.</summary>
+    public float RampLowHeight(Vector2Int cell)
+    {
+        return FloorHeight(cell);
+    }
+
+    /// <summary>Altura (m) del suelo de la celda alta de la rampa.</summary>
+    public float RampHighHeight(Vector2Int cell)
+    {
+        LevelRamp? ramp = RampAt(cell);
+        if (!ramp.HasValue)
+        {
+            return FloorHeight(cell);
+        }
+        return RampLowHeight(cell) + ramp.Value.riseLevels * StepHeight;
+    }
+
     /// <summary>Filas tal como se escribieron (sur → norte).</summary>
     public IReadOnlyList<string> Rows => rows;
 
@@ -166,10 +244,21 @@ public sealed class LevelLayout
     /// <summary>Altura (m) de la cara superior del suelo de la celda.</summary>
     public float FloorHeight(Vector2Int cell) => -LevelOf(cell) * StepHeight;
 
-    /// <summary>Centro de la celda en el espacio local del nivel, a la altura de su suelo.</summary>
+    /// <summary>Centro de la celda en el espacio local del nivel. En rampas devuelve la altura media.</summary>
     public Vector3 CellCenter(Vector2Int cell)
     {
-        return new Vector3((cell.x + 0.5f) * CellSize, IsFloor(cell) ? FloorHeight(cell) : 0f, (cell.y + 0.5f) * CellSize);
+        if (!IsFloor(cell))
+        {
+            return new Vector3((cell.x + 0.5f) * CellSize, 0f, (cell.y + 0.5f) * CellSize);
+        }
+
+        if (IsRamp(cell))
+        {
+            float midHeight = (RampLowHeight(cell) + RampHighHeight(cell)) * 0.5f;
+            return new Vector3((cell.x + 0.5f) * CellSize, midHeight, (cell.y + 0.5f) * CellSize);
+        }
+
+        return new Vector3((cell.x + 0.5f) * CellSize, FloorHeight(cell), (cell.y + 0.5f) * CellSize);
     }
 
     /// <summary>Celdas de salida: las de la última fila (norte) con suelo.</summary>
@@ -205,6 +294,18 @@ public sealed class LevelLayout
         if (!IsFloor(to))
         {
             return LevelEdge.Cliff;
+        }
+
+        // Ramp: traversable both ways between low cell and high cell.
+        LevelRamp? fromRamp = RampAt(from);
+        if (fromRamp != null && to == RampHighCell(from))
+        {
+            return LevelEdge.Open;
+        }
+        LevelRamp? toRamp = RampAt(to);
+        if (toRamp != null && from == RampHighCell(to))
+        {
+            return LevelEdge.Open;
         }
 
         int delta = LevelOf(to) - LevelOf(from);
