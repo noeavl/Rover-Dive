@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// Configuración de parámetros físicos del vehículo y calibración de marchas:
-/// Marcha 2 = velocidad normal base (64% lineal, 80% rotación), Marcha 1 = 25%, Marcha 3 = 120% lineal (307.2% rotación), Marcha N = 0%, Marcha R = 50% reversa.
+/// Marcha 2 = velocidad normal base (51.2% lineal, 80% rotación), Marcha 1 = 25%, Marcha 3 = 120% lineal (307.2% rotación), Marcha N = 0%, Marcha R = 50% reversa.
 /// Multiplicadores de rotación: Marcha 1 = 25% → 11.25 °/s, Marcha 2 = 80% → 36.00 °/s, Marcha 3 = 307.2% → 138.24 °/s.
 /// </summary>
 [CreateAssetMenu(fileName = "VehicleMovementSettings", menuName = "Rover-Dive/Vehicle/Movement Settings")]
@@ -50,8 +50,8 @@ public class VehicleMovementSettings : ScriptableObject
     [Tooltip("Multiplicador de velocidad lineal en Marcha 1 (25%).")]
     [SerializeField] private float speedMultiplierUno = 0.25f;
 
-    [Tooltip("Multiplicador de velocidad lineal en Marcha 2 (64%).")]
-    [SerializeField] private float speedMultiplierDos = 0.64f;
+    [Tooltip("Multiplicador de velocidad lineal en Marcha 2 (51.2%, 20% más lenta que su valor actual).")]
+    [SerializeField] private float speedMultiplierDos = 0.512f;
 
     [Tooltip("Multiplicador de velocidad lineal en Marcha 3 (120%).")]
     [SerializeField] private float speedMultiplierTres = 1.20f;
