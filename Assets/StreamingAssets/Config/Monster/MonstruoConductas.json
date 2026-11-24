@@ -1,0 +1,21 @@
+{
+    "objectId": "Monstruo",
+    "turnMinSeconds": 7.0,
+    "turnMaxSeconds": 10.0,
+    "maxDisplacementSeconds": 20.0,
+    "wanderPercentage": 30.0,
+    "targetHalvingFactor": 0.5,
+    "pushForceNewtons": 50.0,
+    "massKg": 50.0,
+    "linearDamping": 0.2,
+    "maxStepMeters": 40.0,
+    "arrivalToleranceMeters": 0.5,
+    "groundOffsetMeters": 0.0,
+    "edgeMarginMeters": 6.0,
+    "wanderStepMinMeters": 15.0,
+    "wanderStepMaxMeters": 40.0,
+    "areaBandMinFraction": 0.35,
+    "areaBandMaxFraction": 0.65,
+    "minStandoffMeters": 8.0,
+    "areaBorderMarginMeters": 10.0
+}
