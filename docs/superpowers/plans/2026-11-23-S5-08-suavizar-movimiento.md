@@ -597,7 +597,7 @@ public void Scenario7_AdjustingDecelerationAtRuntime_AffectsBrakingRate()
 
   Verificar que solo cambian los 4 archivos esperados.
 
-- [ ] **Step 6: Commit y push**
+- [x] **Step 6: Commit y push**
 
   ```bash
   git add Assets/Tests/Editor/VehicleMovementControllerTests.cs
@@ -605,7 +605,7 @@ public void Scenario7_AdjustingDecelerationAtRuntime_AffectsBrakingRate()
   git push origin feature/S5-08-suavizar-movimiento
   ```
 
-- [ ] **Step 7: Abrir PR**
+- [x] **Step 7: Abrir PR**
   - Base: `main` → Head: `feature/S5-08-suavizar-movimiento`
   - Título: `feat(S5-08): recalibrar marchas y suavizar arranque, frenado y giro`
   - Revisor: Noé Abel Vargas López
