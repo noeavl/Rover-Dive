@@ -354,14 +354,6 @@ public class VehicleMovementController : MonoBehaviour
             float currentForward = Vector3.Dot(rb.linearVelocity, forward);
             float currentRight = Vector3.Dot(rb.linearVelocity, right);
 
-            // Si la nueva orden lineal invierte el sentido respecto a la velocidad longitudinal residual
-            // (e.g. entrar a Marcha Reversa mientras había inercia hacia adelante), se suprime la inercia
-            // contraria de inmediato para que comience a retroceder/avanzar en el sentido ordenado.
-            if ((targetSpeed < 0f && currentForward > 0f) || (targetSpeed > 0f && currentForward < 0f))
-            {
-                currentForward = 0f;
-            }
-
             float accelerationStep = settings.Acceleration * fixedDeltaTime;
             float lateralDampingStep = settings.LateralDamping * fixedDeltaTime;
             float newForward = Mathf.MoveTowards(currentForward, targetSpeed, accelerationStep);
@@ -374,9 +366,15 @@ public class VehicleMovementController : MonoBehaviour
         }
         else
         {
-            // N y los estados sin traslación dejan el plano lineal inmóvil. Un giro
-            // también debe cancelar toda la velocidad lineal antes de suavizar su yaw.
-            rb.linearVelocity = Vector3.up * currentY;
+            // N y los estados sin traslación frenan progresivamente hacia el reposo.
+            // Un giro también debe detener la velocidad lineal antes de suavizar su yaw.
+            float currentForwardBrake = Vector3.Dot(rb.linearVelocity, forward);
+            float currentRightBrake   = Vector3.Dot(rb.linearVelocity, right);
+            float decStep      = settings.Deceleration   * fixedDeltaTime;
+            float latDecStep   = settings.LateralDamping * fixedDeltaTime;
+            float newFwdBrake  = Mathf.MoveTowards(currentForwardBrake, 0f, decStep);
+            float newRightBrake = Mathf.MoveTowards(currentRightBrake, 0f, latDecStep);
+            rb.linearVelocity  = forward * newFwdBrake + right * newRightBrake + Vector3.up * currentY;
 
             if (hasTurnAction)
             {
@@ -389,15 +387,19 @@ public class VehicleMovementController : MonoBehaviour
                     currentYawDeg = 0f;
                 }
 
+                float turnAcceleration = settings.GetAngularAcceleration(marcha);
                 float newYawSpeed = Mathf.MoveTowards(
                     currentYawDeg,
                     targetAngularDeg,
-                    settings.AngularAcceleration * fixedDeltaTime);
+                    turnAcceleration * fixedDeltaTime);
                 rb.angularVelocity = new Vector3(0f, newYawSpeed * Mathf.Deg2Rad, 0f);
             }
             else
             {
-                rb.angularVelocity = Vector3.zero;
+                float currentYawDegBrake = rb.angularVelocity.y * Mathf.Rad2Deg;
+                float angDecStep = settings.AngularDeceleration * fixedDeltaTime;
+                float newYawBrake = Mathf.MoveTowards(currentYawDegBrake, 0f, angDecStep);
+                rb.angularVelocity = new Vector3(0f, newYawBrake * Mathf.Deg2Rad, 0f);
             }
         }
     }

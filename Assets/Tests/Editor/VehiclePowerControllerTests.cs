@@ -315,23 +315,41 @@ public class VehiclePowerControllerTests
     public void Shutdown_StopsTheVehicleInstantly()
     {
         BuildVelocity(Marcha.Tres, DireccionPalanca.Frente);
-        Assert.Greater(Horizontal(movement.Rigidbody.linearVelocity).magnitude, 0f, "Precondición: el vehículo se mueve.");
+        float initialSpeed = Horizontal(movement.Rigidbody.linearVelocity).magnitude;
+        Assert.Greater(initialSpeed, 0f, "Precondición: el vehículo se mueve.");
 
         Drain();
         movement.ApplyMovementStep(0.02f);
 
+        Assert.Less(Horizontal(movement.Rigidbody.linearVelocity).magnitude, initialSpeed,
+            "Al cortar energía debe frenar progresivamente.");
+
+        for (int i = 0; i < 60; i++)
+        {
+            movement.ApplyMovementStep(0.02f);
+        }
+
         Assert.AreEqual(0f, Horizontal(movement.Rigidbody.linearVelocity).magnitude, Tolerance,
-            "Con energía 0 no queda ninguna manera de moverse.");
+            "Con energía 0 el vehículo debe detenerse completamente.");
     }
 
     [Test]
     public void Shutdown_StopsATurnInProgress()
     {
         BuildVelocity(Marcha.Dos, DireccionPalanca.Derecha);
-        Assert.Greater(Mathf.Abs(movement.Rigidbody.angularVelocity.y), 0f, "Precondición: el vehículo gira.");
+        float initialTurn = Mathf.Abs(movement.Rigidbody.angularVelocity.y);
+        Assert.Greater(initialTurn, 0f, "Precondición: el vehículo gira.");
 
         Drain();
         movement.ApplyMovementStep(0.02f);
+
+        Assert.Less(Mathf.Abs(movement.Rigidbody.angularVelocity.y), initialTurn,
+            "Al cortar energía el giro debe desacelerar progresivamente.");
+
+        for (int i = 0; i < 60; i++)
+        {
+            movement.ApplyMovementStep(0.02f);
+        }
 
         Assert.AreEqual(0f, movement.Rigidbody.angularVelocity.y, Tolerance);
     }
@@ -340,10 +358,19 @@ public class VehiclePowerControllerTests
     public void Shutdown_StopsReversa()
     {
         BuildVelocity(Marcha.Reversa, DireccionPalanca.Ninguna);
-        Assert.Greater(Horizontal(movement.Rigidbody.linearVelocity).magnitude, 0f, "Precondición: el vehículo retrocede.");
+        float initialReverse = Horizontal(movement.Rigidbody.linearVelocity).magnitude;
+        Assert.Greater(initialReverse, 0f, "Precondición: el vehículo retrocede.");
 
         Drain();
         movement.ApplyMovementStep(0.02f);
+
+        Assert.Less(Horizontal(movement.Rigidbody.linearVelocity).magnitude, initialReverse,
+            "Al cortar energía el retroceso debe desacelerar progresivamente.");
+
+        for (int i = 0; i < 60; i++)
+        {
+            movement.ApplyMovementStep(0.02f);
+        }
 
         Assert.AreEqual(0f, Horizontal(movement.Rigidbody.linearVelocity).magnitude, Tolerance);
     }

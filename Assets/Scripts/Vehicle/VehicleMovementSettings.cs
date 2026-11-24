@@ -2,8 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// Configuración de parámetros físicos del vehículo y calibración de marchas:
-/// Marcha 2 = velocidad normal base (100%), Marcha 1 = 50%, Marcha 3 = 160%, Marcha N = 0%, Marcha R = 50% reversa.
-/// Multiplicadores de rotación proporcionales a la velocidad: Marcha 1 = 50%, Marcha 2 = 100%, Marcha 3 = 160%.
+/// Marcha 2 = velocidad normal base (51.2% lineal, 80% rotación), Marcha 1 = 25%, Marcha 3 = 84% lineal hacia delante (221.184% rotación), Marcha N = 0%, Marcha R = 50% reversa.
+/// Multiplicadores de rotación: Marcha 1 = 25% → 11.25 °/s, Marcha 2 = 80% → 36.00 °/s, Marcha 3 = 221.184% → 99.5328 °/s.
 /// </summary>
 [CreateAssetMenu(fileName = "VehicleMovementSettings", menuName = "Rover-Dive/Vehicle/Movement Settings")]
 public class VehicleMovementSettings : ScriptableObject
@@ -30,6 +30,12 @@ public class VehicleMovementSettings : ScriptableObject
     [Tooltip("Tasa de aceleración angular para alcanzar la rotación objetivo (grados/s²).")]
     [SerializeField] private float angularAcceleration = 90.0f;
 
+    [Tooltip("Tasa de desaceleración lineal al frenar o soltar la palanca (m/s²).")]
+    [SerializeField] private float deceleration = 12.0f;
+
+    [Tooltip("Tasa de desaceleración angular al soltar el giro (°/s²).")]
+    [SerializeField] private float angularDeceleration = 90.0f;
+
     [Header("Fuerzas Base (Compatibilidad)")]
     [Tooltip("Fuerza lineal base aplicada en Marcha 2 (Newtons).")]
     [SerializeField] private float baseForce = 50f;
@@ -41,35 +47,41 @@ public class VehicleMovementSettings : ScriptableObject
     [SerializeField] private float lateralDamping = 20.0f;
 
     [Header("Multiplicadores de Velocidad Lineal por Marcha")]
-    [Tooltip("Multiplicador de velocidad lineal en Marcha 1 (50%).")]
-    [SerializeField] private float speedMultiplierUno = 0.50f;
+    [Tooltip("Multiplicador de velocidad lineal en Marcha 1 (25%).")]
+    [SerializeField] private float speedMultiplierUno = 0.25f;
 
-    [Tooltip("Multiplicador de velocidad lineal en Marcha 2 (100%).")]
-    [SerializeField] private float speedMultiplierDos = 1.00f;
+    [Tooltip("Multiplicador de velocidad lineal en Marcha 2 (51.2%, 20% más lenta que su valor actual).")]
+    [SerializeField] private float speedMultiplierDos = 0.512f;
 
-    [Tooltip("Multiplicador de velocidad lineal en Marcha 3 (160%).")]
-    [SerializeField] private float speedMultiplierTres = 1.60f;
+    [Tooltip("Multiplicador de velocidad lineal hacia delante en Marcha 3 (84%, 30% más lento que su velocidad anterior).")]
+    [SerializeField] private float speedMultiplierTres = 0.84f;
 
     [Tooltip("Multiplicador de velocidad lineal en Marcha Reversa (50%).")]
     [SerializeField] private float speedMultiplierReversa = 0.50f;
 
     [Header("Multiplicadores de Rotación por Marcha")]
-    [Tooltip("Multiplicador de velocidad angular en Marcha 1 (50%).")]
-    [SerializeField] private float turnMultiplierUno = 0.50f;
+    [Tooltip("Multiplicador de velocidad angular en Marcha 1 (25%).")]
+    [SerializeField] private float turnMultiplierUno = 0.25f;
 
-    [Tooltip("Multiplicador de velocidad angular en Marcha 2 (100%).")]
-    [SerializeField] private float turnMultiplierDos = 1.00f;
+    [Tooltip("Multiplicador de velocidad angular en Marcha 2 (80%).")]
+    [SerializeField] private float turnMultiplierDos = 0.80f;
 
-    [Tooltip("Multiplicador de velocidad angular en Marcha 3 (160%).")]
-    [SerializeField] private float turnMultiplierTres = 1.60f;
+    [Tooltip("Multiplicador de velocidad angular en Marcha 3 (221.184%, equivalente a 1/2 de su velocidad angular anterior).")]
+    [SerializeField] private float turnMultiplierTres = 2.21184f;
+
+    [Tooltip("Aceleración angular específica de Marcha 3 al girar (grados/s²).")]
+    [SerializeField] private float turnAccelerationTres = 600.0f;
 
     public float BaseSpeed => baseSpeed;
     public float BaseTurnSpeed => baseTurnSpeed;
     public float Acceleration => acceleration;
     public float AngularAcceleration => angularAcceleration;
+    public float Deceleration => deceleration;
+    public float AngularDeceleration => angularDeceleration;
     public float BaseForce => baseForce;
     public float BaseTorque => baseTorque;
     public float LateralDamping => lateralDamping;
+    public float TurnAccelerationTres => turnAccelerationTres;
 
     public float GetSpeedMultiplier(Marcha marcha)
     {
@@ -94,6 +106,15 @@ public class VehicleMovementSettings : ScriptableObject
             Marcha.Tres => turnMultiplierTres,
             Marcha.Reversa => 0f,
             _ => 0f
+        };
+    }
+
+    public float GetAngularAcceleration(Marcha marcha)
+    {
+        return marcha switch
+        {
+            Marcha.Tres => turnAccelerationTres,
+            _ => angularAcceleration
         };
     }
 

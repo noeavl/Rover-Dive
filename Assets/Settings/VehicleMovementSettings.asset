@@ -16,13 +16,16 @@ MonoBehaviour:
   baseTurnSpeed: 45
   acceleration: 12
   angularAcceleration: 90
+  deceleration: 12
+  angularDeceleration: 90
   baseForce: 50
   baseTorque: 40
   lateralDamping: 20
-  speedMultiplierUno: 0.5
-  speedMultiplierDos: 1
-  speedMultiplierTres: 1.6
+  speedMultiplierUno: 0.25
+  speedMultiplierDos: 0.512
+  speedMultiplierTres: 0.84
   speedMultiplierReversa: 0.5
-  turnMultiplierUno: 0.5
-  turnMultiplierDos: 1
-  turnMultiplierTres: 1.6
+  turnMultiplierUno: 0.25
+  turnMultiplierDos: 0.8
+  turnMultiplierTres: 2.21184
+  turnAccelerationTres: 600
