@@ -91,7 +91,8 @@ public sealed class LevelLayout
         float cellSize,
         string[] southToNorthRows,
         IEnumerable<LevelRock> rocks,
-        IEnumerable<LevelLesson> lessons)
+        IEnumerable<LevelLesson> lessons,
+        IEnumerable<LevelRamp> ramps = null)
     {
         if (southToNorthRows == null || southToNorthRows.Length == 0)
         {
@@ -120,6 +121,7 @@ public sealed class LevelLayout
 
         Rocks = new List<LevelRock>(rocks ?? Array.Empty<LevelRock>());
         Lessons = new List<LevelLesson>(lessons ?? Array.Empty<LevelLesson>());
+        Ramps = new List<LevelRamp>(ramps ?? Array.Empty<LevelRamp>());
     }
 
     public string Id { get; }
@@ -137,6 +139,9 @@ public sealed class LevelLayout
     public IReadOnlyList<LevelRock> Rocks { get; }
 
     public IReadOnlyList<LevelLesson> Lessons { get; }
+
+    /// <summary>Rampas de 1 m transitables hacia arriba (S5-11).</summary>
+    public IReadOnlyList<LevelRamp> Ramps { get; }
 
     /// <summary>Filas tal como se escribieron (sur → norte).</summary>
     public IReadOnlyList<string> Rows => rows;
