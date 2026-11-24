@@ -7,9 +7,11 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 /// <summary>
-/// S4-06 — Misión 1, tutorial escarpado. Comprueba el mapa fijo (inicio, metas, sin trampas, varias
-/// salidas), que no haya amenazas, que cada filo sea legible con los sensores y, con física simulada,
-/// que un piloto automático cruce el mapa de inicio a meta sin caer, siempre igual y en 5–8 minutos.
+/// S5-11 — Misión 1, tutorial meseta de camino único. Comprueba el mapa fijo (inicio, meta única,
+/// planicie abierta con bordes irregulares, 5 rampas, 6 rocas + 3 paredes, 5 hoyos interiores,
+/// 13 lecciones que cubren 3 sensores sin Derecho), que no haya amenazas, y con física simulada
+/// que un piloto automático cruce el mapa de inicio a meta sin caer (Tareas 5 y 6).
+/// Ritmo de sesión: 5–9 min.
 /// </summary>
 public class Mision1TutorialTests
 {
@@ -17,7 +19,7 @@ public class Mision1TutorialTests
 
     // Ritmo de sesión: ver LevelTestDriver.EstimatedSessionSeconds.
     private const float MinSessionSeconds = 5f * 60f;
-    private const float MaxSessionSeconds = 8f * 60f;
+    private const float MaxSessionSeconds = 9f * 60f;
 
     private LevelLayout layout;
 
@@ -35,33 +37,59 @@ public class Mision1TutorialTests
         LevelSession.Reset();
     }
 
-    // ================================================================= Escenario 1 — Mapa fijo, de inicio a meta
+    // ================================================================= Escenario 1 — La meseta es una planicie abierta con bordes irregulares
 
     [Test]
-    public void Scenario1_TheMapIsFixed_IdenticalEveryTime()
+    public void Scenario1_TheMapIsAnOpenPlateauWithIrregularBorders()
     {
-        LevelLayout again = Mision1TutorialLayout.Create();
+        int floor = layout.ReachableFrom(layout.Start).Count;
+        float ratio = floor / (float)(layout.Width * layout.Height);
+        int maxLevel = 0;
+        foreach (Vector2Int cell in layout.ReachableFrom(layout.Start))
+            maxLevel = Mathf.Max(maxLevel, layout.LevelOf(cell));
 
-        CollectionAssert.AreEqual(layout.Rows.ToArray(), again.Rows.ToArray());
-        Assert.AreEqual(layout.Rocks.Count, again.Rocks.Count);
-        Assert.AreEqual(layout.Start, again.Start);
+        Assert.GreaterOrEqual(ratio, 0.40f, "Planicie abierta, no laberinto de pasillos");
+        Assert.LessOrEqual(maxLevel, 3, "Desniveles bajos");
+        Assert.AreEqual(floor, CountFloor(layout), "Todo el suelo está conectado");
+        Assert.GreaterOrEqual(CountInteriorVoids(layout), 5, "Bordes y hoyos irregulares");
     }
 
-    [Test]
-    public void Scenario1_StartIsClear_AndEveryExitIsReachable()
-    {
-        Assert.AreEqual(0, layout.LevelOf(layout.Start), "El inicio está en el nivel más alto");
-        Assert.AreEqual(1, layout.Start.y, "El inicio está al sur del mapa");
+    // ================================================================= Escenario 2 — Un solo camino: cada cruce de barranco es un embudo
 
-        HashSet<Vector2Int> reachable = layout.ReachableFrom(layout.Start);
-        Vector2Int[] exits = layout.Exits().ToArray();
-        Assert.GreaterOrEqual(exits.Length, 3, "Laberinto con varias salidas");
-        foreach (Vector2Int exit in exits)
+    [Test]
+    public void Scenario2_SinglePath_EveryChasmCrossingIsAFunnel()
+    {
+        Vector2Int goal = layout.Exits().First();
+        List<Vector2Int> route = layout.FindRoute(layout.Start, goal);
+        Assert.IsNotNull(route);
+        Assert.AreEqual(1, layout.Exits().Count(), "Una sola meta");
+
+        foreach (int row in new[] { 6, 12, 18, 24, 30 })
         {
-            Assert.IsTrue(reachable.Contains(exit), $"Salida {exit} alcanzable");
-            Assert.IsNotNull(layout.FindRoute(layout.Start, exit), $"Ruta conducible a la salida {exit}");
+            Vector2Int gap = route.First(c => c.y == row);
+            Assert.IsTrue(layout.FindRoute(layout.Start, goal, new[] { gap }) == null,
+                $"El paso {gap} es el único cruce de la fila {row}");
         }
     }
+
+    // ================================================================= Escenario 3 — Obstáculos cubren los tres sensores y no hay Sensor Derecho
+
+    [Test]
+    public void Scenario3_ObstaclesCoverTheThreeSensors_AndNoRightSensor()
+    {
+        Assert.GreaterOrEqual(layout.Rocks.Count(r => r.kind == LevelRockKind.Boulder), 4);
+        Assert.GreaterOrEqual(layout.Rocks.Count(r => r.kind == LevelRockKind.Wall), 2);
+        Assert.GreaterOrEqual(CountInteriorVoids(layout), 5);
+        Assert.AreEqual(5, layout.Ramps.Count);
+
+        var sensors = layout.Lessons.Select(l => l.sensor).ToArray();
+        Assert.Contains(SensorType.Frente, sensors);
+        Assert.Contains(SensorType.Izquierdo, sensors);
+        Assert.Contains(SensorType.Trasero, sensors);
+        Assert.IsFalse(sensors.Contains(SensorType.Derecho), "El Sensor Derecho queda fuera (W-09)");
+    }
+
+    // ================================================================= Escenario 4 — No hay trampas (heredado, se mantiene)
 
     [Test]
     public void Scenario4_NoTraps_EveryReachableCellKeepsAWayOut()
@@ -74,78 +102,35 @@ public class Mision1TutorialTests
         }
     }
 
-    [Test]
-    public void Rule5_SeveralWaysOut_NotASingleCorridor()
-    {
-        Vector2Int exit = layout.Exits().First();
-        List<Vector2Int> shortest = layout.FindRoute(layout.Start, exit);
-
-        // Se bloquea la ruta más corta en el tramo medio (filas 8–14) y en el alto (17–24): en cada tramo
-        // debe existir otra ruta (brazos oeste/este del cruce en T y rutas oeste/este hacia el norte).
-        foreach (RangeInt band in new[] { new RangeInt(8, 7), new RangeInt(17, 8) })
-        {
-            var blocked = new HashSet<Vector2Int>(shortest.Where(c => c.y >= band.start && c.y < band.end));
-            Assert.IsNotEmpty(blocked);
-            bool anyExit = layout.Exits().Any(e => layout.FindRoute(layout.Start, e, blocked) != null);
-            Assert.IsTrue(anyExit, $"Sin la ruta corta entre las filas {band.start} y {band.end - 1} debe quedar otro camino");
-        }
-
-        Assert.AreEqual(3, layout.Exits().Count(), "Tres salidas");
-    }
-
-    // ================================================================= Escenario 2 — Escarpado, sin amenazas
+    // ================================================================= Escenario 6 — Orden de aprendizaje: alterna sensores y cubre los tres
 
     [Test]
-    public void Scenario2_TheMapHasCliffsStepsAndRocks()
+    public void Scenario6_LearningOrder_AlternatesSensorsAndCoversAllThree()
     {
-        int steps = 0;
-        int ledges = 0;
-        foreach (Vector2Int cell in layout.ReachableFrom(layout.Start))
-        {
-            foreach (Vector2Int next in LevelLayout.Neighbours(cell))
-            {
-                LevelEdge edge = layout.EdgeBetween(cell, next);
-                if (edge == LevelEdge.StepDown) steps++;
-                if (edge == LevelEdge.Cliff && layout.IsFloor(next)) ledges++;
-            }
-        }
+        SensorType[] sensors = layout.Lessons.Select(l => l.sensor).ToArray();
 
-        Assert.GreaterOrEqual(steps, 4, "Escalones de 0.5 m");
-        Assert.GreaterOrEqual(ledges, 2, "Cornisas de 1 m o más junto al recorrido");
-        Assert.GreaterOrEqual(layout.Rocks.Count, 3, "Rocas obstructoras");
+        Assert.Contains(SensorType.Frente, sensors);
+        Assert.Contains(SensorType.Izquierdo, sensors);
+        Assert.Contains(SensorType.Trasero, sensors);
+        for (int i = 1; i < sensors.Length; i++)
+            Assert.AreNotEqual(sensors[i], sensors[i - 1],
+                "Ningún sensor se repite como única respuesta consecutiva");
     }
+
+    // ================================================================= Escenario 7 — El mapa es fijo y ajustable desde el JSON
 
     [Test]
-    public void Scenario2_ThePrefabHasNoThreats()
+    public void Scenario7_TheMapIsFixedAndAdjustableFromConfig()
     {
-        LevelDefinition prefab = LoadPrefab();
+        LevelLayout again = Mision1TutorialLayout.Create();
+        CollectionAssert.AreEqual(layout.Rows.ToArray(), again.Rows.ToArray());
 
-        Assert.IsFalse(prefab.HasThreats, "El tutorial no admite amenazas");
-        Assert.AreEqual(1, prefab.MissionNumber);
-        Assert.IsEmpty(prefab.GetComponentsInChildren<RearSensorMonster>(true), "Sin monstruo");
-        Assert.IsEmpty(prefab.GetComponentsInChildren<ProvisionalInterested>(true), "Sin Interesados");
-        Assert.IsEmpty(prefab.GetComponentsInChildren<Rigidbody>(true), "Sin objetos móviles ni reactivos");
+        // El test de LevelLayoutConfigTests ya demuestra la edición sin recompilar;
+        // aquí se comprueba que el layout sale del JSON y no de una constante C#.
+        Assert.AreEqual(LevelLayoutLoader.LoadConfig().rows.Length, layout.Height);
     }
 
-    [Test]
-    public void Scenario2_ActiveTutorial_DisablesTheProvisionalThreats()
-    {
-        LevelDefinition level = Object.Instantiate(LoadPrefab());
-        try
-        {
-            LevelSession.Install(level, null);
-            Assert.IsFalse(LevelSession.AllowsThreats, "CabinTestRig no debe crear monstruo ni Interesados");
-
-            LevelSession.Reset();
-            Assert.IsTrue(LevelSession.AllowsThreats, "Sin nivel, la escena de pruebas conserva sus provisionales");
-        }
-        finally
-        {
-            Object.DestroyImmediate(level.gameObject);
-        }
-    }
-
-    // ================================================================= Prefab = mapa
+    // ================================================================= Prefab = mapa (se ejecuta en Tarea 6)
 
     [Test]
     public void Prefab_MatchesTheLayout()
@@ -166,104 +151,21 @@ public class Mision1TutorialTests
         Assert.AreEqual(Quaternion.identity, prefab.StartPoint.rotation, "Arranca mirando al norte");
     }
 
-    // ================================================================= Escenario 3 — Terreno legible en sensores
+    // ================================================================= Escenarios 5 y 6 — Cruce constante en 5–9 min (se ejecutan en Tareas 5 y 6)
 
     [Test]
-    public void Scenario3_EveryCliffSide_IsWhereTheTerrainSaysAndInsideSensorCoverage()
+    public void Scenario4And6_AutopilotCrossesToTheSingleExit_WithoutFalling_InFiveToNineMinutes()
     {
-        LevelDefinition level = Object.Instantiate(LoadPrefab());
-        GameObject vehicle = CreateVehicle();
-        var lateral = vehicle.AddComponent<LateralTerrainScanner>();
-        try
-        {
-            Physics.SyncTransforms();
-            int checkedSides = 0;
-            foreach (Vector2Int cell in layout.ReachableFrom(layout.Start))
-            {
-                foreach (Vector2Int next in LevelLayout.Neighbours(cell))
-                {
-                    LevelEdge edge = layout.EdgeBetween(cell, next);
-                    if (edge != LevelEdge.Cliff && edge != LevelEdge.StepDown)
-                    {
-                        continue;
-                    }
+        Vector2Int exit = layout.Exits().First();
+        LevelTestDriver.DriveResult result = LevelTestDriver.DriveRoute(layout, LoadPrefab(), exit);
 
-                    // Vehículo en el centro de la celda, con el borde a su derecha (lateral del sensor).
-                    Vector2Int d = next - cell;
-                    float yaw = Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg - 90f;
-                    vehicle.transform.SetPositionAndRotation(
-                        level.transform.TransformPoint(layout.CellCenter(cell)),
-                        Quaternion.Euler(0f, yaw, 0f));
-                    Physics.SyncTransforms();
+        Assert.IsFalse(result.Destroyed, $"El vehículo cayó en {result.FinalCell}");
+        Assert.IsTrue(result.ReachedGoal, $"No llegó a la meta (quedó en {result.FinalCell})");
 
-                    float half = layout.CellSize * 0.5f;
-                    TerrainKind inside = TerrainGround.Classify(vehicle.transform, half - EdgeProbe, 0f, ~0);
-                    TerrainKind outside = TerrainGround.Classify(vehicle.transform, half + EdgeProbe, 0f, ~0);
-
-                    Assert.AreEqual(TerrainKind.Firm, inside, $"{cell}→{next}: antes del borde hay suelo");
-                    Assert.AreEqual(edge == LevelEdge.Cliff ? TerrainKind.Cliff : TerrainKind.Firm, outside,
-                        $"{cell}→{next}: {(edge == LevelEdge.Cliff ? "barranco: se dibuja y mata" : "escalón: firme, no se dibuja")}");
-                    Assert.IsTrue(lateral.IsInCoverage(new Vector3(half + EdgeProbe, 0f, 0f)),
-                        $"{cell}→{next}: el borde cae dentro de la cobertura lateral");
-                    checkedSides++;
-                }
-            }
-
-            Assert.Greater(checkedSides, 100);
-        }
-        finally
-        {
-            Object.DestroyImmediate(vehicle);
-            Object.DestroyImmediate(level.gameObject);
-        }
-    }
-
-    [Test]
-    public void Scenario3_AtTheStart_RearSensorSeesTheCliffAndFrontSensorSeesTheRock()
-    {
-        LevelDefinition level = Object.Instantiate(LoadPrefab());
-        GameObject vehicle = CreateVehicle();
-        var rear = vehicle.AddComponent<RearTerrainScanner>();
-        rear.ConfigureCoverage(62.5f, 45f);
-        var front = vehicle.AddComponent<FrontTrackDetector>();
-        try
-        {
-            level.PlaceAtStart(vehicle.transform);
-
-            TerrainEdgeScan scan = rear.Scan();
-            Assert.IsTrue(scan.HasEdge, "Barranco detrás del inicio");
-            int back = Enumerable.Range(0, scan.SampleCount).First(i => Mathf.Approximately(scan.GetAngle(i), 180f));
-            Assert.AreEqual(layout.CellSize * 0.5f, scan.GetEdgeDistance(back), 0.15f, "A media celda detrás");
-
-            Assert.IsTrue(front.TryDetectObstacle(FrontTrack.Left, 200f, out float left), "Roca al frente (oruga izquierda)");
-            Assert.IsTrue(front.TryDetectObstacle(FrontTrack.Right, 200f, out float right), "Roca al frente (oruga derecha)");
-            Assert.AreEqual(33f, left, 1.5f);
-            Assert.AreEqual(33f, right, 1.5f);
-        }
-        finally
-        {
-            Object.DestroyImmediate(vehicle);
-            Object.DestroyImmediate(level.gameObject);
-        }
-    }
-
-    // ================================================================= Escenarios 4 y 6 — Cruce constante en 5–8 min
-
-    [Test]
-    public void Scenario4And6_AutopilotCrossesToEveryExit_WithoutFalling_InFiveToEightMinutes()
-    {
-        foreach (Vector2Int exit in layout.Exits())
-        {
-            LevelTestDriver.DriveResult result = LevelTestDriver.DriveRoute(layout, LoadPrefab(), exit);
-
-            Assert.IsFalse(result.Destroyed, $"Salida {exit}: el vehículo cayó en {result.FinalCell}");
-            Assert.IsTrue(result.ReachedGoal, $"Salida {exit}: no llegó a la meta (quedó en {result.FinalCell})");
-
-            float session = LevelTestDriver.EstimatedSessionSeconds(result);
-            Assert.GreaterOrEqual(session, MinSessionSeconds, $"Salida {exit}: sesión de {session:F0} s");
-            Assert.LessOrEqual(session, MaxSessionSeconds, $"Salida {exit}: sesión de {session:F0} s");
-            TestContext.WriteLine($"Salida {exit}: {result.RouteMeters:F0} m, conducción {result.DriveSeconds:F0} s, sesión estimada {session:F0} s");
-        }
+        float session = LevelTestDriver.EstimatedSessionSeconds(result);
+        Assert.GreaterOrEqual(session, MinSessionSeconds, $"Sesión de {session:F0} s");
+        Assert.LessOrEqual(session, MaxSessionSeconds, $"Sesión de {session:F0} s");
+        TestContext.WriteLine($"{result.RouteMeters:F0} m, conducción {result.DriveSeconds:F0} s, sesión estimada {session:F0} s");
     }
 
     [Test]
@@ -309,7 +211,286 @@ public class Mision1TutorialTests
         Assert.AreEqual(0f, atmosphere.PresenceVolume(1000f));
     }
 
+    // ================================================================= Escenario 4 — El hoyo mata igual que un barranco
+
+    [Test]
+    public void Scenario4_DeepPit_KillsLikeACliff()
+    {
+        LevelDefinition level = Object.Instantiate(LoadPrefab());
+        GameObject vehicle = LevelTestDriver.CreateVehicle();
+        var body = vehicle.AddComponent<Rigidbody>();
+        body.isKinematic = true;
+        var guard = vehicle.AddComponent<VehicleTerrainGuard>();
+        try
+        {
+            Vector2Int pit = FirstInteriorVoid(layout);
+            vehicle.transform.position = level.transform.TransformPoint(layout.CellCenter(pit));
+            Physics.SyncTransforms();
+
+            Assert.AreEqual(TerrainKind.Cliff, guard.GroundUnderVehicle());
+            Assert.IsTrue(guard.EvaluateTerrain());
+            Assert.IsTrue(guard.IsDestroyed, "El hoyo mata igual que caer por un borde");
+        }
+        finally
+        {
+            Object.DestroyImmediate(vehicle);
+            Object.DestroyImmediate(level.gameObject);
+        }
+    }
+
+    // ================================================================= Escenario 5 — Rampas firmes y transitables
+
+    [Test]
+    public void Scenario5_RampsAreFirmAndTraversable_NotDeadlyFalls()
+    {
+        LevelDefinition level = Object.Instantiate(LoadPrefab());
+        GameObject vehicle = LevelTestDriver.CreateVehicle();
+        var lateral = vehicle.AddComponent<LateralTerrainScanner>();
+        try
+        {
+            foreach (LevelRamp ramp in layout.Ramps)
+            {
+                Vector2Int cell = new Vector2Int(ramp.col, ramp.row);
+                Vector2Int high = layout.RampHighCell(cell);
+                Assert.AreEqual(LevelEdge.Open, layout.EdgeBetween(cell, high));
+                Assert.AreEqual(LevelEdge.Open, layout.EdgeBetween(high, cell));
+                Assert.AreEqual(-1, layout.LevelOf(cell + new Vector2Int(-1, 0)), "Sin entrada lateral oeste");
+                Assert.AreEqual(-1, layout.LevelOf(cell + new Vector2Int(1, 0)), "Sin entrada lateral este");
+
+                vehicle.transform.SetPositionAndRotation(
+                    level.transform.TransformPoint(layout.CellCenter(cell)), Quaternion.identity);
+                Physics.SyncTransforms();
+
+                Assert.AreEqual(TerrainKind.Firm, TerrainGround.Classify(vehicle.transform, 0f, 0f, ~0),
+                    $"La rampa {cell} es firme");
+                Assert.IsTrue(lateral.Scan().HasEdge, $"La rampa {cell} dibuja la orilla del barranco");
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(vehicle);
+            Object.DestroyImmediate(level.gameObject);
+        }
+    }
+
+    // ================================================================= Escenario 5 y 6 — Autopiloto cruza en 5–9 min
+
+    [Test]
+    public void Scenario5And6_AutopilotCrossesTheSinglePath_WithoutFalling_InFiveToNineMinutes()
+    {
+        Vector2Int goal = layout.Exits().First();
+        LevelTestDriver.DriveResult result = LevelTestDriver.DriveRoute(layout, LoadPrefab(), goal);
+
+        Assert.IsFalse(result.Destroyed, $"El vehículo cayó en {result.FinalCell}");
+        Assert.IsTrue(result.ReachedGoal, $"No llegó a la meta (quedó en {result.FinalCell})");
+        float session = LevelTestDriver.EstimatedSessionSeconds(result);
+        Assert.That(session, Is.InRange(5f * 60f, 9f * 60f), $"Sesión de {session:F0} s");
+        TestContext.WriteLine($"{result.RouteMeters:F0} m, conducción {result.DriveSeconds:F0} s, sesión {session:F0} s");
+    }
+
+    [Test]
+    public void Scenario5_TheCrossingIsRepeatable()
+    {
+        Vector2Int goal = layout.Exits().First();
+        LevelTestDriver.DriveResult first = LevelTestDriver.DriveRoute(layout, LoadPrefab(), goal);
+        LevelTestDriver.DriveResult second = LevelTestDriver.DriveRoute(layout, LoadPrefab(), goal);
+
+        Assert.IsTrue(first.ReachedGoal && second.ReachedGoal);
+        Assert.AreEqual(first.DriveSeconds, second.DriveSeconds, 0.5f);
+        Assert.AreEqual(first.FinalPosition.x, second.FinalPosition.x, 0.05f);
+        Assert.AreEqual(first.FinalPosition.z, second.FinalPosition.z, 0.05f);
+    }
+
+    // ================================================================= Escenario 3 — Sensores ven todos los obstáculos
+
+    [Test]
+    public void Scenario3_EveryRockAndWall_IsDetectedByTheFrontSensor()
+    {
+        LevelDefinition level = Object.Instantiate(LoadPrefab());
+        GameObject vehicle = LevelTestDriver.CreateVehicle();
+        var front = vehicle.AddComponent<FrontTrackDetector>();
+        try
+        {
+            List<Vector2Int> route = layout.FindRoute(layout.Start, layout.Exits().First());
+            foreach (LevelRock rock in layout.Rocks)
+            {
+                Vector2Int cell = new Vector2Int(rock.col, rock.row);
+                Assert.IsTrue(route.Contains(cell), $"El obstáculo {cell} está en el trayecto");
+                Vector3 from = level.transform.TransformPoint(WaypointFor(layout, cell));
+                Vector3 to = level.transform.TransformPoint(layout.CellCenter(cell));
+                Vector3 forward = to - from;
+                forward.y = 0f;
+                vehicle.transform.SetPositionAndRotation(
+                    from, Quaternion.LookRotation(forward.normalized, Vector3.up));
+                Physics.SyncTransforms();
+
+                bool seen = front.TryDetectObstacle(FrontTrack.Left, 200f, out _) ||
+                            front.TryDetectObstacle(FrontTrack.Right, 200f, out _);
+                Assert.IsTrue(seen, $"El Sensor Frente ve {cell}");
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(vehicle);
+            Object.DestroyImmediate(level.gameObject);
+        }
+    }
+
+    [Test]
+    public void Scenario3_EveryPit_IsSeenByTheLateralSensor()
+    {
+        LevelDefinition level = Object.Instantiate(LoadPrefab());
+        GameObject vehicle = LevelTestDriver.CreateVehicle();
+        var lateral = vehicle.AddComponent<LateralTerrainScanner>();
+        try
+        {
+            List<Vector2Int> route = layout.FindRoute(layout.Start, layout.Exits().First());
+            foreach (Vector2Int pit in InteriorVoids(layout))
+            {
+                Vector2Int? from = route.FirstOrDefault(c => c.y == pit.y && Mathf.Abs(c.x - pit.x) <= 2);
+                Assert.IsTrue(from.HasValue, $"No hay celda de ruta cerca del hoyo {pit} (y={pit.y}, |x-pit.x|<=2)");
+                vehicle.transform.SetPositionAndRotation(
+                    level.transform.TransformPoint(layout.CellCenter(from.Value)), Quaternion.identity);
+                Physics.SyncTransforms();
+
+                Assert.IsTrue(lateral.Scan().HasEdge, $"El Sensor Izquierdo ve el hoyo {pit} desde {from.Value}");
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(vehicle);
+            Object.DestroyImmediate(level.gameObject);
+        }
+    }
+
+    [Test]
+    public void Scenario3_EveryChasmGap_IsSeenByTheRearSensor()
+    {
+        LevelDefinition level = Object.Instantiate(LoadPrefab());
+        GameObject vehicle = LevelTestDriver.CreateVehicle();
+        var rear = vehicle.AddComponent<RearTerrainScanner>();
+        rear.ConfigureCoverage(62.5f, 45f);
+        try
+        {
+            List<Vector2Int> route = layout.FindRoute(layout.Start, layout.Exits().First());
+            foreach (int row in new[] { 6, 12, 18, 24, 30 })
+            {
+                int index = route.FindIndex(c => c.y == row);
+                Assert.GreaterOrEqual(index, 0, $"La ruta pasa por la fila {row}");
+                Assert.Less(index + 1, route.Count, $"Hay celda posterior a la fila {row} en la ruta");
+                if (index < 0 || index + 1 >= route.Count)
+                {
+                    Assert.Fail($"Invalid route index for row {row}: index={index}, route.Count={route.Count}");
+                    return;
+                }
+                Vector2Int after = route[index + 1];
+                vehicle.transform.SetPositionAndRotation(
+                    level.transform.TransformPoint(layout.CellCenter(after)), Quaternion.identity);
+                Physics.SyncTransforms();
+
+                Assert.IsTrue(rear.Scan().HasEdge,
+                    $"El Sensor Trasero ve el barranco de la fila {row} desde {after}");
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(vehicle);
+            Object.DestroyImmediate(level.gameObject);
+        }
+    }
+
     // ================================================================= Ayudas
+
+    private static int CountFloor(LevelLayout layout)
+    {
+        int count = 0;
+        for (int y = 0; y < layout.Height; y++)
+            for (int x = 0; x < layout.Width; x++)
+                if (layout.IsFloor(new Vector2Int(x, y)))
+                    count++;
+        return count;
+    }
+
+    private static int CountInteriorVoids(LevelLayout layout)
+    {
+        int count = 0;
+        for (int y = 1; y < layout.Height - 1; y++)
+        {
+            for (int x = 1; x < layout.Width - 1; x++)
+            {
+                var cell = new Vector2Int(x, y);
+                if (IsInteriorVoid(layout, cell))
+                {
+                    count++;
+                }
+            }
+        }
+        return count;
+    }
+
+    /// <summary>True si la celda es un hoyo interior (vacía y rodeada de suelo por los 4 lados).</summary>
+    private static bool IsInteriorVoid(LevelLayout layout, Vector2Int cell)
+    {
+        if (layout.IsFloor(cell))
+        {
+            return false;
+        }
+        foreach (Vector2Int d in LevelLayout.Neighbours(cell))
+        {
+            if (!layout.IsFloor(d))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>Primera celda vacía interior (hoyo rodeado de suelo por los 4 lados).</summary>
+    private static Vector2Int FirstInteriorVoid(LevelLayout layout)
+    {
+        for (int y = 1; y < layout.Height - 1; y++)
+        {
+            for (int x = 1; x < layout.Width - 1; x++)
+            {
+                var cell = new Vector2Int(x, y);
+                if (IsInteriorVoid(layout, cell))
+                {
+                    return cell;
+                }
+            }
+        }
+        return new Vector2Int(-1, -1);
+    }
+
+    /// <summary>Todas las celdas vacías interiores (hoyos rodeados de suelo por los 4 lados).</summary>
+    private static List<Vector2Int> InteriorVoids(LevelLayout layout)
+    {
+        var voids = new List<Vector2Int>();
+        for (int y = 1; y < layout.Height - 1; y++)
+        {
+            for (int x = 1; x < layout.Width - 1; x++)
+            {
+                var cell = new Vector2Int(x, y);
+                if (IsInteriorVoid(layout, cell))
+                {
+                    voids.Add(cell);
+                }
+            }
+        }
+        return voids;
+    }
+
+    /// <summary>Waypoint frente a una roca/pared: centro de la celda menos el offset normalizado de la roca × 3 m.</summary>
+    private static Vector3 WaypointFor(LevelLayout layout, Vector2Int cell)
+    {
+        Vector3 point = layout.CellCenter(cell);
+        foreach (LevelRock rock in layout.RocksIn(cell))
+        {
+            Vector2 away = -rock.offset.normalized * 3f;
+            point += new Vector3(away.x, 0f, away.y);
+        }
+        return point;
+    }
 
     private static LevelDefinition LoadPrefab()
     {
@@ -320,7 +501,7 @@ public class Mision1TutorialTests
 
     private static GameObject CreateVehicle()
     {
-        var vehicle = new GameObject("Vehicle_S4-06_Test");
+        var vehicle = new GameObject("Vehicle_S5-11_Test");
         var box = vehicle.AddComponent<BoxCollider>();
         box.size = new Vector3(2.4f, 2f, 3.5f);
         box.center = new Vector3(0f, 1f, 0f);

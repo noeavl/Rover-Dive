@@ -9,7 +9,10 @@ public enum LevelRockKind
     Boulder,
 
     /// <summary>La Roca (S4-07): obstáculo único con Atracción propia.</summary>
-    LaRoca
+    LaRoca,
+
+    /// <summary>Pared vertical infranqueable (S5-11, Tarea 4).</summary>
+    Wall
 }
 
 /// <summary>Roca obstructora colocada a mano dentro de una celda del mapa (S4-06).</summary>
@@ -53,13 +56,15 @@ public struct LevelLesson
     public int col;
     public int row;
     public string description;
+    public SensorType sensor;
 
-    public LevelLesson(string id, int col, int row, string description)
+    public LevelLesson(string id, int col, int row, string description, SensorType sensor = SensorType.Frente)
     {
         this.id = id;
         this.col = col;
         this.row = row;
         this.description = description;
+        this.sensor = sensor;
     }
 }
 
@@ -91,7 +96,8 @@ public sealed class LevelLayout
         float cellSize,
         string[] southToNorthRows,
         IEnumerable<LevelRock> rocks,
-        IEnumerable<LevelLesson> lessons)
+        IEnumerable<LevelLesson> lessons,
+        IEnumerable<LevelRamp> ramps = null)
     {
         if (southToNorthRows == null || southToNorthRows.Length == 0)
         {
@@ -120,6 +126,14 @@ public sealed class LevelLayout
 
         Rocks = new List<LevelRock>(rocks ?? Array.Empty<LevelRock>());
         Lessons = new List<LevelLesson>(lessons ?? Array.Empty<LevelLesson>());
+        Ramps = new List<LevelRamp>(ramps ?? Array.Empty<LevelRamp>());
+
+        // O(1) ramp lookup by low cell
+        rampByCell = new Dictionary<Vector2Int, LevelRamp>(Ramps.Count);
+        foreach (LevelRamp ramp in Ramps)
+        {
+            rampByCell[new Vector2Int(ramp.col, ramp.row)] = ramp;
+        }
     }
 
     public string Id { get; }
@@ -137,6 +151,67 @@ public sealed class LevelLayout
     public IReadOnlyList<LevelRock> Rocks { get; }
 
     public IReadOnlyList<LevelLesson> Lessons { get; }
+
+    /// <summary>Rampas de 1 m transitables hacia arriba (S5-11).</summary>
+    public IReadOnlyList<LevelRamp> Ramps { get; }
+
+    private readonly Dictionary<Vector2Int, LevelRamp> rampByCell;
+
+    /// <summary>True si la celda es el extremo bajo de una rampa.</summary>
+    public bool IsRamp(Vector2Int cell) => rampByCell.ContainsKey(cell);
+
+    /// <summary>Devuelve la rampa que empieza en <paramref name="cell"/>, o null si no hay.</summary>
+    public LevelRamp? RampAt(Vector2Int cell)
+    {
+        if (rampByCell.TryGetValue(cell, out LevelRamp ramp))
+        {
+            return ramp;
+        }
+        return null;
+    }
+
+    /// <summary>Celda vecina hacia la que sube la rampa (extremo alto).</summary>
+    public Vector2Int RampHighCell(Vector2Int cell)
+    {
+        if (!rampByCell.TryGetValue(cell, out LevelRamp ramp))
+        {
+            throw new InvalidOperationException($"Cell {cell} is not a ramp low cell.");
+        }
+
+        Vector2Int offset = ramp.direction switch
+        {
+            RampDirection.North => new Vector2Int(0, 1),
+            RampDirection.East => new Vector2Int(1, 0),
+            RampDirection.South => new Vector2Int(0, -1),
+            RampDirection.West => new Vector2Int(-1, 0),
+            _ => Vector2Int.zero
+        };
+
+        return cell + offset;
+    }
+
+    /// <summary>Nivel de altura de la celda alta de la rampa (subir = nivel menor).</summary>
+    public int RampHighLevel(Vector2Int cell)
+    {
+        if (!rampByCell.TryGetValue(cell, out LevelRamp ramp))
+        {
+            throw new InvalidOperationException($"Cell {cell} is not a ramp low cell.");
+        }
+        return LevelOf(cell) - ramp.riseLevels;
+    }
+
+    /// <summary>Altura (m) del suelo de la celda baja de la rampa.</summary>
+    public float RampLowHeight(Vector2Int cell) => FloorHeight(cell);
+
+    /// <summary>Altura (m) del suelo de la celda alta de la rampa.</summary>
+    public float RampHighHeight(Vector2Int cell)
+    {
+        if (!rampByCell.TryGetValue(cell, out LevelRamp ramp))
+        {
+            throw new InvalidOperationException($"Cell {cell} is not a ramp low cell.");
+        }
+        return RampLowHeight(cell) + ramp.riseLevels * StepHeight;
+    }
 
     /// <summary>Filas tal como se escribieron (sur → norte).</summary>
     public IReadOnlyList<string> Rows => rows;
@@ -161,10 +236,21 @@ public sealed class LevelLayout
     /// <summary>Altura (m) de la cara superior del suelo de la celda.</summary>
     public float FloorHeight(Vector2Int cell) => -LevelOf(cell) * StepHeight;
 
-    /// <summary>Centro de la celda en el espacio local del nivel, a la altura de su suelo.</summary>
+    /// <summary>Centro de la celda en el espacio local del nivel. En rampas devuelve la altura media.</summary>
     public Vector3 CellCenter(Vector2Int cell)
     {
-        return new Vector3((cell.x + 0.5f) * CellSize, IsFloor(cell) ? FloorHeight(cell) : 0f, (cell.y + 0.5f) * CellSize);
+        if (!IsFloor(cell))
+        {
+            return new Vector3((cell.x + 0.5f) * CellSize, 0f, (cell.y + 0.5f) * CellSize);
+        }
+
+        if (IsRamp(cell))
+        {
+            float midHeight = (RampLowHeight(cell) + RampHighHeight(cell)) * 0.5f;
+            return new Vector3((cell.x + 0.5f) * CellSize, midHeight, (cell.y + 0.5f) * CellSize);
+        }
+
+        return new Vector3((cell.x + 0.5f) * CellSize, FloorHeight(cell), (cell.y + 0.5f) * CellSize);
     }
 
     /// <summary>Celdas de salida: las de la última fila (norte) con suelo.</summary>
@@ -200,6 +286,18 @@ public sealed class LevelLayout
         if (!IsFloor(to))
         {
             return LevelEdge.Cliff;
+        }
+
+        // Ramp: traversable both ways between low cell and high cell.
+        LevelRamp? fromRamp = RampAt(from);
+        if (fromRamp != null && to == RampHighCell(from))
+        {
+            return LevelEdge.Open;
+        }
+        LevelRamp? toRamp = RampAt(to);
+        if (toRamp != null && from == RampHighCell(to))
+        {
+            return LevelEdge.Open;
         }
 
         int delta = LevelOf(to) - LevelOf(from);
