@@ -34,6 +34,7 @@ public class GameFlowTests
         quits = 0;
         flow.LoadMission = m => loads.Add(m);
         flow.QuitGame = () => quits++;
+        flow.Progress = new GameProgress(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rd_gameflow_progress_unused.json"));
     }
 
     [TearDown]

@@ -88,6 +88,15 @@ public class GameFlow : MonoBehaviour
 
     public LevelDefinition CurrentLevel => level;
 
+    private GameProgress progress;
+
+    /// <summary>Avance guardado (S5-13). Se carga la primera vez que se usa; inyectable para pruebas y el menú.</summary>
+    public GameProgress Progress
+    {
+        get => progress ?? (progress = GameProgress.Load(GameProgress.DefaultPath));
+        set => progress = value;
+    }
+
     public ScreenFader Fader => fader != null ? fader : (fader = GetOrAddFader());
 
     public float VictorySignalSeconds => victorySignalSeconds;
@@ -178,6 +187,7 @@ public class GameFlow : MonoBehaviour
         }
 
         CurrentMission = level.MissionNumber;
+        Progress.RecordLevelStarted(CurrentMission);
         level.GoalReached += HandleGoalReached;
         if (guard != null)
         {
@@ -206,6 +216,7 @@ public class GameFlow : MonoBehaviour
             audio.PlayVictory();
         }
 
+        Progress.RecordLevelCompleted(CurrentMission);
         LevelCompleted?.Invoke(CurrentMission);
         return true;
     }
