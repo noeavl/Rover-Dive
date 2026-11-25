@@ -128,16 +128,16 @@ public class StartMenuHost : MonoBehaviour
         MenuGui.Background();
         float w = Screen.width;
         float h = Screen.height;
-        int font = MenuGui.FontSize(0.05f);
-        float rowH = font * 2f;
+        int font = MenuGui.FontSize(0.045f);
+        float rowH = font * 1.6f; // 6 entradas + título caben con margen en cualquier resolución
         float colW = Mathf.Min(w, h * 1.2f);
         float x = (w - colW) / 2f;
 
         switch (menu.Screen)
         {
             case StartMenuScreen.Main:
-                MenuGui.Label(new Rect(x, h * 0.1f, colW, h * 0.15f), StartMenu.Title, MenuGui.FontSize(0.11f));
-                float y = h * 0.32f;
+                MenuGui.Label(new Rect(x, h * 0.06f, colW, h * 0.15f), StartMenu.Title, MenuGui.FontSize(0.1f));
+                float y = h * 0.27f;
                 foreach (StartMenuEntry entry in StartMenu.Entries)
                 {
                     if (MenuGui.Button(new Rect(x, y, colW, rowH), StartMenu.EntryLabel(entry), font))
@@ -166,8 +166,8 @@ public class StartMenuHost : MonoBehaviour
                 break;
 
             case StartMenuScreen.Load:
-                MenuGui.Label(new Rect(x, h * 0.12f, colW, h * 0.12f), "Cargar", MenuGui.FontSize(0.08f));
-                float ly = h * 0.32f;
+                MenuGui.Label(new Rect(x, h * 0.1f, colW, h * 0.12f), "Cargar", MenuGui.FontSize(0.07f));
+                float ly = h * 0.28f;
                 foreach (int mission in menu.LoadableMissions)
                 {
                     if (MenuGui.Button(new Rect(x, ly, colW, rowH), StartMenu.MissionTitle(mission), font))
@@ -186,7 +186,7 @@ public class StartMenuHost : MonoBehaviour
                 break;
 
             case StartMenuScreen.Options:
-                if (MenuGui.OptionsPanel(new Rect(x, h * 0.2f, colW, h * 0.6f)))
+                if (MenuGui.OptionsPanel(new Rect(x, h * 0.15f, colW, h * 0.6f)))
                 {
                     menu.Back();
                 }
@@ -194,10 +194,10 @@ public class StartMenuHost : MonoBehaviour
                 break;
 
             case StartMenuScreen.Credits:
-                float cy = h * 0.15f;
+                float cy = h * 0.1f;
                 foreach (string line in StartMenu.CreditsLines)
                 {
-                    MenuGui.Label(new Rect(x, cy, colW, rowH), line, line == StartMenu.Title ? MenuGui.FontSize(0.08f) : font);
+                    MenuGui.Label(new Rect(x, cy, colW, rowH), line, line == StartMenu.Title ? MenuGui.FontSize(0.065f) : font);
                     cy += rowH;
                 }
 
