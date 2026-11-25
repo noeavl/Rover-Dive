@@ -116,6 +116,16 @@ public static class MonsterBuilder
 
         monster.AddComponent<MonsterController>();
 
+        // Reacción del monstruo hacia el vehículo (S3-07): lo hace un «Interesado» más, para que
+        // ProvisionalEnemyReaction lo encuentre junto con el resto sin que el monstruo implemente
+        // IEnemyReaction (eso desplazaría la resolución de SensorEffectsManager para toda la escena).
+        // Arranca en 0: el monstruo no reacciona a un vehículo que todavía no se ha acercado.
+        ProvisionalInterested interested = monster.AddComponent<ProvisionalInterested>();
+        interested.Configure(0);
+
+        // Reacciones 1 a 3 frente al vehículo (S5-03, GDD 16.6): rondar, interactuar y seguir.
+        monster.AddComponent<MonsterVehicleReactionController>();
+
         // Target del marcador azul de la pantalla del Sensor Trasero (S3-08).
         monster.AddComponent<RearSensorMonster>();
 

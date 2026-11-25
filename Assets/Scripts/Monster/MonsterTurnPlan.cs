@@ -18,12 +18,13 @@ public enum MonsterTurnKind
 /// </summary>
 public readonly struct MonsterTargetSnapshot
 {
-    public MonsterTargetSnapshot(Vector3 position, int amount, float baseRadius, float currentRadius)
+    public MonsterTargetSnapshot(Vector3 position, int amount, float baseRadius, float currentRadius, object identity = null)
     {
         Position = position;
         Amount = amount;
         BaseRadius = baseRadius;
         CurrentRadius = currentRadius;
+        Identity = identity;
     }
 
     /// <summary>Posición del objeto en el mundo.</summary>
@@ -42,12 +43,21 @@ public readonly struct MonsterTargetSnapshot
     /// <summary>Radio (m) vigente del Área, con los modificadores activos de los sensores.</summary>
     public float CurrentRadius { get; }
 
+    /// <summary>
+    /// Identidad opcional del objeto (S5-03): la usa <see cref="MonsterController.CollectTargets"/> para
+    /// filtrar los targets que <see cref="MonsterController.ExcludeFromNextDeterminedTurn"/> haya vedado
+    /// para el próximo turno. <c>null</c> por defecto: no participa en la exclusión. Hoy el vehículo no
+    /// produce ningún <see cref="MonsterTargetSnapshot"/> (no es <see cref="AttractionBody"/>, eso es
+    /// S5-07); este campo deja el enganche listo para cuando lo sea.
+    /// </summary>
+    public object Identity { get; }
+
     /// <summary>Instantánea de un <see cref="AttractionBody"/> vivo de la escena.</summary>
     public static MonsterTargetSnapshot From(AttractionBody body)
     {
         float current = body.CurrentRadius;
         float baseRadius = body.Config != null ? body.Config.areaRadius : current;
-        return new MonsterTargetSnapshot(body.transform.position, body.CurrentAmount, baseRadius, current);
+        return new MonsterTargetSnapshot(body.transform.position, body.CurrentAmount, baseRadius, current, body.gameObject);
     }
 }
 

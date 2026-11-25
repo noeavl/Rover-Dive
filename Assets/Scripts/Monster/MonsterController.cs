@@ -27,6 +27,13 @@ using UnityEngine;
 /// <see cref="Random01"/>: las pruebas EditMode avanzan el turno con el delta que quieran y fijan las
 /// tiradas sin Play Mode.
 /// </para>
+/// <para>
+/// <b>Puntos de extensión para las Reacciones 1 a 3 (S5-03).</b> <see cref="ExternalControl"/> congela
+/// <see cref="Tick"/> por completo (sin perder el progreso de la espera ni del desplazamiento en curso)
+/// mientras <see cref="MonsterVehicleReactionController"/> mueve el mismo <see cref="Rigidbody"/> a mano;
+/// y <see cref="ExcludeFromNextDeterminedTurn"/> veda un objeto de ser elegido como objetivo del próximo
+/// turno (Escenario 4), consumiéndose una sola vez.
+/// </para>
 /// </summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(Rigidbody))]
@@ -63,6 +70,7 @@ public class MonsterController : MonoBehaviour
     [SerializeField] private float displacementSeconds;
 
     private readonly List<MonsterTargetSnapshot> targets = new List<MonsterTargetSnapshot>();
+    private readonly HashSet<object> excludedFromNextDeterminedTurn = new HashSet<object>();
 
     private MonsterConfig config;
     private Rigidbody body;
@@ -125,6 +133,14 @@ public class MonsterController : MonoBehaviour
         get => enableMonsterLogs;
         set => enableMonsterLogs = value;
     }
+
+    /// <summary>
+    /// Congela el ciclo de «Turno» por completo mientras es <c>true</c> (S5-03): <see cref="Tick"/> se
+    /// vuelve un no-op, sin perder el progreso de la espera ni del desplazamiento en curso, mientras otro
+    /// componente (<see cref="MonsterVehicleReactionController"/>) mueve el mismo <see cref="Body"/> a
+    /// mano. Al volver a <c>false</c> el turno retoma exactamente donde iba.
+    /// </summary>
+    public bool ExternalControl { get; set; }
 
     /// <summary>Posición actual en el mundo, leída del cuerpo físico cuando lo hay.</summary>
     public Vector3 CurrentPosition
@@ -235,7 +251,7 @@ public class MonsterController : MonoBehaviour
     /// </summary>
     public void Tick(float deltaTime)
     {
-        if (deltaTime <= 0f)
+        if (deltaTime <= 0f || ExternalControl)
         {
             return;
         }
@@ -265,6 +281,8 @@ public class MonsterController : MonoBehaviour
     /// <summary>
     /// Instantáneas de todos los objetos con Atracción vivos del nivel. Se filtran los destruidos y los
     /// desactivados: <see cref="AttractionRegistry"/> es estático y puede conservar entradas muertas.
+    /// También se filtra cualquier snapshot cuya <see cref="MonsterTargetSnapshot.Identity"/> esté vedada
+    /// por <see cref="ExcludeFromNextDeterminedTurn"/> (Escenario 4, S5-03).
     /// </summary>
     public IReadOnlyList<MonsterTargetSnapshot> CollectTargets()
     {
@@ -278,10 +296,33 @@ public class MonsterController : MonoBehaviour
                 continue;
             }
 
-            targets.Add(MonsterTargetSnapshot.From(attraction));
+            MonsterTargetSnapshot snapshot = MonsterTargetSnapshot.From(attraction);
+            if (excludedFromNextDeterminedTurn.Count > 0
+                && snapshot.Identity != null
+                && excludedFromNextDeterminedTurn.Contains(snapshot.Identity))
+            {
+                continue;
+            }
+
+            targets.Add(snapshot);
         }
 
         return targets;
+    }
+
+    /// <summary>
+    /// Veda a <paramref name="identity"/> de ser elegido como objetivo de la «Acción determinada» del
+    /// próximo turno (Escenario 4, S5-03): <see cref="CollectTargets"/> descarta cualquier
+    /// <see cref="MonsterTargetSnapshot"/> cuya <see cref="MonsterTargetSnapshot.Identity"/> coincida. La
+    /// exclusión se consume una sola vez, en el siguiente <see cref="BeginDisplacement"/>. Un
+    /// <paramref name="identity"/> nulo no hace nada.
+    /// </summary>
+    public void ExcludeFromNextDeterminedTurn(object identity)
+    {
+        if (identity != null)
+        {
+            excludedFromNextDeterminedTurn.Add(identity);
+        }
     }
 
     /// <summary>
@@ -355,9 +396,12 @@ public class MonsterController : MonoBehaviour
     private void BeginDisplacement()
     {
         MonsterConfig cfg = Config;
+        IReadOnlyList<MonsterTargetSnapshot> currentTargets = CollectTargets();
+        excludedFromNextDeterminedTurn.Clear();
+
         plan = MonsterBrain.PlanTurn(
             CurrentPosition,
-            CollectTargets(),
+            currentTargets,
             cfg,
             mapBounds,
             Random01(),
