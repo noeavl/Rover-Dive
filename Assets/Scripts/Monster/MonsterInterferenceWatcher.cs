@@ -1,0 +1,112 @@
+using UnityEngine;
+
+/// <summary>
+/// S5-19 — Puente provisional entre la cercanía del monstruo y la estática de interferencia de la cabina.
+/// <para>
+/// <b>Es lógica provisional, no la interferencia real.</b> La HU asume que el juego ya avisa cuándo el
+/// monstruo interfiere o está cerca de la cabina, pero ese aviso no existe todavía: las Reacciones 1–5
+/// (S5-03/S5-04) aún no se implementan y <see cref="MonsterController"/> no implementa
+/// <see cref="IEnemyReaction"/>. Este componente deriva la cercanía de forma <b>solo lectura</b> —la
+/// distancia horizontal monstruo↔vehículo— y llama a <see cref="CabinAudioController.SetInterference"/>.
+/// No cambia cuándo ni cómo se mueve el monstruo (Regla 4).
+/// </para>
+/// <para>
+/// Cuando llegue el aviso definitivo de interferencia, este watcher se borra y el audio se engancha al
+/// evento real sin tocar <see cref="CabinAudioController"/>.
+/// </para>
+/// </summary>
+[DisallowMultipleComponent]
+public class MonsterInterferenceWatcher : MonoBehaviour
+{
+    [Tooltip("Radio (m) alrededor del vehículo dentro del cual el monstruo cuenta como «cerca de la cabina».")]
+    [SerializeField] private float interferenceRadius = 15f;
+
+    [Tooltip("Monstruo a vigilar. Vacío: se busca en la escena al evaluar.")]
+    [SerializeField] private MonsterController monster;
+
+    [Tooltip("Vehículo del jugador. Vacío: se busca en la escena al evaluar.")]
+    [SerializeField] private VehicleMovementController vehicle;
+
+    /// <summary>Radio (m) de cercanía. El borde exacto cuenta como «cerca».</summary>
+    public float InterferenceRadius
+    {
+        get => interferenceRadius;
+        set => interferenceRadius = Mathf.Max(0f, value);
+    }
+
+    /// <summary>Monstruo a vigilar (inyectable para pruebas).</summary>
+    public MonsterController Monster
+    {
+        get => monster;
+        set => monster = value;
+    }
+
+    /// <summary>Vehículo del jugador (inyectable para pruebas).</summary>
+    public VehicleMovementController Vehicle
+    {
+        get => vehicle;
+        set => vehicle = value;
+    }
+
+    private void Update()
+    {
+        Evaluate();
+    }
+
+    /// <summary>
+    /// Compara la distancia monstruo↔vehículo con el radio y enciende o apaga la estática. Si falta el
+    /// monstruo o el vehículo (nivel tutorial, escena de pruebas) apaga la estática y no lanza: el juego
+    /// sigue funcionando sin audio de interferencia.
+    /// </summary>
+    public void Evaluate()
+    {
+        CabinAudioController audio = CabinAudioController.Instance;
+
+        MonsterController currentMonster = ResolveMonster();
+        VehicleMovementController currentVehicle = ResolveVehicle();
+
+        if (currentMonster == null || currentVehicle == null)
+        {
+            audio?.SetInterference(false);
+            return;
+        }
+
+        bool near = IsWithinCabin(
+            currentMonster.CurrentPosition,
+            currentVehicle.transform.position,
+            interferenceRadius);
+
+        audio?.SetInterference(near);
+    }
+
+    /// <summary>
+    /// True si <paramref name="monster"/> está dentro de <paramref name="radius"/> de
+    /// <paramref name="vehicle"/> (horizontal). El borde exacto cuenta como dentro, igual que el resto
+    /// de comparaciones de área del proyecto.
+    /// </summary>
+    public static bool IsWithinCabin(Vector3 monster, Vector3 vehicle, float radius)
+    {
+        float dx = monster.x - vehicle.x;
+        float dz = monster.z - vehicle.z;
+        float squared = dx * dx + dz * dz;
+        return squared <= radius * radius;
+    }
+
+    private MonsterController ResolveMonster()
+    {
+        if (monster == null)
+        {
+            monster = FindFirstObjectByType<MonsterController>();
+        }
+        return monster;
+    }
+
+    private VehicleMovementController ResolveVehicle()
+    {
+        if (vehicle == null)
+        {
+            vehicle = FindFirstObjectByType<VehicleMovementController>();
+        }
+        return vehicle;
+    }
+}

@@ -104,6 +104,65 @@ public class InterferenceStaticTests
         Assert.That(sceneYaml, Does.Contain("guid: " + guid), "staticInterferenceClip sin asignar en la escena");
     }
 
+    // ── Task 3: MonsterInterferenceWatcher — gancho de cercanía ────────────
+
+    [Test]
+    public void MonsterInsideRadius_TurnsTheStaticOn()
+    {
+        var root = new GameObject("Root");
+        var c = NewAudioController(root);
+        AssignStaticClip(c, LoadDesignClip());
+        var w = NewWatcher(root, new Vector3(5f, 0f, 0f), Vector3.zero, 15f);
+
+        w.Evaluate();
+
+        Assert.IsTrue(InterferenceVoice(c).isPlaying, "monstruo dentro del radio → estática");
+        Object.DestroyImmediate(root);
+    }
+
+    [Test]
+    public void MonsterOutsideRadius_TurnsTheStaticOff()
+    {
+        var root = new GameObject("Root");
+        var c = NewAudioController(root);
+        AssignStaticClip(c, LoadDesignClip());
+        var w = NewWatcher(root, new Vector3(50f, 0f, 0f), Vector3.zero, 15f);
+
+        w.Evaluate();
+
+        Assert.IsFalse(HasVoice(c), "monstruo fuera del radio → sin estática");
+        Object.DestroyImmediate(root);
+    }
+
+    [Test]
+    public void MonsterExactlyAtTheRadius_CountsAsNear()
+    {
+        Assert.IsTrue(MonsterInterferenceWatcher.IsWithinCabin(
+            new Vector3(15f, 0f, 0f), Vector3.zero, 15f), "el borde exacto cuenta como dentro");
+    }
+
+    [Test]
+    public void NoMonsterInScene_StaysSilent_AndDoesNotThrow()
+    {
+        var root = new GameObject("Root");
+        NewAudioController(root);   // hay audio, pero no hay monstruo
+        var w = NewWatcher(root, null, Vector3.zero, 15f);
+
+        Assert.DoesNotThrow(w.Evaluate);
+        Object.DestroyImmediate(root);
+    }
+
+    [Test]
+    public void NoAudioController_EvaluateDoesNotThrow()
+    {
+        ClearSingleton();
+        var root = new GameObject("Root");
+        var w = NewWatcher(root, new Vector3(1f, 0f, 0f), Vector3.zero, 15f);
+
+        Assert.DoesNotThrow(w.Evaluate);
+        Object.DestroyImmediate(root);
+    }
+
     // ── Utilidades ─────────────────────────────────────────────────────────
 
     private static CabinAudioController NewAudioController(GameObject root)
@@ -152,6 +211,38 @@ public class InterferenceStaticTests
         (AudioSource)typeof(CabinAudioController)
             .GetField("interferenceSource", AnyInstance)
             .GetValue(controller);
+
+    private static bool HasVoice(CabinAudioController controller)
+    {
+        AudioSource v = InterferenceVoice(controller);
+        return v != null && v.isPlaying;
+    }
+
+    private static MonsterInterferenceWatcher NewWatcher(
+        GameObject root, Vector3? monster, Vector3 vehicle, float radius)
+    {
+        var go = new GameObject("Watcher_S5-19_Test");
+        go.transform.SetParent(root.transform, false);
+        var watcher = go.AddComponent<MonsterInterferenceWatcher>();
+        watcher.InterferenceRadius = radius;
+
+        if (monster.HasValue)
+        {
+            var monsterGO = new GameObject("Monster_Test");
+            monsterGO.transform.SetParent(root.transform, false);
+            monsterGO.transform.position = monster.Value;
+            monsterGO.AddComponent<Rigidbody>();
+            watcher.Monster = monsterGO.AddComponent<MonsterController>();
+        }
+
+        var vehicleGO = new GameObject("Vehicle_Test");
+        vehicleGO.transform.SetParent(root.transform, false);
+        vehicleGO.transform.position = vehicle;
+        vehicleGO.AddComponent<Rigidbody>();
+        watcher.Vehicle = vehicleGO.AddComponent<VehicleMovementController>();
+
+        return watcher;
+    }
 
     private static float ReadVolume(CabinAudioController controller, string field) =>
         (float)typeof(CabinAudioController)
