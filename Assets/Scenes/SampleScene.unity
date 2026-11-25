@@ -1435,6 +1435,9 @@ MonoBehaviour:
   radarClip: {fileID: 8300000, guid: ffedd0f116d8a4879b381e969d1bb213, type: 3}
   radarSource: {fileID: 0}
   radarVolume: 0.7
+  staticInterferenceClip: {fileID: 8300000, guid: 825d93dd9b7464834aeb2a7fd4d13bc3, type: 3}
+  interferenceSource: {fileID: 0}
+  interferenceVolume: 0.75
 --- !u!1001 &1280090334
 PrefabInstance:
   m_ObjectHideFlags: 0

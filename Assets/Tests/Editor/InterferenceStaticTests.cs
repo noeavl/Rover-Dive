@@ -1,10 +1,19 @@
+using System;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Audio;
+using Object = UnityEngine.Object;
 
-/// <summary>S5-19 — La estática de interferencia: clip del diseño, importación y escena.</summary>
+/// <summary>S5-19 — La estática de interferencia: clip, mezcla, enganche y escena.</summary>
 public class InterferenceStaticTests
 {
+    private const BindingFlags AnyInstance =
+        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+    // ── Task 1: clip del diseño ────────────────────────────────────────────
+
     [Test]
     public void DesignClip_ExistsAsMonoPcmAudio44k()
     {
@@ -13,5 +22,149 @@ public class InterferenceStaticTests
         Assert.AreEqual(1, clip.channels, "mono");
         Assert.AreEqual(44100, clip.frequency, "44.1 kHz");
         Assert.Greater(clip.length, 8f, "la estática del diseño dura 12 s, no es un tick");
+    }
+
+    // ── Task 2: SetInterference — fuente dedicada en bucle ─────────────────
+
+    [Test]
+    public void InterferenceActive_PlaysTheDesignClipInLoop_AboveEngineAndBelowAlerts()
+    {
+        var go = new GameObject("Audio_S5-19_Test");
+        var c = go.AddComponent<CabinAudioController>();
+        AssignStaticClip(c, LoadDesignClip());
+
+        c.SetInterference(true);
+        AudioSource v = InterferenceVoice(c);
+        Assert.IsNotNull(v, "activar debe prender la voz de la estática");
+        Assert.AreEqual(LoadDesignClip(), v.clip, "debe sonar el clip del diseño");
+        Assert.IsTrue(v.loop, "la estática es un bucle mientras dura la interferencia");
+        Assert.AreEqual(c.InterferenceVolume, v.volume, 1e-3f);
+        Assert.Greater(c.InterferenceVolume, ReadVolume(c, "engineVolume"), "por encima del motor");
+        Assert.Greater(c.InterferenceVolume, ReadVolume(c, "ambientVolume"), "por encima del ambiente");
+        Assert.Less(c.InterferenceVolume, ReadVolume(c, "alarmVolume"), "por debajo de la alarma");
+        Assert.Less(c.InterferenceVolume, ReadVolume(c, "deathVolume"), "por debajo de la muerte");
+        Object.DestroyImmediate(go);
+    }
+
+    [Test]
+    public void InterferenceEnds_StopsTheStatic_InsteadOfRinging()
+    {
+        var go = new GameObject("Audio_S5-19_Test");
+        var c = go.AddComponent<CabinAudioController>();
+        AssignStaticClip(c, LoadDesignClip());
+
+        c.SetInterference(true);
+        c.SetInterference(false);
+        AudioSource v = InterferenceVoice(c);
+        Assert.IsFalse(v.isPlaying, "al terminar la interferencia la estática corta");
+        Object.DestroyImmediate(go);
+    }
+
+    [Test]
+    public void ReenteringTheRadius_ReusesOneVoice_AndNeverStacks()
+    {
+        var go = new GameObject("Audio_S5-19_Test");
+        var c = go.AddComponent<CabinAudioController>();
+        AssignStaticClip(c, LoadDesignClip());
+
+        c.SetInterference(true);
+        AudioSource first = InterferenceVoice(c);
+        c.SetInterference(false);
+        c.SetInterference(true);   // reentrada rápida (jitter en el borde)
+        Assert.AreSame(first, InterferenceVoice(c), "una sola voz en serie");
+        Assert.AreEqual(1, CountSourcesUsing(c, LoadDesignClip()), "no se encima otra voz");
+        Object.DestroyImmediate(go);
+    }
+
+    [Test]
+    public void InterferenceSource_RoutesToTheSfxGroup_LikeTheRestOfTheInterface()
+    {
+        var root = new GameObject("Root");
+        var c = NewAudioController(root);
+        AssignStaticClip(c, LoadDesignClip());
+        var mixer = AssetDatabase.LoadAssetAtPath<AudioMixer>("Assets/Scripts/Audio/RoverAudioMixer.mixer");
+        Assert.IsNotNull(mixer, "falta el mixer del proyecto");
+        AudioMixerGroup[] groups = mixer.FindMatchingGroups("SFX");
+        Assert.Greater(groups.Length, 0, "el mixer debe tener un grupo SFX");
+        AssignSfxGroup(c, groups[0]);
+
+        c.SetInterference(true);
+        AudioSource v = InterferenceVoice(c);
+        Assert.AreEqual(groups[0], v.outputAudioMixerGroup, "debe ir al grupo SFX");
+        Assert.AreEqual(0f, v.spatialBlend, 1e-3f, "es un sonido de interfaz, no del mundo");
+        Object.DestroyImmediate(root);
+    }
+
+    [Test]
+    public void SampleScene_HasTheStaticClipAssignedToTheAudioManager()
+    {
+        string sceneYaml = System.IO.File.ReadAllText("Assets/Scenes/SampleScene.unity");
+        string guid = AssetDatabase.AssetPathToGUID(InterferenceStaticInstaller.ClipPath);
+        Assert.AreNotEqual(string.Empty, guid, InterferenceStaticInstaller.ClipPath);
+        Assert.That(sceneYaml, Does.Contain("guid: " + guid), "staticInterferenceClip sin asignar en la escena");
+    }
+
+    // ── Utilidades ─────────────────────────────────────────────────────────
+
+    private static CabinAudioController NewAudioController(GameObject root)
+    {
+        var go = new GameObject("Audio_S5-19_Test");
+        go.transform.SetParent(root.transform, false);
+        var controller = go.AddComponent<CabinAudioController>();
+        if (CabinAudioController.Instance != controller)
+        {
+            InvokeAwake(controller);
+        }
+        return controller;
+    }
+
+    private static void InvokeAwake(CabinAudioController controller)
+    {
+        MethodInfo awake = typeof(CabinAudioController).GetMethod("Awake", AnyInstance);
+        awake.Invoke(controller, null);
+    }
+
+    private static void ClearSingleton()
+    {
+        typeof(CabinAudioController)
+            .GetProperty("Instance", BindingFlags.Public | BindingFlags.Static)
+            .SetValue(null, null);
+    }
+
+    private static AudioClip LoadDesignClip() =>
+        AssetDatabase.LoadAssetAtPath<AudioClip>(InterferenceStaticInstaller.ClipPath);
+
+    private static void AssignStaticClip(CabinAudioController controller, AudioClip clip)
+    {
+        var serialized = new SerializedObject(controller);
+        serialized.FindProperty("staticInterferenceClip").objectReferenceValue = clip;
+        serialized.ApplyModifiedProperties();
+    }
+
+    private static void AssignSfxGroup(CabinAudioController controller, AudioMixerGroup group)
+    {
+        var serialized = new SerializedObject(controller);
+        serialized.FindProperty("sfxGroup").objectReferenceValue = group;
+        serialized.ApplyModifiedProperties();
+    }
+
+    private static AudioSource InterferenceVoice(CabinAudioController controller) =>
+        (AudioSource)typeof(CabinAudioController)
+            .GetField("interferenceSource", AnyInstance)
+            .GetValue(controller);
+
+    private static float ReadVolume(CabinAudioController controller, string field) =>
+        (float)typeof(CabinAudioController)
+            .GetField(field, AnyInstance)
+            .GetValue(controller);
+
+    private static int CountSourcesUsing(CabinAudioController controller, AudioClip clip)
+    {
+        int count = 0;
+        foreach (AudioSource source in controller.GetComponents<AudioSource>())
+        {
+            if (source.clip == clip) count++;
+        }
+        return count;
     }
 }

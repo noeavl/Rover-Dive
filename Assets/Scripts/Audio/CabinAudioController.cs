@@ -102,6 +102,14 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     [Tooltip("Volumen de interfaz del radar: por encima del ambiente y del motor, por debajo de los avisos críticos.")]
     [SerializeField, Range(0f, 1f)] private float radarVolume = 0.7f;
 
+    [Header("Estática de interferencia (S5-19)")]
+    [Tooltip("Estática de la UI (GDD 12, «Interferencia / Fallo»): suena en bucle mientras el monstruo está cerca de la cabina. Es el mismo clip que la UI.")]
+    [SerializeField] private AudioClip staticInterferenceClip;
+    [Tooltip("Fuente de la estática. Vacía: se crea una al arrancar, para no tener que tocar la escena.")]
+    [SerializeField] private AudioSource interferenceSource;
+    [Tooltip("Volumen de la estática: por encima del ambiente y del motor, por debajo de los avisos críticos.")]
+    [SerializeField, Range(0f, 1f)] private float interferenceVolume = 0.75f;
+
     private Coroutine ambientFadeCo;
     private Coroutine cabinFadeCo;
     private Coroutine engineFadeCo;
@@ -458,6 +466,67 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
         }
 
         SetupSource(radarSource, sfxGroup, false);
+    }
+
+    /// <summary>Volumen de la estática de interferencia (S5-19), por debajo de los avisos críticos.</summary>
+    public float InterferenceVolume => interferenceVolume;
+
+    /// <summary>
+    /// Enciende o apaga la estática de interferencia (S5-19, GDD 12). Mientras <paramref name="active"/>
+    /// sea true, la estática suena en bucle sobre las pantallas; en cuanto pasa a false, corta en seco:
+    /// el clip dura lo que dura la interferencia, no más (Regla 1).
+    ///
+    /// Va en su propia fuente y no por <see cref="PlaySFX"/>: un <c>PlayOneShot</c> de la fuente
+    /// compartida mezcla voces y no se puede cortar, así que la estática no podría detenerse al terminar
+    /// el evento. Con fuente propia, una reentrada rápida (jitter en el borde del radio) reutiliza la
+    /// misma voz en vez de encimar otra.
+    ///
+    /// Volumen de interfaz (<see cref="interferenceVolume"/>) por encima del ambiente y del motor, por
+    /// debajo de los avisos críticos: la alarma de oxígeno y la muerte suenan a 0.85 y 1.0, de modo que
+    /// la estática se oye sobre el exterior sin taparlos (Escenario 4, Regla 3).
+    /// </summary>
+    public void SetInterference(bool active)
+    {
+        EnsureInterferenceSource();
+        if (interferenceSource == null)
+        {
+            return;
+        }
+
+        if (!active)
+        {
+            if (interferenceSource.isPlaying)
+            {
+                interferenceSource.Stop();
+            }
+            return;
+        }
+
+        if (staticInterferenceClip == null)
+        {
+            return;
+        }
+
+        interferenceSource.Stop();
+        interferenceSource.clip = staticInterferenceClip;
+        interferenceSource.loop = true;
+        interferenceSource.volume = interferenceVolume;
+        interferenceSource.Play();
+    }
+
+    /// <summary>
+    /// Garantiza la fuente de la estática. Se crea aquí y no en la escena por el mismo motivo que
+    /// <see cref="EnsureRadarSource"/>: añadir AudioSource serializadas al gestor obligaría a editar el
+    /// YAML de SampleScene. Es idempotente.
+    /// </summary>
+    private void EnsureInterferenceSource()
+    {
+        if (interferenceSource == null)
+        {
+            interferenceSource = gameObject.AddComponent<AudioSource>();
+        }
+
+        SetupSource(interferenceSource, sfxGroup, true);
     }
 
     /// <summary>
