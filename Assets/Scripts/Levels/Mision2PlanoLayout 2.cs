@@ -1,0 +1,44 @@
+using System.Linq;
+using UnityEngine;
+
+/// <summary>
+/// Mapa fijo de la Misión 2 — planicie abierta con obstáculos (S5-12, GDD «Contenido» y 16.1). Es una planicie
+/// amplia a un solo nivel, sin pasillos ni un único camino: el vehículo se mueve en cualquier dirección, solo
+/// lo delimitan los bordes del mapa, y la meta —una puerta de siete celdas al norte— se alcanza por la ruta
+/// que el jugador elija. Los peñascos y los hoyos están repartidos y separados entre sí (nunca se encadenan
+/// en corredores) y La Roca sigue colocada en medio del trayecto.
+/// <para>
+/// El mapa vive en <c>StreamingAssets/Config/Levels/Mision2_Plano.json</c> (dimensiones, obstáculos, límites,
+/// La Roca y lecciones): se ajusta sin recompilar y es idéntico en cada partida. Leyenda de las filas, igual
+/// que <see cref="Mision1TutorialLayout"/>: <c>.</c> vacío (borde del mapa u hoyo), <c>0</c> suelo, <c>S</c>
+/// inicio. Tras editar el JSON hay que regenerar el prefab (Tools/Rover-Dive/Niveles).
+/// </para>
+/// </summary>
+public static class Mision2PlanoLayout
+{
+    public const string LevelId = "Mision2_Plano";
+
+    private static LevelLayoutConfig config;
+
+    public static LevelLayoutConfig Config => config ??= LevelLayoutLoader.LoadMision2Config();
+
+    public static int MissionNumber => Config.missionNumber;
+
+    public static float CellSize => Config.cellSize;
+
+    /// <summary>Origen del nivel en el mundo: al este de la Misión 1 y lejos del suelo de pruebas.</summary>
+    public static Vector3 WorldOrigin => Config.worldOrigin;
+
+    /// <summary>Celda de La Roca, tomada del JSON (la única roca de tipo <see cref="LevelRockKind.LaRoca"/>).</summary>
+    public static Vector2Int LaRocaCell
+    {
+        get
+        {
+            LevelRock laRoca = Config.rocks.First(r => r.kind == LevelRockKind.LaRoca);
+            return new Vector2Int(laRoca.col, laRoca.row);
+        }
+    }
+
+    /// <summary>Crea el mapa de la Misión 2 desde el JSON.</summary>
+    public static LevelLayout Create() => LevelLayoutLoader.LoadMision2();
+}

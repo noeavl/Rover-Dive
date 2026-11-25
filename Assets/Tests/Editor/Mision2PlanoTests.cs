@@ -1,5 +1,6 @@
 // Assets/Tests/Editor/Mision2PlanoTests.cs
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
@@ -7,19 +8,17 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 /// <summary>
-/// S4-07 — Misión 2, nivel plano con La Roca. Comprueba el mapa fijo (más plano que el tutorial, zonas de
-/// caza, peligros puntuales, varios caminos, meta clara), La Roca (única, reconocible, obstáculo con X en el
-/// Sensor Frente y Atracción propia sobre el vehículo) y, con física simulada, que el piloto automático cruce
-/// a la meta sin caer, siempre igual y en 5–8 minutos.
+/// S5-12 — Misión 2, planicie abierta con obstáculos. Comprueba el mapa fijo (una planicie a un solo nivel,
+/// sin pasillos ni un único camino, con la meta por cualquier ruta y obstáculos repartidos que no forman
+/// corredores), La Roca conservada (única, reconocible, obstáculo con X en el Sensor Frente y Atracción
+/// propia), el terreno que leen los sensores, el mapa ajustable desde su JSON sin recompilar y, con física
+/// simulada, que el piloto automático cruce a la meta sin caer, siempre igual y en 5–8 minutos.
 /// </summary>
 public class Mision2PlanoTests
 {
     private const float EdgeProbe = 0.4f;
     private const float MinSessionSeconds = 5f * 60f;
     private const float MaxSessionSeconds = 8f * 60f;
-
-    /// <summary>Lado mínimo (en celdas) de una zona de caza: 5 celdas = 60 m sin barrancos ni rocas.</summary>
-    private const int HuntingZoneCells = 5;
 
     private LevelLayout layout;
 
@@ -37,87 +36,160 @@ public class Mision2PlanoTests
         LevelSession.Reset();
     }
 
-    // ================================================================= Escenario 1 — Mapa fijo más plano
+    // ================================================================= Escenarios 1 y 5 — Planicie, distinta del tutorial
 
     [Test]
-    public void Scenario1_TheMapIsFixed_FromAClearStartToTheGoal()
+    public void Scenario1_ThePlainIsASingleLevel_WithNoRampsOrSteps()
+    {
+        Assert.AreEqual(0, MaxLevel(layout), "Una planicie: todo el suelo al mismo nivel");
+        Assert.IsEmpty(layout.Ramps);
+        foreach (Vector2Int cell in layout.ReachableFrom(layout.Start))
+        {
+            foreach (Vector2Int next in LevelLayout.Neighbours(cell).Where(layout.IsFloor))
+            {
+                Assert.AreEqual(LevelEdge.Open, layout.EdgeBetween(cell, next), $"{cell}→{next}: sin escalones");
+            }
+        }
+    }
+
+    [Test]
+    public void Scenario1_NoCellIsACorridor_WithBlockedSidesOnBothEnds()
+    {
+        foreach (Vector2Int cell in AllFloor())
+        {
+            Assert.IsFalse(IsBlocked(cell + Vector2Int.left) && IsBlocked(cell + Vector2Int.right), $"{cell}: pasillo este-oeste");
+            Assert.IsFalse(IsBlocked(cell + Vector2Int.up) && IsBlocked(cell + Vector2Int.down), $"{cell}: pasillo norte-sur");
+        }
+    }
+
+    [Test]
+    public void Scenario5_OpenAndWiderThanTheTutorial()
+    {
+        LevelLayout tutorial = Mision1TutorialLayout.Create();
+
+        Assert.Greater(layout.Width, tutorial.Width, "Más ancho que la meseta");
+        Assert.Greater(MaxLevel(tutorial), MaxLevel(layout), "El tutorial tiene desniveles; la planicie no");
+        Assert.Greater(OpenArea(layout), OpenArea(tutorial) * 2f, "Mucho más suelo abierto que el tutorial");
+        Assert.Less(CliffSideRatio(layout), CliffSideRatio(tutorial) * 0.5f, "Mucho menos borde de barranco por celda");
+        Assert.AreNotEqual(tutorial.Id, layout.Id);
+        Assert.Greater(layout.Exits().Count(), tutorial.Exits().Count(), "La meta es una puerta ancha, no un paso estrecho");
+    }
+
+    // ================================================================= Escenario 2 — Movimiento libre
+
+    [Test]
+    public void Scenario2_FromAnyOpenCell_TheVehicleCanGoInEveryDirection()
+    {
+        int free = 0;
+        foreach (Vector2Int cell in AllFloor())
+        {
+            if (LevelLayout.Neighbours(cell).Any(IsBlocked) || LevelLayout.Neighbours(cell).Any(n => LevelLayout.Neighbours(n).Any(IsBlocked)))
+            {
+                continue;
+            }
+
+            CollectionAssert.AreEquivalent(LevelLayout.Neighbours(cell).ToArray(), layout.Moves(cell).ToArray(), $"{cell}: cuatro direcciones");
+            free++;
+        }
+
+        Assert.Greater(free, layout.Width * layout.Height / 4, "La mayor parte del mapa es campo libre");
+    }
+
+    [Test]
+    public void Scenario2_OnlyTheMapLimitsStopTheVehicle()
+    {
+        // Cada borde que no es obstáculo ni hoyo aislado cae en el límite exterior del mapa.
+        foreach (Vector2Int cell in layout.ReachableFrom(layout.Start))
+        {
+            foreach (Vector2Int next in LevelLayout.Neighbours(cell).Where(n => !layout.IsFloor(n)))
+            {
+                bool outerLimit = next.x <= 0 || next.x >= layout.Width - 1 || next.y <= 0 || next.y >= layout.Height - 1;
+                bool isolatedHole = !outerLimit && LevelLayout.Neighbours(next).Count(layout.IsFloor) == 4;
+                Assert.IsTrue(outerLimit || isolatedHole, $"{cell}→{next}: el vacío está en el borde o es un hoyo puntual");
+            }
+        }
+    }
+
+    // ================================================================= Escenario 3 — Meta por cualquier ruta
+
+    [Test]
+    public void Scenario3_TheMapIsFixed_AndEveryFloorCellReachesTheGoal()
     {
         LevelLayout again = Mision2PlanoLayout.Create();
         CollectionAssert.AreEqual(layout.Rows.ToArray(), again.Rows.ToArray(), "Idéntico en cada partida");
 
         Assert.AreEqual(0, layout.LevelOf(layout.Start));
-        Assert.AreEqual(1, layout.Start.y, "Inicio al sur");
-        HashSet<Vector2Int> reachable = layout.ReachableFrom(layout.Start);
-        foreach (Vector2Int exit in layout.Exits())
-        {
-            Assert.IsTrue(reachable.Contains(exit), $"Salida {exit} alcanzable");
-        }
-    }
-
-    [Test]
-    public void Scenario1_FlatterAndWiderThanTheTutorial()
-    {
-        LevelLayout tutorial = Mision1TutorialLayout.Create();
-
-        Assert.Less(MaxLevel(layout), MaxLevel(tutorial), "Menos desnivel total que el tutorial");
-        Assert.Greater(FloorRatio(layout), FloorRatio(tutorial) * 1.5f, "Mucho más suelo abierto que el tutorial");
-        Assert.Less(CliffSideRatio(layout), CliffSideRatio(tutorial) * 0.5f, "Mucho menos borde de barranco por celda");
-    }
-
-    [Test]
-    public void Rule7_SeveralWaysToTheGoal()
-    {
-        List<Vector2Int> shortest = layout.FindRoute(layout.Start, layout.Exits().First());
-
-        // Sin el paso usado por la ruta corta en cada barranco, sigue habiendo camino (el otro paso).
-        foreach (RangeInt band in new[] { new RangeInt(13, 2), new RangeInt(23, 2) })
-        {
-            var blocked = new HashSet<Vector2Int>(shortest.Where(c => c.y >= band.start && c.y < band.end));
-            Assert.IsNotEmpty(blocked);
-            Assert.IsTrue(layout.Exits().Any(e => layout.FindRoute(layout.Start, e, blocked) != null),
-                $"Sin el paso de las filas {band.start}–{band.end - 1} debe quedar otro camino");
-        }
-    }
-
-    [Test]
-    public void Rule7_NoTraps_AndASingleClearGoal()
-    {
         var exits = new HashSet<Vector2Int>(layout.Exits());
-        foreach (Vector2Int cell in layout.ReachableFrom(layout.Start))
+        Assert.GreaterOrEqual(exits.Count, 5, "Meta ancha");
+        HashSet<Vector2Int> reachable = layout.ReachableFrom(layout.Start);
+        Assert.AreEqual(AllFloor().Count() + layout.Rocks.Count, reachable.Count, "Todo el suelo es alcanzable");
+        foreach (Vector2Int cell in reachable)
         {
             Assert.IsTrue(layout.ReachableFrom(cell).Overlaps(exits), $"La celda {cell} es una trampa sin salida");
         }
-
-        // Una sola puerta: las salidas son contiguas.
-        int[] cols = exits.Select(e => e.x).OrderBy(x => x).ToArray();
-        Assert.GreaterOrEqual(cols.Length, 3);
-        Assert.AreEqual(cols.Length - 1, cols[cols.Length - 1] - cols[0], "Meta inequívoca: una puerta continua");
     }
 
-    // ================================================================= Escenario 2 — Espacio del enemigo
-
     [Test]
-    public void Scenario2_ThereAreWideHuntingZones_FreeOfCliffsAndRocks()
+    public void Scenario3_NoSingleRouteIsMandatory_ThereAreDisjointWaysToEveryExit()
     {
-        List<RectInt> zones = HuntingZones();
-
-        Assert.GreaterOrEqual(zones.Count, 3, "Zonas de caza sur, central y norte");
-        foreach (RectInt zone in zones)
+        foreach (Vector2Int exit in layout.Exits())
         {
-            TestContext.WriteLine($"Zona de caza {zone.width}×{zone.height} celdas en ({zone.x},{zone.y})");
+            List<Vector2Int> first = layout.FindRoute(layout.Start, exit);
+            Assert.IsNotNull(first, $"Ruta a {exit}");
+
+            // Sin ninguna celda intermedia de la primera ruta sigue habiendo otra ruta completa.
+            var blocked = new HashSet<Vector2Int>(first.Skip(1).Take(first.Count - 2));
+            List<Vector2Int> second = layout.FindRoute(layout.Start, exit, blocked);
+            Assert.IsNotNull(second, $"Segunda ruta a {exit}, sin compartir celdas con la primera");
+            Assert.LessOrEqual(second.Count, first.Count * 1.3f, $"{exit}: la ruta alterna no es un rodeo enorme");
         }
     }
 
     [Test]
-    public void Scenario2_HazardsAreConcentrated_NotAClosedLabyrinth()
+    public void Scenario3_ThereAreMultipleRoutesStartingInDifferentDirections()
     {
-        // Las filas con barranco que corta el paso son pocas: dos barrancos de dos filas.
-        int ravineRows = Enumerable.Range(0, layout.Height)
-            .Count(r => Enumerable.Range(0, layout.Width).Count(c => layout.IsFloor(new Vector2Int(c, r))) <= 3);
-        Assert.LessOrEqual(ravineRows, 6, "Barrancos en pocos lugares (más las filas de inicio y meta)");
+        Vector2Int exit = layout.Exits().ElementAt(layout.Exits().Count() / 2);
+        List<Vector2Int> west = layout.FindRoute(layout.Start, exit, ColumnsAtOrAbove(layout.Start.x));
+        List<Vector2Int> east = layout.FindRoute(layout.Start, exit, ColumnsAtOrBelow(layout.Start.x));
+        Assert.IsNotNull(west, "Ruta por el oeste");
+        Assert.IsNotNull(east, "Ruta por el este");
+        Assert.AreNotEqual(west[1].x, east[1].x, "Salen del inicio en direcciones distintas");
+    }
 
-        int boulders = layout.Rocks.Count(r => r.kind == LevelRockKind.Boulder);
-        Assert.That(boulders, Is.InRange(2, 6), "Peñascos puntuales");
+    // ================================================================= Escenario 4 — Obstáculos que no forman pasillos
+
+    [Test]
+    public void Scenario4_ObstaclesAreScattered_NeverChainedIntoWalls()
+    {
+        List<Vector2Int> blockers = AllFloorAndHoles().Where(c => IsInteriorBlocker(c)).ToList();
+
+        Assert.That(blockers.Count, Is.InRange(15, 60), "Obstáculos repartidos, ni vacío ni saturado");
+        for (int i = 0; i < blockers.Count; i++)
+        {
+            for (int j = i + 1; j < blockers.Count; j++)
+            {
+                int gap = Mathf.Max(Mathf.Abs(blockers[i].x - blockers[j].x), Mathf.Abs(blockers[i].y - blockers[j].y));
+                Assert.GreaterOrEqual(gap, 2, $"{blockers[i]} y {blockers[j]} se tocan: formarían un muro");
+            }
+        }
+
+        Assert.LessOrEqual(blockers.Count / (float)AllFloor().Count(), 0.08f, "Obstáculos dispersos: menos del 8 % del mapa");
+    }
+
+    [Test]
+    public void Scenario4_ObstaclesSpreadOverTheWholePlain()
+    {
+        List<Vector2Int> blockers = AllFloorAndHoles().Where(c => IsInteriorBlocker(c)).ToList();
+        foreach (RectInt zone in new[]
+        {
+            new RectInt(0, 0, layout.Width / 2, layout.Height / 2),
+            new RectInt(layout.Width / 2, 0, layout.Width - layout.Width / 2, layout.Height / 2),
+            new RectInt(0, layout.Height / 2, layout.Width / 2, layout.Height - layout.Height / 2),
+            new RectInt(layout.Width / 2, layout.Height / 2, layout.Width - layout.Width / 2, layout.Height - layout.Height / 2)
+        })
+        {
+            Assert.GreaterOrEqual(blockers.Count(b => zone.Contains(b)), 4, $"Cuadrante {zone} con obstáculos");
+        }
     }
 
     // ================================================================= Escenario 3 — La Roca presente y reconocible
@@ -132,12 +204,13 @@ public class Mision2PlanoTests
         float biggestBoulder = layout.Rocks.Where(r => r.kind == LevelRockKind.Boulder).Max(r => r.size.x * r.size.y * r.size.z);
         Assert.Greater(laRoca[0].size.x * laRoca[0].size.y * laRoca[0].size.z, biggestBoulder * 5f, "Mucho más grande que un peñasco");
 
-        // Zona útil: pegada al paso central del barranco 2, por donde pasa una de las rutas a la meta.
-        Assert.IsTrue(layout.IsFloor(Mision2PlanoLayout.LaRocaCell + new Vector2Int(-1, 1)), "Paso central junto a La Roca");
+        // Zona útil: a media planicie, entre el inicio y la meta, y cerca del trayecto hacia la puerta.
+        Vector2Int cell = Mision2PlanoLayout.LaRocaCell;
+        Assert.That(cell.y, Is.InRange(layout.Height / 4, layout.Height * 3 / 4), "A media planicie");
         float nearest = layout.Exits()
             .Select(e => layout.FindRoute(layout.Start, e))
-            .Min(route => route.Min(c => Vector2Int.Distance(c, Mision2PlanoLayout.LaRocaCell)));
-        Assert.LessOrEqual(nearest, 1.5f, "La Roca queda junto al trayecto");
+            .Min(route => route.Min(c => Vector2Int.Distance(c, cell)));
+        Assert.LessOrEqual(nearest, 3f, "La Roca queda junto al trayecto");
         Assert.IsTrue(layout.ReachableFrom(layout.Start).Contains(Mision2PlanoLayout.LaRocaCell), "Plantada en terreno alcanzable");
     }
 
@@ -242,7 +315,7 @@ public class Mision2PlanoTests
     // ================================================================= Escenario 5 — Cruce consistente
 
     [Test]
-    public void Scenario5_EveryCliffSide_IsWhereTheTerrainSays()
+    public void Scenario7_EveryCliffSide_IsWhereTheTerrainSays()
     {
         LevelDefinition level = Object.Instantiate(LoadPrefab());
         GameObject vehicle = LevelTestDriver.CreateVehicle();
@@ -278,7 +351,7 @@ public class Mision2PlanoTests
                 }
             }
 
-            Assert.Greater(checkedSides, 50);
+            Assert.Greater(checkedSides, 100);
         }
         finally
         {
@@ -290,12 +363,12 @@ public class Mision2PlanoTests
     // ================================================================= Escenarios 5 y 6 — Pasada completa
 
     [Test]
-    public void Scenario5And6_AutopilotReachesTheGoal_WithoutFalling_InFiveToEightMinutes()
+    public void Scenario7_AutopilotReachesTheGoal_WithoutFalling_InFiveToEightMinutes()
     {
         Vector2Int[] exits = layout.Exits().ToArray();
-        foreach (Vector2Int exit in new[] { exits.First(), exits.Last() })
+        foreach (Vector2Int exit in new[] { exits.First(), exits[exits.Length / 2], exits.Last() })
         {
-            LevelTestDriver.DriveResult result = LevelTestDriver.DriveRoute(layout, LoadPrefab(), exit);
+            LevelTestDriver.DriveResult result = LevelTestDriver.DriveRoute(layout, LoadPrefab(), exit, LevelTestDriver.FindSmoothRoute(layout, layout.Start, exit));
 
             Assert.IsFalse(result.Destroyed, $"Salida {exit}: el vehículo cayó en {result.FinalCell}");
             Assert.IsTrue(result.ReachedGoal, $"Salida {exit}: no llegó a la meta (quedó en {result.FinalCell})");
@@ -306,17 +379,47 @@ public class Mision2PlanoTests
     }
 
     [Test]
-    public void Scenario5_TheSameCrossingIsRepeatable()
+    public void Scenario8_TheSameCrossingIsRepeatable()
     {
         Vector2Int exit = layout.Exits().First();
 
-        LevelTestDriver.DriveResult first = LevelTestDriver.DriveRoute(layout, LoadPrefab(), exit);
-        LevelTestDriver.DriveResult second = LevelTestDriver.DriveRoute(layout, LoadPrefab(), exit);
+        LevelTestDriver.DriveResult first = LevelTestDriver.DriveRoute(layout, LoadPrefab(), exit, LevelTestDriver.FindSmoothRoute(layout, layout.Start, exit));
+        LevelTestDriver.DriveResult second = LevelTestDriver.DriveRoute(layout, LoadPrefab(), exit, LevelTestDriver.FindSmoothRoute(layout, layout.Start, exit));
 
         Assert.IsTrue(first.ReachedGoal && second.ReachedGoal);
         Assert.AreEqual(first.DriveSeconds, second.DriveSeconds, 0.5f);
         Assert.AreEqual(first.FinalPosition.x, second.FinalPosition.x, 0.05f);
         Assert.AreEqual(first.FinalPosition.z, second.FinalPosition.z, 0.05f);
+    }
+
+    // ================================================================= Escenario 8 — Mapa ajustable desde la configuración
+
+    [Test]
+    public void Scenario8_TheMapIsAdjustedFromItsJson_WithoutRecompiling()
+    {
+        string source = LevelLayoutLoader.GetConfigJsonPath("Mision2_Plano.json", null);
+        Assert.IsTrue(File.Exists(source), "El mapa vive en StreamingAssets/Config/Levels");
+
+        string dir = Path.Combine(Path.GetTempPath(), "rover-s5-12-" + Path.GetRandomFileName());
+        Directory.CreateDirectory(dir);
+        try
+        {
+            LevelLayoutConfig config = JsonUtility.FromJson<LevelLayoutConfig>(File.ReadAllText(source));
+            config.cellSize = 20f;
+            config.rows = config.rows.Take(config.rows.Length - 1).Select(r => r + "0").ToArray();
+            config.rocks = config.rocks.Where(r => r.kind != LevelRockKind.Boulder).ToArray();
+            File.WriteAllText(Path.Combine(dir, "Mision2_Plano.json"), JsonUtility.ToJson(config));
+
+            LevelLayout edited = LevelLayoutLoader.LoadMision2(dir);
+            Assert.AreEqual(20f, edited.CellSize, "Dimensión de celda ajustable");
+            Assert.AreEqual(layout.Width + 1, edited.Width, "Ancho ajustable");
+            Assert.AreEqual(layout.Height - 1, edited.Height, "Alto ajustable");
+            Assert.AreEqual(1, edited.Rocks.Count, "Obstáculos ajustables");
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
     }
 
     // ================================================================= Regla 6 — Sin enemigo todavía
@@ -378,58 +481,58 @@ public class Mision2PlanoTests
         return cliffs / (float)cells.Count;
     }
 
-    /// <summary>Zonas cuadradas de al menos <see cref="HuntingZoneCells"/> celdas sin barrancos ni rocas, sin solaparse.</summary>
-    private List<RectInt> HuntingZones()
+    private IEnumerable<Vector2Int> AllFloor()
     {
-        var used = new HashSet<Vector2Int>();
-        var zones = new List<RectInt>();
         for (int r = 0; r < layout.Height; r++)
         {
             for (int c = 0; c < layout.Width; c++)
             {
-                int size = 0;
-                while (SquareIsClean(c, r, size + 1, used))
+                var cell = new Vector2Int(c, r);
+                if (layout.IsFloor(cell) && !HasCenteredRock(cell))
                 {
-                    size++;
-                }
-
-                if (size >= HuntingZoneCells)
-                {
-                    var zone = new RectInt(c, r, size, size);
-                    zones.Add(zone);
-                    foreach (Vector2Int cell in zone.allPositionsWithin)
-                    {
-                        used.Add(cell);
-                    }
+                    yield return cell;
                 }
             }
         }
-
-        return zones;
     }
 
-    private bool SquareIsClean(int col, int row, int size, HashSet<Vector2Int> used)
+    /// <summary>Celdas con un peñasco o La Roca en el centro, o un hoyo (vacío fuera del límite exterior).</summary>
+    private IEnumerable<Vector2Int> AllFloorAndHoles()
     {
-        for (int y = row; y < row + size; y++)
+        for (int r = 0; r < layout.Height; r++)
         {
-            for (int x = col; x < col + size; x++)
+            for (int c = 0; c < layout.Width; c++)
             {
-                var cell = new Vector2Int(x, y);
-                if (!layout.IsFloor(cell) || used.Contains(cell) || layout.RocksIn(cell).Any())
-                {
-                    return false;
-                }
-
-                foreach (Vector2Int next in LevelLayout.Neighbours(cell))
-                {
-                    if (layout.EdgeBetween(cell, next) == LevelEdge.Cliff)
-                    {
-                        return false;
-                    }
-                }
+                yield return new Vector2Int(c, r);
             }
         }
-
-        return true;
     }
+
+    private bool HasCenteredRock(Vector2Int cell) => layout.RocksIn(cell).Any(r => r.BlocksCellCenter);
+
+    /// <summary>Vacío (borde u hoyo) o roca en el centro.</summary>
+    private bool IsBlocked(Vector2Int cell) => !layout.IsFloor(cell) || HasCenteredRock(cell);
+
+    /// <summary>Obstáculo dentro de la planicie: roca centrada o hoyo, sin contar el límite exterior del mapa.</summary>
+    private bool IsInteriorBlocker(Vector2Int cell)
+    {
+        if (cell.x <= 0 || cell.x >= layout.Width - 1 || cell.y <= 0 || cell.y >= layout.Height - 1)
+        {
+            return false;
+        }
+
+        return IsBlocked(cell);
+    }
+
+    private HashSet<Vector2Int> ColumnsAtOrAbove(int col)
+    {
+        return new HashSet<Vector2Int>(AllFloor().Where(c => c.x >= col && c.y > 1 && c.y < layout.Height - 2));
+    }
+
+    private HashSet<Vector2Int> ColumnsAtOrBelow(int col)
+    {
+        return new HashSet<Vector2Int>(AllFloor().Where(c => c.x <= col && c.y > 1 && c.y < layout.Height - 2));
+    }
+
+    private static float OpenArea(LevelLayout map) => map.ReachableFrom(map.Start).Count * map.CellSize * map.CellSize;
 }
