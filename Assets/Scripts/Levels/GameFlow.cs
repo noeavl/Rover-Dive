@@ -27,7 +27,7 @@ public enum GameFlowPhase
     /// <summary>Volviendo del negro al empezar un nivel.</summary>
     FadingIn,
 
-    /// <summary>Partida terminada: negro, sin título ni créditos.</summary>
+    /// <summary>Partida terminada: créditos como final del juego.</summary>
     Finished
 }
 
@@ -66,15 +66,11 @@ public class GameFlow : MonoBehaviour
     [Tooltip("Duración (s) del regreso desde el negro al empezar un nivel.")]
     [SerializeField, Min(0.01f)] private float fadeInSeconds = 1.2f;
 
-    [Tooltip("Segundos en negro tras el final antes de cerrar el juego (solo en builds).")]
-    [SerializeField, Min(0f)] private float quitAfterEndSeconds = 3f;
-
     private ScreenFader fader;
     private LevelDefinition level;
     private VehicleTerrainGuard guard;
     private float timer;
     private int targetMission;
-    private bool quitRequested;
 
     public static GameFlow Instance { get; private set; }
 
@@ -87,6 +83,15 @@ public class GameFlow : MonoBehaviour
     public int TargetMission => targetMission;
 
     public LevelDefinition CurrentLevel => level;
+
+    private GameProgress progress;
+
+    /// <summary>Avance guardado (S5-13). Se carga la primera vez que se usa; inyectable para pruebas y el menú.</summary>
+    public GameProgress Progress
+    {
+        get => progress ?? (progress = GameProgress.Load(GameProgress.DefaultPath));
+        set => progress = value;
+    }
 
     public ScreenFader Fader => fader != null ? fader : (fader = GetOrAddFader());
 
@@ -101,7 +106,10 @@ public class GameFlow : MonoBehaviour
     /// <summary>Carga la misión indicada. Por defecto fija la misión y recarga la escena activa.</summary>
     public Action<int> LoadMission { get; set; } = DefaultLoadMission;
 
-    /// <summary>Cierra el juego al terminar. Por defecto, <see cref="Application.Quit()"/> fuera del Editor.</summary>
+    /// <summary>Muestra los créditos al terminar la partida (S5-14). Por defecto, los de <see cref="StartMenuHost"/>.</summary>
+    public Action ShowCredits { get; set; } = StartMenuHost.ShowCredits;
+
+    /// <summary>Cierra el juego (entrada Salir del menú). Por defecto, <see cref="Application.Quit()"/> fuera del Editor.</summary>
     public Action QuitGame { get; set; } = DefaultQuit;
 
     /// <summary>Nivel completado (misión). Se emite al cruzar la meta.</summary>
@@ -178,6 +186,7 @@ public class GameFlow : MonoBehaviour
         }
 
         CurrentMission = level.MissionNumber;
+        Progress.RecordLevelStarted(CurrentMission);
         level.GoalReached += HandleGoalReached;
         if (guard != null)
         {
@@ -206,6 +215,7 @@ public class GameFlow : MonoBehaviour
             audio.PlayVictory();
         }
 
+        Progress.RecordLevelCompleted(CurrentMission);
         LevelCompleted?.Invoke(CurrentMission);
         return true;
     }
@@ -290,15 +300,6 @@ public class GameFlow : MonoBehaviour
                 }
 
                 break;
-
-            case GameFlowPhase.Finished:
-                if (!quitRequested && timer >= quitAfterEndSeconds)
-                {
-                    quitRequested = true;
-                    QuitGame?.Invoke();
-                }
-
-                break;
         }
     }
 
@@ -321,6 +322,7 @@ public class GameFlow : MonoBehaviour
         Unbind();
         Debug.Log("[GameFlow] Fin de la partida.");
         GameFinished?.Invoke();
+        ShowCredits?.Invoke();
     }
 
     /// <summary>
