@@ -1349,6 +1349,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1216299434}
   - component: {fileID: 1216299435}
+  - component: {fileID: 1216299436}
   m_Layer: 0
   m_Name: AudioManager
   m_TagString: Untagged
@@ -1438,6 +1439,21 @@ MonoBehaviour:
   staticInterferenceClip: {fileID: 8300000, guid: 825d93dd9b7464834aeb2a7fd4d13bc3, type: 3}
   interferenceSource: {fileID: 0}
   interferenceVolume: 0.75
+--- !u!114 &1216299436
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1216299433}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dfbc65a4502bd4678bbc101a16084959, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  interferenceRadius: 15
+  monster: {fileID: 0}
+  vehicle: {fileID: 0}
 --- !u!1001 &1280090334
 PrefabInstance:
   m_ObjectHideFlags: 0

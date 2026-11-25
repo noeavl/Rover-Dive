@@ -77,6 +77,25 @@ public class InterferenceStaticTests
     }
 
     [Test]
+    public void CallingActiveTwiceWhilePlaying_DoesNotRestartTheLoop()
+    {
+        var go = new GameObject("Audio_S5-19_Test");
+        var c = go.AddComponent<CabinAudioController>();
+        AssignStaticClip(c, LoadDesignClip());
+
+        c.SetInterference(true);
+        AudioSource v = InterferenceVoice(c);
+        // Se fija una posición de reproducción no nula: en batchmode el reloj de audio no avanza, así
+        // que sin esto el test sería vacuo (0 == 0). Con el guard, la 2ª llamada no la rebobina.
+        v.time = 1f;
+        float timeBefore = v.time;
+        c.SetInterference(true);   // el watcher llama esto cada frame mientras está cerca
+        Assert.AreEqual(timeBefore, v.time, 1e-3f,
+            "SetInterference(true) repetido no debe rebobinar el clip a 0 (stutter 60x/s)");
+        Object.DestroyImmediate(go);
+    }
+
+    [Test]
     public void InterferenceSource_RoutesToTheSfxGroup_LikeTheRestOfTheInterface()
     {
         var root = new GameObject("Root");
@@ -101,7 +120,18 @@ public class InterferenceStaticTests
         string sceneYaml = System.IO.File.ReadAllText("Assets/Scenes/SampleScene.unity");
         string guid = AssetDatabase.AssetPathToGUID(InterferenceStaticInstaller.ClipPath);
         Assert.AreNotEqual(string.Empty, guid, InterferenceStaticInstaller.ClipPath);
+        Assert.That(sceneYaml, Does.Contain("staticInterferenceClip:"), "staticInterferenceClip sin serializar en la escena");
         Assert.That(sceneYaml, Does.Contain("guid: " + guid), "staticInterferenceClip sin asignar en la escena");
+    }
+
+    [Test]
+    public void SampleScene_HasTheInterferenceWatcherInstalled()
+    {
+        string sceneYaml = System.IO.File.ReadAllText("Assets/Scenes/SampleScene.unity");
+        string guid = AssetDatabase.AssetPathToGUID("Assets/Scripts/Monster/MonsterInterferenceWatcher.cs");
+        Assert.AreNotEqual(string.Empty, guid, "falta el .meta del watcher");
+        Assert.That(sceneYaml, Does.Contain("guid: " + guid),
+            "MonsterInterferenceWatcher sin instalar en la escena: la estática nunca sonaría");
     }
 
     // ── Task 3: MonsterInterferenceWatcher — gancho de cercanía ────────────
@@ -149,6 +179,19 @@ public class InterferenceStaticTests
         var w = NewWatcher(root, null, Vector3.zero, 15f);
 
         Assert.DoesNotThrow(w.Evaluate);
+        Object.DestroyImmediate(root);
+    }
+
+    [Test]
+    public void MonsterPresent_NoVehicle_StaysSilent_AndDoesNotThrow()
+    {
+        var root = new GameObject("Root");
+        NewAudioController(root);   // hay audio y hay monstruo, pero no hay vehículo (tutorial)
+        var w = NewWatcher(root, new Vector3(1f, 0f, 0f), null, 15f);
+
+        Assert.DoesNotThrow(w.Evaluate);
+        Assert.IsFalse(HasVoice(CabinAudioController.Instance),
+            "sin vehículo no hay cercanía que valga: la estática se queda muda");
         Object.DestroyImmediate(root);
     }
 
@@ -219,7 +262,7 @@ public class InterferenceStaticTests
     }
 
     private static MonsterInterferenceWatcher NewWatcher(
-        GameObject root, Vector3? monster, Vector3 vehicle, float radius)
+        GameObject root, Vector3? monster, Vector3? vehicle, float radius)
     {
         var go = new GameObject("Watcher_S5-19_Test");
         go.transform.SetParent(root.transform, false);
@@ -235,11 +278,14 @@ public class InterferenceStaticTests
             watcher.Monster = monsterGO.AddComponent<MonsterController>();
         }
 
-        var vehicleGO = new GameObject("Vehicle_Test");
-        vehicleGO.transform.SetParent(root.transform, false);
-        vehicleGO.transform.position = vehicle;
-        vehicleGO.AddComponent<Rigidbody>();
-        watcher.Vehicle = vehicleGO.AddComponent<VehicleMovementController>();
+        if (vehicle.HasValue)
+        {
+            var vehicleGO = new GameObject("Vehicle_Test");
+            vehicleGO.transform.SetParent(root.transform, false);
+            vehicleGO.transform.position = vehicle.Value;
+            vehicleGO.AddComponent<Rigidbody>();
+            watcher.Vehicle = vehicleGO.AddComponent<VehicleMovementController>();
+        }
 
         return watcher;
     }

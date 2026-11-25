@@ -18,6 +18,9 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public class MonsterInterferenceWatcher : MonoBehaviour
 {
+    // PROVISIONAL (S5-19): 15 m es un valor de calibración, no sale del GDD (Sección 12 no da distancia).
+    // Cuando llegue el aviso real de interferencia (S5-03/S5-04), BORRAR este watcher y enganchar el
+    // audio a ese evento: si no, el juego tendría dos definiciones de «cerca» compitiendo.
     [Tooltip("Radio (m) alrededor del vehículo dentro del cual el monstruo cuenta como «cerca de la cabina».")]
     [SerializeField] private float interferenceRadius = 15f;
 

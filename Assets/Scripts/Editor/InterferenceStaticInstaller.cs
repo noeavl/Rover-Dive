@@ -83,6 +83,14 @@ public static class InterferenceStaticInstaller
             Debug.Log("[InterferenceStaticInstaller] Clip de estática asignado al CabinAudioController.");
         }
 
+        // El watcher de cercanía (provisional, S5-19) debe vivir en la escena o la estática nunca suena.
+        // Se cuelga del mismo GameObject que el CabinAudioController (el AudioManager).
+        if (audio.GetComponent<MonsterInterferenceWatcher>() == null)
+        {
+            audio.gameObject.AddComponent<MonsterInterferenceWatcher>();
+            Debug.Log("[InterferenceStaticInstaller] MonsterInterferenceWatcher instalado en el AudioManager.");
+        }
+
         EditorUtility.SetDirty(audio);
         return audio;
     }

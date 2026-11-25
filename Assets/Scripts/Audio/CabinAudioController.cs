@@ -483,22 +483,27 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     ///
     /// Volumen de interfaz (<see cref="interferenceVolume"/>) por encima del ambiente y del motor, por
     /// debajo de los avisos críticos: la alarma de oxígeno y la muerte suenan a 0.85 y 1.0, de modo que
-    /// la estática se oye sobre el exterior sin taparlos (Escenario 4, Regla 3).
+    /// la estática se oye sobre el exterior sin taparlos (Escenario 4, Regla 3). Es el efecto de interfaz
+    /// más alto (0.75 > radar 0.7 > ui 0.7 > fluorescente 0.55): cuando la interferencia entra, domina
+    /// al resto de la interfaz a propósito —es el pánico de perder los ojos—, sin llegar a los avisos
+    /// críticos.
     /// </summary>
     public void SetInterference(bool active)
     {
-        EnsureInterferenceSource();
-        if (interferenceSource == null)
-        {
-            return;
-        }
-
         if (!active)
         {
-            if (interferenceSource.isPlaying)
+            // Apagar: si no hay fuente, nunca hubo estática que cortar (no se crea una al apagar).
+            if (interferenceSource != null && interferenceSource.isPlaying)
             {
                 interferenceSource.Stop();
             }
+            return;
+        }
+
+        // Ya sonando: no se rebobina. El watcher llama esto cada frame mientras el monstruo está cerca;
+        // sin este guard, Stop()+Play() devolvería el clip al segundo 0 ~60 veces por segundo (stutter).
+        if (interferenceSource != null && interferenceSource.isPlaying)
+        {
             return;
         }
 
@@ -507,7 +512,12 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
             return;
         }
 
-        interferenceSource.Stop();
+        EnsureInterferenceSource();
+        if (interferenceSource == null)
+        {
+            return;
+        }
+
         interferenceSource.clip = staticInterferenceClip;
         interferenceSource.loop = true;
         interferenceSource.volume = interferenceVolume;
