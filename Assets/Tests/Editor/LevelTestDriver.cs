@@ -57,6 +57,13 @@ public static class LevelTestDriver
     /// jugador (giro en el sitio en Marcha 1, avance en Marcha 2), con física simulada.
     /// </summary>
     public static DriveResult DriveRoute(LevelLayout layout, LevelDefinition prefab, Vector2Int exit)
+        => DriveRoute(layout, prefab, exit, null);
+
+    /// <summary>
+    /// Igual que <see cref="DriveRoute(LevelLayout, LevelDefinition, Vector2Int)"/> pero siguiendo una ruta
+    /// dada (p. ej. <see cref="FindSmoothRoute"/>); con null usa la ruta más corta del mapa.
+    /// </summary>
+    public static DriveResult DriveRoute(LevelLayout layout, LevelDefinition prefab, Vector2Int exit, List<Vector2Int> routeOverride)
     {
         SimulationMode previousMode = Physics.simulationMode;
         Physics.simulationMode = SimulationMode.Script;
@@ -73,7 +80,7 @@ public static class LevelTestDriver
         try
         {
             level.PlaceAtStart(vehicle.transform);
-            List<Vector2Int> route = layout.FindRoute(layout.Start, exit);
+            List<Vector2Int> route = routeOverride ?? layout.FindRoute(layout.Start, exit);
             List<Vector3> waypoints = Waypoints(layout, route).Select(p => level.transform.TransformPoint(p)).ToList();
             float meters = 0f;
             Vector3 previous = vehicle.transform.position;
@@ -148,6 +155,69 @@ public static class LevelTestDriver
             Object.DestroyImmediate(level.gameObject);
             Physics.simulationMode = previousMode;
         }
+    }
+
+    /// <summary>
+    /// Ruta que prefiere seguir recto (un jugador en una planicie no zigzaguea): como <see cref="LevelLayout.FindRoute"/>
+    /// pero penaliza cada giro. Evita las celdas con una roca en el centro. Null si no hay ruta.
+    /// </summary>
+    public static List<Vector2Int> FindSmoothRoute(LevelLayout layout, Vector2Int from, Vector2Int to, float turnCost = 4f)
+    {
+        Vector2Int[] dirs = { Vector2Int.up, Vector2Int.right, Vector2Int.down, Vector2Int.left };
+        var best = new Dictionary<(Vector2Int, int), float>();
+        var previous = new Dictionary<(Vector2Int, int), (Vector2Int, int)>();
+        var open = new SortedSet<(float cost, int id, Vector2Int cell, int dir)>(
+            Comparer<(float cost, int id, Vector2Int cell, int dir)>.Create((a, b) =>
+                a.cost != b.cost ? a.cost.CompareTo(b.cost) : a.id.CompareTo(b.id)));
+        int counter = 0;
+        for (int d = 0; d < 4; d++)
+        {
+            best[(from, d)] = d == 0 ? 0f : turnCost;
+            open.Add((best[(from, d)], counter++, from, d));
+        }
+
+        while (open.Count > 0)
+        {
+            var current = open.Min;
+            open.Remove(current);
+            if (current.cost > best[(current.cell, current.dir)])
+            {
+                continue;
+            }
+
+            if (current.cell == to)
+            {
+                var route = new List<Vector2Int> { to };
+                (Vector2Int cell, int dir) key = (current.cell, current.dir);
+                while (previous.TryGetValue(key, out var back))
+                {
+                    key = back;
+                    route.Add(key.cell);
+                }
+
+                route.Reverse();
+                return route;
+            }
+
+            for (int d = 0; d < 4; d++)
+            {
+                Vector2Int next = current.cell + dirs[d];
+                if (!layout.Moves(current.cell).Contains(next) || layout.RocksIn(next).Any(r => r.BlocksCellCenter))
+                {
+                    continue;
+                }
+
+                float cost = current.cost + 1f + (d == current.dir ? 0f : turnCost);
+                if (!best.TryGetValue((next, d), out float known) || cost < known)
+                {
+                    best[(next, d)] = cost;
+                    previous[(next, d)] = (current.cell, current.dir);
+                    open.Add((cost, counter++, next, d));
+                }
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

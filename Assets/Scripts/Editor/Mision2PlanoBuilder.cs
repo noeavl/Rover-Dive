@@ -3,8 +3,8 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// Genera el prefab de la Misión 2 — Nivel plano con La Roca (S4-07) a partir del mapa fijo de
-/// <see cref="Mision2PlanoLayout"/>. Para editar el nivel se cambia el mapa y se vuelve a generar.
+/// Genera el prefab de la Misión 2 — planicie abierta (S5-12) a partir del mapa fijo de
+/// <see cref="Mision2PlanoLayout"/>. Para editar el nivel se cambia su JSON y se vuelve a generar.
 /// </summary>
 public static class Mision2PlanoBuilder
 {
@@ -14,7 +14,7 @@ public static class Mision2PlanoBuilder
     // Basalto rojizo: La Roca se distingue de los peñascos grises a simple vista.
     private static readonly Color LaRocaColor = new Color(0.42f, 0.2f, 0.14f);
 
-    [MenuItem("Tools/Rover-Dive/Niveles/Generar Misión 2 (Plano con La Roca)")]
+    [MenuItem("Tools/Rover-Dive/Niveles/Generar Misión 2 (Planicie abierta)")]
     public static void BuildPrefab()
     {
         Material ground = AssetDatabase.LoadAssetAtPath<Material>(Mision1TutorialBuilder.GroundMaterialPath);
@@ -25,7 +25,7 @@ public static class Mision2PlanoBuilder
         LevelDefinition level = LevelGeometryBuilder.Build(
             Mision2PlanoLayout.Create(),
             Mision2PlanoLayout.MissionNumber,
-            "Misión 2 — Plano con La Roca",
+            Mision2PlanoLayout.Config.displayName,
             Mision2PlanoLayout.WorldOrigin,
             ground,
             rock,
@@ -72,7 +72,7 @@ public static class LevelPlayModeMenu
     private const string LegacyPrefKey = "RoverDive.Levels.AutoInstallMission1";
     private const string Root = "Tools/Rover-Dive/Niveles/Al dar Play/";
     private const string Mission1Menu = Root + "Misión 1 (Tutorial)";
-    private const string Mission2Menu = Root + "Misión 2 (Plano con La Roca)";
+    private const string Mission2Menu = Root + "Misión 2 (Planicie abierta)";
     private const string NoneMenu = Root + "Sin nivel (suelo de pruebas)";
 
     static LevelPlayModeMenu()

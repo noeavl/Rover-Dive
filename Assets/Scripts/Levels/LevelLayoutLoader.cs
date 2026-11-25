@@ -11,28 +11,41 @@ public static class LevelLayoutLoader
 {
     private const string DefaultRelativeConfigPath = "Config/Levels";
     private const string TutorialFileName = "Mision1_Tutorial.json";
+    private const string Mision2FileName = "Mision2_Plano.json";
 
     /// <summary>
     /// Retorna la ruta completa al archivo JSON de configuración del tutorial.
     /// Si <paramref name="basePath"/> es nulo o vacío, utiliza la ruta estándar de StreamingAssets.
     /// </summary>
-    public static string GetConfigJsonPath(string basePath = null)
+    public static string GetConfigJsonPath(string basePath = null) => GetConfigJsonPath(TutorialFileName, basePath);
+
+    /// <summary>Ruta completa al JSON de <paramref name="fileName"/> (p. ej. "Mision2_Plano.json").</summary>
+    public static string GetConfigJsonPath(string fileName, string basePath)
     {
         if (string.IsNullOrEmpty(basePath))
         {
-            return Path.Combine(Application.streamingAssetsPath, DefaultRelativeConfigPath, TutorialFileName);
+            return Path.Combine(Application.streamingAssetsPath, DefaultRelativeConfigPath, fileName);
         }
 
-        return Path.Combine(basePath, TutorialFileName);
+        return Path.Combine(basePath, fileName);
     }
 
     /// <summary>
     /// Lee la configuración del JSON. Lanza <see cref="InvalidOperationException"/> si falta el archivo
     /// o el contenido es inválido (filas vacías o longitudes desiguales).
     /// </summary>
-    public static LevelLayoutConfig LoadConfig(string basePath = null)
+    public static LevelLayoutConfig LoadConfig(string basePath = null) => LoadConfig(TutorialFileName, basePath);
+
+    /// <summary>Configuración de la Misión 2 (planicie abierta, S5-12) desde su JSON.</summary>
+    public static LevelLayoutConfig LoadMision2Config(string basePath = null) => LoadConfig(Mision2FileName, basePath);
+
+    /// <summary>Crea el <see cref="LevelLayout"/> de la Misión 2 a partir de su JSON.</summary>
+    public static LevelLayout LoadMision2(string basePath = null) => ToLayout(LoadMision2Config(basePath));
+
+    /// <summary>Lee y valida el JSON <paramref name="fileName"/>; falla si falta o es inválido.</summary>
+    public static LevelLayoutConfig LoadConfig(string fileName, string basePath)
     {
-        string filePath = GetConfigJsonPath(basePath);
+        string filePath = GetConfigJsonPath(fileName, basePath);
 
         if (!File.Exists(filePath))
         {
@@ -61,8 +74,11 @@ public static class LevelLayoutLoader
     /// </summary>
     public static LevelLayout LoadTutorial(string basePath = null)
     {
-        LevelLayoutConfig config = LoadConfig(basePath);
+        return ToLayout(LoadConfig(basePath));
+    }
 
+    private static LevelLayout ToLayout(LevelLayoutConfig config)
+    {
         return new LevelLayout(
             config.id,
             config.cellSize,
