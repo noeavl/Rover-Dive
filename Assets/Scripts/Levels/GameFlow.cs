@@ -197,6 +197,19 @@ public class GameFlow : MonoBehaviour
         Phase = Fader.Alpha > 0.001f ? GameFlowPhase.FadingIn : GameFlowPhase.Playing;
     }
 
+    /// <summary>
+    /// Abandona el intento en curso (S5-15, entrada Menu de la pausa): desconecta el nivel y deja el flujo sin
+    /// misión vigente. No toca el avance guardado.
+    /// </summary>
+    public void Abandon()
+    {
+        Unbind();
+        CurrentMission = NoMission;
+        Phase = GameFlowPhase.Idle;
+        timer = 0f;
+        Fader.Alpha = 0f;
+    }
+
     /// <summary>Meta cruzada. Devuelve true si completa el nivel (solo una vez y solo mientras se juega).</summary>
     public bool NotifyGoalReached()
     {
