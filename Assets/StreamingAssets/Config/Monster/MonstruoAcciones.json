@@ -1,0 +1,20 @@
+{
+    "objectId": "MonstruoAcciones",
+    "roamingMinReaction": 10,
+    "roamingMaxReaction": 30,
+    "interactionMinReaction": 20,
+    "interactionMaxReaction": 40,
+    "followingMinReaction": 40,
+    "followingMaxReaction": 80,
+    "roamingDurationSeconds": 12.0,
+    "interactionDurationSeconds": 9.0,
+    "followingDurationSeconds": 15.0,
+    "exitSpeedMultiplier": 0.5,
+    "followingReactionRiseMultiplier": 1.5,
+    "interactionReactionDelta": 10,
+    "followingReactionDelta": 4,
+    "sideStandoffMeters": 6.0,
+    "followDistanceMeters": 10.0,
+    "passiveRisePerSecond": 0.25,
+    "passiveDecayPerSecond": 0.125
+}
