@@ -262,7 +262,7 @@ public class CabinCameraLook : MonoBehaviour
         // para que en resoluciones altas (QHD 2560x1440, 4K) el movimiento sea ágil y consistente
         float referenceHeight = 1080f;
         float resolutionFactor = Mathf.Max(0.5f, Screen.height / referenceHeight);
-        float effectiveSensitivity = cursorSensitivity * resolutionFactor;
+        float effectiveSensitivity = cursorSensitivity * resolutionFactor * SensitivitySettings.Multiplier;
 
         cursor += delta * effectiveSensitivity;
         cursor.x = Mathf.Clamp(cursor.x, 0f, Screen.width);
