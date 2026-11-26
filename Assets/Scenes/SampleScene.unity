@@ -871,6 +871,7 @@ GameObject:
   - component: {fileID: 783399362}
   - component: {fileID: 783399363}
   - component: {fileID: 783399364}
+  - component: {fileID: 783399365}
   m_Layer: 0
   m_Name: Rover_Vehicle
   m_TagString: Untagged
@@ -1129,6 +1130,31 @@ MonoBehaviour:
   isDead: 0
   enableOxygenLogs: 0
   logInterval: 5
+--- !u!114 &783399365
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 783399351}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8634511b2b8bb41ce8d283be90e9ebfe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  flySpeed: 30
+  boostMultiplier: 2.5
+  mouseSensitivity: 2
+  maxDepenetrationRise: 20
+  depenetrationStep: 0.5
+  body: {fileID: 783399354}
+  boxCollider: {fileID: 783399353}
+  movement: {fileID: 783399352}
+  cameraLook: {fileID: 330585548}
+  terrainGuard: {fileID: 783399362}
+  energy: {fileID: 783399356}
+  oxygen: {fileID: 783399364}
+  wallRenderers: []
 --- !u!1 &831134904
 GameObject:
   m_ObjectHideFlags: 0
