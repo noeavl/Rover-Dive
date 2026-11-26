@@ -1041,9 +1041,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c05ac06309324dd893cbfc87ca226f02, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  lateralRange: 25
-  rearRange: 8
-  frontExclusionHalfAngle: 45
+  lateralRange: 50
+  rearRange: 16
+  frontExclusionHalfAngle: 30
   innerRadius: 2.2
   angleStep: 5
   radialStep: 0.5
@@ -1062,8 +1062,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 50148eab8176422fb53de0cffd455a61, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  coverageRange: 62.5
-  coverageHalfAngle: 45
+  coverageRange: 125
+  coverageHalfAngle: 70
   innerRadius: 2.2
   angleStep: 5
   radialStep: 0.5

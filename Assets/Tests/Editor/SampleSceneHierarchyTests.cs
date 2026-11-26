@@ -996,12 +996,12 @@ public class SampleSceneHierarchyTests
         var left = vehicle.GetComponent<LateralTerrainScanner>();
         Assert.IsNotNull(left, "Rover_Vehicle necesita el escáner del Sensor Izquierdo");
 
-        Assert.AreEqual(25f, left.LateralRange, 1e-3f,
-            "El alcance lateral del Izquierdo es la base de calibración");
+        Assert.AreEqual(50f, left.LateralRange, 1e-3f,
+            "El alcance lateral del Izquierdo es la base de calibración (duplicado)");
         Assert.AreEqual(2.5f * left.LateralRange, scanner.CoverageRange, 1e-3f,
             "El Trasero cubre 2.5 veces el alcance del Izquierdo");
-        Assert.AreEqual(62.5f, scanner.CoverageRange, 1e-3f);
-        Assert.AreEqual(45f, scanner.CoverageHalfAngle, 1e-3f);
+        Assert.AreEqual(125f, scanner.CoverageRange, 1e-3f);
+        Assert.AreEqual(70f, scanner.CoverageHalfAngle, 1e-3f);
         Assert.IsTrue(scanner.IsConfigured);
     }
 
