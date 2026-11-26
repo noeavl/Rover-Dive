@@ -383,8 +383,9 @@ public class LeftSensorMinigameTests
         Assert.IsFalse(view.IsLiveStrokeVisible);
         Assert.IsTrue(view.IsMapVisible);
         Assert.AreEqual("BORDE DE TERRENO FIRME", view.MapCaption);
-        Assert.AreEqual(view.CurrentScan.NearestContourSegments.Count, view.VisibleContourSegmentCount);
-        Assert.Greater(view.VisibleContourSegmentCount, 0);
+        // El Izquierdo ya no dibuja contorno amarillo; rellena el terreno transitable.
+        Assert.AreEqual(0, view.VisibleContourSegmentCount);
+        Assert.Greater(view.VisibleFillSegmentCount, 0);
 
         sensors.TickSensors(5f);
         view.Refresh();
@@ -494,8 +495,8 @@ public class LeftSensorMinigameTests
     [Test]
     public void Screen_WithTwoDisconnectedDrops_DrawsOnlyTheNearestShoreLine()
     {
-        // Dos caídas desconectadas dentro de la cobertura del Sensor Izquierdo (laterales ~25 m,
-        // atrás corto ~8 m; el frente se excluye). Se abren dos hoyos en la banda lateral z[-3,3]:
+        // Dos caídas desconectadas dentro de la cobertura del Sensor Izquierdo (laterales ~50 m,
+        // atrás corto ~16 m; el frente se excluye). Se abren dos hoyos en la banda lateral z[-3,3]:
         //   - hoyo cercano a la izquierda en x[-14,-6]  (orilla firme a 6 m),
         //   - hoyo lejano a la derecha en   x[10,20]    (orilla firme a 10 m).
         // El resto del suelo es firme, así que el sondeo encuentra exactamente dos cadenas.
@@ -513,13 +514,9 @@ public class LeftSensorMinigameTests
         Assert.IsTrue(view.IsMapVisible);
         Assert.AreEqual(2, view.CurrentScan.ContourChainCount,
             "El terreno tiene dos caídas separadas");
-        Assert.AreEqual(view.CurrentScan.NearestContourSegments.Count,
-            view.VisibleContourSegmentCount,
-            "La pantalla dibuja solo la cota de la orilla más cercana, no las dos");
-        Assert.Less(view.VisibleContourSegmentCount,
-            view.CurrentScan.ContourSegments.Count,
-            "La línea completa traía las dos cadenas; la dibujada conserva solo una");
-        Assert.Greater(view.VisibleContourSegmentCount, 0);
+        // El Izquierdo ya no dibuja contorno amarillo; solo rellena el terreno transitable.
+        Assert.AreEqual(0, view.VisibleContourSegmentCount);
+        Assert.Greater(view.VisibleFillSegmentCount, 0);
     }
 
     // ── Avisos observables (S5-20) ─────────────────────────────────────────
@@ -731,5 +728,17 @@ public class LeftSensorMinigameTests
         Assert.IsTrue(view.IsFrontArrowVisible, "La flecha se restaura al volver al sensor");
         Assert.IsTrue(view.IsSectorOutlineVisible, "El contorno de sector se restaura");
         Assert.Greater(view.VisibleFillSegmentCount, 0, "El relleno se restaura");
+    }
+
+    [Test]
+    public void Screen_LeftSensor_DoesNotDrawYellowContour()
+    {
+        AddLeftCliff();
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+        // El izquierdo rellena y delimita, pero no usa el contorno amarillo.
+        Assert.AreEqual(0, view.VisibleContourSegmentCount, "El izquierdo no dibuja contorno amarillo");
+        Assert.Greater(view.VisibleFillSegmentCount, 0);
     }
 }

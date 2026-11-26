@@ -373,18 +373,16 @@ public class LeftSensorScreenView : MonoBehaviour
             }
         }
 
-        // Una sola cota: la de la orilla más cercana. Con una única caída es toda la línea; con dos
-        // caídas desconectadas se dibuja solo el trazo más próximo al vehículo (GDD 16.8.3).
-        IReadOnlyList<KeyValuePair<Vector2, Vector2>> contour = scan != null ? scan.NearestContourSegments : null;
-        shownSegmentCount = contour != null ? contour.Count : 0;
+        // El Sensor Izquierdo ya no dibuja el contorno amarillo (reservado al Trasero): rellena el
+        // terreno transitable y delimita la orilla con el relleno, sin línea amarilla.
+        shownSegmentCount = 0;
         if (contourBars != null)
         {
-            // Solo se colocan; encenderlas es cosa de ApplyContourVisibility (parpadeo de S3-07).
-            for (int i = 0; i < contourBars.Length && i < shownSegmentCount; i++)
+            for (int i = 0; i < contourBars.Length; i++)
             {
                 if (contourBars[i] != null)
                 {
-                    PlaceBar(contourBars[i], MapPoint(contour[i].Key), MapPoint(contour[i].Value));
+                    contourBars[i].gameObject.SetActive(false);
                 }
             }
         }

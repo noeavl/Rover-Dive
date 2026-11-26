@@ -59,6 +59,7 @@ public static class ProvisionalSensorScreens
     private static readonly Color PatternStrokeColor = new Color(0.4f, 0.9f, 1f);
     private static readonly Color CoverageColor = new Color(0.55f, 0.3f, 0.9f);
     private static readonly Color ContourColor = new Color(1f, 0.8f, 0.2f);
+    private static readonly Color LeftContourColor = new Color(0.5f, 0.5f, 0.55f);
     private static readonly Color MonsterColor = new Color(0.2f, 0.55f, 1f);
     private static readonly Color FillColor = new Color(0.2f, 0.9f, 0.5f, 0.35f);
     private static readonly Color SectorColor = new Color(1f, 0.55f, 0.1f);
@@ -263,7 +264,7 @@ public static class ProvisionalSensorScreens
             coverage[i].gameObject.SetActive(false);
 
             contour[i] = CreatePart(map.transform, "Contour_" + i, new Vector3(0f, 0f, -0.003f),
-                new Vector3(0.01f, 0.006f, 0.002f), ContourColor, emission: ContourColor * 1.5f).transform;
+                new Vector3(0.01f, 0.006f, 0.002f), LeftContourColor, emission: LeftContourColor * 1.5f).transform;
             contour[i].gameObject.SetActive(false);
 
             fill[i] = CreatePart(map.transform, "Fill_" + i, new Vector3(0f, 0f, -0.0005f),

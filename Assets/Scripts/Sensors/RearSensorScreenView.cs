@@ -284,9 +284,9 @@ public class RearSensorScreenView : MonoBehaviour
             }
         }
 
-        // Una sola cota: la de la orilla más cercana. Con una única caída es toda la línea; con dos
-        // caídas desconectadas se dibuja solo el trazo más próximo al vehículo (GDD 16.8.3).
-        IReadOnlyList<KeyValuePair<Vector2, Vector2>> contour = scan != null ? scan.NearestContourSegments : null;
+        // Contorno amarillo continuo: todos los tramos contiguos detectados (ContourSegments), sin
+        // omitir segmentos ni unir puntos separados. Solo el Sensor Trasero lo dibuja.
+        IReadOnlyList<KeyValuePair<Vector2, Vector2>> contour = scan != null ? scan.ContourSegments : null;
         shownSegmentCount = contour != null ? contour.Count : 0;
 
         if (contourBars != null)

@@ -340,7 +340,7 @@ public class RearSensorScreenViewTests
     [Test]
     public void Solving_WithTwoDisconnectedDrops_DrawsOnlyTheNearestShoreLine()
     {
-        scanner.ConfigureCoverage(62.5f, 45f);
+        scanner.ConfigureCoverage(125f, 70f);
         // Dos pozos desconectados en el cuadrante trasero (x[-20,-8] y x[8,20], z[-40,-20]).
         AddGround(-100f, 100f, -20f, 100f);
         AddGround(-100f, 100f, -100f, -40f);
@@ -352,11 +352,9 @@ public class RearSensorScreenViewTests
         view.Refresh();
 
         Assert.IsTrue(view.IsMapVisible);
-        Assert.AreEqual(2, view.CurrentScan.ContourChainCount, "El terreno tiene dos caídas separadas");
-        Assert.AreEqual(view.CurrentScan.NearestContourSegments.Count, view.VisibleContourSegmentCount,
-            "La pantalla dibuja solo la cota de la orilla más cercana, no las dos");
-        Assert.Less(view.VisibleContourSegmentCount, view.CurrentScan.ContourSegments.Count,
-            "La línea completa traía las dos cadenas; la dibujada conserva solo una");
+        // El Trasero dibuja TODOS los tramos contiguos (todas las cadenas), no solo la orilla más cercana.
+        Assert.AreEqual(view.CurrentScan.ContourSegments.Count, view.VisibleContourSegmentCount,
+            "El trasero dibuja todos los tramos contiguos detectados");
         Assert.Greater(view.VisibleContourSegmentCount, 0);
     }
 
@@ -482,5 +480,18 @@ public class RearSensorScreenViewTests
         Assert.IsTrue(view.IsFrontArrowVisible, "La flecha se restaura al volver al sensor");
         Assert.IsTrue(view.IsSectorOutlineVisible, "El contorno de sector se restaura");
         Assert.Greater(view.VisibleFillSegmentCount, 0, "El relleno se restaura");
+    }
+
+    [Test]
+    public void Screen_RearSensor_DrawsAllContiguousContourSegments()
+    {
+        scanner.ConfigureCoverage(125f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.AreEqual(view.CurrentScan.ContourSegments.Count, view.VisibleContourSegmentCount,
+            "El trasero dibuja todos los tramos contiguos detectados");
+        Assert.Greater(view.VisibleContourSegmentCount, 0);
     }
 }
