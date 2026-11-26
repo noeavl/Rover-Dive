@@ -449,11 +449,11 @@ public class LeftSensorMinigameTests
         Assert.IsFalse(scanner.IsInCoverage(new Vector3(-3f, 0f, 10f)), "Frente, dentro del recorte en V");
         Assert.IsTrue(scanner.IsInCoverage(new Vector3(-20f, 0f, 0f)), "Lateral izquierdo a distancia media");
         Assert.IsTrue(scanner.IsInCoverage(new Vector3(20f, 0f, 0f)), "Lateral derecho a distancia media");
-        Assert.IsFalse(scanner.IsInCoverage(new Vector3(-30f, 0f, 0f)), "Más allá de la distancia media");
-        Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, -6f)), "Atrás corto");
-        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -12f)), "Atrás lejano");
-        Assert.AreEqual(25f, scanner.CoverageRadius(90f), 1e-3f);
-        Assert.AreEqual(8f, scanner.CoverageRadius(180f), 1e-3f);
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(-55f, 0f, 0f)), "Más allá de la distancia media");
+        Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, -14f)), "Atrás corto");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -18f)), "Atrás lejano");
+        Assert.AreEqual(50f, scanner.CoverageRadius(90f), 1e-3f);
+        Assert.AreEqual(16f, scanner.CoverageRadius(180f), 1e-3f);
         Assert.AreEqual(0f, scanner.CoverageRadius(0f));
     }
 
@@ -614,5 +614,36 @@ public class LeftSensorMinigameTests
         minigame.PointerMove(Point(2)); // falla otra vez
 
         CollectionAssert.AreEqual(new[] { "error", "error" }, cues, "Dos fallas, sin reset (suena al terminar escaneo)");
+    }
+
+    [Test]
+    public void Coverage_IsCircularWithNarrowerFrontCut_AndDoubledRanges()
+    {
+        // Base circular: mismo alcance a 90° (derecha) y 270° (izquierda).
+        Assert.AreEqual(50f, scanner.LateralRange, 1e-3f);
+        Assert.AreEqual(16f, scanner.RearRange, 1e-3f);
+        Assert.AreEqual(30f, scanner.FrontExclusionHalfAngle, 1e-3f);
+        Assert.AreEqual(50f, scanner.CoverageRadius(90f), 1e-3f);
+        Assert.AreEqual(50f, scanner.CoverageRadius(270f), 1e-3f);
+        // Atrás corto: 16 m.
+        Assert.AreEqual(16f, scanner.CoverageRadius(180f), 1e-3f);
+        // Recorte frontal reducido a ±30°: 0° y 20° fuera, 30° (borde) dentro.
+        Assert.AreEqual(0f, scanner.CoverageRadius(0f), 1e-3f);
+        Assert.AreEqual(0f, scanner.CoverageRadius(20f), 1e-3f);
+        Assert.Greater(scanner.CoverageRadius(30f), 0f, "El borde del recorte (30°) sí escanea");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, 10f)), "Frente");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(-3f, 0f, 10f)), "Frente dentro del recorte");
+        Assert.IsTrue(scanner.IsInCoverage(new Vector3(-45f, 0f, 0f)), "Lateral a 45 m (antes 25)");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(-55f, 0f, 0f)), "Más allá de 50 m");
+        Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, -14f)), "Atrás a 14 m (antes 8)");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -18f)), "Atrás más allá de 16 m");
+    }
+
+    [Test]
+    public void Coverage_LateralIsWiderThanRear()
+    {
+        // La cobertura efectiva es mayor hacia los laterales que hacia atrás.
+        Assert.Greater(scanner.CoverageRadius(90f), scanner.CoverageRadius(180f));
+        Assert.Greater(scanner.CoverageRadius(270f), scanner.CoverageRadius(180f));
     }
 }

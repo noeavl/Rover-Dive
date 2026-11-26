@@ -144,12 +144,13 @@ public sealed class TerrainEdgeScan
 }
 
 /// <summary>
-/// Detección del Sensor Izquierdo (S3-06, GDD 16.8.3): cubre el suelo de los laterales a distancia
-/// media y una distancia corta hacia atrás, con un recorte en «V» que excluye toda la parte delantera.
-/// Por cada dirección cubierta sondea el suelo hacia abajo, desde fuera de la carrocería hacia afuera;
-/// el primer punto sin suelo o con un desnivel igual o mayor que <see cref="DropThreshold"/> bajo la base
-/// del vehículo marca el borde del terreno firme (refinado por bisección). Qué es firme lo decide
-/// <see cref="TerrainGround"/> (S4-05), el mismo dato que usa el filo físico del mundo. Ignora los colliders del propio
+/// Detección del Sensor Izquierdo (S3-06, GDD 16.8.3): base circular con recorte frontal en «V»
+/// que excluye la parte delantera. La cobertura es mayor hacia los laterales (50 m) que hacia
+/// atrás (16 m, elipse que se acorta en el cuadrante trasero). Por cada dirección cubierta sondea
+/// el suelo hacia abajo, desde fuera de la carrocería hacia afuera; el primer punto sin suelo o con
+/// un desnivel igual o mayor que <see cref="DropThreshold"/> bajo la base del vehículo marca el
+/// borde del terreno firme (refinado por bisección). Qué es firme lo decide <see cref="TerrainGround"/>
+/// (S4-05), el mismo dato que usa el filo físico del mundo. Ignora los colliders del propio
 /// vehículo y los triggers.
 /// </summary>
 public class LateralTerrainScanner : MonoBehaviour
@@ -157,13 +158,13 @@ public class LateralTerrainScanner : MonoBehaviour
     private const int RefineIterations = 6;
 
     [Tooltip("Alcance (m) hacia los laterales (distancia media).")]
-    [SerializeField] private float lateralRange = 25f;
+    [SerializeField] private float lateralRange = 50f;
 
     [Tooltip("Alcance (m) hacia atrás (distancia corta).")]
-    [SerializeField] private float rearRange = 8f;
+    [SerializeField] private float rearRange = 16f;
 
     [Tooltip("Mitad del recorte en «V» frontal (grados a cada lado del frente) que el sensor no cubre.")]
-    [SerializeField, Range(0f, 89f)] private float frontExclusionHalfAngle = 45f;
+    [SerializeField, Range(0f, 89f)] private float frontExclusionHalfAngle = 30f;
 
     [Tooltip("Distancia (m) desde el centro del vehículo a partir de la cual se sondea (fuera de la carrocería).")]
     [SerializeField] private float innerRadius = 2.2f;
@@ -197,8 +198,10 @@ public class LateralTerrainScanner : MonoBehaviour
     }
 
     /// <summary>
-    /// Alcance (m) de la cobertura en la dirección <paramref name="angle"/>: distancia media hacia los
-    /// laterales y elipse que se acorta hasta la distancia trasera; 0 dentro del recorte frontal.
+    /// Alcance (m) de la cobertura en la dirección <paramref name="angle"/>: base circular
+    /// (<see cref="lateralRange"/>) en el hemisferio frontal/lateral y elipse que se acorta hasta
+    /// la distancia trasera (<see cref="rearRange"/>) en el cuadrante trasero; 0 dentro del recorte
+    /// frontal.
     /// </summary>
     public float CoverageRadius(float angle)
     {
@@ -212,9 +215,11 @@ public class LateralTerrainScanner : MonoBehaviour
         float cos = Mathf.Cos(radians);
         if (cos >= 0f)
         {
+            // Hemisferio frontal/lateral: base perfectamente circular.
             return lateralRange;
         }
 
+        // Cuadrante trasero: elipse que se acorta hasta la distancia corta.
         float x = sin / lateralRange;
         float z = cos / rearRange;
         return 1f / Mathf.Sqrt(x * x + z * z);
