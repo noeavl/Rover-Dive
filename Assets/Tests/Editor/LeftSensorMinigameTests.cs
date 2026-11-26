@@ -763,7 +763,7 @@ public class LeftSensorMinigameTests
         view.Refresh();
         Assert.IsTrue(view.IsFrontArrowVisible, "La flecha Frente es visible");
         Assert.IsTrue(view.IsActiveSectorVisible, "El sector izquierdo se resalta");
-        // El sector activo está a la izquierda del vehículo (x<0 en el mapa).
-        Assert.IsTrue(view.IsActiveSectorOnLeftSide(), "El sector izquierdo queda a la izquierda");
+        // El sector del Izquierdo cubre laterales y parte trasera (x<0 y z<0 en el mapa).
+        Assert.IsTrue(view.IsActiveSectorOnLeftSide(), "El sector incluye el lado izquierdo");
     }
 }

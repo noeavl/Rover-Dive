@@ -263,4 +263,26 @@ public class TerrainRulesTests
         }
         finally { Object.DestroyImmediate(vehicle.gameObject); }
     }
+
+    [Test]
+    public void ClassifyDetailed_ElevatedCrossbar_IsObstacle_NotFirm()
+    {
+        var vehicle = new GameObject("V_Crossbar").transform;
+        vehicle.position = new Vector3(400f, 0f, 0f);
+        var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        ground.transform.position = new Vector3(400f, -0.5f, 0f);
+        ground.transform.localScale = new Vector3(50f, 1f, 50f);
+        // Viga horizontal elevada (1.15–1.45 m), sin TerrainObstacle.
+        var bar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        bar.transform.position = new Vector3(405f, 1.3f, 0f);
+        bar.transform.localScale = new Vector3(4f, 0.3f, 0.3f);
+        Physics.SyncTransforms();
+        try
+        {
+            Assert.AreEqual(TerrainKind.Obstacle, TerrainGround.ClassifyDetailed(vehicle, 5f, 0f, ~0, null),
+                "La viga elevada es obstáculo, no suelo firme");
+            Assert.AreEqual(TerrainKind.Firm, TerrainGround.ClassifyDetailed(vehicle, 0f, 0f, ~0, null));
+        }
+        finally { Object.DestroyImmediate(bar); Object.DestroyImmediate(ground); Object.DestroyImmediate(vehicle.gameObject); }
+    }
 }

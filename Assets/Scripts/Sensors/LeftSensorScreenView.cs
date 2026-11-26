@@ -384,11 +384,16 @@ public class LeftSensorScreenView : MonoBehaviour
             for (int i = 0; i < coverageDots.Length; i++)
             {
                 bool active = i < samples;
-                coverageDots[i].gameObject.SetActive(active);
                 if (active)
                 {
-                    coverageDots[i].localPosition = ToMap(scan.GetCoveragePoint(i), coverageDots[i].localPosition.z);
+                    Vector2 p = MapPoint(scan.GetCoveragePoint(i));
+                    active = mapBounds.Contains(p);
+                    if (active)
+                    {
+                        coverageDots[i].localPosition = ToMap(scan.GetCoveragePoint(i), coverageDots[i].localPosition.z);
+                    }
                 }
+                coverageDots[i].gameObject.SetActive(active);
             }
         }
 

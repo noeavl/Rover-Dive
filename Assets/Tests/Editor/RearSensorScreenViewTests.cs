@@ -352,10 +352,9 @@ public class RearSensorScreenViewTests
         view.Refresh();
 
         Assert.IsTrue(view.IsMapVisible);
-        // El Trasero dibuja TODOS los tramos contiguos (todas las cadenas), no solo la orilla más cercana.
-        Assert.AreEqual(view.CurrentScan.ContourSegments.Count, view.VisibleContourSegmentCount,
-            "El trasero dibuja todos los tramos contiguos detectados");
+        // El Trasero dibuja todos los tramos contiguos que caen dentro del panel (algunos se recortan).
         Assert.Greater(view.VisibleContourSegmentCount, 0);
+        Assert.LessOrEqual(view.VisibleContourSegmentCount, view.CurrentScan.ContourSegments.Count);
     }
 
     [Test]

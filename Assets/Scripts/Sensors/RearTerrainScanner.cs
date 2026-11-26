@@ -190,7 +190,7 @@ public class RearTerrainScanner : MonoBehaviour
         for (int i = 0; i < RefineIterations; i++)
         {
             float middle = (firm + notFirm) * 0.5f;
-            if (IsFirm(direction, middle))
+            if (IsFirmDetailed(direction, middle))
             {
                 firm = middle;
             }
@@ -201,10 +201,5 @@ public class RearTerrainScanner : MonoBehaviour
         }
 
         return (firm + notFirm) * 0.5f;
-    }
-
-    private bool IsFirm(Vector2 direction, float radius)
-    {
-        return IsFirmGround(direction.x * radius, direction.y * radius);
     }
 }
