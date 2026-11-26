@@ -51,8 +51,10 @@ public static class ProvisionalSensorScreens
     private static readonly Color VehicleIconColor = new Color(0.5f, 0.5f, 0.55f);
 
     // Panel del Sensor Izquierdo (S3-06): mapa a la derecha de la cuadrícula.
-    private static readonly Vector2 LeftMapVehiclePosition = new Vector2(0.19f, -0.091f);
-    private const float LeftMapScale = 0.0072f;
+    // Escala reducida para que el abanico lateral (50 m) quepa completo en el área derecha del display
+    // sin solaparse con la cuadrícula del minijuego.
+    private static readonly Vector2 LeftMapVehiclePosition = new Vector2(0.12f, -0.06f);
+    private const float LeftMapScale = 0.0042f;
     private const float LeftMapCaptionY = -0.215f;
     private const int LeftMapPoolSize = 73; // muestras cada 5° en una vuelta completa
     private static readonly Color PatternPointColor = new Color(0.3f, 0.32f, 0.35f);
@@ -66,8 +68,10 @@ public static class ProvisionalSensorScreens
     private static readonly Color ArrowColor = new Color(0.9f, 1f, 0.3f);
 
     // Panel del Sensor Trasero (S3-08): tres casillas centradas y el mapa debajo.
-    private static readonly Vector2 RearMapVehiclePosition = new Vector2(0f, 0.16f);
-    private const float RearMapScale = 0.005f;
+    // Escala reducida para que el abanico trasero (125 m) quepa completo en el área inferior del display
+    // sin solaparse con las casillas del minijuego.
+    private static readonly Vector2 RearMapVehiclePosition = new Vector2(0f, 0.20f);
+    private const float RearMapScale = 0.0028f;
     private const float RearMapCaptionY = -0.235f;
     private const int RearMapPoolSize = 91; // media vuelta a paso mínimo de 2°
     private const float RearCellWidth = 0.18f;

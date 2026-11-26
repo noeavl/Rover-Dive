@@ -41,7 +41,7 @@ public class LeftSensorScreenView : MonoBehaviour
     [Tooltip("Flecha que señala el frente del rover en el mapa.")]
     [SerializeField] private Transform frontArrow;
     [Tooltip("Rectángulo visible del mapa (espacio local): el dibujo se recorta a estos límites.")]
-    [SerializeField] private Rect mapBounds = new Rect(-0.45f, -0.27f, 0.9f, 0.5f);
+    [SerializeField] private Rect mapBounds = new Rect(-0.02f, -0.24f, 0.44f, 0.42f);
 
     [Header("Colores (emisión)")]
     [SerializeField, ColorUsage(false, true)] private Color idlePointEmission = new Color(0.12f, 0.12f, 0.14f);
@@ -166,7 +166,7 @@ public class LeftSensorScreenView : MonoBehaviour
         if (sectorOutline == null) return false;
         foreach (Transform bar in sectorOutline)
         {
-            if (bar != null && bar.gameObject.activeSelf && bar.localPosition.x < 0f)
+            if (bar != null && bar.gameObject.activeSelf && bar.localPosition.x < mapVehiclePosition.x)
             {
                 return true;
             }
@@ -557,7 +557,7 @@ public class LeftSensorScreenView : MonoBehaviour
         return HasBarOutside(fillBars) || HasBarOutside(sectorOutline);
     }
 
-    private static bool HasBarOutside(Transform[] bars)
+    private bool HasBarOutside(Transform[] bars)
     {
         if (bars == null)
         {
@@ -571,7 +571,8 @@ public class LeftSensorScreenView : MonoBehaviour
             }
             // Tras el recorte, los extremos caen en el borde; basta comprobar que el centro está dentro.
             Vector3 p = bar.localPosition;
-            if (p.x < -0.45f || p.x > 0.45f || p.y < -0.27f || p.y > 0.23f)
+            if (p.x < mapBounds.xMin || p.x > mapBounds.xMax
+                || p.y < mapBounds.yMin || p.y > mapBounds.yMax)
             {
                 return true;
             }

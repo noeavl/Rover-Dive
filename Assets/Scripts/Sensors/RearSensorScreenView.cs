@@ -40,7 +40,7 @@ public class RearSensorScreenView : MonoBehaviour
     [Tooltip("Flecha que señala el frente del rover en el mapa.")]
     [SerializeField] private Transform frontArrow;
     [Tooltip("Rectángulo visible del mapa (espacio local): el dibujo se recorta a estos límites.")]
-    [SerializeField] private Rect mapBounds = new Rect(-0.45f, -0.27f, 0.9f, 0.5f);
+    [SerializeField] private Rect mapBounds = new Rect(-0.42f, -0.26f, 0.84f, 0.44f);
 
     private bool scannerSearchAttempted;
     private int shownScanId = -1;
@@ -160,13 +160,13 @@ public class RearSensorScreenView : MonoBehaviour
     /// <summary>True mientras el sector del sensor activo está resaltado (igual que el contorno del sector).</summary>
     public bool IsActiveSectorVisible => IsSectorOutlineVisible;
 
-    /// <summary>True si el sector activo queda detrás del vehículo (z&lt;0 en el mapa).</summary>
+    /// <summary>True si el sector activo queda por debajo del vehículo en el mapa (detrás).</summary>
     public bool IsActiveSectorOnRearSide()
     {
         if (sectorOutline == null) return false;
         foreach (Transform bar in sectorOutline)
         {
-            if (bar != null && bar.gameObject.activeSelf && bar.localPosition.y < 0f)
+            if (bar != null && bar.gameObject.activeSelf && bar.localPosition.y < mapVehiclePosition.y)
             {
                 return true;
             }
@@ -535,7 +535,7 @@ public class RearSensorScreenView : MonoBehaviour
         return HasBarOutside(fillBars) || HasBarOutside(sectorOutline);
     }
 
-    private static bool HasBarOutside(Transform[] bars)
+    private bool HasBarOutside(Transform[] bars)
     {
         if (bars == null)
         {
@@ -548,7 +548,8 @@ public class RearSensorScreenView : MonoBehaviour
                 continue;
             }
             Vector3 p = bar.localPosition;
-            if (p.x < -0.45f || p.x > 0.45f || p.y < -0.27f || p.y > 0.23f)
+            if (p.x < mapBounds.xMin || p.x > mapBounds.xMax
+                || p.y < mapBounds.yMin || p.y > mapBounds.yMax)
             {
                 return true;
             }
