@@ -397,7 +397,7 @@ public class RearSensorScreenViewTests
     [Test]
     public void Screen_DrawsFill_ForTransitableGround_AndSectorOutline_AndFrontArrow()
     {
-        scanner.ConfigureCoverage(125f, 70f);
+        scanner.ConfigureCoverage(40f, 70f);
         AddRearCliff();
         rearScreen.BeginFocus();
         Solve();
@@ -444,7 +444,7 @@ public class RearSensorScreenViewTests
     [Test]
     public void FrontArrowAndSector_StayVisibleAcrossTheScan()
     {
-        scanner.ConfigureCoverage(125f, 70f);
+        scanner.ConfigureCoverage(40f, 70f);
         AddRearCliff();
         rearScreen.BeginFocus();
         Solve();
@@ -462,7 +462,7 @@ public class RearSensorScreenViewTests
     [Test]
     public void FrontArrowAndSector_RestoredAfterMidScanFocusSwitch()
     {
-        scanner.ConfigureCoverage(125f, 70f);
+        scanner.ConfigureCoverage(40f, 70f);
         AddRearCliff();
         rearScreen.BeginFocus();
         Solve();
@@ -493,5 +493,17 @@ public class RearSensorScreenViewTests
         Assert.AreEqual(view.CurrentScan.ContourSegments.Count, view.VisibleContourSegmentCount,
             "El trasero dibuja todos los tramos contiguos detectados");
         Assert.Greater(view.VisibleContourSegmentCount, 0);
+    }
+
+    [Test]
+    public void Screen_RearMapContent_StaysInsidePanel()
+    {
+        scanner.ConfigureCoverage(125f, 70f);
+        AddFlatGround(); // sin borde: relleno llega a 125 m, excede el panel
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.IsFalse(view.HasBarOutsidePanel(), "Ninguna marca fuera de la pantalla");
     }
 }

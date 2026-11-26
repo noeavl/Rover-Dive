@@ -39,6 +39,8 @@ public class RearSensorScreenView : MonoBehaviour
     [SerializeField] private Transform[] sectorOutline;
     [Tooltip("Flecha que señala el frente del rover en el mapa.")]
     [SerializeField] private Transform frontArrow;
+    [Tooltip("Rectángulo visible del mapa (espacio local): el dibujo se recorta a estos límites.")]
+    [SerializeField] private Rect mapBounds = new Rect(-0.45f, -0.27f, 0.9f, 0.5f);
 
     private bool scannerSearchAttempted;
     private int shownScanId = -1;
@@ -339,7 +341,7 @@ public class RearSensorScreenView : MonoBehaviour
                     float angle = scan.GetAngle(i);
                     float radius = scan.GetFillRadius(i);
                     Vector2 edge = Polar(angle, radius);
-                    PlaceBar(fillBars[i], origin, MapPoint(edge));
+                    PlaceBarClipped(fillBars[i], origin, MapPoint(edge));
                 }
             }
         }
@@ -363,7 +365,7 @@ public class RearSensorScreenView : MonoBehaviour
             sectorOutline[i].gameObject.SetActive(active);
             if (active)
             {
-                PlaceBar(sectorOutline[i], MapPoint(scan.GetCoveragePoint(i)), MapPoint(scan.GetCoveragePoint(i + 1)));
+                PlaceBarClipped(sectorOutline[i], MapPoint(scan.GetCoveragePoint(i)), MapPoint(scan.GetCoveragePoint(i + 1)));
             }
         }
     }
@@ -461,6 +463,75 @@ public class RearSensorScreenView : MonoBehaviour
         Vector3 scale = bar.localScale;
         scale.x = Mathf.Max(0.001f, delta.magnitude);
         bar.localScale = scale;
+    }
+
+    /// <summary>Coloca una barra recortada al rectángulo del mapa. Oculta la barra si no cruza el rect.</summary>
+    private void PlaceBarClipped(Transform bar, Vector2 from, Vector2 to)
+    {
+        if (bar == null)
+        {
+            return;
+        }
+        if (!TryClipToBounds(from, to, out Vector2 clippedFrom, out Vector2 clippedTo))
+        {
+            bar.gameObject.SetActive(false);
+            return;
+        }
+        PlaceBar(bar, clippedFrom, clippedTo);
+    }
+
+    private bool TryClipToBounds(Vector2 from, Vector2 to, out Vector2 clippedFrom, out Vector2 clippedTo)
+    {
+        clippedFrom = from;
+        clippedTo = to;
+        float t0 = 0f, t1 = 1f;
+        Vector2 delta = to - from;
+        if (!ClipAxis(ref t0, ref t1, from.x, delta.x, mapBounds.xMin, mapBounds.xMax)) return false;
+        if (!ClipAxis(ref t0, ref t1, from.y, delta.y, mapBounds.yMin, mapBounds.yMax)) return false;
+        clippedFrom = from + delta * t0;
+        clippedTo = from + delta * t1;
+        return true;
+    }
+
+    private static bool ClipAxis(ref float t0, ref float t1, float p, float d, float min, float max)
+    {
+        if (Mathf.Abs(d) < 1e-6f)
+        {
+            return p >= min && p <= max;
+        }
+        float tA = (min - p) / d;
+        float tB = (max - p) / d;
+        if (tA > tB) { float tmp = tA; tA = tB; tB = tmp; }
+        t0 = Mathf.Max(t0, tA);
+        t1 = Mathf.Min(t1, tB);
+        return t0 <= t1;
+    }
+
+    /// <summary>True si alguna barra activa tiene extremos fuera del rectángulo del mapa.</summary>
+    public bool HasBarOutsidePanel()
+    {
+        return HasBarOutside(fillBars) || HasBarOutside(sectorOutline);
+    }
+
+    private static bool HasBarOutside(Transform[] bars)
+    {
+        if (bars == null)
+        {
+            return false;
+        }
+        foreach (Transform bar in bars)
+        {
+            if (bar == null || !bar.gameObject.activeSelf)
+            {
+                continue;
+            }
+            Vector3 p = bar.localPosition;
+            if (p.x < -0.45f || p.x > 0.45f || p.y < -0.27f || p.y > 0.23f)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private int CountActiveCells()

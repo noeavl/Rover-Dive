@@ -741,4 +741,16 @@ public class LeftSensorMinigameTests
         Assert.AreEqual(0, view.VisibleContourSegmentCount, "El izquierdo no dibuja contorno amarillo");
         Assert.Greater(view.VisibleFillSegmentCount, 0);
     }
+
+    [Test]
+    public void Screen_LeftMapContent_StaysInsidePanel()
+    {
+        AddFlatGround(); // sin borde: relleno llega a 50 m, excede el panel
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+        Assert.IsTrue(view.IsMapVisible);
+        // Toda barra de relleno visible debe estar dentro del rectángulo del mapa.
+        Assert.IsFalse(view.HasBarOutsidePanel(), "Ninguna marca fuera de la pantalla");
+    }
 }
