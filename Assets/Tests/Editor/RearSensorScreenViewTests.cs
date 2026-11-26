@@ -395,4 +395,51 @@ public class RearSensorScreenViewTests
         Object.DestroyImmediate(monster);
         Object.DestroyImmediate(vehicle);
     }
+
+    [Test]
+    public void Screen_DrawsFill_ForTransitableGround_AndSectorOutline_AndFrontArrow()
+    {
+        scanner.ConfigureCoverage(125f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.Greater(view.VisibleFillSegmentCount, 0, "El terreno transitable se rellena");
+        Assert.IsTrue(view.IsSectorOutlineVisible, "El sector escaneado lleva contorno");
+        Assert.IsTrue(view.IsFrontArrowVisible, "La flecha del frente es visible");
+    }
+
+    [Test]
+    public void Screen_HidesFillAndIndicators_WhenScanEnds()
+    {
+        scanner.ConfigureCoverage(125f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.IsTrue(view.IsFrontArrowVisible);
+
+        sensors.TickSensors(14f);
+        view.Refresh();
+        Assert.IsFalse(view.IsMapVisible);
+        Assert.AreEqual(0, view.VisibleFillSegmentCount);
+        Assert.IsFalse(view.IsSectorOutlineVisible);
+        Assert.IsFalse(view.IsFrontArrowVisible);
+    }
+
+    [Test]
+    public void Screen_WithoutScanner_ShowsNoFillOrIndicators()
+    {
+        view.Scanner = null;
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.AreEqual(0, view.VisibleFillSegmentCount);
+        Assert.IsFalse(view.IsSectorOutlineVisible);
+        Assert.IsFalse(view.IsFrontArrowVisible);
+    }
 }

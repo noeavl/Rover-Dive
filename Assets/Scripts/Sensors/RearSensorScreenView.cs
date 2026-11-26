@@ -32,6 +32,14 @@ public class RearSensorScreenView : MonoBehaviour
     [Tooltip("Metros de pantalla por metro de terreno.")]
     [SerializeField] private float mapScale = 0.005f;
 
+    [Header("Indicadores del mapa")]
+    [Tooltip("Barras que rellenan el terreno transitable (una por muestra sondeada).")]
+    [SerializeField] private Transform[] fillBars;
+    [Tooltip("Segmentos del contorno del sector escaneado (borde del abanico).")]
+    [SerializeField] private Transform[] sectorOutline;
+    [Tooltip("Flecha que señala el frente del rover en el mapa.")]
+    [SerializeField] private Transform frontArrow;
+
     private bool scannerSearchAttempted;
     private int shownScanId = -1;
     private int shownSegmentCount;
@@ -100,7 +108,11 @@ public class RearSensorScreenView : MonoBehaviour
 
             return scanner;
         }
-        set => scanner = value;
+        set
+        {
+            scanner = value;
+            scannerSearchAttempted = true;
+        }
     }
 
     /// <summary>Conecta las piezas visuales (pantallas creadas por código).</summary>
@@ -115,7 +127,10 @@ public class RearSensorScreenView : MonoBehaviour
         Transform monsterMarker,
         TextMesh caption,
         Vector2 vehiclePosition,
-        float scale)
+        float scale,
+        Transform[] fill = null,
+        Transform[] sector = null,
+        Transform arrow = null)
     {
         minigame = target;
         screen = sensorScreen;
@@ -128,8 +143,20 @@ public class RearSensorScreenView : MonoBehaviour
         mapCaption = caption;
         mapVehiclePosition = vehiclePosition;
         mapScale = scale;
+        fillBars = fill;
+        sectorOutline = sector;
+        frontArrow = arrow;
         Refresh();
     }
+
+    /// <summary>Cantidad de barras de relleno transitable visibles.</summary>
+    public int VisibleFillSegmentCount => CountActive(fillBars);
+
+    /// <summary>True si algún segmento del contorno del sector escaneado está visible.</summary>
+    public bool IsSectorOutlineVisible => AnyActive(sectorOutline);
+
+    /// <summary>True mientras la flecha del frente del rover está visible en el mapa.</summary>
+    public bool IsFrontArrowVisible => frontArrow != null && frontArrow.gameObject.activeSelf;
 
     /// <summary>Redibuja la pantalla con el estado actual del minijuego y del sensor.</summary>
     public void Refresh()
@@ -153,6 +180,9 @@ public class RearSensorScreenView : MonoBehaviour
         if (mapRoot != null) mapRoot.SetActive(false);
         if (monsterMarker != null) monsterMarker.gameObject.SetActive(false);
         if (mapCaption != null) mapCaption.text = string.Empty;
+        SetActive(fillBars, false);
+        SetActive(sectorOutline, false);
+        if (frontArrow != null) frontArrow.gameObject.SetActive(false);
     }
 
     private void LateUpdate()
@@ -205,6 +235,9 @@ public class RearSensorScreenView : MonoBehaviour
             // Fuera del escaneo no queda nada dibujado: el próximo escaneo vuelve a sondear.
             shownScanId = -1;
             shownSegmentCount = 0;
+            SetActive(fillBars, false);
+            SetActive(sectorOutline, false);
+            if (frontArrow != null) frontArrow.gameObject.SetActive(false);
             return;
         }
 
@@ -277,6 +310,73 @@ public class RearSensorScreenView : MonoBehaviour
         {
             mapCaption.text = CaptionFor(scan, Scanner);
         }
+
+        DrawFill(scan, samples);
+        DrawSectorOutline(scan, samples);
+        DrawFrontArrow(scan);
+    }
+
+    /// <summary>
+    /// Rellena con barras el terreno transitable: desde el vehículo hasta el límite firme de cada
+    /// muestra (borde si lo hay, cobertura completa si no). Las muestras no transitables quedan sin
+    /// relleno, distinguiéndose del terreno detectado como no transitable.
+    /// </summary>
+    private void DrawFill(TerrainEdgeScan scan, int samples)
+    {
+        Vector2 origin = MapPoint(Vector2.zero);
+        if (fillBars != null)
+        {
+            for (int i = 0; i < fillBars.Length; i++)
+            {
+                bool active = scan != null && i < samples && scan.IsTransitableAt(i);
+                fillBars[i].gameObject.SetActive(active);
+                if (active)
+                {
+                    float angle = scan.GetAngle(i);
+                    float radius = scan.GetFillRadius(i);
+                    Vector2 edge = Polar(angle, radius);
+                    PlaceBar(fillBars[i], origin, MapPoint(edge));
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Dibuja el contorno del sector escaneado: segmentos entre los puntos consecutivos del borde
+    /// de la cobertura (el abanico), con un color distinto al relleno transitable.
+    /// </summary>
+    private void DrawSectorOutline(TerrainEdgeScan scan, int samples)
+    {
+        if (sectorOutline == null)
+        {
+            return;
+        }
+
+        int segments = samples > 0 ? samples - 1 : 0;
+        for (int i = 0; i < sectorOutline.Length; i++)
+        {
+            bool active = scan != null && i < segments;
+            sectorOutline[i].gameObject.SetActive(active);
+            if (active)
+            {
+                PlaceBar(sectorOutline[i], MapPoint(scan.GetCoveragePoint(i)), MapPoint(scan.GetCoveragePoint(i + 1)));
+            }
+        }
+    }
+
+    /// <summary>Enciende la flecha que señala el frente del rover (arriba en el mapa relativo).</summary>
+    private void DrawFrontArrow(TerrainEdgeScan scan)
+    {
+        if (frontArrow != null)
+        {
+            frontArrow.gameObject.SetActive(scan != null);
+        }
+    }
+
+    private static Vector2 Polar(float angle, float radius)
+    {
+        float radians = angle * Mathf.Deg2Rad;
+        return new Vector2(Mathf.Sin(radians), Mathf.Cos(radians)) * radius;
     }
 
     /// <summary>
@@ -395,5 +495,39 @@ public class RearSensorScreenView : MonoBehaviour
         }
 
         return count;
+    }
+
+    private static bool AnyActive(Transform[] items)
+    {
+        if (items == null)
+        {
+            return false;
+        }
+
+        foreach (Transform item in items)
+        {
+            if (item != null && item.gameObject.activeSelf)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static void SetActive(Transform[] items, bool active)
+    {
+        if (items == null)
+        {
+            return;
+        }
+
+        foreach (Transform item in items)
+        {
+            if (item != null)
+            {
+                item.gameObject.SetActive(active);
+            }
+        }
     }
 }

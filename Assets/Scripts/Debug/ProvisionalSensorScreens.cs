@@ -351,6 +351,8 @@ public static class ProvisionalSensorScreens
 
         var coverage = new Transform[RearMapPoolSize];
         var contour = new Transform[RearMapPoolSize];
+        var fill = new Transform[RearMapPoolSize];
+        var sector = new Transform[RearMapPoolSize];
         for (int i = 0; i < RearMapPoolSize; i++)
         {
             coverage[i] = CreatePart(map.transform, "Coverage_" + i, new Vector3(0f, 0f, -0.001f),
@@ -360,7 +362,20 @@ public static class ProvisionalSensorScreens
             contour[i] = CreatePart(map.transform, "Contour_" + i, new Vector3(0f, 0f, -0.003f),
                 new Vector3(0.01f, 0.006f, 0.002f), ContourColor, emission: ContourColor * 1.5f).transform;
             contour[i].gameObject.SetActive(false);
+
+            fill[i] = CreatePart(map.transform, "Fill_" + i, new Vector3(0f, 0f, -0.0005f),
+                new Vector3(0.006f, 0.004f, 0.001f), FillColor, emission: FillColor * 0.6f).transform;
+            fill[i].gameObject.SetActive(false);
+
+            sector[i] = CreatePart(map.transform, "Sector_" + i, new Vector3(0f, 0f, -0.0025f),
+                new Vector3(0.01f, 0.006f, 0.002f), SectorColor, emission: SectorColor * 1.5f).transform;
+            sector[i].gameObject.SetActive(false);
         }
+
+        Transform frontArrow = CreatePart(map.transform, "FrontArrow",
+            new Vector3(RearMapVehiclePosition.x, RearMapVehiclePosition.y + 0.03f, -0.004f),
+            new Vector3(0.012f, 0.03f, 0.002f), ArrowColor, emission: ArrowColor).transform;
+        frontArrow.gameObject.SetActive(false);
 
         Transform monsterMarker = CreateDisc(
             map.transform,
@@ -385,7 +400,10 @@ public static class ProvisionalSensorScreens
             monsterMarker,
             caption,
             RearMapVehiclePosition,
-            RearMapScale);
+            RearMapScale,
+            fill,
+            sector,
+            frontArrow);
     }
 
     /// <summary>
