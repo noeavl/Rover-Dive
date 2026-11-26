@@ -191,6 +191,12 @@ public class LeftSensorScreenView : MonoBehaviour
         SetActive(fillBars, false);
         SetActive(sectorOutline, false);
         if (frontArrow != null) frontArrow.gameObject.SetActive(false);
+        // Al perder el foco se olvida el último escaneo dibujado: al volver con el escaneo aún
+        // activo (cambio de sensor) el mapa debe redibujarse completo (relleno, sector y flecha).
+        shownScanId = -1;
+        shownUpdateCount = -1;
+        shownSegmentCount = 0;
+        blinkRemaining = 0f;
     }
 
     /// <summary>

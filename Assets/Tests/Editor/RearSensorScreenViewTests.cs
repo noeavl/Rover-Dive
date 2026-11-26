@@ -460,4 +460,27 @@ public class RearSensorScreenViewTests
         Assert.IsTrue(view.IsFrontArrowVisible);
         Assert.IsTrue(view.IsSectorOutlineVisible);
     }
+
+    [Test]
+    public void FrontArrowAndSector_RestoredAfterMidScanFocusSwitch()
+    {
+        scanner.ConfigureCoverage(125f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.IsTrue(view.IsFrontArrowVisible);
+        Assert.IsTrue(view.IsSectorOutlineVisible);
+
+        // Salir y volver a enfocar mientras el escaneo sigue activo (cambio de sensor).
+        rearScreen.EndFocus();
+        view.Refresh();
+        Assert.IsFalse(view.IsFrontArrowVisible);
+        rearScreen.BeginFocus();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsFrontArrowVisible, "La flecha se restaura al volver al sensor");
+        Assert.IsTrue(view.IsSectorOutlineVisible, "El contorno de sector se restaura");
+        Assert.Greater(view.VisibleFillSegmentCount, 0, "El relleno se restaura");
+    }
 }

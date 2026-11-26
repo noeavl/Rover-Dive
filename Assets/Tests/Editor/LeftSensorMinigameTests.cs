@@ -710,4 +710,26 @@ public class LeftSensorMinigameTests
         Assert.IsTrue(view.IsSectorOutlineVisible);
         Assert.Greater(view.TerrainScanCount, scansBefore, "Se re-sondeó en la actualización");
     }
+
+    [Test]
+    public void FrontArrowAndSector_RestoredAfterMidScanFocusSwitch()
+    {
+        AddLeftCliff();
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+        Assert.IsTrue(view.IsFrontArrowVisible);
+        Assert.IsTrue(view.IsSectorOutlineVisible);
+
+        // Salir y volver a enfocar mientras el escaneo sigue activo (cambio de sensor).
+        leftScreen.EndFocus();
+        view.Refresh();
+        Assert.IsFalse(view.IsFrontArrowVisible);
+        leftScreen.BeginFocus();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsFrontArrowVisible, "La flecha se restaura al volver al sensor");
+        Assert.IsTrue(view.IsSectorOutlineVisible, "El contorno de sector se restaura");
+        Assert.Greater(view.VisibleFillSegmentCount, 0, "El relleno se restaura");
+    }
 }
