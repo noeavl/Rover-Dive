@@ -7,7 +7,10 @@ public enum TerrainKind
     Firm,
 
     /// <summary>Sin suelo o con un desnivel igual o mayor al umbral: la caída destruye el vehículo.</summary>
-    Cliff
+    Cliff,
+
+    /// <summary>Obstáculo físico (roca/pared) sobre el suelo: no transitable aunque haya suelo firme debajo.</summary>
+    Obstacle
 }
 
 /// <summary>
@@ -71,6 +74,105 @@ public static class TerrainGround
         TerrainRules rules)
     {
         return Classify(vehicle, localX, localZ, groundLayers, rules) == TerrainKind.Firm;
+    }
+
+    /// <summary>
+    /// Clasifica el suelo en el punto local indicado distinguiendo obstáculos físicos (rocas/paredes)
+    /// de terreno firme y barranco. Un obstáculo es un collider estático/cinemático que no es suelo
+    /// (normal no-up) o lleva <see cref="TerrainObstacle"/>; su presencia en la columna del sondeo lo
+    /// hace no transitable aunque haya suelo firme debajo.
+    /// </summary>
+    public static TerrainKind ClassifyDetailed(
+        Transform vehicle,
+        float localX,
+        float localZ,
+        LayerMask groundLayers,
+        TerrainRules rules)
+    {
+        if (vehicle == null)
+        {
+            return TerrainKind.Cliff;
+        }
+
+        rules ??= TerrainRules.CreateDefault();
+        float baseY = vehicle.position.y;
+
+        Vector3 origin = vehicle.TransformPoint(new Vector3(localX, 0f, localZ));
+        origin.y = baseY + rules.probeHeight;
+        RaycastHit[] hits = Physics.RaycastAll(
+            origin,
+            Vector3.down,
+            rules.probeHeight + rules.probeDepth,
+            groundLayers,
+            QueryTriggerInteraction.Ignore);
+
+        // El suelo es el hit más bajo (columna del sondeo); cualquier hit por encima es un obstáculo.
+        float groundY = float.PositiveInfinity;
+        float obstacleY = float.NegativeInfinity;
+        Collider obstacleCollider = null;
+        foreach (RaycastHit hit in hits)
+        {
+            if (IsGroundCollider(hit.collider, vehicle))
+            {
+                if (hit.point.y < groundY)
+                {
+                    groundY = hit.point.y;
+                }
+            }
+            else if (!hit.collider.isTrigger && (vehicle == null || !hit.collider.transform.IsChildOf(vehicle)))
+            {
+                if (hit.point.y > obstacleY)
+                {
+                    obstacleY = hit.point.y;
+                    obstacleCollider = hit.collider;
+                }
+            }
+        }
+
+        if (float.IsPositiveInfinity(groundY))
+        {
+            return TerrainKind.Cliff;
+        }
+
+        if (rules.IsCliffDrop(baseY - groundY))
+        {
+            return TerrainKind.Cliff;
+        }
+
+        if (obstacleCollider != null && obstacleY > groundY + 0.05f)
+        {
+            return TerrainKind.Obstacle;
+        }
+
+        return TerrainKind.Firm;
+    }
+
+    /// <summary>True si el suelo en el punto local indicado es un obstáculo físico (roca/pared).</summary>
+    public static bool IsObstacle(Transform vehicle, float localX, float localZ, LayerMask groundLayers)
+    {
+        return ClassifyDetailed(vehicle, localX, localZ, groundLayers, null) == TerrainKind.Obstacle;
+    }
+
+    /// <summary>
+    /// True si <paramref name="collider"/> cuenta como suelo: no es parte del vehículo, no es trigger,
+    /// tiene normal hacia arriba y no lleva <see cref="TerrainObstacle"/>. Un collider que queda por
+    /// encima del suelo (roca/pared) no es suelo.
+    /// </summary>
+    private static bool IsGroundCollider(Collider collider, Transform vehicle)
+    {
+        if (collider == null || collider.isTrigger)
+        {
+            return false;
+        }
+        if (vehicle != null && collider.transform.IsChildOf(vehicle))
+        {
+            return false;
+        }
+        if (TerrainObstacle.IsObstacle(collider))
+        {
+            return false;
+        }
+        return Vector3.Dot(collider.transform.up, Vector3.up) >= 0.7f;
     }
 
     /// <summary>
