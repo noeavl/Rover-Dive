@@ -33,6 +33,16 @@ public class LeftSensorScreenView : MonoBehaviour
     [Tooltip("Metros de pantalla por metro de terreno.")]
     [SerializeField] private float mapScale = 0.0072f;
 
+    [Header("Indicadores del mapa")]
+    [Tooltip("Barras que rellenan el terreno transitable (una por muestra sondeada).")]
+    [SerializeField] private Transform[] fillBars;
+    [Tooltip("Segmentos del contorno del sector escaneado (borde del abanico).")]
+    [SerializeField] private Transform[] sectorOutline;
+    [Tooltip("Flecha que señala el frente del rover en el mapa.")]
+    [SerializeField] private Transform frontArrow;
+    [Tooltip("Rectángulo visible del mapa (espacio local): el dibujo se recorta a estos límites.")]
+    [SerializeField] private Rect mapBounds = new Rect(-0.02f, -0.24f, 0.44f, 0.42f);
+
     [Header("Colores (emisión)")]
     [SerializeField, ColorUsage(false, true)] private Color idlePointEmission = new Color(0.12f, 0.12f, 0.14f);
     [SerializeField, ColorUsage(false, true)] private Color targetPointEmission = new Color(0.1f, 1.2f, 0.25f);
@@ -98,7 +108,11 @@ public class LeftSensorScreenView : MonoBehaviour
 
             return scanner;
         }
-        set => scanner = value;
+        set
+        {
+            scanner = value;
+            scannerSearchAttempted = true;
+        }
     }
 
     /// <summary>Conecta las piezas visuales (pantallas creadas por código).</summary>
@@ -114,7 +128,10 @@ public class LeftSensorScreenView : MonoBehaviour
         Transform[] contour,
         TextMesh caption,
         Vector2 vehiclePosition,
-        float scale)
+        float scale,
+        Transform[] fill = null,
+        Transform[] sector = null,
+        Transform arrow = null)
     {
         minigame = target;
         screen = sensorScreen;
@@ -128,8 +145,37 @@ public class LeftSensorScreenView : MonoBehaviour
         mapCaption = caption;
         mapVehiclePosition = vehiclePosition;
         mapScale = scale;
+        fillBars = fill;
+        sectorOutline = sector;
+        frontArrow = arrow;
         Refresh();
     }
+
+    /// <summary>Cantidad de barras de relleno transitable visibles.</summary>
+    public int VisibleFillSegmentCount => CountActive(fillBars);
+
+    /// <summary>True si algún segmento del contorno del sector escaneado está visible.</summary>
+    public bool IsSectorOutlineVisible => AnyActive(sectorOutline);
+
+    /// <summary>True mientras el sector del sensor activo está resaltado (igual que el contorno del sector).</summary>
+    public bool IsActiveSectorVisible => IsSectorOutlineVisible;
+
+    /// <summary>True si el sector activo queda a la izquierda del vehículo (x&lt;0 en el mapa).</summary>
+    public bool IsActiveSectorOnLeftSide()
+    {
+        if (sectorOutline == null) return false;
+        foreach (Transform bar in sectorOutline)
+        {
+            if (bar != null && bar.gameObject.activeSelf && bar.localPosition.x < mapVehiclePosition.x)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>True mientras la flecha del frente del rover está visible en el mapa.</summary>
+    public bool IsFrontArrowVisible => frontArrow != null && frontArrow.gameObject.activeSelf;
 
     /// <summary>Cantidad de segmentos visibles de la línea de terreno firme.</summary>
     public int VisibleContourSegmentCount => CountActive(contourBars);
@@ -161,6 +207,15 @@ public class LeftSensorScreenView : MonoBehaviour
         if (mapRoot != null) mapRoot.SetActive(false);
         if (liveStrokeBar != null) liveStrokeBar.gameObject.SetActive(false);
         if (mapCaption != null) mapCaption.text = string.Empty;
+        SetActive(fillBars, false);
+        SetActive(sectorOutline, false);
+        if (frontArrow != null) frontArrow.gameObject.SetActive(false);
+        // Al perder el foco se olvida el último escaneo dibujado: al volver con el escaneo aún
+        // activo (cambio de sensor) el mapa debe redibujarse completo (relleno, sector y flecha).
+        shownScanId = -1;
+        shownUpdateCount = -1;
+        shownSegmentCount = 0;
+        blinkRemaining = 0f;
     }
 
     /// <summary>
@@ -269,6 +324,9 @@ public class LeftSensorScreenView : MonoBehaviour
             shownUpdateCount = -1;
             shownSegmentCount = 0;
             blinkRemaining = 0f;
+            SetActive(fillBars, false);
+            SetActive(sectorOutline, false);
+            if (frontArrow != null) frontArrow.gameObject.SetActive(false);
             return;
         }
 
@@ -326,26 +384,29 @@ public class LeftSensorScreenView : MonoBehaviour
             for (int i = 0; i < coverageDots.Length; i++)
             {
                 bool active = i < samples;
-                coverageDots[i].gameObject.SetActive(active);
                 if (active)
                 {
-                    coverageDots[i].localPosition = ToMap(scan.GetCoveragePoint(i), coverageDots[i].localPosition.z);
+                    Vector2 p = MapPoint(scan.GetCoveragePoint(i));
+                    active = mapBounds.Contains(p);
+                    if (active)
+                    {
+                        coverageDots[i].localPosition = ToMap(scan.GetCoveragePoint(i), coverageDots[i].localPosition.z);
+                    }
                 }
+                coverageDots[i].gameObject.SetActive(active);
             }
         }
 
-        // Una sola cota: la de la orilla más cercana. Con una única caída es toda la línea; con dos
-        // caídas desconectadas se dibuja solo el trazo más próximo al vehículo (GDD 16.8.3).
-        IReadOnlyList<KeyValuePair<Vector2, Vector2>> contour = scan != null ? scan.NearestContourSegments : null;
-        shownSegmentCount = contour != null ? contour.Count : 0;
+        // El Sensor Izquierdo ya no dibuja el contorno amarillo (reservado al Trasero): rellena el
+        // terreno transitable y delimita la orilla con el relleno, sin línea amarilla.
+        shownSegmentCount = 0;
         if (contourBars != null)
         {
-            // Solo se colocan; encenderlas es cosa de ApplyContourVisibility (parpadeo de S3-07).
-            for (int i = 0; i < contourBars.Length && i < shownSegmentCount; i++)
+            for (int i = 0; i < contourBars.Length; i++)
             {
                 if (contourBars[i] != null)
                 {
-                    PlaceBar(contourBars[i], MapPoint(contour[i].Key), MapPoint(contour[i].Value));
+                    contourBars[i].gameObject.SetActive(false);
                 }
             }
         }
@@ -356,6 +417,73 @@ public class LeftSensorScreenView : MonoBehaviour
                 ? "SIN ESCÁNER DE TERRENO"
                 : scan.HasEdge ? "BORDE DE TERRENO FIRME" : "SIN BORDE EN LA COBERTURA";
         }
+
+        DrawFill(scan, samples);
+        DrawSectorOutline(scan, samples);
+        DrawFrontArrow(scan);
+    }
+
+    /// <summary>
+    /// Rellena con barras el terreno transitable: desde el vehículo hasta el límite firme de cada
+    /// muestra (borde si lo hay, cobertura completa si no). Las muestras no transitables quedan sin
+    /// relleno, distinguiéndose del terreno detectado como no transitable.
+    /// </summary>
+    private void DrawFill(TerrainEdgeScan scan, int samples)
+    {
+        Vector2 origin = MapPoint(Vector2.zero);
+        if (fillBars != null)
+        {
+            for (int i = 0; i < fillBars.Length; i++)
+            {
+                bool active = scan != null && i < samples && scan.IsTransitableAt(i);
+                fillBars[i].gameObject.SetActive(active);
+                if (active)
+                {
+                    float angle = scan.GetAngle(i);
+                    float radius = scan.GetFillRadius(i);
+                    Vector2 edge = Polar(angle, radius);
+                    PlaceBarClipped(fillBars[i], origin, MapPoint(edge));
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Dibuja el contorno del sector escaneado: segmentos entre los puntos consecutivos del borde
+    /// de la cobertura (el abanico), con un color distinto al relleno transitable.
+    /// </summary>
+    private void DrawSectorOutline(TerrainEdgeScan scan, int samples)
+    {
+        if (sectorOutline == null)
+        {
+            return;
+        }
+
+        int segments = samples > 0 ? samples - 1 : 0;
+        for (int i = 0; i < sectorOutline.Length; i++)
+        {
+            bool active = scan != null && i < segments;
+            sectorOutline[i].gameObject.SetActive(active);
+            if (active)
+            {
+                PlaceBarClipped(sectorOutline[i], MapPoint(scan.GetCoveragePoint(i)), MapPoint(scan.GetCoveragePoint(i + 1)));
+            }
+        }
+    }
+
+    /// <summary>Enciende la flecha que señala el frente del rover (arriba en el mapa relativo).</summary>
+    private void DrawFrontArrow(TerrainEdgeScan scan)
+    {
+        if (frontArrow != null)
+        {
+            frontArrow.gameObject.SetActive(scan != null);
+        }
+    }
+
+    private static Vector2 Polar(float angle, float radius)
+    {
+        float radians = angle * Mathf.Deg2Rad;
+        return new Vector2(Mathf.Sin(radians), Mathf.Cos(radians)) * radius;
     }
 
     private Vector2 MapPoint(Vector2 terrainPoint)
@@ -378,6 +506,78 @@ public class LeftSensorScreenView : MonoBehaviour
         Vector3 scale = bar.localScale;
         scale.x = Mathf.Max(0.001f, delta.magnitude);
         bar.localScale = scale;
+    }
+
+    /// <summary>Coloca una barra recortada al rectángulo del mapa. Oculta la barra si no cruza el rect.</summary>
+    private void PlaceBarClipped(Transform bar, Vector2 from, Vector2 to)
+    {
+        if (bar == null)
+        {
+            return;
+        }
+        if (!TryClipToBounds(from, to, out Vector2 clippedFrom, out Vector2 clippedTo))
+        {
+            bar.gameObject.SetActive(false);
+            return;
+        }
+        PlaceBar(bar, clippedFrom, clippedTo);
+    }
+
+    /// <summary>Recorta el segmento from→to al rectángulo mapBounds (Liang-Barsky). False si no cruza.</summary>
+    private bool TryClipToBounds(Vector2 from, Vector2 to, out Vector2 clippedFrom, out Vector2 clippedTo)
+    {
+        clippedFrom = from;
+        clippedTo = to;
+        float t0 = 0f, t1 = 1f;
+        Vector2 delta = to - from;
+        if (!ClipAxis(ref t0, ref t1, from.x, delta.x, mapBounds.xMin, mapBounds.xMax)) return false;
+        if (!ClipAxis(ref t0, ref t1, from.y, delta.y, mapBounds.yMin, mapBounds.yMax)) return false;
+        clippedFrom = from + delta * t0;
+        clippedTo = from + delta * t1;
+        return true;
+    }
+
+    private static bool ClipAxis(ref float t0, ref float t1, float p, float d, float min, float max)
+    {
+        if (Mathf.Abs(d) < 1e-6f)
+        {
+            return p >= min && p <= max;
+        }
+        float tA = (min - p) / d;
+        float tB = (max - p) / d;
+        if (tA > tB) { float tmp = tA; tA = tB; tB = tmp; }
+        t0 = Mathf.Max(t0, tA);
+        t1 = Mathf.Min(t1, tB);
+        return t0 <= t1;
+    }
+
+    /// <summary>True si alguna barra activa tiene extremos fuera del rectángulo del mapa.</summary>
+    public bool HasBarOutsidePanel()
+    {
+        return HasBarOutside(fillBars) || HasBarOutside(sectorOutline);
+    }
+
+    private bool HasBarOutside(Transform[] bars)
+    {
+        if (bars == null)
+        {
+            return false;
+        }
+        foreach (Transform bar in bars)
+        {
+            if (bar == null || !bar.gameObject.activeSelf)
+            {
+                continue;
+            }
+            // Tras el recorte, los extremos caen en el borde; basta comprobar que el centro está dentro.
+            Vector3 p = bar.localPosition;
+            if (p.x < mapBounds.xMin || p.x > mapBounds.xMax
+                || p.y < mapBounds.yMin || p.y > mapBounds.yMax)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void SetEmission(Renderer target, Color emission)
@@ -426,5 +626,39 @@ public class LeftSensorScreenView : MonoBehaviour
         }
 
         return count;
+    }
+
+    private static bool AnyActive(Transform[] items)
+    {
+        if (items == null)
+        {
+            return false;
+        }
+
+        foreach (Transform item in items)
+        {
+            if (item != null && item.gameObject.activeSelf)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static void SetActive(Transform[] items, bool active)
+    {
+        if (items == null)
+        {
+            return;
+        }
+
+        foreach (Transform item in items)
+        {
+            if (item != null)
+            {
+                item.gameObject.SetActive(active);
+            }
+        }
     }
 }
