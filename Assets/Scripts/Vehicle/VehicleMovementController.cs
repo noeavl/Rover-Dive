@@ -147,7 +147,52 @@ public class VehicleMovementController : MonoBehaviour
 
     private void FixedUpdate()
     {
+        if (ConsumeExternalSceneMove(ExternalMoveThreshold)) return;
         ApplyMovementStep(Time.fixedDeltaTime);
+    }
+
+    // Umbral (m) por encima del cual un cambio del Transform se interpreta como un movimiento externo
+    // (arrastre del gizmo en la pestaña Scene), no como la simulación física normal.
+    private const float ExternalMoveThreshold = 0.5f;
+
+    // Última pose autoritativa del Transform registrada por el controlador, para distinguir un salto
+    // externo del gizmo del movimiento continuo de la física.
+    private Vector3 lastBodyPosition;
+    private bool hasLastBodyPosition;
+
+    /// <summary>
+    /// Detecta un reposicionamiento externo del vehículo (arrastre con el gizmo de la pestaña Scene)
+    /// comparando el Transform con la última pose registrada. Si el salto supera <paramref name="threshold"/>,
+    /// teletransporta el Rigidbody a la pose del Transform, anula las velocidades y devuelve
+    /// <c>true</c> para que el llamador omita el paso motriz de ese frame; la física reanuda después
+    /// (la gravedad vuelve a actuar). Devuelve <c>false</c> en el caso normal y en la primera llamada,
+    /// que solo establece la línea base.
+    /// </summary>
+    public bool ConsumeExternalSceneMove(float threshold)
+    {
+        if (rb == null) rb = GetComponent<Rigidbody>();
+        if (rb == null) return false;
+
+        if (!hasLastBodyPosition)
+        {
+            lastBodyPosition = transform.position;
+            hasLastBodyPosition = true;
+            return false;
+        }
+
+        float gap = Vector3.Distance(transform.position, lastBodyPosition);
+        if (gap <= threshold)
+        {
+            lastBodyPosition = transform.position;
+            return false;
+        }
+
+        rb.position = transform.position;
+        rb.rotation = transform.rotation;
+        rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
+        lastBodyPosition = transform.position;
+        return true;
     }
 
     /// <summary>
