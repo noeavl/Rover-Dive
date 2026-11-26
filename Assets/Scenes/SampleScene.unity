@@ -1029,6 +1029,10 @@ MonoBehaviour:
   obstacleLayers:
     serializedVersion: 2
     m_Bits: 4294967295
+  groundLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  radialStep: 0.5
 --- !u!114 &783399360
 MonoBehaviour:
   m_ObjectHideFlags: 0
