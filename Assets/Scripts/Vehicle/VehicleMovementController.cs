@@ -91,6 +91,18 @@ public class VehicleMovementController : MonoBehaviour
         set => propulsionEnabled = value;
     }
 
+    // Estado de ejecución, no dato de autoría: lo gobierna VehicleNoClipController y nunca se
+    // serializa. Mientras está activo, FixedUpdate no ejecuta el paso motriz: el vehículo lo mueve
+    // el controlador de no-clip con el Rigidbody en modo cinemático.
+    private bool externalControlActive;
+
+    /// <summary>True mientras un control externo (modo no-clip) gobierna el Rigidbody y el paso motriz no debe correr.</summary>
+    public bool ExternalControlActive
+    {
+        get => externalControlActive;
+        set => externalControlActive = value;
+    }
+
     private void Awake()
     {
         rb = GetComponent<Rigidbody>();
@@ -147,6 +159,10 @@ public class VehicleMovementController : MonoBehaviour
 
     private void FixedUpdate()
     {
+        // El modo no-clip gobierna el Rigidbody: ni el paso motriz ni la detección de movimiento
+        // externo deben correr, o pelearían por la pose del vehículo.
+        if (externalControlActive) return;
+
         if (ConsumeExternalSceneMove(ExternalMoveThreshold)) return;
         ApplyMovementStep(Time.fixedDeltaTime);
     }
