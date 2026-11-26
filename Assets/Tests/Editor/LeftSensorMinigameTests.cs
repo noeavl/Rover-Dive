@@ -646,4 +646,49 @@ public class LeftSensorMinigameTests
         Assert.Greater(scanner.CoverageRadius(90f), scanner.CoverageRadius(180f));
         Assert.Greater(scanner.CoverageRadius(270f), scanner.CoverageRadius(180f));
     }
+
+    [Test]
+    public void Screen_DrawsFillForTransitableGround_AndSectorOutline_AndFrontArrow()
+    {
+        AddLeftCliff(); // suelo firme hasta x=-10 m; resto firme
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.Greater(view.VisibleFillSegmentCount, 0, "El terreno transitable se rellena");
+        Assert.IsTrue(view.IsSectorOutlineVisible, "El sector escaneado lleva contorno");
+        Assert.IsTrue(view.IsFrontArrowVisible, "La flecha del frente es visible");
+    }
+
+    [Test]
+    public void Screen_HidesFillAndIndicators_WhenScanEnds()
+    {
+        AddLeftCliff();
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+        Assert.IsTrue(view.IsFrontArrowVisible);
+
+        sensors.TickSensors(5f);
+        view.Refresh();
+        Assert.IsFalse(view.IsMapVisible);
+        Assert.AreEqual(0, view.VisibleFillSegmentCount);
+        Assert.IsFalse(view.IsSectorOutlineVisible);
+        Assert.IsFalse(view.IsFrontArrowVisible);
+    }
+
+    [Test]
+    public void Screen_WithoutScanner_ShowsNoFillOrIndicators()
+    {
+        view.Scanner = null;
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.AreEqual(0, view.VisibleFillSegmentCount);
+        Assert.IsFalse(view.IsSectorOutlineVisible);
+        Assert.IsFalse(view.IsFrontArrowVisible);
+    }
 }
