@@ -753,4 +753,17 @@ public class LeftSensorMinigameTests
         // Toda barra de relleno visible debe estar dentro del rectángulo del mapa.
         Assert.IsFalse(view.HasBarOutsidePanel(), "Ninguna marca fuera de la pantalla");
     }
+
+    [Test]
+    public void Screen_LeftSensor_ShowsFrontArrowAndLeftSector()
+    {
+        AddLeftCliff();
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+        Assert.IsTrue(view.IsFrontArrowVisible, "La flecha Frente es visible");
+        Assert.IsTrue(view.IsActiveSectorVisible, "El sector izquierdo se resalta");
+        // El sector activo está a la izquierda del vehículo (x<0 en el mapa).
+        Assert.IsTrue(view.IsActiveSectorOnLeftSide(), "El sector izquierdo queda a la izquierda");
+    }
 }

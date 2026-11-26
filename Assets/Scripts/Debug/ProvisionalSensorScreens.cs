@@ -280,6 +280,9 @@ public static class ProvisionalSensorScreens
             new Vector3(LeftMapVehiclePosition.x, LeftMapVehiclePosition.y + 0.03f, -0.004f),
             new Vector3(0.012f, 0.03f, 0.002f), ArrowColor, emission: ArrowColor).transform;
         frontArrow.gameObject.SetActive(false);
+        TextMesh frontLabel = CreateText(map.transform, "FrontLabel",
+            new Vector3(LeftMapVehiclePosition.x, LeftMapVehiclePosition.y + 0.055f, -0.004f), Quaternion.identity, 0.004f);
+        frontLabel.text = "Frente";
 
         TextMesh caption = CreateText(map.transform, "MapCaption",
             new Vector3(LeftMapVehiclePosition.x, LeftMapCaptionY, -0.002f), Quaternion.identity, 0.0045f);
@@ -377,6 +380,9 @@ public static class ProvisionalSensorScreens
             new Vector3(RearMapVehiclePosition.x, RearMapVehiclePosition.y + 0.03f, -0.004f),
             new Vector3(0.012f, 0.03f, 0.002f), ArrowColor, emission: ArrowColor).transform;
         frontArrow.gameObject.SetActive(false);
+        TextMesh frontLabel = CreateText(map.transform, "FrontLabel",
+            new Vector3(RearMapVehiclePosition.x, RearMapVehiclePosition.y + 0.055f, -0.004f), Quaternion.identity, 0.004f);
+        frontLabel.text = "Frente";
 
         Transform monsterMarker = CreateDisc(
             map.transform,

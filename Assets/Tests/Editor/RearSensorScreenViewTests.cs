@@ -506,4 +506,18 @@ public class RearSensorScreenViewTests
         Assert.IsTrue(view.IsMapVisible);
         Assert.IsFalse(view.HasBarOutsidePanel(), "Ninguna marca fuera de la pantalla");
     }
+
+    [Test]
+    public void Screen_RearSensor_ShowsFrontArrowAndRearSector()
+    {
+        scanner.ConfigureCoverage(40f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.IsTrue(view.IsFrontArrowVisible, "La flecha Frente es visible");
+        Assert.IsTrue(view.IsActiveSectorVisible, "El sector trasero se resalta");
+        // El sector activo está detrás del vehículo (z<0 en el mapa).
+        Assert.IsTrue(view.IsActiveSectorOnRearSide(), "El sector trasero queda detrás");
+    }
 }

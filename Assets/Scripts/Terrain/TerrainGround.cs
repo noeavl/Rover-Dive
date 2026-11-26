@@ -94,7 +94,7 @@ public static class TerrainGround
             return TerrainKind.Cliff;
         }
 
-        rules ??= TerrainRules.CreateDefault();
+        rules ??= TerrainRulesLoader.Current;
         float baseY = vehicle.position.y;
 
         Vector3 origin = vehicle.TransformPoint(new Vector3(localX, 0f, localZ));

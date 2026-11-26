@@ -157,6 +157,23 @@ public class RearSensorScreenView : MonoBehaviour
     /// <summary>True si algún segmento del contorno del sector escaneado está visible.</summary>
     public bool IsSectorOutlineVisible => AnyActive(sectorOutline);
 
+    /// <summary>True mientras el sector del sensor activo está resaltado (igual que el contorno del sector).</summary>
+    public bool IsActiveSectorVisible => IsSectorOutlineVisible;
+
+    /// <summary>True si el sector activo queda detrás del vehículo (z&lt;0 en el mapa).</summary>
+    public bool IsActiveSectorOnRearSide()
+    {
+        if (sectorOutline == null) return false;
+        foreach (Transform bar in sectorOutline)
+        {
+            if (bar != null && bar.gameObject.activeSelf && bar.localPosition.y < 0f)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /// <summary>True mientras la flecha del frente del rover está visible en el mapa.</summary>
     public bool IsFrontArrowVisible => frontArrow != null && frontArrow.gameObject.activeSelf;
 
