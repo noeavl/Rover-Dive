@@ -143,7 +143,7 @@ public class VehicleNoClipController : MonoBehaviour
         if (keyboard.dKey.isPressed) input.x += 1f;
         if (keyboard.aKey.isPressed) input.x -= 1f;
         if (keyboard.spaceKey.isPressed) input.y += 1f;
-        if (keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed) input.y -= 1f;
+        if (keyboard.cKey.isPressed) input.y -= 1f;
         return input;
     }
 
