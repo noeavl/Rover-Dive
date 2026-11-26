@@ -743,4 +743,30 @@ public class FrontSensorMinigameTests
         Assert.IsTrue(minigame.CancelResult());
         CollectionAssert.AreEqual(new string[0], cues); // cancelar no es reiniciar
     }
+
+    [Test]
+    public void Detector_DetectsPitInFront_AsBlocked()
+    {
+        // Suelo que termina a 30 m frente al vehículo (pozo). En espacio mundial (no hijo del vehículo).
+        var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        ground.name = "Ground_Pit";
+        Vector3 origin = vehicleGO.transform.TransformPoint(new Vector3(0f, -0.5f, 1.8f + 15f));
+        ground.transform.position = origin;
+        ground.transform.rotation = vehicleGO.transform.rotation;
+        ground.transform.localScale = new Vector3(20f, 1f, 30f);
+        obstacles.Add(ground);
+        Physics.SyncTransforms();
+
+        Assert.IsTrue(detector.TryDetectObstacle(FrontTrack.Left, 200f, out float d), "El pozo frontal se detecta");
+        Assert.Greater(d, 0f);
+    }
+
+    [Test]
+    public void Detector_StillIgnoresGroundAndSlopes()
+    {
+        AddObstacle(new Vector3(0f, -0.5f, 100f), new Vector3(10f, 1f, 220f), Quaternion.identity);
+        AddObstacle(new Vector3(0f, 0.652f, 1.8f + 34.96f), new Vector3(3f, 0.4f, 10f), Quaternion.Euler(-10f, 0f, 0f));
+        Physics.SyncTransforms();
+        Assert.IsFalse(detector.TryDetectObstacle(FrontTrack.Left, 200f, out _), "El suelo plano no es obstáculo");
+    }
 }
