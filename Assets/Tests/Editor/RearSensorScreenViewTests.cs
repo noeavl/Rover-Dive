@@ -442,4 +442,22 @@ public class RearSensorScreenViewTests
         Assert.IsFalse(view.IsSectorOutlineVisible);
         Assert.IsFalse(view.IsFrontArrowVisible);
     }
+
+    [Test]
+    public void FrontArrowAndSector_StayVisibleAcrossTheScan()
+    {
+        scanner.ConfigureCoverage(125f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.IsTrue(view.IsFrontArrowVisible);
+        Assert.IsTrue(view.IsSectorOutlineVisible);
+
+        // Las actualizaciones de 40 fps no re-sondean el terreno, pero la flecha y el contorno siguen.
+        sensors.TickSensors(0.03f);
+        view.Refresh();
+        Assert.IsTrue(view.IsFrontArrowVisible);
+        Assert.IsTrue(view.IsSectorOutlineVisible);
+    }
 }

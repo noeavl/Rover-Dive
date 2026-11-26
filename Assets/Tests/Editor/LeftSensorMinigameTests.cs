@@ -691,4 +691,23 @@ public class LeftSensorMinigameTests
         Assert.IsFalse(view.IsSectorOutlineVisible);
         Assert.IsFalse(view.IsFrontArrowVisible);
     }
+
+    [Test]
+    public void FrontArrowAndSector_RefreshOnEachScanUpdate()
+    {
+        AddLeftCliff();
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+        Assert.IsTrue(view.IsFrontArrowVisible);
+        Assert.IsTrue(view.IsSectorOutlineVisible);
+        int scansBefore = view.TerrainScanCount;
+
+        // Actualización informativa (S3-07): el escaneo sigue activo y redibuja.
+        sensors.TickSensors(1.4f);
+        view.Refresh();
+        Assert.IsTrue(view.IsFrontArrowVisible, "La flecha sigue tras actualizar");
+        Assert.IsTrue(view.IsSectorOutlineVisible);
+        Assert.Greater(view.TerrainScanCount, scansBefore, "Se re-sondeó en la actualización");
+    }
 }
