@@ -87,7 +87,7 @@ public class VehicleNoClipController : MonoBehaviour
         ResolveDependencies();
     }
 
-    private void ResolveDependencies()
+    public void ResolveDependencies()
     {
         if (body == null) body = GetComponent<Rigidbody>();
         if (boxCollider == null) boxCollider = GetComponent<BoxCollider>();
