@@ -195,6 +195,9 @@ public class RearSensorScreenViewTests
     [Test]
     public void UnconfiguredCoverage_ShowsTheWarning_WithoutALine()
     {
+        // Los defaults ahora son 125/70 (configurados); para probar el estado sin configurar se
+        // resetea explícitamente a 0/0.
+        scanner.ConfigureCoverage(0f, 0f);
         rearScreen.BeginFocus();
         Solve();
         view.Refresh();

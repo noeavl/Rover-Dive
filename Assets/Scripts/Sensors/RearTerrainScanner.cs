@@ -3,11 +3,13 @@ using UnityEngine;
 /// <summary>
 /// Detección del Sensor Trasero (S3-08, GDD 16.8.3): abanico estrictamente trasero del vehículo,
 /// desde 180° − semiángulo hasta 180° + semiángulo (0° = frente, 90° = derecha, 180° = atrás,
-/// 270° = izquierda). El semiángulo se limita a 90° para que la cobertura nunca incluya el frente.
-/// Por cada dirección sondea el suelo hacia abajo, de dentro hacia fuera de la cobertura; el primer
-/// punto sin suelo o con un desnivel igual o mayor que <see cref="DropThreshold"/> bajo la base del
-/// vehículo marca el borde del terreno firme (refinado por bisección). Qué es firme lo decide
-/// <see cref="TerrainGround"/> (S4-05), el mismo dato que usa el filo físico del mundo. Ignora los colliders del propio
+/// 270° = izquierda). El semiángulo por defecto es 70°, ampliado para detectar objetos cercanos a
+/// las esquinas traseras del rover además de los que están directamente detrás; se limita a 90°
+/// para que la cobertura nunca incluya el frente ni el lateral exacto. Por cada dirección sondea el
+/// suelo hacia abajo, de dentro hacia fuera de la cobertura; el primer punto sin suelo o con un
+/// desnivel igual o mayor que <see cref="DropThreshold"/> bajo la base del vehículo marca el borde
+/// del terreno firme (refinado por bisección). Qué es firme lo decide <see cref="TerrainGround"/>
+/// (S4-05), el mismo dato que usa el filo físico del mundo. Ignora los colliders del propio
 /// vehículo y los triggers. La cobertura queda sin calibrar mientras el alcance o el semiángulo
 /// sean 0: en ese estado no se sondea ni se inventa ninguna línea.
 /// </summary>
@@ -17,10 +19,10 @@ public class RearTerrainScanner : MonoBehaviour
     private const float RearAngle = 180f;
 
     [Tooltip("Alcance (m) del abanico trasero. Sin calibrar mientras sea 0.")]
-    [SerializeField] private float coverageRange = 0f;
+    [SerializeField] private float coverageRange = 125f;
 
     [Tooltip("Mitad del abanico trasero (grados a cada lado del eje trasero). Sin calibrar mientras sea 0.")]
-    [SerializeField, Range(0f, 90f)] private float coverageHalfAngle = 0f;
+    [SerializeField, Range(0f, 90f)] private float coverageHalfAngle = 70f;
 
     [Tooltip("Distancia (m) desde el centro del vehículo a partir de la cual se sondea (fuera de la carrocería).")]
     [SerializeField] private float innerRadius = 2.2f;
@@ -48,7 +50,8 @@ public class RearTerrainScanner : MonoBehaviour
 
     /// <summary>
     /// Fija la cobertura del sensor: alcance en [0, ∞) y semiángulo en [0, 90] para que el abanico se
-    /// quede estrictamente detrás del vehículo. El valor real queda pendiente de calibración.
+    /// quede estrictamente detrás del vehículo (cubriendo las esquinas traseras sin incluir el frente
+    /// ni el lateral exacto). El valor real queda pendiente de calibración.
     /// </summary>
     public void ConfigureCoverage(float range, float halfAngle)
     {

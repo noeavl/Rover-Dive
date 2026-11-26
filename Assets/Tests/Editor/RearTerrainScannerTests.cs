@@ -110,6 +110,9 @@ public class RearTerrainScannerTests
     [Test]
     public void UnconfiguredCoverage_ReturnsAnEmptyScan()
     {
+        // Los defaults ahora son 125/70 (configurados); para probar el estado sin configurar se
+        // resetea explícitamente a 0/0.
+        scanner.ConfigureCoverage(0f, 0f);
         Assert.IsFalse(scanner.IsConfigured);
         Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -10f)));
         TerrainEdgeScan scan = scanner.Scan();
@@ -191,5 +194,33 @@ public class RearTerrainScannerTests
         Assert.AreEqual(0f, scanner.CoverageRange, 1e-3f);
         Assert.AreEqual(0f, scanner.CoverageHalfAngle, 1e-3f);
         Assert.IsFalse(scanner.IsConfigured, "Sin alcance ni semiángulo no hay cobertura");
+    }
+
+    [Test]
+    public void Coverage_WiderFanReachesRearCorners_AndDoubledRange()
+    {
+        // Defaults del componente: alcance duplicado y abanico ampliado (la escena depende de ellos).
+        Assert.AreEqual(125f, scanner.CoverageRange, 1e-3f, "Alcance por defecto duplicado");
+        Assert.AreEqual(70f, scanner.CoverageHalfAngle, 1e-3f, "Semiángulo por defecto ampliado");
+        Assert.IsTrue(scanner.IsConfigured);
+
+        scanner.ConfigureCoverage(125f, 70f);
+        Assert.IsTrue(scanner.IsConfigured);
+        // Esquinas traseras (≈135° y 225° absolutos, 45° del eje trasero) dentro del abanico.
+        Assert.IsTrue(scanner.IsAngleCovered(135f), "45° del eje trasero: esquina trasera");
+        Assert.IsTrue(scanner.IsAngleCovered(225f), "45° del eje trasero: otra esquina");
+        // 70° del eje trasero = 110°/250° absolutos: borde del abanico, dentro.
+        Assert.IsTrue(scanner.IsAngleCovered(110f), "70° del eje trasero (borde)");
+        Assert.IsTrue(scanner.IsAngleCovered(250f), "70° del eje trasero (borde)");
+        // 71° del eje trasero: fuera.
+        Assert.IsFalse(scanner.IsAngleCovered(109f), "71° del eje trasero");
+        // No alcanza el frente ni el lateral exacto.
+        Assert.IsFalse(scanner.IsAngleCovered(0f), "Frente");
+        Assert.IsFalse(scanner.IsAngleCovered(90f), "Lateral derecho exacto");
+        Assert.IsFalse(scanner.IsAngleCovered(270f), "Lateral izquierdo exacto");
+        // Alcance duplicado.
+        Assert.AreEqual(125f, scanner.CoverageRadius(180f), 1e-3f);
+        Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, -120f)), "Atrás a 120 m (antes 62.5)");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -130f)), "Más allá de 125 m");
     }
 }
