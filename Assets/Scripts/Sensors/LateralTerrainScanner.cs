@@ -3,8 +3,9 @@ using UnityEngine;
 
 /// <summary>
 /// Resultado genérico de un escaneo de terreno (Sensor Izquierdo S3-06 / Sensor Trasero S3-08): por
-/// cada dirección cubierta, el alcance de la cobertura y la distancia al borde del terreno firme
-/// (NaN si no hay borde dentro de la cobertura). Los puntos se expresan en el plano del vehículo:
+/// cada dirección cubierta, el alcance de la cobertura, la distancia al borde del terreno firme
+/// (NaN si no hay borde) y el relleno transitable (distancia del vehículo al límite del terreno
+/// firme; 0 si la muestra no es transitable). Los puntos se expresan en el plano del vehículo:
 /// x = derecha, y = adelante (metros).
 /// </summary>
 public sealed class TerrainEdgeScan
@@ -12,12 +13,13 @@ public sealed class TerrainEdgeScan
     private readonly float[] angles;
     private readonly float[] coverageRadii;
     private readonly float[] edgeDistances;
+    private readonly float[] fillRadii;
     private readonly List<KeyValuePair<Vector2, Vector2>> contour = new List<KeyValuePair<Vector2, Vector2>>();
 
     /// <summary>Segmentos de la única cota que se conserva: la de la orilla más cercana.</summary>
     private readonly List<KeyValuePair<Vector2, Vector2>> nearestContour = new List<KeyValuePair<Vector2, Vector2>>();
 
-    public TerrainEdgeScan(float[] angles, float[] coverageRadii, float[] edgeDistances)
+    public TerrainEdgeScan(float[] angles, float[] coverageRadii, float[] edgeDistances, float innerRadius = 0f)
     {
         this.angles = angles;
         this.coverageRadii = coverageRadii;
@@ -54,6 +56,28 @@ public sealed class TerrainEdgeScan
             if (HasEdgeAt(i))
             {
                 EdgeSampleCount++;
+            }
+        }
+
+        // Relleno transitable por muestra: distancia del vehículo al límite del terreno firme.
+        // - Sin cobertura (coverageRadii[i] <= 0) → 0 (no transitable).
+        // - Primer punto ya no firme (edgeDistances[i] <= innerRadius) → 0 (no transitable).
+        // - Con borde → min(borde, cobertura).
+        // - Sin borde (NaN) → toda la cobertura es transitable.
+        fillRadii = new float[SampleCount];
+        FillSampleCount = 0;
+        for (int i = 0; i < SampleCount; i++)
+        {
+            float coverage = coverageRadii[i];
+            float edge = edgeDistances[i];
+            bool hasEdge = !float.IsNaN(edge);
+            bool firstPointFirm = !hasEdge || edge > innerRadius;
+            bool transitable = coverage > 0f && firstPointFirm;
+            float fill = !transitable ? 0f : (hasEdge ? Mathf.Min(edge, coverage) : coverage);
+            fillRadii[i] = fill;
+            if (fill > 0f)
+            {
+                FillSampleCount++;
             }
         }
 
@@ -129,6 +153,19 @@ public sealed class TerrainEdgeScan
 
     /// <summary>True si en la muestra <paramref name="index"/> se encontró borde.</summary>
     public bool HasEdgeAt(int index) => !float.IsNaN(edgeDistances[index]);
+
+    /// <summary>Cantidad de muestras con relleno transitable (&gt; 0).</summary>
+    public int FillSampleCount { get; }
+
+    /// <summary>
+    /// Distancia (m) del vehículo al límite del terreno transitable en la muestra
+    /// <paramref name="index"/>: 0 si la muestra no es transitable (sin cobertura o primer punto no
+    /// firme), <c>min(borde, cobertura)</c> si hay borde, o la cobertura completa si no hay borde.
+    /// </summary>
+    public float GetFillRadius(int index) => fillRadii[index];
+
+    /// <summary>True si la muestra <paramref name="index"/> tiene relleno transitable (&gt; 0).</summary>
+    public bool IsTransitableAt(int index) => fillRadii[index] > 0f;
 
     /// <summary>Punto del límite de la cobertura en la muestra <paramref name="index"/>.</summary>
     public Vector2 GetCoveragePoint(int index) => Polar(angles[index], coverageRadii[index]);
@@ -267,7 +304,7 @@ public class LateralTerrainScanner : MonoBehaviour
             edges[i] = FindEdge(angles[i], coverage[i]);
         }
 
-        return new TerrainEdgeScan(angles, coverage, edges);
+        return new TerrainEdgeScan(angles, coverage, edges, innerRadius);
     }
 
     private float FindEdge(float angle, float maxRadius)

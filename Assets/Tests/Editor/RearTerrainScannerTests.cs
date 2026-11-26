@@ -223,4 +223,53 @@ public class RearTerrainScannerTests
         Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, -120f)), "Atrás a 120 m (antes 62.5)");
         Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -130f)), "Más allá de 125 m");
     }
+
+    /// <summary>Losa de suelo plano (coordenadas locales del vehículo) en todo el plano.</summary>
+    private void AddFlatGround() => AddGround(-200f, 200f, -200f, 200f);
+
+    [Test]
+    public void Scan_ExposesFillRadius_PerSample()
+    {
+        // Suelo firme hasta 10 m detrás; más allá, barranco. Cobertura 125 m.
+        scanner.ConfigureCoverage(125f, 70f);
+        AddGround(-100f, 100f, -10f, 100f);
+        TerrainEdgeScan scan = scanner.Scan();
+
+        int rear = System.Linq.Enumerable.Range(0, scan.SampleCount)
+            .First(i => Mathf.Approximately(scan.GetAngle(i), 180f));
+        // Hay borde a 10 m: el relleno transitable llega hasta el borde.
+        Assert.AreEqual(10f, scan.GetFillRadius(rear), 0.15f);
+        Assert.IsTrue(scan.IsTransitableAt(rear));
+        Assert.Greater(scan.FillSampleCount, 0);
+    }
+
+    [Test]
+    public void Scan_FillRadius_IsCoverageRadius_WhenNoEdge()
+    {
+        scanner.ConfigureCoverage(125f, 70f);
+        AddFlatGround();
+        TerrainEdgeScan scan = scanner.Scan();
+
+        int rear = System.Linq.Enumerable.Range(0, scan.SampleCount)
+            .First(i => Mathf.Approximately(scan.GetAngle(i), 180f));
+        // Sin borde: todo el alcance es transitable.
+        Assert.AreEqual(125f, scan.GetFillRadius(rear), 0.15f);
+        Assert.IsTrue(scan.IsTransitableAt(rear));
+    }
+
+    [Test]
+    public void Scan_NonFirmFirstSample_IsNotTransitable()
+    {
+        // Hoyo justo detrás del vehículo: la primera muestra ya no es firme.
+        scanner.ConfigureCoverage(125f, 70f);
+        AddGround(-100f, -3f, -100f, 100f);   // izquierda
+        AddGround(3f, 100f, -100f, 100f);     // derecha
+        AddGround(-3f, 3f, 0f, 100f);         // frente (z>=0)
+        // z<0 entre x[-3,3] queda sin suelo: no transitable justo detrás.
+        TerrainEdgeScan scan = scanner.Scan();
+        int rear = System.Linq.Enumerable.Range(0, scan.SampleCount)
+            .First(i => Mathf.Approximately(scan.GetAngle(i), 180f));
+        Assert.IsFalse(scan.IsTransitableAt(rear));
+        Assert.AreEqual(0f, scan.GetFillRadius(rear), 1e-3f);
+    }
 }

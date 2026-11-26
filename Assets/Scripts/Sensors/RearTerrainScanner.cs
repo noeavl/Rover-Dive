@@ -132,7 +132,7 @@ public class RearTerrainScanner : MonoBehaviour
             edges[i] = FindEdge(angles[i], coverage[i]);
         }
 
-        return new TerrainEdgeScan(angles, coverage, edges);
+        return new TerrainEdgeScan(angles, coverage, edges, innerRadius);
     }
 
     private float FindEdge(float angle, float maxRadius)
