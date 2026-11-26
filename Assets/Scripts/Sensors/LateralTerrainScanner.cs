@@ -14,16 +14,18 @@ public sealed class TerrainEdgeScan
     private readonly float[] coverageRadii;
     private readonly float[] edgeDistances;
     private readonly float[] fillRadii;
+    private readonly TerrainKind[] edgeKinds;
     private readonly List<KeyValuePair<Vector2, Vector2>> contour = new List<KeyValuePair<Vector2, Vector2>>();
 
     /// <summary>Segmentos de la única cota que se conserva: la de la orilla más cercana.</summary>
     private readonly List<KeyValuePair<Vector2, Vector2>> nearestContour = new List<KeyValuePair<Vector2, Vector2>>();
 
-    public TerrainEdgeScan(float[] angles, float[] coverageRadii, float[] edgeDistances, float innerRadius = 0f)
+    public TerrainEdgeScan(float[] angles, float[] coverageRadii, float[] edgeDistances, float innerRadius = 0f, TerrainKind[] edgeKinds = null)
     {
         this.angles = angles;
         this.coverageRadii = coverageRadii;
         this.edgeDistances = edgeDistances;
+        this.edgeKinds = edgeKinds;
 
         // Agrupa las muestras con borde en cadenas contiguas (una por cada caída/desnivel).
         var chains = new List<List<int>>();
@@ -59,10 +61,11 @@ public sealed class TerrainEdgeScan
             }
         }
 
-        // Relleno transitable por muestra: distancia del vehículo al límite del terreno firme.
+        // Relleno transitable por muestra: distancia del vehículo al límite del terreno transitable.
         // - Sin cobertura (coverageRadii[i] <= 0) → 0 (no transitable).
         // - Primer punto ya no firme (edgeDistances[i] <= innerRadius) → 0 (no transitable).
-        // - Con borde → min(borde, cobertura).
+        // - Borde con obstáculo → 0 (el obstáculo bloquea la dirección).
+        // - Con borde (barranco) → min(borde, cobertura) (relleno hasta el borde).
         // - Sin borde (NaN) → toda la cobertura es transitable.
         fillRadii = new float[SampleCount];
         FillSampleCount = 0;
@@ -72,7 +75,8 @@ public sealed class TerrainEdgeScan
             float edge = edgeDistances[i];
             bool hasEdge = !float.IsNaN(edge);
             bool firstPointFirm = !hasEdge || edge > innerRadius;
-            bool transitable = coverage > 0f && firstPointFirm;
+            bool obstacle = hasEdge && GetEdgeKind(i) == TerrainKind.Obstacle;
+            bool transitable = coverage > 0f && firstPointFirm && !obstacle;
             float fill = !transitable ? 0f : (hasEdge ? Mathf.Min(edge, coverage) : coverage);
             fillRadii[i] = fill;
             if (fill > 0f)
@@ -150,6 +154,12 @@ public sealed class TerrainEdgeScan
 
     /// <summary>Distancia (m) al borde del terreno firme, o NaN si no hay borde.</summary>
     public float GetEdgeDistance(int index) => edgeDistances[index];
+
+    /// <summary>Clase del terreno en el borde de la muestra <paramref name="index"/> (Firm/Cliff/Obstacle).</summary>
+    public TerrainKind GetEdgeKind(int index) => edgeKinds != null && index < edgeKinds.Length ? edgeKinds[index] : TerrainKind.Firm;
+
+    /// <summary>True si el borde de la muestra <paramref name="index"/> es un obstáculo físico (roca/pared).</summary>
+    public bool IsObstacleAt(int index) => GetEdgeKind(index) == TerrainKind.Obstacle;
 
     /// <summary>True si en la muestra <paramref name="index"/> se encontró borde.</summary>
     public bool HasEdgeAt(int index) => !float.IsNaN(edgeDistances[index]);
@@ -297,14 +307,16 @@ public class LateralTerrainScanner : MonoBehaviour
         var angles = new float[count];
         var coverage = new float[count];
         var edges = new float[count];
+        var kinds = new TerrainKind[count];
         for (int i = 0; i < count; i++)
         {
             angles[i] = Mathf.Min(end, start + i * step);
             coverage[i] = CoverageRadius(angles[i]);
             edges[i] = FindEdge(angles[i], coverage[i]);
+            kinds[i] = ClassifyAt(angles[i], edges[i]);
         }
 
-        return new TerrainEdgeScan(angles, coverage, edges, innerRadius);
+        return new TerrainEdgeScan(angles, coverage, edges, innerRadius, kinds);
     }
 
     private float FindEdge(float angle, float maxRadius)
@@ -316,7 +328,7 @@ public class LateralTerrainScanner : MonoBehaviour
 
         float radians = angle * Mathf.Deg2Rad;
         var direction = new Vector2(Mathf.Sin(radians), Mathf.Cos(radians));
-        if (!IsFirm(direction, innerRadius))
+        if (!IsFirmDetailed(direction, innerRadius))
         {
             return innerRadius;
         }
@@ -326,7 +338,7 @@ public class LateralTerrainScanner : MonoBehaviour
         while (lastFirm < maxRadius)
         {
             float next = Mathf.Min(maxRadius, lastFirm + step);
-            if (!IsFirm(direction, next))
+            if (!IsFirmDetailed(direction, next))
             {
                 return Refine(direction, lastFirm, next);
             }
@@ -335,6 +347,24 @@ public class LateralTerrainScanner : MonoBehaviour
         }
 
         return float.NaN;
+    }
+
+    private TerrainKind ClassifyAt(float angle, float edgeDistance)
+    {
+        if (float.IsNaN(edgeDistance))
+        {
+            return TerrainKind.Firm;
+        }
+        float radians = angle * Mathf.Deg2Rad;
+        var direction = new Vector2(Mathf.Sin(radians), Mathf.Cos(radians));
+        // Clasifica justo más allá del borde (donde el terreno deja de ser firme).
+        float probe = edgeDistance + 0.1f;
+        return TerrainGround.ClassifyDetailed(transform, direction.x * probe, direction.y * probe, groundLayers, null);
+    }
+
+    private bool IsFirmDetailed(Vector2 direction, float radius)
+    {
+        return TerrainGround.ClassifyDetailed(transform, direction.x * radius, direction.y * radius, groundLayers, null) == TerrainKind.Firm;
     }
 
     private float Refine(Vector2 direction, float firm, float notFirm)

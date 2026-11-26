@@ -125,14 +125,16 @@ public class RearTerrainScanner : MonoBehaviour
         var angles = new float[count];
         var coverage = new float[count];
         var edges = new float[count];
+        var kinds = new TerrainKind[count];
         for (int i = 0; i < count; i++)
         {
             angles[i] = Mathf.Min(end, start + i * step);
             coverage[i] = CoverageRadius(angles[i]);
             edges[i] = FindEdge(angles[i], coverage[i]);
+            kinds[i] = ClassifyAt(angles[i], edges[i]);
         }
 
-        return new TerrainEdgeScan(angles, coverage, edges, innerRadius);
+        return new TerrainEdgeScan(angles, coverage, edges, innerRadius, kinds);
     }
 
     private float FindEdge(float angle, float maxRadius)
@@ -144,7 +146,7 @@ public class RearTerrainScanner : MonoBehaviour
 
         float radians = angle * Mathf.Deg2Rad;
         var direction = new Vector2(Mathf.Sin(radians), Mathf.Cos(radians));
-        if (!IsFirm(direction, innerRadius))
+        if (!IsFirmDetailed(direction, innerRadius))
         {
             return innerRadius;
         }
@@ -154,7 +156,7 @@ public class RearTerrainScanner : MonoBehaviour
         while (lastFirm < maxRadius)
         {
             float next = Mathf.Min(maxRadius, lastFirm + step);
-            if (!IsFirm(direction, next))
+            if (!IsFirmDetailed(direction, next))
             {
                 return Refine(direction, lastFirm, next);
             }
@@ -163,6 +165,24 @@ public class RearTerrainScanner : MonoBehaviour
         }
 
         return float.NaN;
+    }
+
+    private TerrainKind ClassifyAt(float angle, float edgeDistance)
+    {
+        if (float.IsNaN(edgeDistance))
+        {
+            return TerrainKind.Firm;
+        }
+        float radians = angle * Mathf.Deg2Rad;
+        var direction = new Vector2(Mathf.Sin(radians), Mathf.Cos(radians));
+        // Clasifica justo más allá del borde (donde el terreno deja de ser firme).
+        float probe = edgeDistance + 0.1f;
+        return TerrainGround.ClassifyDetailed(transform, direction.x * probe, direction.y * probe, groundLayers, null);
+    }
+
+    private bool IsFirmDetailed(Vector2 direction, float radius)
+    {
+        return TerrainGround.ClassifyDetailed(transform, direction.x * radius, direction.y * radius, groundLayers, null) == TerrainKind.Firm;
     }
 
     private float Refine(Vector2 direction, float firm, float notFirm)

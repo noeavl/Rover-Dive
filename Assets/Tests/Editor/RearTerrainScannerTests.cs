@@ -272,4 +272,41 @@ public class RearTerrainScannerTests
         Assert.IsFalse(scan.IsTransitableAt(rear));
         Assert.AreEqual(0f, scan.GetFillRadius(rear), 1e-3f);
     }
+
+    [Test]
+    public void Scan_RockInCoverage_IsNotTransitable_AndFlaggedObstacle()
+    {
+        scanner.ConfigureCoverage(125f, 70f);
+        AddFlatGround();
+        // Roca a 20 m detrás del vehículo.
+        var rock = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        rock.name = "Rock_Test";
+        rock.transform.SetParent(groundRoot.transform, false);
+        rock.transform.localPosition = new Vector3(0f, 0.5f, -20f);
+        rock.transform.localScale = new Vector3(2f, 1f, 2f);
+        rock.AddComponent<TerrainObstacle>();
+        Physics.SyncTransforms();
+        TerrainEdgeScan scan = scanner.Scan();
+
+        int rear = System.Linq.Enumerable.Range(0, scan.SampleCount)
+            .First(i => Mathf.Approximately(scan.GetAngle(i), 180f));
+        Assert.IsFalse(scan.IsTransitableAt(rear), "La roca no es transitable");
+        Assert.IsTrue(scan.IsObstacleAt(rear), "Se marca como obstáculo");
+        Assert.AreEqual(0f, scan.GetFillRadius(rear), 1e-3f);
+    }
+
+    [Test]
+    public void Scan_Pit_IsNotTransitable_AndFlaggedCliff()
+    {
+        scanner.ConfigureCoverage(125f, 70f);
+        // Suelo con hoyo detrás (z<-10).
+        AddGround(-100f, 100f, -10f, 100f);
+        TerrainEdgeScan scan = scanner.Scan();
+        int rear = System.Linq.Enumerable.Range(0, scan.SampleCount)
+            .First(i => Mathf.Approximately(scan.GetAngle(i), 180f));
+        // El borde es un barranco (no obstáculo); el relleno llega hasta el borde.
+        Assert.AreEqual(TerrainKind.Cliff, scan.GetEdgeKind(rear));
+        Assert.IsFalse(scan.IsObstacleAt(rear));
+        Assert.Greater(scan.GetFillRadius(rear), 0f, "El relleno llega hasta el borde del barranco");
+    }
 }
