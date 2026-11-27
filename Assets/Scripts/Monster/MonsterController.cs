@@ -34,6 +34,10 @@ using UnityEngine;
 /// y <see cref="ExcludeFromNextDeterminedTurn"/> veda un objeto de ser elegido como objetivo del próximo
 /// turno (Escenario 4), consumiéndose una sola vez.
 /// </para>
+/// <para>
+/// <b>Puntos de extensión para La Roca (S5-06).</b> <see cref="ExpelTo"/> lo saca del Área de la roca y
+/// <see cref="ForceDeterminedActionNow"/> le hace ejecutar una «Acción determinada» inmediata y única.
+/// </para>
 /// </summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(Rigidbody))]
@@ -326,6 +330,42 @@ public class MonsterController : MonoBehaviour
     }
 
     /// <summary>
+    /// Fuerza al monstruo a ejecutar <b>ya</b> una «Acción determinada», una sola vez (Acción 2 de La Roca,
+    /// S5-06): corta la espera o el desplazamiento en curso y abre un turno sin la tirada 30/70, eligiendo
+    /// objetivo con la misma selección jerárquica de siempre (y respetando las exclusiones pendientes). Al
+    /// terminar ese desplazamiento vuelve a su ciclo normal de espera. Si no queda ningún objeto con
+    /// Atracción, el turno forzado no tiene a dónde ir y se queda quieto. No cambia las reglas de S5-02…S5-04:
+    /// si una Reacción frente al vehículo tiene el control (<see cref="ExternalControl"/>), el desplazamiento
+    /// queda planificado y avanza en cuanto lo devuelve.
+    /// </summary>
+    public MonsterTurnPlan ForceDeterminedActionNow()
+    {
+        secondsToNextTurn = 0f;
+        BeginDisplacement(forceDetermined: true);
+        started = true;
+        return plan;
+    }
+
+    /// <summary>
+    /// Reubica al monstruo de golpe en <paramref name="worldPosition"/> (expulsión del Área de La Roca,
+    /// S5-06), anula su velocidad horizontal y da por terminado el turno en curso para que no vuelva a
+    /// entrar siguiendo el plan viejo: empieza una espera nueva.
+    /// </summary>
+    public void ExpelTo(Vector3 worldPosition)
+    {
+        CurrentPosition = worldPosition;
+        if (body != null)
+        {
+            Vector3 velocity = body.linearVelocity;
+            velocity.x = 0f;
+            velocity.z = 0f;
+            body.linearVelocity = velocity;
+        }
+
+        BeginWait();
+    }
+
+    /// <summary>
     /// Velocidad horizontal (m/s) con la que acercarse al punto de llegada: acelera a <c>F / m</c> hasta
     /// la velocidad punta y frena con esa misma aceleración para no pasarse del rango intermedio. Los
     /// 50 N del GDD empujan y frenan por igual.
@@ -393,22 +433,34 @@ public class MonsterController : MonoBehaviour
         secondsToNextTurn = Mathf.Lerp(cfg.turnMinSeconds, cfg.turnMaxSeconds, Mathf.Clamp01(Random01()));
     }
 
-    private void BeginDisplacement()
+    private void BeginDisplacement(bool forceDetermined = false)
     {
         MonsterConfig cfg = Config;
         IReadOnlyList<MonsterTargetSnapshot> currentTargets = CollectTargets();
         excludedFromNextDeterminedTurn.Clear();
 
-        plan = MonsterBrain.PlanTurn(
-            CurrentPosition,
-            currentTargets,
-            cfg,
-            mapBounds,
-            Random01(),
-            Random01(),
-            Random01(),
-            Random01(),
-            Random01());
+        if (forceDetermined)
+        {
+            int index = MonsterBrain.PickTargetIndex(currentTargets, cfg.targetHalvingFactor, Random01());
+            float rollBand = Random01();
+            float rollAngle = Random01();
+            plan = index >= 0
+                ? MonsterBrain.PlanDeterminedTurn(CurrentPosition, currentTargets[index], index, cfg, mapBounds, rollBand, rollAngle)
+                : MonsterTurnPlan.Still(CurrentPosition, MonsterTurnKind.Determined, -1);
+        }
+        else
+        {
+            plan = MonsterBrain.PlanTurn(
+                CurrentPosition,
+                currentTargets,
+                cfg,
+                mapBounds,
+                Random01(),
+                Random01(),
+                Random01(),
+                Random01(),
+                Random01());
+        }
 
         phase = TurnPhase.Moving;
         displacementSeconds = 0f;

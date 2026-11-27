@@ -1,0 +1,7 @@
+{
+    "action1ReactionThreshold": 5.0,
+    "action1ReactionBonus": 120.0,
+    "excludeFromNextMonsterTurn": true,
+    "expulsionMarginMeters": 2.0,
+    "action2ChancePerTurn": 0.5
+}
