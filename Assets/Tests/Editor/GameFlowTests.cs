@@ -10,7 +10,13 @@ using Object = UnityEngine.Object;
 
 /// <summary>
 /// S4-08 — Flujo de niveles: meta = nivel completado con señal interna y fundido, misión 1 → misión 2 →
-/// final en negro, caída = reinicio del mismo nivel con estado limpio, y partida completa medida.
+/// final en negro, derrota = percepción del accidente y pantalla de Game Over, y partida completa medida.
+/// <para>
+/// <b>S5-04 cambió la cola de la derrota.</b> Antes el nivel se recargaba solo tras el fundido; ahora la
+/// percepción del accidente desemboca en <see cref="GameFlowPhase.Defeated"/> con la causa, y es el
+/// jugador quien elige Reintentar o Menu desde la pantalla de Game Over. Las dos causas —caída por
+/// barranco (S4-05) y aplastamiento por el monstruo (S5-04)— recorren el mismo camino.
+/// </para>
 /// </summary>
 public class GameFlowTests
 {
@@ -23,6 +29,7 @@ public class GameFlowTests
     private VehicleMovementController movement;
     private VehicleTerrainGuard guard;
     private VehicleMovementSettings settings;
+    private readonly List<VehicleDestructionCause> gameOvers = new List<VehicleDestructionCause>();
 
     [SetUp]
     public void SetUp()
@@ -34,6 +41,8 @@ public class GameFlowTests
         quits = 0;
         flow.LoadMission = m => loads.Add(m);
         flow.QuitGame = () => quits++;
+        gameOvers.Clear();
+        flow.ShowGameOver = cause => gameOvers.Add(cause);
         flow.Progress = new GameProgress(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rd_gameflow_progress_unused.json"));
     }
 
@@ -194,7 +203,7 @@ public class GameFlowTests
     // ---------------------------------------------------------------- Escenario 4 — Caída = reinicio
 
     [Test]
-    public void Scenario4_FallingRestartsTheSameLevel_AfterTheCrashIsPerceived()
+    public void Scenario4_FallingEndsTheAttempt_AfterTheCrashIsPerceived()
     {
         StartMission(2);
         int restarting = 0;
@@ -205,10 +214,54 @@ public class GameFlowTests
         Assert.AreEqual(GameFlowPhase.CrashPerceiving, flow.Phase);
         Assert.AreEqual(2, restarting);
         Advance(flow.CrashPerceptionSeconds - 0.1f);
-        Assert.AreEqual(0f, flow.Fader.Alpha, "Primero el susto: sacudida y estruendo");
+        Assert.IsEmpty(gameOvers, "Primero el susto: sacudida y estruendo");
 
-        Advance(0.2f + flow.FadeOutSeconds + 0.1f);
-        CollectionAssert.AreEqual(new[] { 2 }, loads, "Vuelve al inicio del MISMO nivel, no al tutorial ni a un menú");
+        Advance(0.2f);
+        Assert.AreEqual(GameFlowPhase.Defeated, flow.Phase, "La derrota espera al jugador, no reinicia sola");
+        CollectionAssert.AreEqual(new[] { VehicleDestructionCause.Caida }, gameOvers);
+        CollectionAssert.IsEmpty(loads, "Nada se recarga hasta que el jugador elija");
+    }
+
+    [Test]
+    public void Scenario4_RetryingFromGameOverGoesBackToTheSameLevel()
+    {
+        StartMission(2);
+        guard.DestroyByFall();
+        Advance(flow.CrashPerceptionSeconds + 0.1f);
+
+        flow.RetryCurrentMission();
+
+        CollectionAssert.AreEqual(
+            new[] { 2 }, loads, "Vuelve al inicio del MISMO nivel, no al tutorial ni a un menú");
+    }
+
+    // ----------------------------------------- S5-04, Escenario 5 — La derrota lleva su causa
+
+    [Test]
+    public void BeingCrushedByTheMonsterShowsGameOverWithTheCrushCause()
+    {
+        StartMission(2);
+
+        guard.Destroy(VehicleDestructionCause.Aplastamiento);
+        Assert.AreEqual(GameFlowPhase.CrashPerceiving, flow.Phase);
+        Assert.AreEqual(VehicleDestructionCause.Aplastamiento, flow.DefeatCause);
+
+        Advance(flow.CrashPerceptionSeconds + 0.1f);
+
+        Assert.AreEqual(GameFlowPhase.Defeated, flow.Phase);
+        CollectionAssert.AreEqual(
+            new[] { VehicleDestructionCause.Aplastamiento }, gameOvers,
+            "La pantalla de Game Over debe recibir la causa «Aplastamiento»");
+    }
+
+    [Test]
+    public void TheGameOverScreenAppearsExactlyOnce()
+    {
+        StartMission(2);
+        guard.Destroy(VehicleDestructionCause.Aplastamiento);
+        Advance(flow.CrashPerceptionSeconds + 5f);
+
+        Assert.AreEqual(1, gameOvers.Count, "La derrota se anuncia una sola vez, no en cada tick");
     }
 
     [Test]
