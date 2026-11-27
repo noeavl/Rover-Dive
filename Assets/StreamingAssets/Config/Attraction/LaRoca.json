@@ -2,8 +2,6 @@
     "objectId": "LaRoca",
     "maxAttraction": 24,
     "initialAttraction": 24,
-    "regulationIntervalSeconds": 2.0,
-    "regulationStep": 1,
     "areaShape": "Circle",
     "areaRadius": 120.0,
     "turnsEnabled": true,

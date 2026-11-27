@@ -57,7 +57,7 @@ public class AttractionBodyTests
         Assert.AreEqual(300f, config.generationBoostPercentage);
         Assert.AreEqual(120f, config.areaRadius);
         Assert.AreEqual("Circle", config.areaShape);
-        Assert.AreEqual(2f, config.regulationIntervalSeconds);
+        Assert.AreEqual(2f, AttractionSystemConfigLoader.LoadConfig().regulationIntervalSeconds, "Ritmo global (S5-01)");
         Assert.IsTrue(config.turnsEnabled);
     }
 

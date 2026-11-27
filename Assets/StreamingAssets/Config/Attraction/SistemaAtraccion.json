@@ -1,0 +1,12 @@
+{
+    "minAttraction": 1,
+    "maxAttraction": 100,
+    "regulationIntervalSeconds": 2.0,
+    "regulationStep": 1,
+    "drainIntervalSeconds": 2.0,
+    "drainStep": 1,
+    "minReaction": 0.0,
+    "maxReaction": 200.0,
+    "initialReaction": 0.0,
+    "reactionDecayFactor": 0.25
+}
