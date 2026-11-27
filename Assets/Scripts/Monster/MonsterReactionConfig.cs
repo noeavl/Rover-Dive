@@ -3,7 +3,8 @@ using System.IO;
 using UnityEngine;
 
 /// <summary>
-/// Umbrales, duraciones y efectos de las Reacciones del monstruo frente al vehículo (S5-03, GDD 16.6). Es
+/// Umbrales, duraciones y efectos de las Reacciones del monstruo frente al vehículo (S5-03 y S5-04,
+/// GDD 16.6). Es
 /// el «Monstruo_Acciones.cfg» que el GDD 16.1 coloca en <c>Nivel_1/Objetos_Activos/</c> y que
 /// <see cref="MonsterConfig"/> (S5-02) dejó anunciado explícitamente para esta HU: se lee de
 /// <c>StreamingAssets/Config/Monster/MonstruoAcciones.json</c> para calibrar el ritmo de las reacciones sin
@@ -27,11 +28,36 @@ public class MonsterReactionConfig
     public const int DefaultFollowingMinReaction = 40;
     public const int DefaultFollowingMaxReaction = 80;
 
+    /// <summary>Reacción 4 «Abollar cabina»: «mayor a 80», es decir desde 81 (GDD 16.6).</summary>
+    public const int DefaultDentMinReaction = 81;
+
+    /// <summary>Tope de la escala de Reacción (GDD 16.4): de 0 a 200.</summary>
+    public const int DefaultDentMaxReaction = 200;
+
+    /// <summary>Reacción 5 «Destruir vehículo»: mismo umbral que la 4, más la abolladura previa.</summary>
+    public const int DefaultDestroyMinReaction = 81;
+    public const int DefaultDestroyMaxReaction = 200;
+
     // ------------------------------------------------------------------ Duraciones (GDD 16.6)
 
     public const float DefaultRoamingDurationSeconds = 12f;
     public const float DefaultInteractionDurationSeconds = 9f;
     public const float DefaultFollowingDurationSeconds = 15f;
+
+    /// <summary>
+    /// Duración (s) de la Reacción 4. El GDD no la fija —solo describe el golpe—, así que se calibra
+    /// desde el JSON como el resto: el monstruo se planta a la derecha, golpea y se va.
+    /// </summary>
+    public const float DefaultDentDurationSeconds = 3f;
+
+    /// <summary>Instante (s) dentro de la Reacción 4 en el que cae el golpe.</summary>
+    public const float DefaultDentImpactSeconds = 1f;
+
+    /// <summary>Duración (s) de la Reacción 5, igual de calibrable que la 4.</summary>
+    public const float DefaultDestroyDurationSeconds = 2.5f;
+
+    /// <summary>Instante (s) dentro de la Reacción 5 en el que el vehículo queda destruido.</summary>
+    public const float DefaultDestroyImpactSeconds = 1.2f;
 
     // ------------------------------------------------------------------ Velocidades y deltas (GDD 16.6)
 
@@ -47,6 +73,9 @@ public class MonsterReactionConfig
     /// <summary>Puntos planos de Reacción al terminar Seguir (no es un porcentaje).</summary>
     public const int DefaultFollowingReactionDelta = 4;
 
+    /// <summary>Puntos planos de Reacción al terminar Abollar cabina (GDD 16.6: +20).</summary>
+    public const int DefaultDentReactionDelta = 20;
+
     // ----------------------------------------- Valores que el GDD no fija y el equipo debe calibrar
 
     /// <summary>Distancia (m) al lado del vehículo para Rondar e Interacción.</summary>
@@ -54,6 +83,12 @@ public class MonsterReactionConfig
 
     /// <summary>Distancia (m) detrás del vehículo para Seguir («distancia considerable»).</summary>
     public const float DefaultFollowDistanceMeters = 10f;
+
+    /// <summary>
+    /// Distancia (m) al frente o a la trasera del vehículo para la Reacción 5. Pegado, no «a distancia
+    /// considerable» como Seguir: el monstruo viene a aplastarlo.
+    /// </summary>
+    public const float DefaultAxialStandoffMeters = 6f;
 
     /// <summary>
     /// Subida pasiva de Reacción (u/s) dentro del Área del vehículo (GDD 16.6: «a un ritmo 1/2 más lento
@@ -92,10 +127,30 @@ public class MonsterReactionConfig
     [Tooltip("Reacción 3 «Seguir»: límite superior.")]
     public int followingMaxReaction = DefaultFollowingMaxReaction;
 
+    [Tooltip("Reacción 4 «Abollar cabina»: límite inferior (mayor a 80 = 81).")]
+    public int dentMinReaction = DefaultDentMinReaction;
+
+    [Tooltip("Reacción 4 «Abollar cabina»: límite superior (tope de la escala).")]
+    public int dentMaxReaction = DefaultDentMaxReaction;
+
+    [Tooltip("Reacción 5 «Destruir vehículo»: límite inferior. Además exige abolladura previa.")]
+    public int destroyMinReaction = DefaultDestroyMinReaction;
+
+    [Tooltip("Reacción 5 «Destruir vehículo»: límite superior (tope de la escala).")]
+    public int destroyMaxReaction = DefaultDestroyMaxReaction;
+
     [Header("Duraciones (s)")]
     public float roamingDurationSeconds = DefaultRoamingDurationSeconds;
     public float interactionDurationSeconds = DefaultInteractionDurationSeconds;
     public float followingDurationSeconds = DefaultFollowingDurationSeconds;
+    public float dentDurationSeconds = DefaultDentDurationSeconds;
+    public float destroyDurationSeconds = DefaultDestroyDurationSeconds;
+
+    [Tooltip("Instante (s) dentro de la Reacción 4 en el que cae el golpe que abolla la cabina.")]
+    public float dentImpactSeconds = DefaultDentImpactSeconds;
+
+    [Tooltip("Instante (s) dentro de la Reacción 5 en el que el vehículo queda destruido.")]
+    public float destroyImpactSeconds = DefaultDestroyImpactSeconds;
 
     [Header("Velocidades y deltas de Reacción")]
     [Tooltip("Velocidad de salida del Área al terminar, como fracción de la velocidad normal del monstruo.")]
@@ -110,12 +165,18 @@ public class MonsterReactionConfig
     [Tooltip("Puntos planos de Reacción que se suman al terminar Seguir.")]
     public int followingReactionDelta = DefaultFollowingReactionDelta;
 
+    [Tooltip("Puntos planos de Reacción que se suman al terminar Abollar cabina.")]
+    public int dentReactionDelta = DefaultDentReactionDelta;
+
     [Header("Geometría")]
     [Tooltip("Distancia (m) al lado del vehículo para Rondar e Interacción.")]
     public float sideStandoffMeters = DefaultSideStandoffMeters;
 
     [Tooltip("Distancia (m) detrás del vehículo para Seguir.")]
     public float followDistanceMeters = DefaultFollowDistanceMeters;
+
+    [Tooltip("Distancia (m) al frente o a la trasera del vehículo para Destruir vehículo.")]
+    public float axialStandoffMeters = DefaultAxialStandoffMeters;
 
     [Header("Subida/bajada pasiva de Reacción (GDD 16.4/16.6)")]
     [Tooltip("Subida (u/s) mientras el monstruo está dentro del Área de Atracción del vehículo.")]
@@ -124,7 +185,7 @@ public class MonsterReactionConfig
     [Tooltip("Bajada (u/s) mientras el monstruo está fuera del Área de Atracción del vehículo.")]
     public float passiveDecayPerSecond = DefaultPassiveDecayPerSecond;
 
-    /// <summary>Valores del GDD 16.6 para las Reacciones 1 a 3.</summary>
+    /// <summary>Valores del GDD 16.6 para las Reacciones 1 a 5.</summary>
     public static MonsterReactionConfig CreateDefault()
     {
         return new MonsterReactionConfig();
@@ -147,18 +208,34 @@ public class MonsterReactionConfig
         copy.followingMinReaction = NonNegativeInt(followingMinReaction, DefaultFollowingMinReaction);
         copy.followingMaxReaction = Mathf.Max(copy.followingMinReaction, NonNegativeInt(followingMaxReaction, DefaultFollowingMaxReaction));
 
+        copy.dentMinReaction = NonNegativeInt(dentMinReaction, DefaultDentMinReaction);
+        copy.dentMaxReaction = Mathf.Max(copy.dentMinReaction, NonNegativeInt(dentMaxReaction, DefaultDentMaxReaction));
+
+        copy.destroyMinReaction = NonNegativeInt(destroyMinReaction, DefaultDestroyMinReaction);
+        copy.destroyMaxReaction = Mathf.Max(copy.destroyMinReaction, NonNegativeInt(destroyMaxReaction, DefaultDestroyMaxReaction));
+
         copy.roamingDurationSeconds = Positive(roamingDurationSeconds, DefaultRoamingDurationSeconds);
         copy.interactionDurationSeconds = Positive(interactionDurationSeconds, DefaultInteractionDurationSeconds);
         copy.followingDurationSeconds = Positive(followingDurationSeconds, DefaultFollowingDurationSeconds);
+        copy.dentDurationSeconds = Positive(dentDurationSeconds, DefaultDentDurationSeconds);
+        copy.destroyDurationSeconds = Positive(destroyDurationSeconds, DefaultDestroyDurationSeconds);
+
+        // El golpe nunca puede caer después de que la reacción termine: si lo hiciera, no ocurriría.
+        copy.dentImpactSeconds = Mathf.Min(
+            NonNegative(dentImpactSeconds, DefaultDentImpactSeconds), copy.dentDurationSeconds);
+        copy.destroyImpactSeconds = Mathf.Min(
+            NonNegative(destroyImpactSeconds, DefaultDestroyImpactSeconds), copy.destroyDurationSeconds);
 
         copy.exitSpeedMultiplier = PositiveClamped01(exitSpeedMultiplier, DefaultExitSpeedMultiplier);
         copy.followingReactionRiseMultiplier = Positive(followingReactionRiseMultiplier, DefaultFollowingReactionRiseMultiplier);
 
         copy.interactionReactionDelta = NonNegativeInt(interactionReactionDelta, DefaultInteractionReactionDelta);
         copy.followingReactionDelta = NonNegativeInt(followingReactionDelta, DefaultFollowingReactionDelta);
+        copy.dentReactionDelta = NonNegativeInt(dentReactionDelta, DefaultDentReactionDelta);
 
         copy.sideStandoffMeters = Positive(sideStandoffMeters, DefaultSideStandoffMeters);
         copy.followDistanceMeters = Positive(followDistanceMeters, DefaultFollowDistanceMeters);
+        copy.axialStandoffMeters = Positive(axialStandoffMeters, DefaultAxialStandoffMeters);
 
         copy.passiveRisePerSecond = NonNegative(passiveRisePerSecond, DefaultPassiveRisePerSecond);
         copy.passiveDecayPerSecond = NonNegative(passiveDecayPerSecond, DefaultPassiveDecayPerSecond);

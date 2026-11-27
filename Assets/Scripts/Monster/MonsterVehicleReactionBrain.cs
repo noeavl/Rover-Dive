@@ -13,13 +13,20 @@ public enum MonsterReactionLevel
     Interaction,
 
     /// <summary>Reacción 3 «Seguir al vehículo» (40–80).</summary>
-    Following
+    Following,
+
+    /// <summary>Reacción 4 «Abollar cabina» (mayor a 80).</summary>
+    DentCabin,
+
+    /// <summary>Reacción 5 «Destruir vehículo» (mayor a 80 y con abolladura previa).</summary>
+    DestroyVehicle
 }
 
 /// <summary>
-/// Las decisiones de las Reacciones 1 a 3 del monstruo frente al vehículo (S5-03, GDD 16.6), en funciones
-/// puras: a qué nivel corresponde una Reacción acumulada, cuánto dura cada una, la geometría del «lado más
-/// cercano» y de «detrás del vehículo», y la subida/bajada pasiva de Reacción dentro/fuera del Área. Mismo
+/// Las decisiones de las Reacciones 1 a 5 del monstruo frente al vehículo (S5-03 y S5-04, GDD 16.6), en
+/// funciones puras: a qué nivel corresponde una Reacción acumulada, cuánto dura cada una, la geometría del
+/// «lado más cercano», de «detrás del vehículo» y de «delante o detrás», y la subida/bajada pasiva de
+/// Reacción dentro/fuera del Área. Mismo
 /// espíritu que <see cref="MonsterBrain"/> (S5-02): sin GameObjects, sin Rigidbody y sin tiempo real, para
 /// que cada criterio se compruebe en EditMode. El paso físico de acercamiento reutiliza
 /// <see cref="MonsterController.SpeedTowards"/>, no lo duplica.
@@ -30,16 +37,34 @@ public static class MonsterVehicleReactionBrain
     public const float MinimumPlanarDistance = 1e-3f;
 
     /// <summary>
-    /// A qué Reacción corresponde <paramref name="reactionToVehicle"/> (Escenario 5). Los rangos de Rondar
-    /// (10–30) e Interacción (20–40) se solapan en 20–30: se evalúa de mayor a menor umbral (Seguir →
-    /// Interacción → Rondar), así que en ese solape gana Interacción. <see cref="MonsterReactionLevel.None"/>
-    /// si no cae en ningún rango.
+    /// A qué Reacción corresponde <paramref name="reactionToVehicle"/>. Siempre se evalúa <b>de mayor a
+    /// menor umbral</b> (Destruir → Abollar → Seguir → Interacción → Rondar), por dos motivos:
+    /// <list type="bullet">
+    /// <item>Rondar (10–30) e Interacción (20–40) se solapan en 20–30, y en ese solape debe ganar la
+    /// conducta más intensa: a más Reacción acumulada, nunca una reacción más leve.</item>
+    /// <item>Destruir y Abollar comparten el mismo umbral (mayor a 80) y las distingue
+    /// <paramref name="cabinAlreadyDented"/>: sin abolladura previa, la Reacción 5 no se dispara aunque la
+    /// Reacción supere 80 (Escenario 4, regla 4), y lo que sale es la Reacción 4.</item>
+    /// </list>
+    /// <see cref="MonsterReactionLevel.None"/> si no cae en ningún rango.
     /// </summary>
-    public static MonsterReactionLevel SelectLevel(int reactionToVehicle, MonsterReactionConfig config)
+    public static MonsterReactionLevel SelectLevel(
+        int reactionToVehicle, bool cabinAlreadyDented, MonsterReactionConfig config)
     {
         if (config == null)
         {
             return MonsterReactionLevel.None;
+        }
+
+        if (cabinAlreadyDented
+            && InRange(reactionToVehicle, config.destroyMinReaction, config.destroyMaxReaction))
+        {
+            return MonsterReactionLevel.DestroyVehicle;
+        }
+
+        if (InRange(reactionToVehicle, config.dentMinReaction, config.dentMaxReaction))
+        {
+            return MonsterReactionLevel.DentCabin;
         }
 
         if (InRange(reactionToVehicle, config.followingMinReaction, config.followingMaxReaction))
@@ -76,12 +101,19 @@ public static class MonsterVehicleReactionBrain
                 return config.interactionDurationSeconds;
             case MonsterReactionLevel.Following:
                 return config.followingDurationSeconds;
+            case MonsterReactionLevel.DentCabin:
+                return config.dentDurationSeconds;
+            case MonsterReactionLevel.DestroyVehicle:
+                return config.destroyDurationSeconds;
             default:
                 return 0f;
         }
     }
 
-    /// <summary>Puntos planos de Reacción que se suman al terminar <paramref name="level"/> (0 para Rondar).</summary>
+    /// <summary>
+    /// Puntos planos de Reacción que se suman al terminar <paramref name="level"/>. 0 para Rondar (el GDD
+    /// no le asigna ninguno) y 0 para Destruir: ahí la partida se acabó y no hay Reacción que acumular.
+    /// </summary>
     public static int ReactionDelta(MonsterReactionLevel level, MonsterReactionConfig config)
     {
         if (config == null)
@@ -95,6 +127,8 @@ public static class MonsterVehicleReactionBrain
                 return config.interactionReactionDelta;
             case MonsterReactionLevel.Following:
                 return config.followingReactionDelta;
+            case MonsterReactionLevel.DentCabin:
+                return config.dentReactionDelta;
             default:
                 return 0;
         }
@@ -138,6 +172,29 @@ public static class MonsterVehicleReactionBrain
     {
         Vector3 forward = Flatten(vehicleForward);
         return vehiclePosition - forward * distance;
+    }
+
+    /// <summary>
+    /// En qué extremo del vehículo está el monstruo ahora mismo: +1 delante (<paramref name="vehicleForward"/>),
+    /// -1 detrás. Exactamente encima cuenta como delante, para tener una salida determinista. Es la elección
+    /// de «la parte trasera o delantera» de la Reacción 5 (GDD 16.6): la que ya tenga más a mano.
+    /// </summary>
+    public static int NearestAxialSign(Vector3 monsterPosition, Vector3 vehiclePosition, Vector3 vehicleForward)
+    {
+        Vector3 delta = monsterPosition - vehiclePosition;
+        delta.y = 0f;
+        return Vector3.Dot(delta, vehicleForward) < 0f ? -1 : 1;
+    }
+
+    /// <summary>
+    /// Punto delante (<paramref name="axialSign"/> = +1) o detrás (-1) del vehículo, a
+    /// <paramref name="distance"/> metros. Es donde se coloca la Reacción 5 antes de destruirlo.
+    /// </summary>
+    public static Vector3 AxialPoint(
+        Vector3 vehiclePosition, Vector3 vehicleForward, int axialSign, float distance)
+    {
+        Vector3 forward = Flatten(vehicleForward);
+        return vehiclePosition + forward * (Mathf.Sign(axialSign) * distance);
     }
 
     /// <summary>True si la distancia horizontal entre ambos puntos cabe dentro de <paramref name="areaRadius"/>.</summary>
