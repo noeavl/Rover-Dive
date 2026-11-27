@@ -872,6 +872,7 @@ GameObject:
   - component: {fileID: 783399363}
   - component: {fileID: 783399364}
   - component: {fileID: 783399365}
+  - component: {fileID: 783399366}
   m_Layer: 0
   m_Name: Rover_Vehicle
   m_TagString: Untagged
@@ -1159,6 +1160,23 @@ MonoBehaviour:
   energy: {fileID: 783399356}
   oxygen: {fileID: 783399364}
   wallRenderers: []
+--- !u!114 &783399366
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 783399351}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 05c8d67b67b841deb859967fdc3a3e1c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  dentShakeSeconds: 0.9
+  dentShakeMeters: 0.12
+  cabinDent: {fileID: 1200000004}
+  cabinShake: {fileID: 1200000003}
+  terrainGuard: {fileID: 783399362}
 --- !u!1 &831134904
 GameObject:
   m_ObjectHideFlags: 0
@@ -1346,6 +1364,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1200000002}
+  - component: {fileID: 1200000004}
+  - component: {fileID: 1200000003}
   m_Layer: 0
   m_Name: PlayerSeat
   m_TagString: Untagged
@@ -1369,6 +1389,41 @@ Transform:
   - {fileID: 330585546}
   m_Father: {fileID: 783399355}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1200000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1200000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 73165f67cadb4235b899042b93fc8e8d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  secondsRemaining: 0
+  totalSeconds: 0
+  magnitude: 0
+--- !u!114 &1200000004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1200000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c8d8609b4884e7d8b41be3bcf96f5da, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  panelWidthMeters: 1.8
+  panelHeightMeters: 1.4
+  cells: 20
+  dentRadiusMeters: 0.55
+  dentDepthMeters: 0.15
+  dentHeightMeters: 0.35
+  wallStandoffMeters: 3.475
+  zFightOffsetMeters: 0.01
 --- !u!1 &1216299433
 GameObject:
   m_ObjectHideFlags: 0
