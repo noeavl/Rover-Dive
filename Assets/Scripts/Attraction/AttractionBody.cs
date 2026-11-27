@@ -14,8 +14,8 @@ using UnityEngine;
 /// <item>Drenaje: mientras un <see cref="InterestedBody"/> está dentro del Área la cantidad baja 1 cada 2 s
 /// hasta 1; al salir se recupera con la autorregulación.</item>
 /// <item>Área de Atracción con geometría propia (por ahora circular) y modificaciones instantáneas.</item>
-/// <item>Turnos opcionales (La Roca, GDD 16.7): cada 9–13 s el máximo varía ±10 sobre su base y, mientras la
-/// cantidad lo alcanza, la generación va un 300 % más rápido.</item>
+/// <item>Turnos opcionales (La Roca, GDD 16.7, S5-05): cada 9–13 s el máximo vigente sube o baja 10 al azar
+/// (acumulado y recortado a 1–100) y, mientras la cantidad lo alcanza, la generación va un 300 % más rápido.</item>
 /// </list>
 /// Implementa <see cref="IEnvironmentAttention"/>, el mismo puerto que usan los sensores. Cada llamada se
 /// dirige al <see cref="AttractionBody"/> del <c>source</c> que indica el sensor (el vehículo), así que da
@@ -53,6 +53,15 @@ public class AttractionBody : MonoBehaviour, IAttractionEmitter, IEnvironmentAtt
 
     /// <summary>Se invoca cuando cambia el máximo vigente, por turno o por <see cref="SetMax"/> (anterior, nuevo).</summary>
     public event Action<AttractionBody, int, int> MaxChanged;
+
+    /// <summary>
+    /// Se invoca al terminar cada turno (S5-05), haya cambiado o no el máximo (p. ej. si ya estaba en 100 y
+    /// tocó subir). Es el enganche de las acciones de La Roca sobre el monstruo (S5-06).
+    /// </summary>
+    public event Action<AttractionBody> TurnCompleted;
+
+    /// <summary>Turnos terminados desde el último <see cref="Initialize"/>.</summary>
+    public int TurnCount { get; private set; }
 
     public string ConfigId
     {
@@ -141,6 +150,7 @@ public class AttractionBody : MonoBehaviour, IAttractionEmitter, IEnvironmentAtt
         turnTimer = 0f;
         boosting = false;
         drained = false;
+        TurnCount = 0;
         areaModifiers.Clear();
         nextTurnIn = NextTurnDuration();
     }
@@ -191,15 +201,26 @@ public class AttractionBody : MonoBehaviour, IAttractionEmitter, IEnvironmentAtt
     /// <summary>Segundos entre pasos del ciclo vigente: drenaje si hay un Interesado dentro, autorregulación si no.</summary>
     public float StepInterval => drained ? Rules.drainIntervalSeconds : RegulationInterval;
 
-    /// <summary>Cierra el turno actual: elige una nueva variación del máximo (± maxVariation) y la duración del siguiente.</summary>
+    /// <summary>
+    /// Cierra el turno actual (La Roca, GDD 16.7 / S5-05): decide al azar si el máximo vigente sube o baja
+    /// exactamente <see cref="AttractionConfig.maxVariation"/> unidades (+10 o −10) y lo recorta al rango global
+    /// 1–100. La variación se acumula turno a turno sobre el máximo vigente. Si el máximo cambió y la cantidad
+    /// todavía no lo alcanza, la generación se acelera (+300 %) hasta alcanzarlo. Luego sortea la duración del
+    /// siguiente turno (9–13 s) y avisa con <see cref="TurnCompleted"/>.
+    /// </summary>
     public void AdvanceTurn()
     {
-        turnVariation = Mathf.RoundToInt(Mathf.Lerp(-config.maxVariation, config.maxVariation, Mathf.Clamp01(Random01())));
+        int direction = Random01() < 0.5f ? -1 : 1;
+        int newMax = Rules.ClampAttraction(currentMax + direction * config.maxVariation);
+        turnVariation = newMax - baseMax;
         nextTurnIn = NextTurnDuration();
-        if (ApplyMax(Rules.ClampAttraction(baseMax + turnVariation)))
+        if (ApplyMax(newMax))
         {
             boosting = currentAmount != currentMax;
         }
+
+        TurnCount++;
+        TurnCompleted?.Invoke(this);
     }
 
     /// <inheritdoc/>

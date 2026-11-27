@@ -134,11 +134,10 @@ public class AttractionBodyTests
 
         body.Random01 = () => 0f;
         body.AdvanceTurn();
-        Assert.AreEqual(14, body.CurrentMax, "24 − 10");
+        Assert.AreEqual(24, body.CurrentMax, "34 − 10: la variación se acumula sobre el máximo vigente (S5-05)");
 
-        body.Random01 = () => 0.5f;
         body.AdvanceTurn();
-        Assert.AreEqual(24, body.CurrentMax);
+        Assert.AreEqual(14, body.CurrentMax, "24 − 10");
         Assert.AreEqual(3, changes);
     }
 
