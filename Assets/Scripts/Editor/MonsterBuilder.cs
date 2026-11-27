@@ -13,15 +13,16 @@ using Object = UnityEngine.Object;
 /// ritmo del monstruo. El modelado definitivo no es de esta HU.
 /// </para>
 /// <para>
-/// <b>El monstruo no se instala en el nivel.</b> La integración en la Misión 2 y los puntos de atracción
-/// naturales del escenario son de S5-07, así que ni <c>SampleScene.unity</c> ni
-/// <c>Mision2_Plano.prefab</c> se tocan. <see cref="PlaceMonsterInMission2"/> lo coloca a demanda en la
-/// escena abierta, para calibrar, y deliberadamente <b>no</b> guarda la escena.
+/// <b>Integración en el nivel (S5-07).</b> El prefab vive en <c>Resources/Monsters</c> para que
+/// <see cref="LevelThreatsInstaller"/> lo instancie en runtime al instalar la Misión 2, en la celda que fija
+/// su JSON; por eso ni <c>SampleScene.unity</c> ni <c>Mision2_Plano.prefab</c> lo contienen.
+/// <see cref="PlaceMonsterInMission2"/> sigue sirviendo para calibrar a demanda en la escena abierta, sin
+/// guardarla.
 /// </para>
 /// </summary>
 public static class MonsterBuilder
 {
-    public const string PrefabPath = "Assets/Prefabs/Monstruo.prefab";
+    public const string PrefabPath = "Assets/Resources/" + LevelThreatsInstaller.MonsterResourcePath + ".prefab";
     public const string MonsterName = "Monstruo";
     public const string SilhouetteName = "Silueta";
 
@@ -33,9 +34,10 @@ public static class MonsterBuilder
     [MenuItem("Tools/Rover-Dive/Generate Monster Prefab")]
     public static GameObject BuildMonsterPrefab()
     {
-        if (!Directory.Exists("Assets/Prefabs"))
+        string directory = Path.GetDirectoryName(PrefabPath);
+        if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
         {
-            Directory.CreateDirectory("Assets/Prefabs");
+            Directory.CreateDirectory(directory);
             AssetDatabase.Refresh();
         }
 
@@ -125,6 +127,10 @@ public static class MonsterBuilder
 
         // Reacciones 1 a 3 frente al vehículo (S5-03, GDD 16.6): rondar, interactuar y seguir.
         monster.AddComponent<MonsterVehicleReactionController>();
+
+        // Interesado del contrato de Atracción (S5-01): drena las Áreas que pisa, atiende una sola y lleva
+        // su Reacción individual por objeto (la que usan las acciones de La Roca, S5-06).
+        monster.AddComponent<InterestedBody>();
 
         // Target del marcador azul de la pantalla del Sensor Trasero (S3-08).
         monster.AddComponent<RearSensorMonster>();

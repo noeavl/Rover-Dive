@@ -319,22 +319,6 @@ public class RearSensorScreenViewTests
         Assert.IsFalse(view.IsMonsterMarkerVisible);
     }
 
-    [Test]
-    public void ProvisionalRearMonster_IsCreatedBehindTheVehicle()
-    {
-        var vehicle = new GameObject("Vehicle_Monster_Test");
-        vehicle.transform.position = new Vector3(300f, 0f, 0f);
-
-        GameObject monster = ProvisionalRearMonster.Build(vehicle.transform);
-
-        Assert.IsNotNull(monster);
-        Assert.Less(Vector3.Dot(monster.transform.position - vehicle.transform.position, vehicle.transform.forward), 0f);
-        Assert.IsNotNull(monster.GetComponent<RearSensorMonster>());
-        Assert.IsNull(monster.GetComponent<Collider>(), "El monstruo provisional no debe estorbar los raycasts");
-        Object.DestroyImmediate(monster);
-        Object.DestroyImmediate(vehicle);
-    }
-
     // ── Conexión con la pantalla y el resto de la cabina ───────────────────
 
     [Test]
@@ -376,21 +360,6 @@ public class RearSensorScreenViewTests
         SensorScreen right = sensors.GetComponentsInChildren<SensorScreen>()
             .First(screen => screen.SensorType == SensorType.Derecho);
         Assert.IsNotNull(right.GetComponent<ProvisionalSensorMinigame>(), "La pantalla Derecha conserva el provisional");
-    }
-
-    [Test]
-    public void ProvisionalRearMonster_HasRearMonsterMover()
-    {
-        var vehicle = new GameObject("Vehicle_Mover_Test");
-        vehicle.transform.position = new Vector3(300f, 0f, 0f);
-
-        GameObject monster = ProvisionalRearMonster.Build(vehicle.transform);
-
-        Assert.IsNotNull(monster.GetComponent<RearMonsterMover>(),
-            "Build debe agregar RearMonsterMover al monstruo provisional");
-
-        Object.DestroyImmediate(monster);
-        Object.DestroyImmediate(vehicle);
     }
 
     [Test]

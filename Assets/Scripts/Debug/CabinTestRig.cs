@@ -63,7 +63,7 @@ public static class CabinTestRig
 
         BuildTestCabin(seat, interactMat);
 
-        // Monstruo e Interesados provisionales solo en el suelo de pruebas: el tutorial (S4-06) no admite
+        // Interesados provisionales solo en el suelo de pruebas: el tutorial (S4-06) no admite
         // amenazas y el nivel 2 (S4-07) recibe al monstruo definitivo en S5.
         if (!LevelSession.SpawnsProvisionalThreats)
             return;
@@ -75,9 +75,8 @@ public static class CabinTestRig
             : seat;
         ProvisionalInterestedTargets.Build(vehicle);
 
-        // Monstruo provisional detrás del vehículo (25 m) para ver el marcador azul del Sensor
-        // Trasero (S3-08). Sin IA, sin collider y sin efectos: se adelanta el target de S3-09.
-        ProvisionalRearMonster.Build(vehicle);
+        // El monstruo simulado del Sensor Trasero (S3-08) se retiró en S5-07: el marcador azul sigue al
+        // monstruo real que LevelThreatsInstaller coloca en la Misión 2.
     }
 
     /// <summary>

@@ -77,7 +77,8 @@ public static class LevelLayoutLoader
         return ToLayout(LoadConfig(basePath));
     }
 
-    private static LevelLayout ToLayout(LevelLayoutConfig config)
+    /// <summary>Convierte una configuración ya cargada en su <see cref="LevelLayout"/>.</summary>
+    public static LevelLayout ToLayout(LevelLayoutConfig config)
     {
         return new LevelLayout(
             config.id,

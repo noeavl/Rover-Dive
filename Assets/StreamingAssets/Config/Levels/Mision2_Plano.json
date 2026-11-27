@@ -516,5 +516,60 @@
             "description": "Aproximaci\u00f3n a la meta: una puerta de siete celdas alcanzable desde cualquier punto de la planicie.",
             "sensor": 1
         }
+    ],
+    "monster": {
+        "enabled": true,
+        "col": 17,
+        "row": 31,
+        "offset": {
+            "x": 0.0,
+            "y": 0.0
+        }
+    },
+    "attractionPoints": [
+        {
+            "id": "Oeste",
+            "col": 3,
+            "row": 12,
+            "offset": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "maxAttraction": 18,
+            "areaRadius": 60.0
+        },
+        {
+            "id": "Este",
+            "col": 21,
+            "row": 15,
+            "offset": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "maxAttraction": 18,
+            "areaRadius": 60.0
+        },
+        {
+            "id": "Noroeste",
+            "col": 4,
+            "row": 30,
+            "offset": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "maxAttraction": 18,
+            "areaRadius": 60.0
+        },
+        {
+            "id": "Noreste",
+            "col": 21,
+            "row": 34,
+            "offset": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "maxAttraction": 18,
+            "areaRadius": 60.0
+        }
     ]
 }
