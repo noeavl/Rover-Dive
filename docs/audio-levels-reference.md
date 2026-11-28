@@ -159,6 +159,8 @@ Medidos con `loudnorm`. "Resultante" = LUFS del clip + 20·log10(volumen del Ins
 | `Assets/Audio/SFX/alarm_effect.wav` | −21.0 | −11.0 | 0.85 | SFX | −25.4 LUFS |
 | `Assets/Audio/SFX/impact_1_effect.wav` | −25.0 | −6.19 | 0.80 | SFX | −29.9 LUFS |
 | `Assets/Audio/SFX/impact_2_effect.wav` | −25.0 | −5.88 | 0.80 | SFX | −29.9 LUFS |
+| `Assets/Audio/SFX/chain_rattle_1_effect.wav` | −26.0 | −11.46 | 0.65–0.75 | SFX | −32.7 a −31.5 LUFS |
+| `Assets/Audio/SFX/chain_rattle_2_effect.wav` | −26.0 | −9.59 | 0.65–0.75 | SFX | −32.7 a −31.5 LUFS |
 | `Assets/Resources/Music/menu_soundtrack.wav` | −19.7 | −1.62 | 0.30 | Master | −33.2 LUFS |
 | `Assets/Audio/Music/warning_1_loop.wav` | −24.0 | −7.3 | 0.65 | SFX | −30.7 LUFS |
 | `Assets/Audio/Music/warning_3_loop.wav` | −24.0 | −6.5 | 0.65 | SFX | −30.7 LUFS |
@@ -190,6 +192,10 @@ crea en runtime y no puede recibir el clip por serialización.
   ambiente del nivel (Regla 2 de la HU).
 - **Congelado:** va con `ignoreListenerPause = true`; el menú pausa el `AudioListener` y sin eso la
   música quedaría muda.
+- **Primera entrada:** el menú abre en `BeforeSceneLoad`, cuando la escena —y su `AudioListener`— todavía
+  no existen. Una voz que arranca en ese instante queda «sonando» sin nadie que la renderice; por eso el
+  arranque no se da por cumplido hasta que hay un oyente y la voz se reinicia una sola vez cuando aparece.
+  Antes de este ajuste el tema solo se oía al volver al menú desde la partida.
 
 ## Música del aviso crítico (S6-02)
 
@@ -309,6 +315,33 @@ fuente compartida de SFX el golpe quedaba mudo) y se corta la alarma antes de di
 - **Sin provisional:** si los clips faltan no suena nada. `TerrainAudioPlaceholders` sigue vivo porque su
   `Crash` sirve al estruendo de la caída y su `Impact` al chasquido del balancín y al golpe del monstruo
   como último recurso; ninguno está en el alcance de esta HU.
+
+## Cadena del foco colgante (S6-03)
+
+`Assets/Audio/SFX/chain_rattle_1_effect.wav` y `chain_rattle_2_effect.wav` — del clip del diseño (GDD § 12,
+«Chain Rattle Effect»). El archivo entregado dura **18.482 s** (estéreo 96 kHz 24-bit, −24.57 LUFS) y
+contiene **cinco tintineos** separados por silencio: 0.25–1.30, 3.29–4.22, 7.00–8.67, 10.36–14.34 y
+16.26–18.13. Reproducirlo entero pondría un tintineo de 18 s con cuatro silencios dentro cada vez que el
+foco se mece, así que se extrajeron **dos** de **0.80 s**: 7.00→7.78 (el de ataque más fuerte: −32.2 dBFS
+en los primeros 50 ms, 74 % de su energía en el primer 30 %) y 16.23→17.03.
+
+- **Recorte:** `atrim` a 0.80 s, `asetpts=N/SR/TB`, `highpass=f=15` para el DC, fundido de entrada de 5 ms
+  y de salida de 200 ms (st=0.60). Primer y último sample a 0, sin clic de empalme.
+- **Nivel:** ganancia lineal a **−26.0 LUFS** (medido: −25.98 y −26.02), TP **−11.46** y **−9.59 dBTP**,
+  DC 0.000000. Mono PCM 44.1 kHz.
+- **Disparo:** no es un temporizador ni una cama. `HangingLampRattle` lee el ángulo del foco, calcula su
+  *excursión* (media rápida de 0.06 s menos media lenta de 0.45 s) y dispara cuando supera **9°**, con
+  pico-sostén de 0.2 s y cadencia máxima de **un tintineo cada 0.8 s**. Medido sobre el rig de pruebas:
+  0 tintineos en 10 s de crucero a 5 m/s, 0 con el foco asentado en pendiente, y 1–4 por frenada, giro,
+  aceleración o entrada en pendiente.
+- **Balance:** volumen **0.65–0.75** según la intensidad → **−32.7 a −31.5 LUFS**: 6.2–7.4 dB sobre el
+  motor (−38.9) y el ambiente calmado (−38.9), 1.2–2.4 dB sobre el ambiente tenso (−33.9), y por debajo
+  de la respiración crítica (−29.1), el impacto (−29.9) y la alarma (−25.4). El recorrido de volumen es
+  corto a propósito (1.2 dB): la intensidad se nota sobre todo en **cuántas veces** tintinea. En el fader
+  empata con la estática de interferencia (0.75): el GDD no ordena esos dos efectos entre sí, y los dos
+  quedan por debajo de la alarma (0.85).
+- **Alternancia:** los dos clips se alternan tintineo a tintineo en una sola voz (`chainRattleSource`),
+  `loop = false` siempre. Sin clips del diseño no suena nada: no se sintetiza un sustituto.
 
 ## Pendiente para la mezcla final
 

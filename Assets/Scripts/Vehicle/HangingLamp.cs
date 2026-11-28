@@ -80,6 +80,14 @@ public class HangingLamp : MonoBehaviour
     public Transform LampBody => lampBody;
     public float SwingLimit => swingLimit;
     public float RodLength => rodLength;
+    public Rigidbody VehicleBody => vehicleBody;
+
+    /// <summary>
+    /// Ángulo de balanceo actual del foco respecto a la vertical de la cabina (grados), leído de la geometría
+    /// del péndulo: la dirección del anclaje al centro de masas. Es solo lectura —no aplica fuerzas ni cambia
+    /// el movimiento (Regla 4)— y sirve para que el sonido de la cadena siga el mece real.
+    /// </summary>
+    public float SwingAngle { get; private set; }
 
     /// <summary>Configura el foco por código (usado al construir la cabina de pruebas).</summary>
     public void Configure(Rigidbody vehicle, Transform body, float length, float limitDegrees)
@@ -172,6 +180,12 @@ public class HangingLamp : MonoBehaviour
 
         mount.MovePosition(transform.position);
         mount.MoveRotation(transform.rotation);
+
+        // Balanceo real dentro de la cabina (S6-03): la dirección del anclaje al centro de masas. Solo
+        // lectura; no toca fuerzas ni el movimiento del foco.
+        Vector3 hang = lampRb.worldCenterOfMass - transform.position;
+        Vector3 local = vehicleBody.transform.InverseTransformVector(hang);
+        SwingAngle = Mathf.Atan2(new Vector2(local.x, local.z).magnitude, Mathf.Max(0.01f, -local.y)) * Mathf.Rad2Deg;
 
         Vector3 localVel = vehicleBody.transform.InverseTransformDirection(vehicleBody.linearVelocity);
         localVel.y = 0f;
@@ -285,6 +299,9 @@ public class HangingLamp : MonoBehaviour
 
         HangingLamp lamp = anchor.AddComponent<HangingLamp>();
         lamp.Configure(vehicle, root, rodLength, 25f);
+
+        // La cadena suena con el mece del foco (S6-03); el disparador vive con el ancla y muere con ella.
+        anchor.AddComponent<HangingLampRattle>().Configure(lamp);
         return lamp;
     }
 }

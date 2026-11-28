@@ -65,6 +65,17 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     [SerializeField, Range(0f, 1f)] private float impactVolume = 0.80f;
     [SerializeField, Range(0f, 1f)] private float crashVolume = 1f;
 
+    [Header("Cadena del foco colgante (S6-03)")]
+    [Tooltip("Tintineos del diseño (GDD § 12, «Chain Rattle Effect»). Se alternan tintineo a tintineo.")]
+    [SerializeField] private AudioClip chainRattleClip1;
+    [SerializeField] private AudioClip chainRattleClip2;
+    [Tooltip("Fuente del tintineo. Vacía: se crea una al arrancar, para no tener que tocar la escena.")]
+    [SerializeField] private AudioSource chainRattleSource;
+    [Tooltip("Volumen del tintineo más leve: por encima del motor (0.60) y por debajo de los avisos.")]
+    [SerializeField, Range(0f, 1f)] private float chainRattleMinVolume = 0.65f;
+    [Tooltip("Volumen del tintineo con el foco meciéndose con fuerza: por debajo del impacto (0.80) y de la alarma (0.85).")]
+    [SerializeField, Range(0f, 1f)] private float chainRattleMaxVolume = 0.75f;
+
     [Header("Soporte vital (S4-03)")]
     [Tooltip("Alarma de peligro crítico del oxígeno. Sin clip se usa un provisional sintetizado.")]
     [SerializeField] private AudioClip alarmClip;
@@ -150,6 +161,7 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     private bool engineRunning;
     private bool levelStarted;
     private int impactPlayed;   // S6-06: cuántos choques van, para alternar Impact 1 / Impact 2
+    private int chainRattlePlayed;   // S6-03: cuántos tintineos van, para alternar los dos clips
 
     private void Awake()
     {
@@ -262,6 +274,12 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     /// <summary>Volumen del Impacto (S6-06): la banda de efectos, por debajo de los avisos críticos.</summary>
     public float ImpactVolume => impactVolume;
 
+    /// <summary>Volumen del tintineo leve (S6-03): por encima del motor y del ambiente.</summary>
+    public float ChainRattleMinVolume => chainRattleMinVolume;
+
+    /// <summary>Volumen del tintineo con movimiento brusco (S6-03): por debajo del impacto y de los avisos críticos.</summary>
+    public float ChainRattleMaxVolume => chainRattleMaxVolume;
+
     /// <summary>
     /// Efecto de Impacto: el vehículo choca con un obstáculo del terreno (S4-05) o el monstruo abolla la
     /// cabina (S5-04). Desde S6-06 suenan los <b>dos clips del diseño</b> alternándose choque a choque
@@ -331,6 +349,77 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
         }
 
         SetupSource(impactSource, sfxGroup, false);
+    }
+
+    /// <summary>
+    /// Tintineo de la cadena del foco colgante (S6-03, GDD § 12). Lo dispara el movimiento del foco, no un
+    /// temporizador (Regla 1); <paramref name="intensity"/> (0 = roce, 1 = movimiento brusco) elige el
+    /// volumen entre <see cref="ChainRattleMinVolume"/> y <see cref="ChainRattleMaxVolume"/>.
+    /// <para>
+    /// Va en su propia voz y no por <see cref="PlaySFX"/>: un <c>PlayOneShot</c> de la fuente compartida
+    /// mezcla voces y no se puede cortar, así que dos tintineos seguidos se encimarían. Con voz propia, el
+    /// siguiente reutiliza la voz y la alternancia de clips se oye limpia.
+    /// </para>
+    /// <para>
+    /// Es siempre un one-shot (<c>loop = false</c>): la cadena no es un bucle de ambiente (Regla 2). Sin
+    /// clips del diseño no suena nada —no se sintetiza un sustituto—, porque un silencio deja visible el
+    /// fallo de importación.
+    /// </para>
+    /// </summary>
+    public void PlayChainRattle(float intensity)
+    {
+        EnsureChainRattleSource();
+        if (chainRattleSource == null)
+        {
+            return;
+        }
+
+        AudioClip next = NextChainRattleClip();
+        if (next == null)
+        {
+            return;
+        }
+
+        chainRattleSource.Stop();
+        chainRattleSource.clip = next;
+        chainRattleSource.loop = false;
+        chainRattleSource.volume = Mathf.Lerp(chainRattleMinVolume, chainRattleMaxVolume, Mathf.Clamp01(intensity));
+        chainRattleSource.Play();
+    }
+
+    /// <summary>
+    /// Clip del próximo tintineo (S6-03): alterna los dos del diseño empezando siempre por el primero, de
+    /// modo que dos balanceos seguidos no suenan igual y el orden es el mismo en cada partida. Con uno solo
+    /// asignado se repite ese, en vez de alternar hacia el vacío.
+    /// </summary>
+    private AudioClip NextChainRattleClip()
+    {
+        if (chainRattleClip1 == null)
+        {
+            return chainRattleClip2;
+        }
+
+        if (chainRattleClip2 == null)
+        {
+            return chainRattleClip1;
+        }
+
+        return (chainRattlePlayed++ % 2 == 0) ? chainRattleClip1 : chainRattleClip2;
+    }
+
+    /// <summary>
+    /// Garantiza la fuente del tintineo. Se crea aquí y no en la escena por el mismo motivo que
+    /// <see cref="EnsureImpactSource"/>: añadir AudioSource serializadas al gestor obligaría a editar el
+    /// YAML de SampleScene. Es idempotente.
+    /// </summary>
+    private void EnsureChainRattleSource()
+    {
+        if (chainRattleSource == null)
+        {
+            chainRattleSource = gameObject.AddComponent<AudioSource>();
+        }
+
+        SetupSource(chainRattleSource, sfxGroup, false);
     }
 
     /// <summary>Efecto de destrucción: el vehículo cae por un barranco (S4-05).</summary>

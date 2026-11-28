@@ -306,6 +306,60 @@ public class MenuMusicTests
         Object.DestroyImmediate(music.gameObject);
     }
 
+    [Test]
+    public void FirstEntry_DoesNotGiveUpBeforeTheSceneListenerExists()
+    {
+        AudioListener listener = null;                 // como en BeforeSceneLoad: la escena aún no existe
+        StartMenuMusic music = NewMusic();
+        music.ListenerSource = () => listener;
+
+        music.Play();
+
+        Assert.IsTrue(music.IsPlaying, "la voz arranca en cuanto hay clip");
+        Assert.IsTrue(music.WaitingForAudio,
+            "sin oyente en escena el arranque no puede darse por cumplido: nadie la renderizaría");
+
+        var listenerGO = new GameObject("Listener_S6-01_Test");
+        listener = listenerGO.AddComponent<AudioListener>();   // la escena termina de cargar
+        try
+        {
+            music.Source.time = 4f;   // semilla: si la voz no se reafirma, este tiempo sobrevive y nunca sonó
+            music.Tick(1f);
+
+            Assert.IsFalse(music.WaitingForAudio, "con un oyente en escena el arranque se confirma");
+            Assert.IsTrue(music.Source.isPlaying, "y la música suena");
+            Assert.Less(music.Source.time, 1f,
+                "la voz que arrancó sin oyente se reinicia: si no, el primer menú queda mudo (Escenario 1)");
+        }
+        finally
+        {
+            Object.DestroyImmediate(listenerGO);
+            Object.DestroyImmediate(music.gameObject);
+        }
+    }
+
+    [Test]
+    public void WithAListenerAlreadyInScene_TheFirstPlayIsConfirmedWithoutWaiting()
+    {
+        var listenerGO = new GameObject("Listener_S6-01_Test");
+        AudioListener listener = listenerGO.AddComponent<AudioListener>();
+        StartMenuMusic music = NewMusic();
+        music.ListenerSource = () => listener;
+        try
+        {
+            music.Play();
+
+            Assert.IsTrue(music.IsPlaying);
+            Assert.IsFalse(music.WaitingForAudio, "con oyente desde el principio no queda nada pendiente");
+            Assert.AreEqual(StartMenuMusic.BedVolume, music.Source.volume, 1e-3f);
+        }
+        finally
+        {
+            Object.DestroyImmediate(listenerGO);
+            Object.DestroyImmediate(music.gameObject);
+        }
+    }
+
     private static StartMenuMusic NewMusic()
     {
         return new GameObject("MenuMusic_S6-01_Test").AddComponent<StartMenuMusic>();
