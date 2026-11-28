@@ -24,6 +24,13 @@ public class LaRoca : MonoBehaviour
     /// <summary>True mientras el vehículo está dentro del Área de Atracción de la roca.</summary>
     public bool IsVehicleInArea { get; private set; }
 
+    /// <summary>
+    /// True una vez que la roca rompió sus frutos (Acción 2, GDD 16.7) y quedó desactivada por el resto
+    /// de la partida. La mecánica de desactivación vive en la acción que llama a <see cref="Break"/>;
+    /// aquí solo se guarda el estado y se dispara el sonido (S5-10, Regla 5).
+    /// </summary>
+    public bool IsBroken { get; private set; }
+
     /// <summary>El vehículo entra en el Área de Atracción de la roca.</summary>
     public event Action<LaRoca> VehicleEnteredArea;
 
@@ -67,5 +74,21 @@ public class LaRoca : MonoBehaviour
         }
 
         return inside;
+    }
+
+    /// <summary>
+    /// La roca rompe sus frutos y queda desactivada por el resto de la partida (Acción 2, GDD 16.7).
+    /// Suena su ruptura a través de <see cref="MonsterAudioGateway"/> (S5-10, Escenario 4). Idempotente:
+    /// la segunda llamada no vuelve a sonar el golpe.
+    /// </summary>
+    public void Break()
+    {
+        if (IsBroken)
+        {
+            return;
+        }
+
+        IsBroken = true;
+        MonsterAudioGateway.RockBreak();
     }
 }

@@ -71,6 +71,7 @@ public class MonsterInterferenceWatcher : MonoBehaviour
         if (currentMonster == null || currentVehicle == null)
         {
             audio?.SetInterference(false);
+            audio?.SetAmbientTension(0f);   // sin monstruo no hay tensión: el ambiente vuelve a la calma
             return;
         }
 
@@ -80,6 +81,14 @@ public class MonsterInterferenceWatcher : MonoBehaviour
             interferenceRadius);
 
         audio?.SetInterference(near);
+
+        // S5-10 (Escenario 6): el ambiente respira con la cercanía. 0 en el borde del radio y 1 encima
+        // del vehículo; la interpolación la hace el controlador, aquí solo se da el objetivo.
+        float distance = Vector3.Distance(
+            new Vector3(currentMonster.CurrentPosition.x, 0f, currentMonster.CurrentPosition.z),
+            new Vector3(currentVehicle.transform.position.x, 0f, currentVehicle.transform.position.z));
+        float tension = interferenceRadius > 0f ? 1f - Mathf.Clamp01(distance / interferenceRadius) : 0f;
+        audio?.SetAmbientTension(tension);
     }
 
     /// <summary>

@@ -39,6 +39,10 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     [SerializeField, Range(0f, 1f)] private float engineVolume = 0.60f;
 
     [SerializeField, Min(0f)] private float ambientFadeIn = 1.5f;
+    [Tooltip("Volumen del ambiente con la tensión al máximo (monstruo encima). Se interpola con ambientVolume según la tensión.")]
+    [SerializeField, Range(0f, 1f)] private float ambientTenseVolume = 0.80f;
+    [Tooltip("Segundos que tarda el ambiente en acompañar un cambio de tensión. Evita saltos y clics.")]
+    [SerializeField, Min(0.05f)] private float ambientTensionSmoothSeconds = 1.5f;
     [SerializeField, Min(0f)] private float cabinFadeIn = 1.5f;
     [SerializeField, Min(0f)] private float engineFadeTime = 0.35f;
 
@@ -110,7 +114,28 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     [Tooltip("Volumen de la estática: por encima del ambiente y del motor, por debajo de los avisos críticos.")]
     [SerializeField, Range(0f, 1f)] private float interferenceVolume = 0.75f;
 
+    [Header("Familia de efectos de monstruo y roca (S5-10)")]
+    [Tooltip("Sonido de la interacción del monstruo (Reacción 2): se detiene junto al vehículo. Sin clip se usa un provisional sintetizado.")]
+    [SerializeField] private AudioClip monsterInteractClip;
+    [Tooltip("Golpe metálico de la abolladura de cabina (Reacción 4). Sin clip se usa un provisional sintetizado.")]
+    [SerializeField] private AudioClip monsterImpactClip;
+    [Tooltip("Sonido de la destrucción del vehículo (Reacción 5). Sin clip se usa un provisional sintetizado.")]
+    [SerializeField] private AudioClip monsterDeathClip;
+    [Tooltip("Ruptura de la roca al desactivar sus frutos (Acción 2). Sin clip se usa un provisional sintetizado.")]
+    [SerializeField] private AudioClip rockBreakClip;
+    [Tooltip("Fuentes dedicadas. Vacías: se crean una al arrancar, para no tener que tocar la escena.")]
+    [SerializeField] private AudioSource monsterInteractSource;
+    [SerializeField] private AudioSource monsterImpactSource;
+    [SerializeField] private AudioSource monsterDeathSource;
+    [SerializeField] private AudioSource rockBreakSource;
+    [SerializeField, Range(0f, 1f)] private float monsterInteractVolume = 0.70f;
+    [SerializeField, Range(0f, 1f)] private float monsterImpactVolume = 0.95f;
+    [SerializeField, Range(0f, 1f)] private float monsterDeathVolume = 1f;
+    [SerializeField, Range(0f, 1f)] private float rockBreakVolume = 0.85f;
+
     private Coroutine ambientFadeCo;
+    private bool ambientTensionActive;      // S5-10: true en cuanto hubo tensión; hasta entonces no se pisa el fade de entrada
+    private float ambientTensionCurrent;    // S5-10: tensión suavizada (0..1) que modula el volumen del ambiente
     private Coroutine cabinFadeCo;
     private Coroutine engineFadeCo;
     private Coroutine enginePitchCo; // Corrutina para suavizar el pitch
@@ -468,6 +493,87 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
         SetupSource(radarSource, sfxGroup, false);
     }
 
+    /// <summary>Volumen de la interacción del monstruo (S5-10), por encima del ambiente.</summary>
+    public float MonsterInteractVolume => monsterInteractVolume;
+
+    /// <summary>Volumen del golpe de abolladura (S5-10), por debajo de la muerte.</summary>
+    public float MonsterImpactVolume => monsterImpactVolume;
+
+    /// <summary>Volumen de la destrucción del vehículo (S5-10): el aviso más alto.</summary>
+    public float MonsterDeathVolume => monsterDeathVolume;
+
+    /// <summary>Volumen de la ruptura de la roca (S5-10), por debajo de la muerte.</summary>
+    public float RockBreakVolume => rockBreakVolume;
+
+    /// <summary>
+    /// Interacción del monstruo (Reacción 2, GDD 16.6): se detiene junto al vehículo y produce un sonido.
+    /// Va en su propia fuente y no por <see cref="PlaySFX"/>: un <c>PlayOneShot</c> de la fuente compartida
+    /// mezcla voces y no se puede cortar, así que dos interacciones seguidas se solaparían (Escenario 1).
+    /// </summary>
+    public void PlayMonsterInteract()
+    {
+        PlayEffect(ref monsterInteractSource, monsterInteractClip, monsterInteractVolume, MonsterAudioPlaceholders.Interact);
+    }
+
+    /// <summary>Golpe metálico de la abolladura de cabina (Reacción 4, GDD 16.6).</summary>
+    public void PlayMonsterImpact()
+    {
+        PlayEffect(ref monsterImpactSource, monsterImpactClip, monsterImpactVolume, TerrainAudioPlaceholders.Impact);
+    }
+
+    /// <summary>Destrucción del vehículo (Reacción 5, GDD 16.6): el sonido de la derrota.</summary>
+    public void PlayMonsterDeath()
+    {
+        PlayEffect(ref monsterDeathSource, monsterDeathClip, monsterDeathVolume, OxygenAudioPlaceholders.Death);
+    }
+
+    /// <summary>Ruptura de la roca al desactivar sus frutos (Acción 2, GDD 16.7).</summary>
+    public void PlayRockBreak()
+    {
+        PlayEffect(ref rockBreakSource, rockBreakClip, rockBreakVolume, MonsterAudioPlaceholders.RockBreak);
+    }
+
+    /// <summary>
+    /// Reproduce un efecto en su fuente dedicada. Si no hay clip asignado cae al provisional; si tampoco
+    /// hay provisional, no suena (el juego sigue funcionando sin audio). Dos disparos seguidos reutilizan
+    /// la misma voz en vez de encimar otra (Escenario 7, Regla 3).
+    /// </summary>
+    private void PlayEffect(ref AudioSource source, AudioClip clip, float volume, AudioClip placeholder)
+    {
+        EnsureEffectSource(ref source);
+        if (source == null)
+        {
+            return;
+        }
+
+        AudioClip resolved = clip != null ? clip : placeholder;
+        if (resolved == null)
+        {
+            return;
+        }
+
+        source.Stop();
+        source.clip = resolved;
+        source.loop = false;
+        source.volume = volume;
+        source.Play();
+    }
+
+    /// <summary>
+    /// Garantiza la fuente de un efecto. Se crea aquí y no en la escena por el mismo motivo que
+    /// <see cref="EnsureRadarSource"/>: añadir AudioSource serializadas al gestor obligaría a editar el
+    /// YAML de SampleScene. Es idempotente.
+    /// </summary>
+    private void EnsureEffectSource(ref AudioSource source)
+    {
+        if (source == null)
+        {
+            source = gameObject.AddComponent<AudioSource>();
+        }
+
+        SetupSource(source, sfxGroup, false);
+    }
+
     /// <summary>Volumen de la estática de interferencia (S5-19), por debajo de los avisos críticos.</summary>
     public float InterferenceVolume => interferenceVolume;
 
@@ -640,9 +746,63 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
         }
     }
 
+    /// <summary>Tensión ambiental actual, 0 = calma y 1 = monstruo encima (S5-10).</summary>
+    public float AmbientTension { get; private set; }
+
+    /// <summary>Volumen del ambiente cuando la tensión está al máximo (S5-10).</summary>
+    public float AmbientTenseVolume => ambientTenseVolume;
+
+    /// <summary>Fuente del ambiente (S5-10, lectura para pruebas y calibración).</summary>
+    public AudioSource AmbientSource => ambientSource;
+
+    /// <summary>Volumen de calma del ambiente (S5-10, lectura para verificar la mezcla).</summary>
+    public float AmbientVolume => ambientVolume;
+
+    /// <summary>Volumen base del motor (S5-10, lectura para verificar la mezcla).</summary>
+    public float EngineVolume => engineVolume;
+
+    /// <summary>
+    /// Fija la tensión del ambiente (0 = calma, 1 = peligro encima): el loop sube hacia
+    /// <see cref="AmbientTenseVolume"/> y vuelve a <c>ambientVolume</c> al alejarse el peligro
+    /// (Escenario 6). El volumen se interpola en <see cref="TickAmbientTension"/>; el clip nunca se
+    /// rebobina, así que no hay cortes ni clics al subir y bajar.
+    /// </summary>
+    public void SetAmbientTension(float normalized)
+    {
+        AmbientTension = Mathf.Clamp01(normalized);
+        if (AmbientTension > 0f)
+        {
+            ambientTensionActive = true;
+        }
+    }
+
+    /// <summary>
+    /// Avanza el suavizado del ambiente <paramref name="deltaTime"/> segundos. Lo llama
+    /// <c>Update</c> con tiempo no escalado; es público para poder verificarlo en EditMode.
+    /// Mientras no haya habido tensión no toca el volumen, para no pisar el fade de entrada del nivel.
+    /// </summary>
+    public void TickAmbientTension(float deltaTime)
+    {
+        if (!ambientTensionActive || ambientSource == null || deltaTime <= 0f)
+        {
+            return;
+        }
+
+        float step = deltaTime / Mathf.Max(0.05f, ambientTensionSmoothSeconds);
+        ambientTensionCurrent = Mathf.MoveTowards(ambientTensionCurrent, AmbientTension, step);
+        ambientSource.volume = Mathf.Lerp(ambientVolume, ambientTenseVolume, ambientTensionCurrent);
+
+        if (AmbientTension <= 0f && ambientTensionCurrent <= 0.0001f)
+        {
+            ambientSource.volume = ambientVolume;   // calma exacta, sin deriva de coma flotante
+            ambientTensionActive = false;
+        }
+    }
+
     private void Update()
     {
         TickUiCues();
+        TickAmbientTension(Time.unscaledDeltaTime);
     }
 
     public void FadeOutLevel(float duration = 1.5f)
