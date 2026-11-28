@@ -97,6 +97,33 @@ public class SampleSceneHierarchyTests
     }
 
     /// <summary>
+    /// S5-04: el daño de cabina de la Reacción 4 del monstruo vive en Rover_Vehicle (el qué) y en
+    /// PlayerSeat (la abolladura y la sacudida, que acompañan a la cabina). Si falla, se repara con
+    /// <c>Tools/Rover-Dive/Install Cabin Damage (dent + shake) in SampleScene</c>.
+    /// </summary>
+    [Test]
+    public void SampleScene_RoverVehicleHasCabinDamageWired()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+
+        var vehicle = GameObject.Find("Rover_Vehicle");
+        Assert.IsNotNull(vehicle, "Rover_Vehicle debe existir en SampleScene");
+
+        var damage = vehicle.GetComponent<VehicleCabinDamage>();
+        Assert.IsNotNull(damage, "Rover_Vehicle debe llevar VehicleCabinDamage (S5-04)");
+        Assert.IsNotNull(damage.Guard, "Sin el guardia de terreno no hay forma de destruir el vehículo");
+        Assert.IsNotNull(damage.Dent, "La abolladura del mamparo debe estar en la cabina");
+        Assert.IsNotNull(damage.Shake, "La sacudida del interior debe estar en la cabina");
+
+        var seat = GameObject.Find("PlayerSeat");
+        Assert.IsNotNull(seat, "PlayerSeat debe existir en SampleScene");
+        Assert.IsNotNull(
+            seat.GetComponent<CabinDent>(), "La abolladura va en la raíz de la cabina, no en el vehículo");
+        Assert.IsNotNull(
+            seat.GetComponent<CabinShake>(), "La sacudida va en la raíz de la cabina, para mover también lo que cuelga");
+    }
+
+    /// <summary>
     /// S4-03: Rover_Vehicle lleva el tanque de oxígeno con su dial enganchado; si falla, se repara con
     /// <c>Tools/Rover-Dive/Install Vehicle Oxygen Controller in SampleScene</c>.
     /// </summary>

@@ -1,6 +1,7 @@
 // Assets/Tests/Editor/MonsterBuilderTests.cs
 using NUnit.Framework;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 /// <summary>
 /// S5-02 — El prefab del monstruo: cuerpo físico con el mismo modelo que el vehículo pero sin gravedad y
@@ -147,5 +148,27 @@ public class MonsterBuilderTests
         Assert.AreEqual(layout.Height * layout.CellSize, map.size.z, 1e-3f);
         Assert.AreEqual(Mision2PlanoLayout.WorldOrigin.x, map.min.x, 1e-3f);
         Assert.AreEqual(Mision2PlanoLayout.WorldOrigin.z, map.min.z, 1e-3f);
+    }
+
+    // ------------------------------------------------- S5-04, regla 7: tocarlo no mata
+
+    [Test]
+    public void TheMonsterHasNoCollidersSoTheVehicleGoesRightThroughIt()
+    {
+        GameObject monster = MonsterBuilder.BuildMonsterHierarchy();
+
+        try
+        {
+            Collider[] colliders = monster.GetComponentsInChildren<Collider>(true);
+
+            Assert.IsEmpty(
+                colliders,
+                "«Tocar al monstruo con el vehículo no provoca la derrota: el vehículo puede atravesarlo» " +
+                "(regla 7, P15 / GDD 1.1 §16.9). La única muerte por monstruo es la Reacción 5.");
+        }
+        finally
+        {
+            Object.DestroyImmediate(monster);
+        }
     }
 }

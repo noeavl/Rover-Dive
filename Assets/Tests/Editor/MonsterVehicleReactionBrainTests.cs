@@ -3,9 +3,10 @@ using NUnit.Framework;
 using UnityEngine;
 
 /// <summary>
-/// S5-03 — Las decisiones de las Reacciones 1 a 3 del monstruo frente al vehículo (GDD 16.6): selección
-/// por umbral de Reacción con el solapamiento 20-30 resuelto a favor del umbral más alto (Escenario 5),
-/// geometría del «lado más cercano» (Escenarios 1 y 2) y de «detrás del vehículo» (Escenario 3), y la
+/// S5-03 y S5-04 — Las decisiones de las Reacciones 1 a 5 del monstruo frente al vehículo (GDD 16.6):
+/// selección por umbral de Reacción con el solapamiento 20-30 resuelto a favor del umbral más alto
+/// (S5-03 Escenario 5) y con la abolladura previa decidiendo entre Abollar y Destruir (S5-04 Escenarios
+/// 3 y 4), geometría del «lado más cercano», de «detrás del vehículo» y de «delante o detrás», y la
 /// subida/bajada pasiva de Reacción dentro/fuera del Área (GDD 16.4/16.6). Todo sobre funciones puras: sin
 /// GameObjects, sin Rigidbody y sin Play Mode.
 /// </summary>
@@ -29,10 +30,11 @@ public class MonsterVehicleReactionBrainTests
     [TestCase(39, MonsterReactionLevel.Interaction)]
     [TestCase(40, MonsterReactionLevel.Following)]
     [TestCase(80, MonsterReactionLevel.Following)]
-    [TestCase(81, MonsterReactionLevel.None)]
+    [TestCase(81, MonsterReactionLevel.DentCabin)]
+    [TestCase(200, MonsterReactionLevel.DentCabin)]
     public void EachLevelActivatesByItsOwnThreshold_IndependentlyOfOrder(int reaction, MonsterReactionLevel expected)
     {
-        Assert.AreEqual(expected, MonsterVehicleReactionBrain.SelectLevel(reaction, config));
+        Assert.AreEqual(expected, MonsterVehicleReactionBrain.SelectLevel(reaction, false, config));
     }
 
     [Test]
@@ -43,7 +45,7 @@ public class MonsterVehicleReactionBrainTests
         {
             Assert.AreEqual(
                 MonsterReactionLevel.Interaction,
-                MonsterVehicleReactionBrain.SelectLevel(reaction, config),
+                MonsterVehicleReactionBrain.SelectLevel(reaction, false, config),
                 $"Con Reacción {reaction}, Interacción debe ganar sobre Rondar");
         }
     }
@@ -51,7 +53,109 @@ public class MonsterVehicleReactionBrainTests
     [Test]
     public void NullConfigNeverActivatesAnything()
     {
-        Assert.AreEqual(MonsterReactionLevel.None, MonsterVehicleReactionBrain.SelectLevel(25, null));
+        Assert.AreEqual(MonsterReactionLevel.None, MonsterVehicleReactionBrain.SelectLevel(25, false, null));
+        Assert.AreEqual(MonsterReactionLevel.None, MonsterVehicleReactionBrain.SelectLevel(25, true, null));
+    }
+
+    // ------------------------------- S5-04, Escenarios 3 y 4: la abolladura previa decide entre 4 y 5
+
+    [Test]
+    public void OverEightyWithoutAPreviousDentAlwaysPicksDentingNeverDestroying()
+    {
+        // Regla 4: «Sin abolladura previa, la Reacción 5 no se dispara aunque la Reacción supere 80».
+        for (int reaction = 81; reaction <= 200; reaction += 7)
+        {
+            Assert.AreEqual(
+                MonsterReactionLevel.DentCabin,
+                MonsterVehicleReactionBrain.SelectLevel(reaction, false, config),
+                $"Con Reacción {reaction} y sin abolladura previa, solo puede abollar");
+        }
+    }
+
+    [Test]
+    public void OverEightyWithAPreviousDentPicksDestroying()
+    {
+        for (int reaction = 81; reaction <= 200; reaction += 7)
+        {
+            Assert.AreEqual(
+                MonsterReactionLevel.DestroyVehicle,
+                MonsterVehicleReactionBrain.SelectLevel(reaction, true, config),
+                $"Con Reacción {reaction} y la cabina ya abollada, toca destruir");
+        }
+    }
+
+    [TestCase(79)]
+    [TestCase(80)]
+    public void AtOrUnderEightyADentedCabinChangesNothing(int reaction)
+    {
+        // El umbral es «mayor a 80»: la abolladura previa no adelanta la destrucción ni un punto.
+        Assert.AreEqual(
+            MonsterVehicleReactionBrain.SelectLevel(reaction, false, config),
+            MonsterVehicleReactionBrain.SelectLevel(reaction, true, config),
+            $"Con Reacción {reaction} la abolladura previa no debe cambiar la decisión");
+    }
+
+    [Test]
+    public void DentingLastsAndAddsWhatTheGddSays()
+    {
+        Assert.AreEqual(
+            MonsterReactionConfig.DefaultDentDurationSeconds,
+            MonsterVehicleReactionBrain.DurationSeconds(MonsterReactionLevel.DentCabin, config));
+        Assert.AreEqual(
+            20,
+            MonsterVehicleReactionBrain.ReactionDelta(MonsterReactionLevel.DentCabin, config),
+            "La Reacción 4 suma 20 puntos planos (GDD 16.6)");
+    }
+
+    [Test]
+    public void DestroyingAddsNoReactionBecauseTheAttemptIsOver()
+    {
+        Assert.AreEqual(
+            MonsterReactionConfig.DefaultDestroyDurationSeconds,
+            MonsterVehicleReactionBrain.DurationSeconds(MonsterReactionLevel.DestroyVehicle, config));
+        Assert.AreEqual(
+            0,
+            MonsterVehicleReactionBrain.ReactionDelta(MonsterReactionLevel.DestroyVehicle, config));
+    }
+
+    [Test]
+    public void NeitherOfTheTwoNewReactionsSpeedsUpTheReactionRise()
+    {
+        Assert.AreEqual(
+            1f, MonsterVehicleReactionBrain.ReactionRiseMultiplier(MonsterReactionLevel.DentCabin, config));
+        Assert.AreEqual(
+            1f, MonsterVehicleReactionBrain.ReactionRiseMultiplier(MonsterReactionLevel.DestroyVehicle, config));
+    }
+
+    // ------------------------------------- S5-04, Escenario 3: «la parte trasera o delantera»
+
+    [Test]
+    public void TheNearestEndIsTheOneTheMonsterIsAlreadyOn()
+    {
+        Vector3 vehicle = new Vector3(5f, 0f, 5f);
+        Vector3 forward = Vector3.forward;
+
+        Assert.AreEqual(1, MonsterVehicleReactionBrain.NearestAxialSign(vehicle + forward * 9f, vehicle, forward));
+        Assert.AreEqual(-1, MonsterVehicleReactionBrain.NearestAxialSign(vehicle - forward * 9f, vehicle, forward));
+        Assert.AreEqual(
+            1,
+            MonsterVehicleReactionBrain.NearestAxialSign(vehicle, vehicle, forward),
+            "Exactamente encima debe dar una salida determinista");
+    }
+
+    [Test]
+    public void TheAxialPointSitsOnTheVehicleAxisAtTheGivenDistance()
+    {
+        Vector3 vehicle = new Vector3(-3f, 2f, 7f);
+        Vector3 forward = new Vector3(0f, 4f, 1f); // con componente vertical: debe aplanarse
+
+        Vector3 ahead = MonsterVehicleReactionBrain.AxialPoint(vehicle, forward, 1, 6f);
+        Vector3 behind = MonsterVehicleReactionBrain.AxialPoint(vehicle, forward, -1, 6f);
+
+        Assert.AreEqual(vehicle.z + 6f, ahead.z, 1e-3f);
+        Assert.AreEqual(vehicle.z - 6f, behind.z, 1e-3f);
+        Assert.AreEqual(vehicle.y, ahead.y, 1e-3f, "El eje frente/detrás es horizontal");
+        Assert.AreEqual(vehicle.x, ahead.x, 1e-3f);
     }
 
     // ------------------------------------------------------------- Duraciones y deltas (Escenarios 1-3)
