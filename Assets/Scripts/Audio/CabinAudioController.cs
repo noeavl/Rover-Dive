@@ -39,6 +39,10 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     [SerializeField, Range(0f, 1f)] private float engineVolume = 0.60f;
 
     [SerializeField, Min(0f)] private float ambientFadeIn = 1.5f;
+    [Tooltip("Volumen del ambiente con la tensión al máximo (monstruo encima). Se interpola con ambientVolume según la tensión.")]
+    [SerializeField, Range(0f, 1f)] private float ambientTenseVolume = 0.80f;
+    [Tooltip("Segundos que tarda el ambiente en acompañar un cambio de tensión. Evita saltos y clics.")]
+    [SerializeField, Min(0.05f)] private float ambientTensionSmoothSeconds = 1.5f;
     [SerializeField, Min(0f)] private float cabinFadeIn = 1.5f;
     [SerializeField, Min(0f)] private float engineFadeTime = 0.35f;
 
@@ -130,6 +134,8 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     [SerializeField, Range(0f, 1f)] private float rockBreakVolume = 0.85f;
 
     private Coroutine ambientFadeCo;
+    private bool ambientTensionActive;      // S5-10: true en cuanto hubo tensión; hasta entonces no se pisa el fade de entrada
+    private float ambientTensionCurrent;    // S5-10: tensión suavizada (0..1) que modula el volumen del ambiente
     private Coroutine cabinFadeCo;
     private Coroutine engineFadeCo;
     private Coroutine enginePitchCo; // Corrutina para suavizar el pitch
@@ -740,9 +746,57 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
         }
     }
 
+    /// <summary>Tensión ambiental actual, 0 = calma y 1 = monstruo encima (S5-10).</summary>
+    public float AmbientTension { get; private set; }
+
+    /// <summary>Volumen del ambiente cuando la tensión está al máximo (S5-10).</summary>
+    public float AmbientTenseVolume => ambientTenseVolume;
+
+    /// <summary>Fuente del ambiente (S5-10, lectura para pruebas y calibración).</summary>
+    public AudioSource AmbientSource => ambientSource;
+
+    /// <summary>
+    /// Fija la tensión del ambiente (0 = calma, 1 = peligro encima): el loop sube hacia
+    /// <see cref="AmbientTenseVolume"/> y vuelve a <c>ambientVolume</c> al alejarse el peligro
+    /// (Escenario 6). El volumen se interpola en <see cref="TickAmbientTension"/>; el clip nunca se
+    /// rebobina, así que no hay cortes ni clics al subir y bajar.
+    /// </summary>
+    public void SetAmbientTension(float normalized)
+    {
+        AmbientTension = Mathf.Clamp01(normalized);
+        if (AmbientTension > 0f)
+        {
+            ambientTensionActive = true;
+        }
+    }
+
+    /// <summary>
+    /// Avanza el suavizado del ambiente <paramref name="deltaTime"/> segundos. Lo llama
+    /// <c>Update</c> con tiempo no escalado; es público para poder verificarlo en EditMode.
+    /// Mientras no haya habido tensión no toca el volumen, para no pisar el fade de entrada del nivel.
+    /// </summary>
+    public void TickAmbientTension(float deltaTime)
+    {
+        if (!ambientTensionActive || ambientSource == null || deltaTime <= 0f)
+        {
+            return;
+        }
+
+        float step = deltaTime / Mathf.Max(0.05f, ambientTensionSmoothSeconds);
+        ambientTensionCurrent = Mathf.MoveTowards(ambientTensionCurrent, AmbientTension, step);
+        ambientSource.volume = Mathf.Lerp(ambientVolume, ambientTenseVolume, ambientTensionCurrent);
+
+        if (AmbientTension <= 0f && ambientTensionCurrent <= 0.0001f)
+        {
+            ambientSource.volume = ambientVolume;   // calma exacta, sin deriva de coma flotante
+            ambientTensionActive = false;
+        }
+    }
+
     private void Update()
     {
         TickUiCues();
+        TickAmbientTension(Time.unscaledDeltaTime);
     }
 
     public void FadeOutLevel(float duration = 1.5f)

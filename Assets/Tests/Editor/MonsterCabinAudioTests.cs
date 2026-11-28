@@ -132,6 +132,59 @@ public class MonsterCabinAudioTests
         Assert.AreEqual(0, MonsterAudioGateway.PlayCount, "sin controller no se cuenta ningún disparo");
     }
 
+    // ── Task 4: ambiente que respira con la tensión ────────────────────────
+
+    [Test]
+    public void Tension_RaisesTheAmbientAndReturnsToCalmSmoothly()
+    {
+        var go = new GameObject("Audio_S5-10_Test");
+        var c = go.AddComponent<CabinAudioController>();
+        var ambient = go.AddComponent<AudioSource>();
+        ambient.loop = true;
+        SetField(c, "ambientSource", ambient);
+
+        c.SetAmbientTension(1f);
+        Assert.AreEqual(1f, c.AmbientTension, 1e-3f);
+        c.TickAmbientTension(10f);
+        Assert.AreEqual(c.AmbientTenseVolume, ambient.volume, 1e-2f, "con el peligro encima el ambiente sube");
+
+        c.SetAmbientTension(0f);
+        Assert.AreEqual(0f, c.AmbientTension, 1e-3f);
+        c.TickAmbientTension(10f);
+        Assert.AreEqual(ReadVolume(c, "ambientVolume"), ambient.volume, 1e-2f, "al alejarse vuelve a la calma");
+        Assert.IsTrue(ambient.loop, "el bucle sigue sonando: nunca se rebobina");
+
+        Object.DestroyImmediate(go);
+    }
+
+    [Test]
+    public void Watcher_DrivesTensionFromProximity()
+    {
+        var root = new GameObject("Root");
+        var c = NewAudioController(root);
+        SetField(c, "ambientSource", c.gameObject.AddComponent<AudioSource>());
+
+        var monster = new GameObject("Monster").AddComponent<MonsterController>();
+        var vehicle = new GameObject("Vehicle").AddComponent<VehicleMovementController>();
+        var watcher = new GameObject("Watcher").AddComponent<MonsterInterferenceWatcher>();
+        watcher.Monster = monster;
+        watcher.Vehicle = vehicle;
+        watcher.InterferenceRadius = 15f;
+
+        monster.transform.position = new Vector3(0f, 0f, 5f);   // dentro del radio
+        watcher.Evaluate();
+        Assert.Greater(c.AmbientTension, 0.5f, "cerca del monstruo la tensión sube");
+
+        monster.transform.position = new Vector3(0f, 0f, 50f);  // muy lejos
+        watcher.Evaluate();
+        Assert.AreEqual(0f, c.AmbientTension, 1e-3f, "al alejarse la tensión vuelve a cero");
+
+        Object.DestroyImmediate(root);
+        Object.DestroyImmediate(monster.gameObject);
+        Object.DestroyImmediate(vehicle.gameObject);
+        Object.DestroyImmediate(watcher.gameObject);
+    }
+
     // ── Utilidades de escena ───────────────────────────────────────────────
 
     [SetUp]
@@ -202,6 +255,11 @@ public class MonsterCabinAudioTests
         }
         return count;
     }
+
+    private static void SetField(CabinAudioController controller, string field, AudioSource value) =>
+        typeof(CabinAudioController)
+            .GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .SetValue(controller, value);
 
     // ── Utilidades ─────────────────────────────────────────────────────────
 
