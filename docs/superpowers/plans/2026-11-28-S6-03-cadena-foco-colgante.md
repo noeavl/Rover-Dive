@@ -1000,7 +1000,11 @@ anchor.AddComponent<HangingLampRattle>().Configure(lamp);
 - [ ] **Step 6: Corre el test y verifica que pasa**
 
 Run: `bash ~/.hermes/skills/software-development/unity-acceptance-review/scripts/unity-editmode-tests.sh "$HOME/Rover Dive" "ChainRattleAudioTests"`
-Expected: PASS (los 20 tests del archivo).
+Expected: PASS (los 21 tests del archivo).
+
+La revisión de rama añadió tres pruebas que discriminan de verdad: `ReviewFocus2_LampLeaningSteady_StaysSilent`
+(8 s ladeado a 18° → 0 tintineos, que fallaría con un detector por ángulo), `FirstTick_DoesNotRattle` endurecido
+(40° inicial, 15 ticks) y `EveryRattleReusesOneVoice_ItNeverStacks` contando `AudioSource` en el controlador.
 
 - [ ] **Step 7: Verifica en Play Mode los cuatro escenarios**
 
@@ -1030,6 +1034,6 @@ bash ~/.hermes/skills/software-development/unity-acceptance-review/scripts/unity
   "$HOME/Rover Dive" "ChainRattleAudioTests|HangingLampTests|ImpactAudioTests|AlarmAudioTests"
 ```
 
-Expected: PASS los cuatro archivos, `total = base + 20` sobre `ChainRattleAudioTests` y sin regresiones en `HangingLampTests` (la física del foco no cambió). Antes de atribuir un fallo a esta HU, córrelo también sobre el merge-base en un worktree desechable y compara **nombres** de fallos, no conteos.
+Expected: PASS los cuatro archivos, `total = base + 21` sobre `ChainRattleAudioTests` y sin regresiones en `HangingLampTests` (la física del foco no cambió). Antes de atribuir un fallo a esta HU, córrelo también sobre el merge-base en un worktree desechable y compara **nombres** de fallos, no conteos.
 
 Y en `docs/audio-levels-reference.md`, la fila de la cadena queda en la escalera: ambiente 0.45 < motor 0.60 < música de aviso 0.65 = **cadena mín. 0.65** < interfaz 0.70 < **cadena máx. 0.75** < impacto 0.80 < alarma 0.85 < muerte 1.00.
