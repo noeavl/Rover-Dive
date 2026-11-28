@@ -36,7 +36,10 @@ public static class LevelGeometryBuilder
         Material rockMaterial,
         AudioClip presenceLoop,
         bool hasThreats = false,
-        Material laRocaMaterial = null)
+        Material laRocaMaterial = null,
+        MonsterProfile monster = MonsterProfile.Full,
+        GameObject monsterPrefab = null,
+        Vector3 monsterSpawnLocal = default)
     {
         var root = new GameObject(layout.Id);
         root.transform.position = worldOrigin;
@@ -49,7 +52,9 @@ public static class LevelGeometryBuilder
         BuildAtmosphere(root.transform, presenceLoop);
 
         LevelDefinition definition = root.AddComponent<LevelDefinition>();
-        definition.Configure(missionNumber, displayName, hasThreats, start, goals);
+        definition.Configure(
+            missionNumber, displayName, hasThreats, start, goals, monster,
+            monsterPrefab, monsterSpawnLocal);
         return definition;
     }
 

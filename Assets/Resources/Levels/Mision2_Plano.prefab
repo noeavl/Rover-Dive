@@ -96,6 +96,51 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 75567dccc0dc445089f1f4c4ee920d7c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!1 &213759547194288024
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3821005965816301448}
+  - component: {fileID: 6054695033531762162}
+  m_Layer: 0
+  m_Name: PuntoAtraccionNatural_1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3821005965816301448
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 213759547194288024}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -40, y: 0, z: -30}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8551979973173049703}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6054695033531762162
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 213759547194288024}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e96830fcedca408c8a3864688ccd795, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  configId: NaturalPoint
 --- !u!1 &252738824442698514
 GameObject:
   m_ObjectHideFlags: 0
@@ -1596,6 +1641,52 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3c999da2bb1894bc2ade889855479e99, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!1 &3178459185545874530
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2342025320244608893}
+  - component: {fileID: 669112607790059016}
+  m_Layer: 0
+  m_Name: LaRoca
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2342025320244608893
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3178459185545874530}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 126, y: 0, z: 270}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4301694579815014511}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &669112607790059016
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3178459185545874530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e3c36bd87d1f42abbe10637e8530530, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  description: "La Roca: obst\xE1culo \xFAnico con Atracci\xF3n propia (120 m) en
+    medio de la planicie."
 --- !u!1 &3307104463421668604
 GameObject:
   m_ObjectHideFlags: 0
@@ -2408,6 +2499,51 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 41c220572ddba4ff28a750a3b0b7412d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!1 &5366777568769006659
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5705205717396110941}
+  - component: {fileID: 5005247843224459853}
+  m_Layer: 0
+  m_Name: PuntoAtraccionNatural_2
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5705205717396110941
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5366777568769006659}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 40, y: 0, z: 30}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8551979973173049703}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5005247843224459853
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5366777568769006659}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e96830fcedca408c8a3864688ccd795, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  configId: NaturalPoint
 --- !u!1 &5378753005418063570
 GameObject:
   m_ObjectHideFlags: 0
@@ -2921,6 +3057,51 @@ MeshRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &6096068058990593921
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1913054732104303946}
+  - component: {fileID: 493283043446726725}
+  m_Layer: 0
+  m_Name: PuntoAtraccionNatural_3
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1913054732104303946
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6096068058990593921}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 60}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8551979973173049703}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &493283043446726725
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6096068058990593921}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e96830fcedca408c8a3864688ccd795, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  configId: NaturalPoint
 --- !u!1 &6403150891101222218
 GameObject:
   m_ObjectHideFlags: 0
@@ -3669,56 +3850,10 @@ Transform:
   m_Children:
   - {fileID: 8441755828396311874}
   - {fileID: 447550528690286597}
-  - {fileID: 7119661506918294944}
+  - {fileID: 2342025320244608893}
   - {fileID: 8077060719056770141}
   m_Father: {fileID: 8551979973173049703}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &7451450133371520474
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 7119661506918294944}
-  - component: {fileID: 7050728644251712236}
-  m_Layer: 0
-  m_Name: LaRoca
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &7119661506918294944
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7451450133371520474}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 126, y: 0, z: 270}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 4301694579815014511}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &7050728644251712236
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7451450133371520474}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6e3c36bd87d1f42abbe10637e8530530, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  description: "La Roca: obst\xE1culo \xFAnico con Atracci\xF3n propia (120 m) en
-    medio de la planicie."
 --- !u!1 &7624319427190390850
 GameObject:
   m_ObjectHideFlags: 0
@@ -4398,6 +4533,9 @@ Transform:
   - {fileID: 7749296919098650062}
   - {fileID: 4301694579815014511}
   - {fileID: 8490368235869994322}
+  - {fileID: 3821005965816301448}
+  - {fileID: 5705205717396110941}
+  - {fileID: 1913054732104303946}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &2498261607619595070
@@ -4415,6 +4553,9 @@ MonoBehaviour:
   missionNumber: 2
   displayName: "Misi\xF3n 2 \u2014 Planicie abierta"
   hasThreats: 1
+  monster: 2
+  monsterPrefab: {fileID: 3094228975370180598, guid: 05badbd580c7d474791b788dd450500d, type: 3}
+  monsterSpawnLocal: {x: 0, y: 0, z: -40}
   startPoint: {fileID: 200753472046351908}
   goals:
   - {fileID: 9015502648516079320}

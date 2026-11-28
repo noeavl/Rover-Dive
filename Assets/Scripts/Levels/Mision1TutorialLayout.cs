@@ -27,6 +27,9 @@ public static class Mision1TutorialLayout
 
     public static int MissionNumber => Config.missionNumber;
 
+    /// <summary>Perfil del monstruo de este nivel.</summary>
+    public static MonsterProfile Monster => MonsterProfile.Reduced;
+
     public static float CellSize => Config.cellSize;
 
     public static Vector3 WorldOrigin => Config.worldOrigin;
