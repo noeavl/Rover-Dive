@@ -39,11 +39,106 @@ ffmpeg -hide_banner -nostats -i clip.wav \
 
 `input_i` es el LUFS integrado y `input_tp` el true peak.
 
-Para corregir un clip (con `I` = loudness objetivo, `TP` = techo de pico):
+## Si hay que tocar un clip
+
+Un clip **se puede recortar, limpiar y nivelar siempre que haga falta**: lo que no se regraba es el
+contenido. Si el sonido del diseño trae silencio de entrada, cola de sala, estéreo que el juego no usa o
+un nivel que no encaja, se edita el WAV. Lo que se arregla editando el clip **no** se arregla subiendo el
+fader del grupo (regla 1 de más abajo).
+
+Los clips de otras HUs no se tocan: uno mal nivelado es un hallazgo para el PM, no una edición silenciosa.
+
+### Herramientas
+
+| Herramienta | Para qué |
+|---|---|
+| `afinfo` (macOS) | formato real del archivo: canales, frecuencia, bits y duración. Es lo primero que se corre: un WAV puede llegar a 96 kHz estéreo 24-bit sin avisar. |
+| `ffmpeg` (y `ffprobe`) | recortar (`atrim`), pasar a mono y 44.1 kHz, quitar DC (`highpass=f=15`), fundidos (`afade`), normalizar (`loudnorm`, `volume`) y medir (`astats`). |
+| `python3` + `wave` + `numpy` | envolvente para decidir dónde cortar, cerrar lazos con crossfade circular y comprobar DC y saltos de empalme. |
+| Instalador de editor (`Tools > Rover-Dive > Audio`) | dejar el `.wav` como PCM mono 44.1 kHz en Unity y asignarlo en la escena. Nunca a mano en el inspector ni en el YAML. |
+
+`ffmpeg` se instala con `brew install ffmpeg`; `afinfo` viene con macOS y `numpy` con el `python3` del
+sistema en este equipo.
+
+### La receta
+
+1. **Medir el formato.** Sin esto no se sabe qué se está recortando.
 
 ```bash
-ffmpeg -i entrada.wav -af loudnorm=I=-23:TP=-2:LRA=11 -ar 44100 -ac 2 salida.wav
+afinfo clip.wav | grep -E "Data format|estimated duration"
 ```
+
+2. **Medir loudness, pico y DC.**
+
+```bash
+ffmpeg -hide_banner -nostats -i clip.wav -af loudnorm=I=-24:TP=-1.5:print_format=json -f null - 2>&1 \
+  | grep -E 'input_i|input_tp'
+ffmpeg -hide_banner -nostats -i clip.wav -af astats=measure_overall=DC_offset:measure_perchannel=none \
+  -f null - 2>&1 | grep "DC offset"
+```
+
+3. **Decidir el corte con la envolvente, no a ojo.** RMS en ventanas de 20–50 ms: dónde nace el ataque,
+   dónde muere la cola.
+
+```bash
+python3 - clip.wav <<'PY'
+import sys, wave, numpy as np
+w = wave.open(sys.argv[1]); sr, ch, n = w.getframerate(), w.getnchannels(), w.getnframes()
+d = np.frombuffer(w.readframes(n), dtype=np.int16).astype(float) / 32768.0
+d = d.reshape(-1, ch).mean(axis=1); w.close()
+win = int(0.05 * sr); k = len(d) // win
+db = 20 * np.log10(np.maximum(np.sqrt(np.mean(d[:k*win].reshape(k, win) ** 2, axis=1)), 1e-9))
+for i in range(min(k, 40)):
+    print("t=%5.2fs %6.1f dBFS %s" % (i * 0.05, db[i], "#" * int(max(0, (db[i] + 80) / 2))))
+PY
+```
+
+   Criterio: el ataque queda a **0 s** con 30–50 ms de pre-roll (evita que suene a corte), y el final
+   donde la cola cae bajo **−40 dBFS** o se acumula el 99 % de la energía. Un clip que se repite cada
+   0.5 s no puede durar 11 s.
+
+   > El bloque asume **PCM 16-bit** (lo que se entrega al proyecto). Un WAV de 24-bit —como llegan los
+   > del diseño— se decodifica a mano desde `np.uint8` en grupos de 3 bytes, o se convierte antes con
+   > `ffmpeg -i clip.wav -c:a pcm_s16le tmp.wav`.
+
+4. **Recortar, pasar a mono 44.1 kHz y quitar el DC.** Fundido de entrada de 3 ms y de salida de
+   0.15–0.25 s; sin el de salida, cortar en mitad de la señal deja un clic.
+
+```bash
+ffmpeg -y -i entrada.wav \
+  -af "atrim=start=1.45:end=4.20,asetpts=N/SR/TB,highpass=f=15,afade=t=in:st=0:d=0.003,afade=t=out:st=2.55:d=0.20" \
+  -ar 44100 -ac 1 -c:a pcm_s16le Assets/Audio/SFX/salida.wav
+```
+
+5. **Nivelar al objetivo de la banda** (−24 a −25 LUFS para efectos, techo −1.5 dBTP):
+
+   - **Clips cortos** (golpes, avisos, menos de 3 s): ganancia lineal con
+     `volume=<I objetivo − I medido>dB`. `loudnorm` necesita varios bloques de 400 ms y con 2 s de golpe
+     su medición no es estable; la ganancia sí desplaza el LUFS exacto y no toca el carácter.
+   - **Loops largos** (música de 19 s o más): `loudnorm` en dos pasadas con `measured_I`, `measured_TP`,
+     `measured_LRA`, `measured_thresh` y `offset` de la primera (ver la nota de la música de aviso
+     crítico). Si el empalme no cierra, se cierra con un crossfade circular de 60 ms en `numpy` y se
+     verifica que `|primer sample − último sample| < 0.05`.
+
+6. **Verificar y registrar.** Volver a medir con `loudnorm` y `astats`, comprobar duración y pico, añadir
+   la fila a la tabla de los WAV con su resultante en la mezcla y correr las pruebas de audio de la HU.
+
+7. **Importar en Unity con el instalador de la HU**: PCM, `DecompressOnLoad`, 44.1 kHz, `preloadAudioData`
+   y `forceToMono` según el clip. Es idempotente y deja la escena apuntando al clip; el `.meta` resultante
+   se commitea junto con el `.wav`.
+
+### Ejemplo real: los clips de impacto del terreno
+
+Los dos llegaron sin ser golpes de un solo uso —`impact_1_effect.wav` mono 44.1 kHz 24-bit de 11.02 s con
+el ataque en 1.50 s, y `impact_2_effect.wav` estéreo 96 kHz 24-bit de 4.00 s— y salieron así:
+
+| Clip | Entrada | Salida |
+|---|---|---|
+| `impact_1_effect.wav` | 11.02 s, ataque en 1.50 s, ~6 s de cola bajo −50 dBFS | `atrim 1.45→4.20`, **2.750 s**, mono 44.1 kHz, −25.00 LUFS, −6.19 dBTP, DC −0.000011 |
+| `impact_2_effect.wav` | 4.00 s, estéreo 96 kHz, 1.8 s de retumbe final | `atrim 0→2.22` y a mono, **2.220 s**, −25.01 LUFS, −5.88 dBTP, DC 0.000001 |
+
+Ganancia aplicada: −5.76 dB y −1.21 dB (la diferencia entre el LUFS medido tras el recorte y el objetivo
+de −25.0). El detalle de la mezcla está en la nota «Impacto del terreno (S6-06)».
 
 ## Los WAV del proyecto
 
