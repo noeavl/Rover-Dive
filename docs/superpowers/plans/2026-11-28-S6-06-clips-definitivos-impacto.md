@@ -642,3 +642,15 @@ bash ~/.hermes/skills/software-development/unity-acceptance-review/scripts/unity
 ```
 
 Expected: PASS; `total = base + 14`, cero fallos nuevos. Antes de atribuir un fallo a esta HU, corre la misma suite sobre el merge-base en un worktree desechable y compara **nombres** de fallos.
+
+---
+
+## Ejecución (28/11/2026)
+
+- **Tareas 1–3 completadas** en `feature/S6-06-clips-definitivos-impacto` (commits `e09e7cc`, `3618b29`).
+- **Clips:** medidos con `ffmpeg` y `afinfo` tal como los fija el plan — `impact_1_effect.wav` 2.750 s / −25.00 LUFS / −6.19 dBTP / DC −0.000011 y `impact_2_effect.wav` 2.220 s / −25.01 LUFS / −5.88 dBTP / DC 0.000001, mono 44.1 kHz 16-bit.
+- **RED→GREEN:** la primera corrida falló por compilación (`ImpactVolume` no existía); tras Task 2 quedaron 13/14 con la única roja en `SampleScene_AssignsBothImpactClips_AndTheBalancedVolume`; tras el instalador, 14/14.
+- **Instalador:** corrido en batchmode sobre la copia de pruebas (el editor estaba abierto y con el proyecto bloqueado) y se trajeron de vuelta `SampleScene.unity` y los cuatro `.meta`. El diff de la escena son **solo** los cuatro campos del bloque de impacto (`impactClip`, `impactClip2`, `impactSource: {fileID: 0}`, `impactVolume: 0.8`): no hubo reescritura colateral de otros componentes.
+- **Verificación:** 86/86 en `ImpactAudioTests|VehicleTerrainGuardTests|MonsterCabinAudioTests|AlarmAudioTests|VehicleCabinDamageTests|SeesawLeverTests`; suite completa **1163/1175** con **los mismos 12 fallos de la base** (minijuegos de sensores, flujo, tutorial, jerarquía de escena y ajustes de movimiento), total = base + 14.
+- **Rulings:** el clip 1 traía el ataque en 1.50 s y el clip 2 era estéreo 96 kHz; el recorte y la conversión a mono del plan se aplicaron sin retoque. El `atrim` con `end=4.20` sobre el archivo de 11.02 s deja exactamente 2.750 s.
+- **Play Mode:** pendiente. La comprobación a oído de los cuatro escenarios necesita una partida real contra una roca y no se puede hacer en batchmode; se reporta como «verificación auditiva pendiente», no como hecha.
