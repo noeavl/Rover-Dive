@@ -105,6 +105,20 @@ public static class AlarmClipInstaller
 
         serialized.ApplyModifiedProperties();
         EditorUtility.SetDirty(audio);
+
+        // El vigía de choques va en el mismo GameObject que la guardia (el del Rigidbody del vehículo):
+        // ahí llegan todas las colisiones del chasis. Idempotente.
+        VehicleTerrainGuard guard = Object.FindFirstObjectByType<VehicleTerrainGuard>();
+
+        if (guard != null && guard.GetComponent<WallCrashAlarmWatcher>() == null)
+        {
+            guard.gameObject.AddComponent<WallCrashAlarmWatcher>();
+        }
+        else if (guard == null)
+        {
+            Debug.LogError("[AlarmClipInstaller] No hay VehicleTerrainGuard en la escena: el vigía de choques no se instaló.");
+        }
+
         return audio;
     }
 }

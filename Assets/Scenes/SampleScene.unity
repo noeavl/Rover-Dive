@@ -873,6 +873,7 @@ GameObject:
   - component: {fileID: 783399364}
   - component: {fileID: 783399365}
   - component: {fileID: 783399366}
+  - component: {fileID: 783399367}
   m_Layer: 0
   m_Name: Rover_Vehicle
   m_TagString: Untagged
@@ -1177,6 +1178,21 @@ MonoBehaviour:
   cabinDent: {fileID: 1200000004}
   cabinShake: {fileID: 1200000003}
   terrainGuard: {fileID: 783399362}
+--- !u!114 &783399367
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 783399351}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0ca8bc8bff644e57b9eb60bfcf35e83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  hitsToWarn: 3
+  burstWindowSeconds: 8
+  minWallNormalY: 0.5
 --- !u!1 &831134904
 GameObject:
   m_ObjectHideFlags: 0
@@ -1508,6 +1524,7 @@ MonoBehaviour:
   deathClip: {fileID: 8300000, guid: 5c96932f5e7b74d0d93bc394117272e2, type: 3}
   alarmSource: {fileID: 0}
   breathingSource: {fileID: 0}
+  deathSource: {fileID: 0}
   alarmVolume: 0.85
   breathingVolume: 0.7
   deathVolume: 1

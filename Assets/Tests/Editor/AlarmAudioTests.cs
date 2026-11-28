@@ -193,6 +193,137 @@ public class AlarmAudioTests
         Object.DestroyImmediate(root);
     }
 
+    // ── Task 3: choques repetidos contra la misma pared ──────────────────
+
+    [Test]
+    public void ThirdHitOnTheSameWall_SoundsTheAlarmOnce()
+    {
+        var root = new GameObject("Audio_S6-07_Test");
+        var audio = root.AddComponent<CabinAudioController>();
+        EnsureAwake(audio);
+        AssignClip(audio, LoadDesignClip());
+        WallCrashAlarmWatcher watcher = NewWatcher();
+        Collider wall = NewWall("Pared_Test");
+
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 10f), "un choque no avisa");
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 11f), "dos choques no avisan");
+        Assert.IsTrue(watcher.RegisterHit(wall, Vector3.forward, 12f), "el tercero dispara la alarma");
+
+        Assert.IsTrue(Voice(audio).isPlaying, "la alarma debe estar sonando");
+        Assert.AreEqual(LoadDesignClip(), Voice(audio).clip, "el mismo clip del diseño");
+        Assert.AreEqual(0, watcher.Streak, "tras avisar, la cuenta vuelve a cero");
+
+        Object.DestroyImmediate(watcher.gameObject);
+        Object.DestroyImmediate(root);
+    }
+
+    [Test]
+    public void ThreeHitsOnDifferentWalls_DoNotSound()
+    {
+        WallCrashAlarmWatcher watcher = NewWatcher();
+        Assert.IsFalse(watcher.RegisterHit(NewWall("A"), Vector3.forward, 10f));
+        Assert.IsFalse(watcher.RegisterHit(NewWall("B"), Vector3.forward, 11f));
+        Assert.IsFalse(watcher.RegisterHit(NewWall("C"), Vector3.forward, 12f), "no es la misma pared");
+        Object.DestroyImmediate(watcher.gameObject);
+    }
+
+    [Test]
+    public void ThreeHitsSpreadBeyondTheWindow_DoNotSound()
+    {
+        WallCrashAlarmWatcher watcher = NewWatcher();
+        Collider wall = NewWall("Pared_Test");
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 0f));
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 1f));
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 20f), "20 s después ya no es una ráfaga");
+        Object.DestroyImmediate(watcher.gameObject);
+    }
+
+    [Test]
+    public void AfterTheBurst_ThreeMoreHitsSoundAgain()
+    {
+        var root = new GameObject("Audio_S6-07_Test");
+        var audio = root.AddComponent<CabinAudioController>();
+        EnsureAwake(audio);
+        AssignClip(audio, LoadDesignClip());
+        WallCrashAlarmWatcher watcher = NewWatcher();
+        Collider wall = NewWall("Pared_Test");
+
+        for (int i = 0; i < 3; i++) watcher.RegisterHit(wall, Vector3.forward, 10f + i);
+        audio.StopAlarm();
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 20f), "tras sonar, la cuenta vuelve a cero");
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 21f));
+        Assert.IsTrue(watcher.RegisterHit(wall, Vector3.forward, 22f), "tres choques más vuelven a avisar");
+
+        Object.DestroyImmediate(watcher.gameObject);
+        Object.DestroyImmediate(root);
+    }
+
+    [Test]
+    public void FloorRampsAndOtherBodies_AreNotWallHits()
+    {
+        WallCrashAlarmWatcher watcher = NewWatcher();
+        Collider floor = NewWall("Suelo_Test");
+        Collider monster = new GameObject("Monstruo_Test").AddComponent<BoxCollider>();
+        monster.gameObject.AddComponent<Rigidbody>();
+
+        for (int i = 0; i < 3; i++)
+        {
+            Assert.IsFalse(watcher.RegisterHit(floor, Vector3.up, 10f + i), "el suelo no es una pared");
+            Assert.IsFalse(watcher.RegisterHit(monster, Vector3.forward, 10f + i), "el monstruo no es una pared");
+        }
+
+        Object.DestroyImmediate(monster.gameObject);
+        Object.DestroyImmediate(watcher.gameObject);
+    }
+
+    [Test]
+    public void DestroyedVehicle_CutsTheAlarm()
+    {
+        var root = new GameObject("Audio_S6-07_Test");
+        var audio = root.AddComponent<CabinAudioController>();
+        EnsureAwake(audio);
+        AssignClip(audio, LoadDesignClip());
+        VehicleTerrainGuard guard = NewGuard();
+        var watcherGo = new GameObject("Watcher_S6-07_Test");
+        WallCrashAlarmWatcher watcher = watcherGo.AddComponent<WallCrashAlarmWatcher>();
+        watcher.Bind(guard);
+
+        audio.PlayAlarm();
+        Assert.IsTrue(Voice(audio).isPlaying, "la alarma debía estar sonando");
+        guard.Destroy(VehicleDestructionCause.Caida);
+
+        Assert.IsFalse(Voice(audio).isPlaying, "la alarma no puede seguir sobre la destrucción");
+        Object.DestroyImmediate(guard.gameObject);
+        Object.DestroyImmediate(watcherGo);
+        Object.DestroyImmediate(root);
+    }
+
+    [Test]
+    public void WithoutAudioController_DoesNotThrow()
+    {
+        ClearSingleton();
+        WallCrashAlarmWatcher watcher = NewWatcher();
+        Collider wall = NewWall("Pared_Test");
+
+        Assert.DoesNotThrow(() =>
+        {
+            for (int i = 0; i < 3; i++) watcher.RegisterHit(wall, Vector3.forward, 10f + i);
+        }, "sin audio en escena la partida sigue corriendo");
+
+        Object.DestroyImmediate(watcher.gameObject);
+    }
+
+    [Test]
+    public void SampleScene_HasTheWallCrashWatcherInstalled()
+    {
+        string scene = System.IO.File.ReadAllText("Assets/Scenes/SampleScene.unity");
+        string guid = AssetDatabase.AssetPathToGUID("Assets/Scripts/Audio/WallCrashAlarmWatcher.cs");
+        Assert.AreNotEqual(string.Empty, guid);
+        Assert.That(scene, Does.Contain("guid: " + guid), "el vigía debe estar en la escena, no solo en las pruebas");
+        Assert.That(scene, Does.Contain("hitsToWarn: 3"), "los valores con los que se calibró la HU");
+        Assert.That(scene, Does.Contain("burstWindowSeconds: 8"), "ventana de ráfaga");
+    }
+
     // ── Utilidades ───────────────────────────────────────────────────────
 
     [TearDown]
@@ -242,6 +373,26 @@ public class AlarmAudioTests
         oxygen.RandomRange = (min, max) => 10f;
         oxygen.Initialize();
         return oxygen;
+    }
+
+    private static Collider NewWall(string name)
+    {
+        var go = new GameObject(name);
+        go.AddComponent<BoxCollider>();
+        return go.GetComponent<Collider>();
+    }
+
+    private static VehicleTerrainGuard NewGuard()
+    {
+        var go = new GameObject("Guard_S6-07_Test");
+        go.AddComponent<Rigidbody>();
+        return go.AddComponent<VehicleTerrainGuard>();
+    }
+
+    private static WallCrashAlarmWatcher NewWatcher()
+    {
+        var go = new GameObject("Watcher_S6-07_Test");
+        return go.AddComponent<WallCrashAlarmWatcher>();
     }
 
     private static void AssignClip(CabinAudioController controller, AudioClip clip) =>
