@@ -59,6 +59,8 @@ public class OxygenBreathingAudioTests
         Assert.AreNotEqual(string.Empty, guid, OxygenBreathingInstaller.ClipPath);
         Assert.That(sceneYaml, Does.Contain("breathingClip: {fileID: 8300000, guid: " + guid),
             "breathingClip sin asignar en CabinAudioController");
+        Assert.That(sceneYaml, Does.Contain("breathingVolume: 0.7"),
+            "el fader de la escena debe quedar en 0.70: por encima del ambiente y del motor, por debajo de la alarma");
     }
 
     // ── Task 2: el estado crítico y su respiración ───────────────────────
@@ -68,7 +70,7 @@ public class OxygenBreathingAudioTests
     {
         var root = new GameObject("Audio_S6-08_Test");
         var audio = root.AddComponent<CabinAudioController>();
-        SetInstance(audio);   // en EditMode AddComponent no ejecuta Awake: el singleton se fija a mano
+        EnsureAwake(audio);   // en EditMode AddComponent no ejecuta Awake: se invoca el real y se afirma el singleton
         AssignClip(audio, LoadDesignClip());
         VehicleOxygenController oxygen = NewOxygen();   // 1000 u, umbral 200 u
 
@@ -76,6 +78,7 @@ public class OxygenBreathingAudioTests
 
         AudioSource voice = Voice(audio);
         Assert.IsNotNull(voice, "cruzar el umbral debe prender la respiración");
+        Assert.IsTrue(voice.isPlaying, "la respiración debe estar sonando al cruzar el umbral");
         Assert.AreEqual(LoadDesignClip(), voice.clip, "debe sonar el clip del diseño");
         Assert.IsTrue(voice.loop, "es un estado sostenido, no un aviso puntual");
         Assert.AreEqual(audio.BreathingVolume, voice.volume, 1e-3f);
@@ -111,6 +114,7 @@ public class OxygenBreathingAudioTests
         AssignClip(audio, LoadDesignClip());
 
         audio.SetCriticalBreathing(true);
+        Assert.IsTrue(Voice(audio).isPlaying, "la respiración debía estar sonando antes de salir");
         audio.SetCriticalBreathing(false);
 
         Assert.IsFalse(Voice(audio).isPlaying, "al terminar el estado la respiración se corta");
@@ -139,11 +143,12 @@ public class OxygenBreathingAudioTests
     {
         var root = new GameObject("Audio_S6-08_Test");
         var audio = root.AddComponent<CabinAudioController>();
-        SetInstance(audio);   // en EditMode AddComponent no ejecuta Awake: el singleton se fija a mano
+        EnsureAwake(audio);   // en EditMode AddComponent no ejecuta Awake: se invoca el real y se afirma el singleton
         AssignClip(audio, LoadDesignClip());
         VehicleOxygenController oxygen = NewOxygen();
 
         oxygen.Tick(1601f);   // entra en crítico y suena
+        Assert.IsTrue(Voice(audio).isPlaying, "la respiración debía estar sonando al morir");
         oxygen.Tick(400f);    // 199.5 → 0: muere
 
         Assert.AreEqual(0f, oxygen.CurrentOxygen, 1e-3f);
@@ -169,7 +174,7 @@ public class OxygenBreathingAudioTests
     [Test]
     public void ThresholdCrossed_WithoutAudioController_DoesNotThrow()
     {
-        SetInstance(null);
+        ClearSingleton();
 
         VehicleOxygenController oxygen = NewOxygen();
         Assert.DoesNotThrow(() => oxygen.Tick(1601f), "sin audio en escena la partida sigue corriendo");
@@ -222,18 +227,33 @@ public class OxygenBreathingAudioTests
     {
         if (CabinAudioController.Instance != null)
             Object.DestroyImmediate(CabinAudioController.Instance.gameObject);
-        SetInstance(null);
+        ClearSingleton();
     }
 
     /// <summary>
-    /// Fija el singleton de audio. En EditMode, `AddComponent` no ejecuta `Awake`, así que las pruebas que
-    /// pasan por `VehicleOxygenController.UpdateCriticalState()` deben publicar el controlador a mano.
+    /// Ejecuta el `Awake` real del controlador: en EditMode `AddComponent` no lo llama, y las pruebas que
+    /// pasan por `VehicleOxygenController.UpdateCriticalState()` necesitan el singleton. Afirma el
+    /// resultado para que romper `Awake` en el futuro no deje la suite en verde.
     /// </summary>
-    private static void SetInstance(CabinAudioController controller) =>
+    private static void EnsureAwake(CabinAudioController controller)
+    {
+        if (CabinAudioController.Instance != controller)
+        {
+            typeof(CabinAudioController)
+                .GetMethod("Awake", System.Reflection.BindingFlags.Instance |
+                                    System.Reflection.BindingFlags.NonPublic)
+                .Invoke(controller, null);
+        }
+
+        Assert.AreSame(controller, CabinAudioController.Instance,
+            "Awake debe publicar el controlador como singleton de audio");
+    }
+
+    private static void ClearSingleton() =>
         typeof(CabinAudioController)
             .GetProperty("Instance", System.Reflection.BindingFlags.Public |
                                      System.Reflection.BindingFlags.Static)
-            .SetValue(null, controller);
+            .SetValue(null, null);
 
     private static AudioClip LoadDesignClip() =>
         AssetDatabase.LoadAssetAtPath<AudioClip>(OxygenBreathingInstaller.ClipPath);
