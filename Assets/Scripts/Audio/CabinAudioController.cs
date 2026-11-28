@@ -761,6 +761,9 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     /// <summary>Volumen base del motor (S5-10, lectura para verificar la mezcla).</summary>
     public float EngineVolume => engineVolume;
 
+    /// <summary>Volumen de la respiración del estado crítico (S6-08): por debajo de la alarma y por encima del ambiente y del motor.</summary>
+    public float BreathingVolume => breathingVolume;
+
     /// <summary>
     /// Fija la tensión del ambiente (0 = calma, 1 = peligro encima): el loop sube hacia
     /// <see cref="AmbientTenseVolume"/> y vuelve a <c>ambientVolume</c> al alejarse el peligro
