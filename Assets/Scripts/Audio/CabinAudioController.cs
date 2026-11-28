@@ -339,10 +339,10 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     }
 
     /// <summary>
-    /// Instante exacto en que el jugador muere (S4-03: el oxígeno llegó a 0). Va en su fuente dedicada y
-    /// con <c>ignoreListenerPause</c>: el menú de fin de partida pausa el <see cref="AudioListener"/> en
-    /// el mismo frame, y en la fuente compartida de SFX el golpe se quedaba mudo. Con voz propia suena
-    /// una vez, completo, sobre el menú.
+    /// Instante exacto en que el jugador muere (S4-03: el oxígeno llegó a 0). Va en su fuente dedicada,
+    /// con el clip del diseño y con <c>ignoreListenerPause</c>: el menú de fin de partida pausa el
+    /// <see cref="AudioListener"/>, y el golpe tiene que oírse completo aunque el menú aparezca mientras
+    /// suena. El provisional sintetizado queda solo como respaldo si falta el clip.
     /// </summary>
     public void PlayDeath()
     {
