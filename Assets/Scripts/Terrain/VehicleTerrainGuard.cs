@@ -202,6 +202,7 @@ public class VehicleTerrainGuard : MonoBehaviour
         if (audioController != null)
         {
             audioController.SetMarcha(Marcha.N);
+            audioController.StopAlarm();
             audioController.PlayCrash();
             audioController.FadeOutLevel(audioFadeOut);
         }

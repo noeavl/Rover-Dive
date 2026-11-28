@@ -72,6 +72,8 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     [SerializeField] private AudioSource alarmSource;
     [Tooltip("Fuente en bucle de la respiración. Vacía: se crea una al arrancar.")]
     [SerializeField] private AudioSource breathingSource;
+    [Tooltip("Fuente del golpe de muerte. Vacía: se crea una al arrancar. Ignora la pausa del AudioListener para sonar sobre el menú de fin de partida.")]
+    [SerializeField] private AudioSource deathSource;
     [SerializeField, Range(0f, 1f)] private float alarmVolume = 0.85f;
     [SerializeField, Range(0f, 1f)] private float breathingVolume = 0.7f;
     [SerializeField, Range(0f, 1f)] private float deathVolume = 1f;
@@ -265,27 +267,22 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     }
 
     /// <summary>
-    /// Alarma de peligro crítico del oxígeno (S4-03, GDD 16.8.1: suena durante 5 segundos a la novena
-    /// subida consecutiva del ritmo de bajada). Va en su propia fuente y no por <see cref="PlaySFX"/>
-    /// porque dura varios segundos y debe poder cortarse: un one-shot de la fuente compartida de SFX
-    /// seguiría sonando sobre la muerte del jugador.
+    /// Alarma del sistema (S6-07, GDD § 12): un solo clip para la muerte inminente por oxígeno y para
+    /// los choques repetidos contra la misma pared. Es un aviso puntual en su propia fuente y no por
+    /// <see cref="PlaySFX"/>: dura varios segundos, debe poder cortarse en la muerte y no puede encimar
+    /// voces si se dispara dos veces. Ya no se sintetiza nada: si falta el clip no suena, porque un
+    /// silencio visible es preferible a otra alarma distinta que oculte el fallo de importación.
     /// </summary>
-    public void PlayAlarm(float seconds)
+    public void PlayAlarm()
     {
         EnsureLifeSupportSources();
-        if (alarmSource == null)
-        {
-            return;
-        }
-
-        AudioClip clip = alarmClip != null ? alarmClip : OxygenAudioPlaceholders.Alarm(seconds);
-        if (clip == null)
+        if (alarmSource == null || alarmClip == null)
         {
             return;
         }
 
         alarmSource.Stop();
-        alarmSource.clip = clip;
+        alarmSource.clip = alarmClip;
         alarmSource.loop = false;
         alarmSource.volume = alarmVolume;
         alarmSource.Play();
@@ -341,10 +338,31 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
         }
     }
 
-    /// <summary>Instante exacto en que el jugador muere (S4-03: el oxígeno llegó a 0).</summary>
+    /// <summary>
+    /// Instante exacto en que el jugador muere (S4-03: el oxígeno llegó a 0). Va en su fuente dedicada,
+    /// con el clip del diseño y con <c>ignoreListenerPause</c>: el menú de fin de partida pausa el
+    /// <see cref="AudioListener"/>, y el golpe tiene que oírse completo aunque el menú aparezca mientras
+    /// suena. El provisional sintetizado queda solo como respaldo si falta el clip.
+    /// </summary>
     public void PlayDeath()
     {
-        PlaySFX(deathClip != null ? deathClip : OxygenAudioPlaceholders.Death, deathVolume);
+        EnsureLifeSupportSources();
+        if (deathSource == null)
+        {
+            return;
+        }
+
+        AudioClip clip = deathClip != null ? deathClip : OxygenAudioPlaceholders.Death;
+        if (clip == null)
+        {
+            return;
+        }
+
+        deathSource.Stop();
+        deathSource.clip = clip;
+        deathSource.loop = false;
+        deathSource.volume = deathVolume;
+        deathSource.Play();
     }
 
     /// <summary>
@@ -662,8 +680,18 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
             breathingSource = gameObject.AddComponent<AudioSource>();
         }
 
+        if (deathSource == null)
+        {
+            deathSource = gameObject.AddComponent<AudioSource>();
+        }
+
         SetupSource(alarmSource, sfxGroup, false);
         SetupSource(breathingSource, sfxGroup, true);
+        SetupSource(deathSource, sfxGroup, false);
+
+        // El menú de fin de partida hace AudioListener.pause = true en el mismo frame de la muerte:
+        // sin esto, el golpe del instante final no se oye.
+        deathSource.ignoreListenerPause = true;
     }
 
     /// <summary>
@@ -760,6 +788,9 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
 
     /// <summary>Volumen base del motor (S5-10, lectura para verificar la mezcla).</summary>
     public float EngineVolume => engineVolume;
+
+    /// <summary>Volumen de la alarma (S6-07): el aviso más alto del proyecto, por debajo del fader de muerte.</summary>
+    public float AlarmVolume => alarmVolume;
 
     /// <summary>Volumen de la respiración del estado crítico (S6-08): por debajo de la alarma y por encima del ambiente y del motor.</summary>
     public float BreathingVolume => breathingVolume;

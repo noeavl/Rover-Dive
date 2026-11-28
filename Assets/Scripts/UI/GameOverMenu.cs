@@ -44,7 +44,12 @@ public class GameOverMenu
     /// <summary>Texto de la causa, tal como la HU lo pide («Aplastamiento» para la Reacción 5).</summary>
     public static string CauseLabel(VehicleDestructionCause cause)
     {
-        return cause == VehicleDestructionCause.Aplastamiento ? "Aplastamiento" : "Caída";
+        switch (cause)
+        {
+            case VehicleDestructionCause.Aplastamiento: return "Aplastamiento";
+            case VehicleDestructionCause.Asfixia: return "Asfixia";
+            default: return "Caída";
+        }
     }
 
     /// <summary>Texto de la causa de este intento.</summary>

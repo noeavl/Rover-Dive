@@ -61,6 +61,7 @@ Medidos con `loudnorm`. "Resultante" = LUFS del clip + 20·log10(volumen del Ins
 | `Assets/Audio/SFX/suffocating_effect.wav` | −23.8 | −2.98 | 0.70 | SFX | −29.8 |
 | `Assets/Audio/SFX/death_effect.wav` | −25.1 | −3.00 | 1.00 | SFX | −28.1 |
 | `Assets/Audio/SFX/breathing_effect.wav` | −23.0 | −5.4 | 0.70 | SFX | −29.1 LUFS |
+| `Assets/Audio/SFX/alarm_effect.wav` | −21.0 | −11.0 | 0.85 | SFX | −25.4 LUFS |
 
 ### Cómo leer esta tabla
 
@@ -133,12 +134,28 @@ Normalizado en dos pasadas a −23 LUFS; el empalme del bucle salta 13/32768 (�
 necesita recorte ni crossfade. A 0.70 en la fuente queda en −29.1 LUFS: por encima del ambiente y del
 motor y por debajo de la alarma (0.85).
 
+## Alarma del sistema (S6-07)
+
+`Assets/Audio/SFX/alarm_effect.wav` — clip del diseño (GDD § 12, «Alarm Effect»), mono 44.1 kHz, 4.25 s.
+Normalizado en dos pasadas a −21 LUFS; el clip tiene un factor de cresta alto, así que su pico queda en
+−11.0 dBTP, muy por debajo del techo de −1.5 y sin DC. Un solo clip para los dos disparos (muerte
+inminente por oxígeno y choques repetidos contra la misma pared) y `loop = false`: es un aviso puntual.
+A 0.85 en la fuente queda en −25.4 LUFS: el punto más alto del proyecto, 3.7 dB sobre la respiración
+crítica (−29.1) y 2.7 dB sobre la muerte (−28.1). La música de aviso crítica aún no existe; el balance
+contra ella se re-mide en la mezcla final.
+
+En el mismo momento se cableó el golpe de muerte del diseño: `Assets/Audio/SFX/death_effect.wav`
+(mono 44.1 kHz, 6.44 s, −25.1 LUFS) es ahora `deathClip` en la escena, suena en una voz propia con
+`ignoreListenerPause = true` (el menú de fin de partida pausa el `AudioListener` en el mismo frame y en la
+fuente compartida de SFX el golpe quedaba mudo) y se corta la alarma antes de dispararlo.
+
 ## Pendiente para la mezcla final
 
-Los sonidos que aún se sintetizan en código (`OxygenAudioPlaceholders` para la alarma y el golpe de
-muerte, `TerrainAudioPlaceholders`, `FlowAudioPlaceholders`), no son archivos, así que `loudnorm` no los
-mide. Sus amplitudes van de 0.45 a 0.8 sobre la envolvente, con `Mathf.Clamp` a ±1, así que no saturan,
-pero su balance fino es parte de la mezcla final del juego — fuera del alcance de S5-17.
+Los sonidos que aún se sintetizan en código (`OxygenAudioPlaceholders` para el golpe de muerte de
+respaldo —solo si `deathClip` falta—, `TerrainAudioPlaceholders`, `FlowAudioPlaceholders`), no son
+archivos, así que `loudnorm` no los mide. Sus amplitudes van de 0.45 a 0.8 sobre la envolvente, con
+`Mathf.Clamp` a ±1, así que no saturan, pero su balance fino es parte de la mezcla final del juego —
+fuera del alcance de S5-17.
 
 ## Enlaces
 
