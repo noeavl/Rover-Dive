@@ -185,6 +185,21 @@ public class MonsterReactionConfig
     [Tooltip("Bajada (u/s) mientras el monstruo está fuera del Área de Atracción del vehículo.")]
     public float passiveDecayPerSecond = DefaultPassiveDecayPerSecond;
 
+    /// <summary>Aplica el perfil del nivel: el reducido deja Abollar/Destruir fuera de alcance.</summary>
+    public void ApplyProfile(MonsterProfile profile)
+    {
+        if (profile == MonsterProfile.Reduced)
+        {
+            dentMinReaction = 201;
+            destroyMinReaction = 201;
+        }
+        else
+        {
+            dentMinReaction = DefaultDentMinReaction;
+            destroyMinReaction = DefaultDestroyMinReaction;
+        }
+    }
+
     /// <summary>Valores del GDD 16.6 para las Reacciones 1 a 5.</summary>
     public static MonsterReactionConfig CreateDefault()
     {

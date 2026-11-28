@@ -34,6 +34,9 @@ public class AttractionConfig
     [Tooltip("Unidades que se acercan al máximo en cada paso de autorregulación.")]
     public int regulationStep = 1;
 
+    [Tooltip("Unidades por segundo que baja la Atracción mientras un Interesado atiende el Área (GDD 16.3: hasta 1).")]
+    public float drainPerSecond = 0.5f;
+
     [Header("Área de Atracción")]
     [Tooltip("Geometría del área. Por ahora solo «Circle».")]
     public string areaShape = "Circle";
@@ -79,12 +82,18 @@ public class AttractionConfig
         copy.initialAttraction = Mathf.Clamp(initialAttraction, MinAmount, MaxAmount);
         copy.regulationIntervalSeconds = regulationIntervalSeconds > 0f ? regulationIntervalSeconds : 2f;
         copy.regulationStep = Mathf.Max(1, regulationStep);
+        copy.drainPerSecond = NonNegative(drainPerSecond, 0.5f);
         copy.areaRadius = Mathf.Max(0f, areaRadius);
         copy.turnMinSeconds = Mathf.Max(0.1f, turnMinSeconds);
         copy.turnMaxSeconds = Mathf.Max(copy.turnMinSeconds, turnMaxSeconds);
         copy.maxVariation = Mathf.Max(0, maxVariation);
         copy.generationBoostPercentage = Mathf.Max(0f, generationBoostPercentage);
         return copy;
+    }
+
+    private static float NonNegative(float value, float fallback)
+    {
+        return float.IsNaN(value) ? fallback : Mathf.Max(0f, value);
     }
 }
 

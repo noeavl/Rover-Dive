@@ -26,6 +26,7 @@ public class MonsterVehicleReactionControllerTests
     private GameObject monsterGO;
     private MonsterController monsterController;
     private MonsterVehicleReactionController reactionController;
+    private MonsterAttentionController attentionController;
     private ProvisionalInterested interested;
     private GameObject vehicleGO;
     private VehicleMovementController vehicle;
@@ -134,6 +135,11 @@ public class MonsterVehicleReactionControllerTests
         int steps = Mathf.CeilToInt(seconds / Dt);
         for (int i = 0; i < steps; i++)
         {
+            if (attentionController != null)
+            {
+                attentionController.Tick(Dt);
+            }
+
             reactionController.Tick(Dt);
             Physics.Simulate(Dt);
         }
@@ -177,7 +183,7 @@ public class MonsterVehicleReactionControllerTests
     [Test]
     public void RoamingPositionsAtTheNearestSideOrbitsTwelveSecondsThenExitsSlowlyWithoutAddingReaction()
     {
-        interested.Configure(15); // dentro del tramo exclusivo de Rondar (10-20): 20-30 lo gana Interacción
+        interested.Configure(vehicleGO, 15); // dentro del tramo exclusivo de Rondar (10-20): 20-30 lo gana Interacción
 
         reactionController.Tick(Dt);
         Assert.AreEqual(MonsterVehicleReactionController.ReactionPhase.Active, reactionController.Phase);
@@ -202,7 +208,7 @@ public class MonsterVehicleReactionControllerTests
         longRoaming.roamingDurationSeconds = 60f;
         reactionController.Config = longRoaming;
 
-        interested.Configure(15); // dentro del tramo exclusivo de Rondar (10-20): 20-30 lo gana Interacción
+        interested.Configure(vehicleGO, 15); // dentro del tramo exclusivo de Rondar (10-20): 20-30 lo gana Interacción
         reactionController.Tick(Dt);
         Assert.AreEqual(MonsterReactionLevel.Roaming, reactionController.ActiveLevel);
 
@@ -222,7 +228,7 @@ public class MonsterVehicleReactionControllerTests
     [Test]
     public void AtTwentyToThirtyInteractionWinsAndSnapsStaysStillForNineSecondsThenAddsTenFlatPoints()
     {
-        interested.Configure(25); // solape 20-30: debe ganar Interacción, no Rondar
+        interested.Configure(vehicleGO, 25); // solape 20-30: debe ganar Interacción, no Rondar
 
         reactionController.Tick(Dt);
         Assert.AreEqual(MonsterReactionLevel.Interaction, reactionController.ActiveLevel);
@@ -253,7 +259,7 @@ public class MonsterVehicleReactionControllerTests
     [Test]
     public void FollowingPositionsBehindTheVehicleForFifteenSecondsThenAddsFourFlatPoints()
     {
-        interested.Configure(60);
+        interested.Configure(vehicleGO, 60);
 
         reactionController.Tick(Dt);
         Assert.AreEqual(MonsterReactionLevel.Following, reactionController.ActiveLevel);
@@ -278,7 +284,7 @@ public class MonsterVehicleReactionControllerTests
         longFollowing.followingDurationSeconds = 120f;
         reactionController.Config = longFollowing;
 
-        interested.Configure(60);
+        interested.Configure(vehicleGO, 60);
         reactionController.Tick(Dt);
 
         Simulate(8f); // vehículo quieto: el monstruo alcanza el punto trasero y se detiene
@@ -311,7 +317,7 @@ public class MonsterVehicleReactionControllerTests
     [Test]
     public void EndingAnyReactionExcludesTheVehicleFromTheNextDeterminedTurnOnlyOnce()
     {
-        interested.Configure(15); // Rondar: la más corta de simular
+        interested.Configure(vehicleGO, 15); // Rondar: la más corta de simular
 
         AttractionBody vehicleTarget = RegisterVehicleAsTarget();
         AttractionBody roca = AddRock(Arena + new Vector3(400f, 0f, 0f), 24, 120f);
@@ -340,7 +346,7 @@ public class MonsterVehicleReactionControllerTests
     public void AfterExitingTheAreaThePassiveReactionIsAvailableToRiseAgain()
     {
         reactionController.Config = MonsterReactionConfig.CreateDefault(); // tasas reales, no en cero
-        interested.Configure(15);
+        interested.Configure(vehicleGO, 15);
 
         Simulate(60f);
         Assert.AreEqual(MonsterVehicleReactionController.ReactionPhase.Idle, reactionController.Phase);
@@ -348,12 +354,21 @@ public class MonsterVehicleReactionControllerTests
             MonsterVehicleReactionBrain.IsInsideArea(monsterController.CurrentPosition, vehicle.transform.position, 50f),
             "Terminó fuera del Área de Atracción del vehículo");
 
-        int afterExit = interested.CurrentReaction;
+        int afterExit = interested.ReactionTo(vehicleGO);
+
+        // Desde S5-04 la subida pasiva la gobierna MonsterAttentionController: el vehículo debe ser
+        // un emisor registrado y el controlador debe estar presente.
+        RegisterVehicleAsTarget(amount: 100, radius: 50f);
+        attentionController = monsterGO.GetComponent<MonsterAttentionController>();
+        Assert.IsNotNull(attentionController, "El prefab del monstruo ya trae el controlador de atención");
+        attentionController.ChooseIndex = candidates => 0;
 
         Teleport(vehicle.transform.position + Vector3.right * 5f);
         Simulate(4f);
 
-        Assert.Greater(interested.CurrentReaction, afterExit, "Dentro del Área de nuevo, la Reacción vuelve a subir sola");
+        Assert.Greater(
+            interested.ReactionTo(vehicleGO), afterExit,
+            "Dentro del Área de nuevo, la Reacción vuelve a subir sola");
     }
 
     // ============================================================================ S5-04
@@ -361,7 +376,7 @@ public class MonsterVehicleReactionControllerTests
     /// <summary>Coloca al monstruo pegado al vehículo con la Reacción pedida y deja que actúe.</summary>
     private void ApproachWithReaction(int reaction)
     {
-        interested.Configure(reaction);
+        interested.Configure(vehicleGO, reaction);
         Teleport(vehicle.transform.position + Vector3.right * 5f);
     }
 
@@ -391,7 +406,7 @@ public class MonsterVehicleReactionControllerTests
     public void TheMonsterTakesTheRightHandSideEvenComingFromTheLeft()
     {
         // La Reacción 4 no elige «el lado más cercano» como las Reacciones 1 y 2: siempre la derecha.
-        interested.Configure(85);
+        interested.Configure(vehicleGO, 85);
         Teleport(vehicle.transform.position - vehicle.transform.right * 5f);
 
         Simulate(Dt * 2f);
@@ -492,7 +507,7 @@ public class MonsterVehicleReactionControllerTests
     public void TheMonsterTakesTheFrontOrTheBackToDestroyTheVehicle()
     {
         cabinDent.Apply(); // la cabina ya venía abollada de un turno anterior
-        interested.Configure(85);
+        interested.Configure(vehicleGO, 85);
         Teleport(vehicle.transform.position - vehicle.transform.forward * 5f);
 
         Simulate(Dt * 2f);
@@ -550,6 +565,58 @@ public class MonsterVehicleReactionControllerTests
         Assert.AreEqual(MonsterVehicleReactionController.ReactionPhase.Idle, reactionController.Phase);
         Assert.IsTrue(cabinDent.IsDented, "La marca permanece hasta que el nivel se reinicia (Escenario 6)");
         Assert.IsTrue(reactionController.HasDentedCabin);
+    }
+
+    // ------------------------------------------- S5-04: Reacción por emisor (A4)
+
+    [Test]
+    public void VehicleReactionReadsThePerEmitterCounter()
+    {
+        interested.Configure(vehicleGO, 55);
+
+        Assert.AreEqual(55, reactionController.ReactionToVehicle);
+    }
+
+    [Test]
+    public void AttentionControllerOwnsPassiveRise_NoDoubleCounting()
+    {
+        RegisterVehicleAsTarget(amount: 100, radius: 50f);
+        MonsterAttentionController attention = monsterGO.GetComponent<MonsterAttentionController>();
+        Assert.IsNotNull(attention, "El prefab del monstruo ya trae el controlador de atención");
+        attention.ChooseIndex = candidates => 0;
+        interested.Configure(vehicleGO, 0);
+
+        attention.Tick(4f);
+        reactionController.Tick(4f);
+
+        Assert.AreEqual(1, reactionController.ReactionToVehicle);
+    }
+
+    // ------------------------------------- S5-04: hitbox reducida durante Abollar cabina
+
+    [Test]
+    public void DentReducesTheHitboxBeforeApproaching()
+    {
+        MonsterHitbox hitbox = monsterGO.GetComponentInChildren<MonsterHitbox>();
+        reactionController.Hitbox = hitbox;
+        ApproachWithReaction(81);
+
+        reactionController.Tick(Dt);
+
+        Assert.IsTrue(hitbox.IsReduced, "La hitbox se reduce antes de plantar el monstruo a la derecha");
+    }
+
+    [Test]
+    public void DentRestoresTheHitboxWhenItEnds()
+    {
+        MonsterHitbox hitbox = monsterGO.GetComponentInChildren<MonsterHitbox>();
+        reactionController.Hitbox = hitbox;
+        ApproachWithReaction(81);
+
+        reactionController.Tick(Dt);
+        Simulate(reactionController.Config.dentDurationSeconds + 1f);
+
+        Assert.IsFalse(hitbox.IsReduced, "Al terminar la Reacción 4 la hitbox vuelve a su tamaño normal");
     }
 
 }

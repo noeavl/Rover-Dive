@@ -1,0 +1,15 @@
+{
+    "objectId": "Vehiculo",
+    "maxAttraction": 30,
+    "initialAttraction": 30,
+    "regulationIntervalSeconds": 2.0,
+    "regulationStep": 1,
+    "drainPerSecond": 0.5,
+    "areaShape": "Circle",
+    "areaRadius": 20.0,
+    "turnsEnabled": false,
+    "turnMinSeconds": 9.0,
+    "turnMaxSeconds": 13.0,
+    "maxVariation": 10,
+    "generationBoostPercentage": 300.0
+}

@@ -28,6 +28,12 @@ public static class Mision1TutorialBuilder
             Debug.LogWarning($"[Mision1TutorialBuilder] No se encontró '{PresenceLoopPath}': la atmósfera quedará muda.");
         }
 
+        GameObject monsterPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(MonsterBuilder.PrefabPath);
+        if (monsterPrefab == null)
+        {
+            Debug.LogWarning("[Mision1TutorialBuilder] No se encontró el prefab del monstruo; genera «Generate Monster Prefab».");
+        }
+
         LevelDefinition level = LevelGeometryBuilder.Build(
             layout,
             Mision1TutorialLayout.MissionNumber,
@@ -35,7 +41,11 @@ public static class Mision1TutorialBuilder
             Mision1TutorialLayout.WorldOrigin,
             ground,
             rock,
-            presence);
+            presence,
+            hasThreats: true,
+            monster: MonsterProfile.Reduced,
+            monsterPrefab: monsterPrefab,
+            monsterSpawnLocal: new Vector3(0f, 0f, -20f));
 
         EnsureFolder(Path.GetDirectoryName(PrefabPath));
         PrefabUtility.SaveAsPrefabAsset(level.gameObject, PrefabPath, out bool success);

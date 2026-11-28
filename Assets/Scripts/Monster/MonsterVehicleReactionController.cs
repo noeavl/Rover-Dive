@@ -70,12 +70,12 @@ public class MonsterVehicleReactionController : MonoBehaviour
     private ProvisionalInterested interested;
     private SensorEffectsManager sensorEffectsManager;
     private VehicleCabinDamage cabinDamage;
+    private MonsterHitbox hitbox;
 
     private int sideSign = 1;
     private int axialSign = 1;
     private Vector3 activeTargetPoint;
     private Vector3 exitDirection;
-    private float reactionAccumulator = float.NaN;
     private bool impactDelivered;
 
     /// <summary>Umbrales y efectos de las 3 Reacciones. Se cargan del JSON externo si nadie las inyecta.</summary>
@@ -102,7 +102,9 @@ public class MonsterVehicleReactionController : MonoBehaviour
     public float PhaseSecondsElapsed => phaseSecondsElapsed;
 
     /// <summary>Reacción acumulada del monstruo hacia el vehículo, leída de su <see cref="ProvisionalInterested"/>.</summary>
-    public int ReactionToVehicle => Interested != null ? Interested.CurrentReaction : 0;
+    public int ReactionToVehicle => Interested != null
+        ? Interested.ReactionTo(vehicle != null ? vehicle.gameObject : null)
+        : 0;
 
     /// <summary>
     /// True desde que la Reacción 4 abolló la cabina. Es el requisito que la Reacción 5 exige
@@ -128,6 +130,13 @@ public class MonsterVehicleReactionController : MonoBehaviour
         set => cabinDamage = value;
     }
 
+    /// <summary>Hitbox de contacto del monstruo (inyectable para pruebas).</summary>
+    public MonsterHitbox Hitbox
+    {
+        get => hitbox != null ? hitbox : (hitbox = GetComponentInChildren<MonsterHitbox>(true));
+        set => hitbox = value;
+    }
+
     private ProvisionalInterested Interested => interested != null ? interested : (interested = GetComponent<ProvisionalInterested>());
 
     private MonsterController Monster => monsterController != null ? monsterController : (monsterController = GetComponent<MonsterController>());
@@ -138,6 +147,21 @@ public class MonsterVehicleReactionController : MonoBehaviour
         {
             vehicle = FindFirstObjectByType<VehicleMovementController>();
         }
+
+        ApplyProfile(LevelSession.MonsterProfile);
+    }
+
+    /// <summary>Aplica el perfil del nivel (el reducido no puede abollar ni destruir).</summary>
+    public void ApplyProfile(MonsterProfile profile)
+    {
+        MonsterReactionConfig cfg = Config;
+        if (cfg == null)
+        {
+            cfg = MonsterReactionConfig.CreateDefault();
+        }
+
+        cfg.ApplyProfile(profile);
+        Config = cfg;
     }
 
     private void FixedUpdate()
@@ -172,8 +196,6 @@ public class MonsterVehicleReactionController : MonoBehaviour
         IEnvironmentAttention attention = ResolveAttention();
         float areaRadius = attention != null ? attention.GetAttractionRadius(vehicle.gameObject) : 0f;
         bool insideArea = MonsterVehicleReactionBrain.IsInsideArea(Monster.CurrentPosition, vehicle.transform.position, areaRadius);
-
-        AdvancePassiveReaction(insideArea, deltaTime);
 
         switch (phase)
         {
@@ -228,6 +250,12 @@ public class MonsterVehicleReactionController : MonoBehaviour
         {
             case MonsterReactionLevel.Interaction:
                 // «Se ubicará... y se quedará completamente quieto»: posicionamiento instantáneo (GDD 16.6).
+                // S5-10 sustituirá este Impacto por el Suffocating Effect; mientras tanto se reutiliza.
+                if (CabinAudioController.Instance != null)
+                {
+                    CabinAudioController.Instance.PlayImpact();
+                }
+
                 activeTargetPoint = MonsterVehicleReactionBrain.SidePoint(vehiclePosition, vehicle.transform.right, sideSign, Config.sideStandoffMeters);
                 activeTargetPoint.y = monsterPosition.y;
                 SnapTo(activeTargetPoint);
@@ -239,6 +267,7 @@ public class MonsterVehicleReactionController : MonoBehaviour
                 sideSign = 1;
                 activeTargetPoint = MonsterVehicleReactionBrain.SidePoint(vehiclePosition, vehicle.transform.right, sideSign, Config.sideStandoffMeters);
                 activeTargetPoint.y = monsterPosition.y;
+                Hitbox?.SetReduced(true);
                 SnapTo(activeTargetPoint);
                 break;
 
@@ -343,6 +372,10 @@ public class MonsterVehicleReactionController : MonoBehaviour
 
     private void BeginExiting()
     {
+        // El efecto de «Abollar cabina» terminó: la hitbox vuelve a su tamaño normal aunque el
+        // monstruo aún esté saliendo del Área (GDD 16.6: «al terminar el efecto»).
+        Hitbox?.SetReduced(false);
+
         Vector3 vehiclePosition = vehicle.transform.position;
         Vector3 away = Monster.CurrentPosition - vehiclePosition;
         away.y = 0f;
@@ -378,11 +411,13 @@ public class MonsterVehicleReactionController : MonoBehaviour
         int delta = MonsterVehicleReactionBrain.ReactionDelta(activeLevel, Config);
         if (delta != 0)
         {
-            Interested.Configure(Interested.CurrentReaction + delta);
-            reactionAccumulator = Interested.CurrentReaction;
+            Interested.Configure(
+                vehicle.gameObject,
+                Mathf.Clamp(Interested.ReactionTo(vehicle.gameObject) + delta, 0, 200));
         }
 
         Monster.ExcludeFromNextDeterminedTurn(vehicle.gameObject);
+        Hitbox?.SetReduced(false);
 
         StopHorizontalVelocity();
         Monster.ExternalControl = false;
@@ -442,23 +477,6 @@ public class MonsterVehicleReactionController : MonoBehaviour
         body.linearVelocity = velocity;
     }
 
-    private void AdvancePassiveReaction(bool insideArea, float deltaTime)
-    {
-        if (float.IsNaN(reactionAccumulator))
-        {
-            reactionAccumulator = Interested.CurrentReaction;
-        }
-
-        float riseMultiplier = MonsterVehicleReactionBrain.ReactionRiseMultiplier(activeLevel, Config);
-        reactionAccumulator = MonsterVehicleReactionBrain.AdvancePassiveReaction(
-            reactionAccumulator, Interested.CurrentReaction, insideArea, riseMultiplier, Config, deltaTime);
-
-        int rounded = Mathf.RoundToInt(reactionAccumulator);
-        if (rounded != Interested.CurrentReaction)
-        {
-            Interested.Configure(rounded);
-        }
-    }
 
     /// <summary>
     /// Puerto de Atención del entorno ya resuelto por <see cref="SensorEffectsManager"/>: el mismo que

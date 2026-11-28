@@ -5,6 +5,19 @@ using UnityEngine;
 /// Raíz de un nivel instalado (S4-06): misión, punto de inicio, metas y si el nivel admite amenazas.
 /// El flujo entre niveles (S4-08) escucha <see cref="GoalReached"/> para dar la victoria.
 /// </summary>
+/// <summary>Perfil de agresividad del monstruo del nivel (S5-04, GDD 17.1/17.2).</summary>
+public enum MonsterProfile
+{
+    /// <summary>Sin monstruo.</summary>
+    None,
+
+    /// <summary>Monstruo del tutorial: reacciones 1–3 y «Soltar frutos»; sin Abollar/Destruir.</summary>
+    Reduced,
+
+    /// <summary>Monstruo completo del nivel 2.</summary>
+    Full
+}
+
 [DisallowMultipleComponent]
 public class LevelDefinition : MonoBehaviour
 {
@@ -16,6 +29,15 @@ public class LevelDefinition : MonoBehaviour
 
     [Tooltip("False en el tutorial: cero enemigos y cero objetos reactivos.")]
     [SerializeField] private bool hasThreats;
+
+    [Tooltip("Perfil del monstruo del nivel.")]
+    [SerializeField] private MonsterProfile monster = MonsterProfile.Full;
+
+    [Tooltip("Prefab del monstruo que se instancia al cargar el nivel.")]
+    [SerializeField] private GameObject monsterPrefab;
+
+    [Tooltip("Posición local del monstruo dentro del nivel.")]
+    [SerializeField] private Vector3 monsterSpawnLocal = new Vector3(0f, 0f, -30f);
 
     [Tooltip("Pose de inicio del vehículo (posición sobre el suelo y orientación).")]
     [SerializeField] private Transform startPoint;
@@ -35,6 +57,18 @@ public class LevelDefinition : MonoBehaviour
     /// <summary>True si el nivel admite enemigos u objetos reactivos.</summary>
     public bool HasThreats => hasThreats;
 
+    /// <summary>Perfil del monstruo del nivel.</summary>
+    public MonsterProfile Monster => monster;
+
+    /// <summary>Prefab del monstruo del nivel, o null si el nivel no lo trae.</summary>
+    public GameObject MonsterPrefab => monsterPrefab;
+
+    /// <summary>Posición local de aparición del monstruo.</summary>
+    public Vector3 MonsterSpawnLocal => monsterSpawnLocal;
+
+    /// <summary>Posición mundial de aparición del monstruo.</summary>
+    public Vector3 MonsterSpawnWorld => transform.TransformPoint(monsterSpawnLocal);
+
     public Transform StartPoint => startPoint;
 
     public LevelGoal[] Goals => goals;
@@ -43,13 +77,24 @@ public class LevelDefinition : MonoBehaviour
     public bool IsCompleted => completed;
 
     /// <summary>Configura la definición (lo usa el constructor del prefab).</summary>
-    public void Configure(int mission, string levelName, bool threats, Transform start, LevelGoal[] levelGoals)
+    public void Configure(
+        int mission,
+        string levelName,
+        bool threats,
+        Transform start,
+        LevelGoal[] levelGoals,
+        MonsterProfile monsterProfile = MonsterProfile.Full,
+        GameObject monsterPrefab = null,
+        Vector3 monsterSpawnLocal = default)
     {
         missionNumber = mission;
         displayName = levelName;
         hasThreats = threats;
         startPoint = start;
         goals = levelGoals ?? Array.Empty<LevelGoal>();
+        monster = monsterProfile;
+        this.monsterPrefab = monsterPrefab;
+        this.monsterSpawnLocal = monsterSpawnLocal;
     }
 
     /// <summary>Coloca <paramref name="vehicle"/> en el punto de inicio, detenido.</summary>

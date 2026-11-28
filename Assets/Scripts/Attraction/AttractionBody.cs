@@ -30,6 +30,8 @@ public class AttractionBody : MonoBehaviour, IEnvironmentAttention
     private float turnTimer;
     private float nextTurnIn;
     private bool boosting;
+    private bool isAttended;
+    private float drainCarry;
 
     /// <summary>Fuente de aleatoriedad de los turnos (0–1). Por defecto, <see cref="UnityEngine.Random.value"/>.</summary>
     public Func<float> Random01 { get; set; } = () => UnityEngine.Random.value;
@@ -56,6 +58,9 @@ public class AttractionBody : MonoBehaviour, IEnvironmentAttention
 
     /// <summary>True mientras la generación va acelerada tras un cambio de máximo.</summary>
     public bool IsBoosting => boosting;
+
+    /// <summary>True mientras un Interesado atiende esta Área (GDD 16.3: drena la Atracción).</summary>
+    public bool IsAttended => isAttended;
 
     /// <summary>Segundos que faltan para el próximo turno.</summary>
     public float SecondsToNextTurn => nextTurnIn - turnTimer;
@@ -135,13 +140,13 @@ public class AttractionBody : MonoBehaviour, IEnvironmentAttention
             }
         }
 
-        float interval = RegulationInterval;
-        regulationTimer += deltaTime;
-        while (regulationTimer >= interval)
+        if (IsAttended)
         {
-            regulationTimer -= interval;
-            RegulateOnce();
-            interval = RegulationInterval;
+            Drain(deltaTime);
+        }
+        else
+        {
+            Recover(deltaTime);
         }
 
         for (int i = areaModifiers.Count - 1; i >= 0; i--)
@@ -213,6 +218,73 @@ public class AttractionBody : MonoBehaviour, IEnvironmentAttention
     public float GetAttractionRadius(GameObject source)
     {
         return CurrentRadius;
+    }
+
+    /// <summary>Desactiva el emisor para el resto del intento (GDD 16.7, «Destrucción frutos»).</summary>
+    public void SetDisabled(bool disabled)
+    {
+        enabled = !disabled;
+        if (disabled)
+        {
+            AttractionRegistry.Unregister(this);
+        }
+    }
+
+    /// <summary>Marca esta Área como atendida por un Interesado (GDD 16.3).</summary>
+    public void SetAttended(bool attended)
+    {
+        if (attended && !isAttended)
+        {
+            drainCarry = 0f;
+        }
+
+        if (!attended)
+        {
+            drainCarry = 0f;
+        }
+
+        isAttended = attended;
+    }
+
+    /// <summary>Baja la Cantidad de Atracción hacia 1 al ritmo configurado (GDD 16.3).</summary>
+    public void Drain(float deltaTime)
+    {
+        if (config == null || deltaTime <= 0f)
+        {
+            return;
+        }
+
+        drainCarry += Mathf.Max(0f, config.drainPerSecond) * deltaTime;
+        int steps = Mathf.FloorToInt(drainCarry);
+        if (steps <= 0)
+        {
+            return;
+        }
+
+        drainCarry -= steps;
+        currentAmount = Mathf.Max(AttractionConfig.MinAmount, currentAmount - steps);
+        if (currentAmount == AttractionConfig.MinAmount)
+        {
+            drainCarry = 0f;
+        }
+    }
+
+    /// <summary>Recupera la Cantidad de Atracción hacia el máximo actual (1 unidad cada 2 s).</summary>
+    public void Recover(float deltaTime)
+    {
+        if (config == null || deltaTime <= 0f)
+        {
+            return;
+        }
+
+        float interval = RegulationInterval;
+        regulationTimer += deltaTime;
+        while (regulationTimer >= interval)
+        {
+            regulationTimer -= interval;
+            RegulateOnce();
+            interval = RegulationInterval;
+        }
     }
 
     private void RegulateOnce()

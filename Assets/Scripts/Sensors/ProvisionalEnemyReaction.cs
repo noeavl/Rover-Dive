@@ -81,7 +81,7 @@ public class ProvisionalEnemyReaction : MonoBehaviour, IEnemyReaction
 
             LastInsideAreaCount++;
 
-            int gained = target.ApplyReactionPercentage(percentage);
+            int gained = target.ApplyReactionPercentage(source, percentage);
             if (gained > 0)
             {
                 LastReachedCount++;

@@ -2193,7 +2193,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   missionNumber: 1
   displayName: "Misi\xF3n 1 \u2014 Tutorial"
-  hasThreats: 0
+  hasThreats: 1
+  monster: 1
+  monsterPrefab: {fileID: 3094228975370180598, guid: 05badbd580c7d474791b788dd450500d, type: 3}
+  monsterSpawnLocal: {x: 0, y: 0, z: -20}
   startPoint: {fileID: 995662117131037629}
   goals:
   - {fileID: 6531647080945984328}
