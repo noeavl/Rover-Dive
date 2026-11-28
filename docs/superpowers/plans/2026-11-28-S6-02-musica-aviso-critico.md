@@ -690,3 +690,21 @@ bash ~/.hermes/skills/software-development/unity-acceptance-review/scripts/unity
 ```
 
 Expected: PASS; `total = base + 17`, cero fallos nuevos. Antes de atribuir un fallo a esta HU, corre la misma suite sobre el merge-base en un worktree desechable y compara **nombres** de fallos.
+---
+
+## Ejecución (28/11/2026)
+
+- Tareas 1–3 completadas en `feature/S6-02-musica-aviso-critico` (commits `13eb8e1`, `a628f5d`, `074f5c5`).
+- **Ruling:** en `MonsterClose_TakesOverAndTheResourceResumesAfterItLeaves` el regreso del recurso necesita
+  `Tick(2f)`: 0.8 s de entrada del recurso + 1.2 s de salida del monstruo. Con 1 s la voz del monstruo
+  seguía fundiéndose y `isPlaying` era true. El plan traía 1 s.
+- **Ruling:** al guardar `SampleScene`, el instalador serializó dos campos de `WallCrashAlarmWatcher`
+  (`minImpactSpeed: 0.5`, `rearmSeconds: 5`) que la escena no tenía. Se conservan (mismos valores que el
+  componente) porque la alternativa es editar el YAML a mano.
+- **Verificación:** `WarningMusicTests` 17/17; los siete archivos de audio y vehículo 142/142; suite
+  completa 1147/1159 con **los mismos 12 fallos de la base** (1142 en `main`, cero nuevos; total = base + 17).
+- **Play Mode:** oxígeno a 100 → pista `Resource`, `warning_1_loop` a 0.65 en `SFX`; oxígeno a 400 → funde a
+  0 y pista `None`; oxígeno a 0 → muerte y la música queda en `None`; tensión 0.80 → pista `Monster` con
+  `warning_3_loop` a 0.65; tensión 0.40 → `None` y volumen 0. El menú de arranque pausa el `AudioListener`,
+  así que `isPlaying` es false con el menú abierto: **la comprobación a oído queda pendiente** y se hace
+  dentro de una misión.
