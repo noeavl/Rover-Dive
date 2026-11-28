@@ -333,7 +333,9 @@ en los primeros 50 ms, 74 % de su energía en el primer 30 %) y 16.23→17.03.
 - **Balance:** volumen **0.65–0.75** según la intensidad → **−32.7 a −31.5 LUFS**: 6.2–7.4 dB sobre el
   motor (−38.9) y el ambiente calmado (−38.9), 1.2–2.4 dB sobre el ambiente tenso (−33.9), y por debajo
   de la respiración crítica (−29.1), el impacto (−29.9) y la alarma (−25.4). El recorrido de volumen es
-  corto a propósito (1.2 dB): la intensidad se nota sobre todo en **cuántas veces** tintinea.
+  corto a propósito (1.2 dB): la intensidad se nota sobre todo en **cuántas veces** tintinea. En el fader
+  empata con la estática de interferencia (0.75): el GDD no ordena esos dos efectos entre sí, y los dos
+  quedan por debajo de la alarma (0.85).
 - **Alternancia:** los dos clips se alternan tintineo a tintineo en una sola voz (`chainRattleSource`),
   `loop = false` siempre. Sin clips del diseño no suena nada: no se sintetiza un sustituto.
 

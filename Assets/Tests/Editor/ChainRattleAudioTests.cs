@@ -97,10 +97,14 @@ public class ChainRattleAudioTests
     {
         audio.PlayChainRattle(1f);
         AudioSource firstVoice = Voice();
+        int voiceCount = audio.GetComponents<AudioSource>().Length;
 
         audio.PlayChainRattle(1f);
 
         Assert.AreSame(firstVoice, Voice(), "un tintineo a la vez: reutiliza la voz");
+        Assert.AreEqual(voiceCount, audio.GetComponents<AudioSource>().Length,
+            "no se crea una voz por tintineo");
+        Assert.IsNotNull(Voice().clip, "la voz de la cadena lleva el clip del diseño, no un PlayOneShot suelto");
         Assert.LessOrEqual(CountSourcesWithClip(audio, Load(ChainRattleInstaller.Chain1ClipPath)), 1);
         Assert.LessOrEqual(CountSourcesWithClip(audio, Load(ChainRattleInstaller.Chain2ClipPath)), 1);
     }
@@ -186,11 +190,26 @@ public class ChainRattleAudioTests
     [Test]
     public void FirstTick_DoesNotRattle()
     {
-        HangingLampRattle rattle = NewRattle(() => 9f);   // el foco ya arranca inclinado
+        // Arranca muy ladeado: sin la guarda de inicialización los filtros parten de 0, la excursión
+        // salta y el pico-sostén dispararía a los 0.2 s (10 ticks). Con la guarda, el arranque es reposo.
+        HangingLampRattle rattle = NewRattle(() => 40f);
 
-        rattle.Tick(Dt);
+        for (int i = 0; i < 15; i++) rattle.Tick(Dt);
 
         Assert.AreEqual(0, rattle.RattlesFired, "la inclinación de partida no es un movimiento");
+        Object.DestroyImmediate(rattle.gameObject);
+    }
+
+    [Test]
+    public void ReviewFocus2_LampLeaningSteady_StaysSilent()
+    {
+        // El foco puede quedarse ladeado de forma estática (pendiente sostenida): estar ladeado no es mecerse.
+        // Un detector que dispare por |ángulo| > umbral fallaría aquí.
+        HangingLampRattle rattle = NewRattle(() => 18f);
+
+        for (int i = 0; i < 400; i++) rattle.Tick(Dt);   // 8 s ladeado y quieto
+
+        Assert.AreEqual(0, rattle.RattlesFired, "ladeado y quieto no tintinea: la cadena es reacción al mece");
         Object.DestroyImmediate(rattle.gameObject);
     }
 

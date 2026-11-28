@@ -24,7 +24,7 @@ public class HangingLampRattle : MonoBehaviour
     [Tooltip("Excursión (grados) de un movimiento brusco: a partir de aquí la intensidad es 1.")]
     [SerializeField, Min(0.1f)] private float fullDegrees = 25f;
 
-    [Tooltip("Por debajo de esta excursión el detector vuelve a armarse (histéresis).")]
+    [Tooltip("Por debajo de esta excursión se cancela el tintineo en curso: el mece tiene que seguir para disparar.")]
     [SerializeField, Min(0f)] private float releaseDegrees = 4.5f;
 
     [Tooltip("Segundos que se espera para capturar el pico de la excursión antes de disparar.")]
