@@ -701,8 +701,9 @@ Expected: PASS; `total = base + 17`, cero fallos nuevos. Antes de atribuir un fa
 - **Ruling:** al guardar `SampleScene`, el instalador serializó dos campos de `WallCrashAlarmWatcher`
   (`minImpactSpeed: 0.5`, `rearmSeconds: 5`) que la escena no tenía. Se conservan (mismos valores que el
   componente) porque la alternativa es editar el YAML a mano.
-- **Verificación:** `WarningMusicTests` 17/17; los siete archivos de audio y vehículo 142/142; suite
-  completa 1147/1159 con **los mismos 12 fallos de la base** (1142 en `main`, cero nuevos; total = base + 17).
+- **Verificación:** `WarningMusicTests` 19/19; los siete archivos de audio y vehículo, más `GameFlowTests`, 159/160 con el
+  único fallo ya presente en la base; suite completa 1149/1161 con **los mismos 12 fallos de la base**
+  (1142 en `main`, cero nuevos; total = base + 19).
 - **Play Mode:** oxígeno a 100 → pista `Resource`, `warning_1_loop` a 0.65 en `SFX`; oxígeno a 400 → funde a
   0 y pista `None`; oxígeno a 0 → muerte y la música queda en `None`; tensión 0.80 → pista `Monster` con
   `warning_3_loop` a 0.65; tensión 0.40 → `None` y volumen 0. El menú de arranque pausa el `AudioListener`,
