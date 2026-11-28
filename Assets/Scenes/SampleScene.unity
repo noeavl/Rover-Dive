@@ -1518,9 +1518,11 @@ MonoBehaviour:
   pitchUno: 0.85
   pitchDos: 1
   pitchTres: 1.35
-  impactClip: {fileID: 0}
+  impactClip: {fileID: 8300000, guid: ff5ea8e99b80c42b083cdab177d016f5, type: 3}
+  impactClip2: {fileID: 8300000, guid: b3f5fd7ef31ca49aabbbf88ad853d529, type: 3}
+  impactSource: {fileID: 0}
   crashClip: {fileID: 0}
-  impactVolume: 0.9
+  impactVolume: 0.8
   crashVolume: 1
   alarmClip: {fileID: 8300000, guid: d6a7ef902a09f4b1099bccb4b97d5ce6, type: 3}
   breathingClip: {fileID: 8300000, guid: 32afb64b684f140d6af7093b5aeaab5a, type: 3}
