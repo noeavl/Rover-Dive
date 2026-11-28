@@ -16,15 +16,22 @@ public class WallCrashAlarmWatcher : MonoBehaviour
     [Tooltip("Choques contra el mismo collider que disparan la alarma (propuesta de producto: 3).")]
     [SerializeField, Min(1)] private int hitsToWarn = 3;
 
-    [Tooltip("Segundos dentro de los cuales los choques cuentan como una misma ráfaga.")]
+    [Tooltip("Segundos dentro de los cuales los choques cuentan como una misma ráfaga, contados desde el primero.")]
     [SerializeField, Min(0.1f)] private float burstWindowSeconds = 8f;
 
     [Tooltip("Componente vertical de la normal a partir del cual el contacto es suelo o rampa, no pared.")]
     [SerializeField, Range(0f, 1f)] private float minWallNormalY = 0.5f;
 
+    [Tooltip("Velocidad relativa mínima (m/s) del choque: un roce lento no cuenta como estrellarse.")]
+    [SerializeField, Min(0f)] private float minImpactSpeed = 0.5f;
+
+    [Tooltip("Segundos de silencio tras sonar la alarma: el aviso no puede encadenarse con la siguiente ráfaga.")]
+    [SerializeField, Min(0f)] private float rearmSeconds = 5f;
+
     private VehicleTerrainGuard guard;
     private Collider lastWall;
-    private float lastHitTime = float.NegativeInfinity;
+    private float burstStartTime;
+    private float rearmUntil = float.NegativeInfinity;
 
     /// <summary>Choques consecutivos contra la última pared (lectura para pruebas y calibración).</summary>
     public int Streak { get; private set; }
@@ -62,15 +69,16 @@ public class WallCrashAlarmWatcher : MonoBehaviour
             return;
         }
 
-        RegisterHit(collision.collider, collision.GetContact(0).normal, Time.time);
+        RegisterHit(collision.collider, collision.GetContact(0).normal, collision.relativeVelocity.magnitude, Time.time);
     }
 
     /// <summary>
     /// Cuenta un choque. Solo cuentan los contactos de pared: colliders estáticos (sin
-    /// <see cref="Rigidbody"/>, lo que excluye al monstruo) cuya normal sea casi horizontal (lo que
-    /// excluye el suelo y las rampas). Devuelve true si este choque disparó la alarma.
+    /// <see cref="Rigidbody"/>, lo que excluye al monstruo), con normal casi horizontal (lo que excluye
+    /// el suelo y las rampas) y a una velocidad relativa real de choque. Devuelve true si este choque
+    /// disparó la alarma.
     /// </summary>
-    public bool RegisterHit(Collider other, Vector3 contactNormal, float now)
+    public bool RegisterHit(Collider other, Vector3 contactNormal, float impactSpeed, float now)
     {
         if (other == null || other.attachedRigidbody != null)
         {
@@ -82,9 +90,21 @@ public class WallCrashAlarmWatcher : MonoBehaviour
             return false;
         }
 
-        if (other != lastWall || now - lastHitTime > burstWindowSeconds)
+        if (impactSpeed < minImpactSpeed)
+        {
+            return false;
+        }
+
+        // El aviso anterior sigue sonando (o acaba de sonar): que tres toques más no lo encadenen.
+        if (now < rearmUntil)
+        {
+            return false;
+        }
+
+        if (other != lastWall || now - burstStartTime > burstWindowSeconds)
         {
             Streak = 1;
+            burstStartTime = now;
         }
         else
         {
@@ -92,16 +112,17 @@ public class WallCrashAlarmWatcher : MonoBehaviour
         }
 
         lastWall = other;
-        lastHitTime = now;
 
         if (Streak < hitsToWarn)
         {
             return false;
         }
 
-        // Una alarma por ráfaga: la cuenta vuelve a cero y hacen falta tres choques más.
+        // Una alarma por ráfaga: la cuenta vuelve a cero y hacen falta tres choques más, pasada la ventana
+        // de rearme.
         Streak = 0;
         lastWall = null;
+        rearmUntil = now + rearmSeconds;
 
         CabinAudioController audio = CabinAudioController.Instance;
         if (audio != null)

@@ -59,6 +59,11 @@ public class AlarmAudioTests
             "alarmClip sin asignar en CabinAudioController");
         Assert.That(scene, Does.Contain("alarmVolume: 0.85"),
             "el fader de la alarma se queda en 0.85: es el aviso más alto");
+
+        string deathGuid = AssetDatabase.AssetPathToGUID(AlarmClipInstaller.DeathClipPath);
+        Assert.AreNotEqual(string.Empty, deathGuid, AlarmClipInstaller.DeathClipPath);
+        Assert.That(scene, Does.Contain("deathClip: {fileID: 8300000, guid: " + deathGuid),
+            "deathClip sin asignar: el golpe de muerte volvería al provisional sintetizado");
     }
 
     // ── Task 2: la alarma en el controlador ──────────────────────────────
@@ -205,9 +210,9 @@ public class AlarmAudioTests
         WallCrashAlarmWatcher watcher = NewWatcher();
         Collider wall = NewWall("Pared_Test");
 
-        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 10f), "un choque no avisa");
-        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 11f), "dos choques no avisan");
-        Assert.IsTrue(watcher.RegisterHit(wall, Vector3.forward, 12f), "el tercero dispara la alarma");
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 3f, 10f), "un choque no avisa");
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 3f, 11f), "dos choques no avisan");
+        Assert.IsTrue(watcher.RegisterHit(wall, Vector3.forward, 3f, 12f), "el tercero dispara la alarma");
 
         Assert.IsTrue(Voice(audio).isPlaying, "la alarma debe estar sonando");
         Assert.AreEqual(LoadDesignClip(), Voice(audio).clip, "el mismo clip del diseño");
@@ -221,9 +226,9 @@ public class AlarmAudioTests
     public void ThreeHitsOnDifferentWalls_DoNotSound()
     {
         WallCrashAlarmWatcher watcher = NewWatcher();
-        Assert.IsFalse(watcher.RegisterHit(NewWall("A"), Vector3.forward, 10f));
-        Assert.IsFalse(watcher.RegisterHit(NewWall("B"), Vector3.forward, 11f));
-        Assert.IsFalse(watcher.RegisterHit(NewWall("C"), Vector3.forward, 12f), "no es la misma pared");
+        Assert.IsFalse(watcher.RegisterHit(NewWall("A"), Vector3.forward, 3f, 10f));
+        Assert.IsFalse(watcher.RegisterHit(NewWall("B"), Vector3.forward, 3f, 11f));
+        Assert.IsFalse(watcher.RegisterHit(NewWall("C"), Vector3.forward, 3f, 12f), "no es la misma pared");
         Object.DestroyImmediate(watcher.gameObject);
     }
 
@@ -232,9 +237,9 @@ public class AlarmAudioTests
     {
         WallCrashAlarmWatcher watcher = NewWatcher();
         Collider wall = NewWall("Pared_Test");
-        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 0f));
-        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 1f));
-        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 20f), "20 s después ya no es una ráfaga");
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 3f, 0f));
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 3f, 1f));
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 3f, 20f), "20 s después ya no es una ráfaga");
         Object.DestroyImmediate(watcher.gameObject);
     }
 
@@ -248,11 +253,11 @@ public class AlarmAudioTests
         WallCrashAlarmWatcher watcher = NewWatcher();
         Collider wall = NewWall("Pared_Test");
 
-        for (int i = 0; i < 3; i++) watcher.RegisterHit(wall, Vector3.forward, 10f + i);
+        for (int i = 0; i < 3; i++) watcher.RegisterHit(wall, Vector3.forward, 3f, 10f + i);
         audio.StopAlarm();
-        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 20f), "tras sonar, la cuenta vuelve a cero");
-        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 21f));
-        Assert.IsTrue(watcher.RegisterHit(wall, Vector3.forward, 22f), "tres choques más vuelven a avisar");
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 3f, 20f), "tras sonar, la cuenta vuelve a cero");
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 3f, 21f));
+        Assert.IsTrue(watcher.RegisterHit(wall, Vector3.forward, 3f, 22f), "tres choques más vuelven a avisar");
 
         Object.DestroyImmediate(watcher.gameObject);
         Object.DestroyImmediate(root);
@@ -268,8 +273,8 @@ public class AlarmAudioTests
 
         for (int i = 0; i < 3; i++)
         {
-            Assert.IsFalse(watcher.RegisterHit(floor, Vector3.up, 10f + i), "el suelo no es una pared");
-            Assert.IsFalse(watcher.RegisterHit(monster, Vector3.forward, 10f + i), "el monstruo no es una pared");
+            Assert.IsFalse(watcher.RegisterHit(floor, Vector3.up, 3f, 10f + i), "el suelo no es una pared");
+            Assert.IsFalse(watcher.RegisterHit(monster, Vector3.forward, 3f, 10f + i), "el monstruo no es una pared");
         }
 
         Object.DestroyImmediate(monster.gameObject);
@@ -299,6 +304,73 @@ public class AlarmAudioTests
     }
 
     [Test]
+    public void ThreeHitsSpreadAcrossMoreThanTheWindow_FromTheFirstOne_DoNotSound()
+    {
+        WallCrashAlarmWatcher watcher = NewWatcher();
+        Collider wall = NewWall("Pared_Test");
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 3f, 0f));
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 3f, 7.9f));
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 3f, 15.8f),
+            "la ventana se cuenta desde el primer choque de la ráfaga, no desde el último: 0, 7.9 y 15.8 no caben en 8 s");
+        Object.DestroyImmediate(watcher.gameObject);
+    }
+
+    [Test]
+    public void SlowTouch_IsNotAWallHit()
+    {
+        WallCrashAlarmWatcher watcher = NewWatcher();
+        Collider wall = NewWall("Pared_Test");
+        for (int i = 0; i < 3; i++)
+        {
+            Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 0.1f, 10f + i), "un roce lento no es un choque");
+        }
+
+        Object.DestroyImmediate(watcher.gameObject);
+    }
+
+    [Test]
+    public void RepeatingTheBurstRightAfterTheAlarm_DoesNotChainIt()
+    {
+        var root = new GameObject("Audio_S6-07_Test");
+        var audio = root.AddComponent<CabinAudioController>();
+        EnsureAwake(audio);
+        AssignClip(audio, LoadDesignClip());
+        WallCrashAlarmWatcher watcher = NewWatcher();
+        Collider wall = NewWall("Pared_Test");
+
+        for (int i = 0; i < 3; i++) watcher.RegisterHit(wall, Vector3.forward, 3f, 10f + i);   // suena a los 12 s
+        audio.StopAlarm();                                                                    // el clip dura 4.25 s
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 3f, 13f), "13 s: todavía en rearme");
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 3f, 14f));
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 3f, 15f), "el aviso no puede encadenarse");
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 3f, 18f), "18 s: la ráfaga empieza de cero");
+        Assert.IsFalse(watcher.RegisterHit(wall, Vector3.forward, 3f, 19f));
+        Assert.IsTrue(watcher.RegisterHit(wall, Vector3.forward, 3f, 20f), "tras el rearme, tres choques más avisan");
+
+        Object.DestroyImmediate(watcher.gameObject);
+        Object.DestroyImmediate(root);
+    }
+
+    [Test]
+    public void DestroyingTheVehicle_CutsTheAlarm_WithoutTheWatcher()
+    {
+        var root = new GameObject("Audio_S6-07_Test");
+        var audio = root.AddComponent<CabinAudioController>();
+        EnsureAwake(audio);
+        AssignClip(audio, LoadDesignClip());
+        VehicleTerrainGuard guard = NewGuard();
+
+        audio.PlayAlarm();
+        Assert.IsTrue(Voice(audio).isPlaying, "la alarma debía estar sonando");
+        guard.Destroy(VehicleDestructionCause.Caida);
+
+        Assert.IsFalse(Voice(audio).isPlaying,
+            "el corte tiene que estar en la ruta de destrucción, no depender de que el vigía esté instalado");
+        Object.DestroyImmediate(guard.gameObject);
+        Object.DestroyImmediate(root);
+    }
+
+    [Test]
     public void WithoutAudioController_DoesNotThrow()
     {
         ClearSingleton();
@@ -307,7 +379,7 @@ public class AlarmAudioTests
 
         Assert.DoesNotThrow(() =>
         {
-            for (int i = 0; i < 3; i++) watcher.RegisterHit(wall, Vector3.forward, 10f + i);
+            for (int i = 0; i < 3; i++) watcher.RegisterHit(wall, Vector3.forward, 3f, 10f + i);
         }, "sin audio en escena la partida sigue corriendo");
 
         Object.DestroyImmediate(watcher.gameObject);

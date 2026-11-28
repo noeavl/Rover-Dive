@@ -47,6 +47,13 @@ public static class AlarmClipInstaller
     {
         ConfigureClip();
 
+        // Re-ejecutarlo con la escena abierta no debe tirar cambios sin guardar del usuario.
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+        {
+            Debug.LogWarning("[AlarmClipInstaller] Instalación cancelada: hay cambios sin guardar en la escena abierta.");
+            return;
+        }
+
         Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
         if (InstallInScene(scene) != null)
         {
