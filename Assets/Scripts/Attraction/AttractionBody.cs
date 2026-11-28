@@ -3,20 +3,28 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Objeto con Atracción (Sistema de Atracción, GDD 16.3), con las reglas compartidas:
+/// Objeto con Atracción (Sistema de Atracción, GDD 16.3): la implementación de <see cref="IAttractionEmitter"/>
+/// que comparten el vehículo y La Roca (S5-01). Reglas compartidas (parámetros en
+/// <see cref="AttractionSystemConfig"/>):
 /// <list type="bullet">
 /// <item>Cantidad de Atracción en 1–100 con un máximo propio por objeto.</item>
-/// <item>Autorregulación gradual hacia el máximo actual: ±1 cada 2 s. Los incrementos externos pueden
-/// sobrepasar el máximo (nunca 100) y luego la cantidad baja gradualmente hasta él.</item>
+/// <item>Autorregulación gradual hacia el máximo vigente: ±1 cada 2 s. Los incrementos externos pueden
+/// sobrepasar el máximo (nunca 100) y luego la cantidad baja gradualmente hasta él. Si el máximo cambia en
+/// marcha (<see cref="SetMax"/>, p. ej. la Marcha del vehículo) la cantidad lo sigue con la misma regla.</item>
+/// <item>Drenaje: mientras un <see cref="InterestedBody"/> está dentro del Área la cantidad baja 1 cada 2 s
+/// hasta 1; al salir se recupera con la autorregulación.</item>
 /// <item>Área de Atracción con geometría propia (por ahora circular) y modificaciones instantáneas.</item>
-/// <item>Turnos opcionales (La Roca, GDD 16.7): cada 9–13 s el máximo varía ±10 sobre su base y, mientras la
-/// cantidad lo alcanza, la generación va un 300 % más rápido.</item>
+/// <item>Turnos opcionales (La Roca, GDD 16.7, S5-05): cada 9–13 s el máximo vigente sube o baja 10 al azar
+/// (acumulado y recortado a 1–100) y, mientras la cantidad lo alcanza, la generación va un 300 % más rápido.</item>
 /// </list>
-/// Implementa <see cref="IEnvironmentAttention"/>, el mismo puerto que usan los sensores, y se registra en
-/// <see cref="AttractionRegistry"/> para que el monstruo (S5) pueda percibir quién atrae en cada punto.
-/// Los parámetros salen de <c>StreamingAssets/Config/Attraction/&lt;configId&gt;.json</c>.
+/// Implementa <see cref="IEnvironmentAttention"/>, el mismo puerto que usan los sensores. Cada llamada se
+/// dirige al <see cref="AttractionBody"/> del <c>source</c> que indica el sensor (el vehículo), así que da
+/// igual qué cuerpo resuelva <see cref="SensorEffectsManager"/>: nunca suma Atracción a La Roca por un
+/// escaneo del vehículo. Se registra en <see cref="AttractionRegistry"/> para que los Interesados perciban
+/// quién atrae en cada punto. Los parámetros propios salen de
+/// <c>StreamingAssets/Config/Attraction/&lt;configId&gt;.json</c>.
 /// </summary>
-public class AttractionBody : MonoBehaviour, IEnvironmentAttention
+public class AttractionBody : MonoBehaviour, IAttractionEmitter, IEnvironmentAttention
 {
     [Tooltip("Id del JSON de configuración (StreamingAssets/Config/Attraction/<id>.json).")]
     [SerializeField] private string configId = AttractionConfig.LaRocaId;
@@ -25,19 +33,37 @@ public class AttractionBody : MonoBehaviour, IEnvironmentAttention
 
     private AttractionConfig config;
     private int currentAmount;
+    private int baseMax;
+    private int turnVariation;
     private int currentMax;
     private float regulationTimer;
     private float turnTimer;
     private float nextTurnIn;
     private bool boosting;
+    private bool drained;
     private bool isAttended;
     private float drainCarry;
 
     /// <summary>Fuente de aleatoriedad de los turnos (0–1). Por defecto, <see cref="UnityEngine.Random.value"/>.</summary>
     public Func<float> Random01 { get; set; } = () => UnityEngine.Random.value;
 
-    /// <summary>Se invoca cuando un turno cambia el máximo propio (máximo anterior, nuevo).</summary>
+    /// <summary>
+    /// Decide si hay algún Interesado dentro del Área. Por defecto consulta <see cref="InterestedRegistry"/>;
+    /// las pruebas lo pueden reemplazar.
+    /// </summary>
+    public Func<AttractionBody, bool> HasInterestedInside { get; set; } = InterestedRegistry.AnyInside;
+
+    /// <summary>Se invoca cuando cambia el máximo vigente, por turno o por <see cref="SetMax"/> (anterior, nuevo).</summary>
     public event Action<AttractionBody, int, int> MaxChanged;
+
+    /// <summary>
+    /// Se invoca al terminar cada turno (S5-05), haya cambiado o no el máximo (p. ej. si ya estaba en 100 y
+    /// tocó subir). Es el enganche de las acciones de La Roca sobre el monstruo (S5-06).
+    /// </summary>
+    public event Action<AttractionBody> TurnCompleted;
+
+    /// <summary>Turnos terminados desde el último <see cref="Initialize"/>.</summary>
+    public int TurnCount { get; private set; }
 
     public string ConfigId
     {
@@ -47,17 +73,23 @@ public class AttractionBody : MonoBehaviour, IEnvironmentAttention
 
     public AttractionConfig Config => config;
 
+    /// <inheritdoc/>
+    public Vector3 Position => transform.position;
+
     /// <summary>Cantidad de Atracción actual (1–100).</summary>
     public int CurrentAmount => currentAmount;
 
     /// <summary>Máximo propio vigente (base ± la variación del turno).</summary>
     public int CurrentMax => currentMax;
 
-    /// <summary>Máximo propio base de la configuración.</summary>
-    public int BaseMax => config != null ? config.maxAttraction : 0;
+    /// <summary>Máximo propio base: el de la configuración o el último fijado con <see cref="SetMax"/>.</summary>
+    public int BaseMax => baseMax;
 
-    /// <summary>True mientras la generación va acelerada tras un cambio de máximo.</summary>
+    /// <summary>True mientras la generación va acelerada tras un cambio de máximo por turno.</summary>
     public bool IsBoosting => boosting;
+
+    /// <inheritdoc/>
+    public bool IsDrained => drained;
 
     /// <summary>True mientras un Interesado atiende esta Área (GDD 16.3: drena la Atracción).</summary>
     public bool IsAttended => isAttended;
@@ -85,6 +117,8 @@ public class AttractionBody : MonoBehaviour, IEnvironmentAttention
         }
     }
 
+    private static AttractionSystemConfig Rules => AttractionSystemConfig.Current;
+
     private void Awake()
     {
         if (config == null)
@@ -108,21 +142,27 @@ public class AttractionBody : MonoBehaviour, IEnvironmentAttention
         Tick(Time.deltaTime);
     }
 
-    /// <summary>Aplica una configuración y reinicia la cantidad, el máximo y los turnos.</summary>
+    /// <summary>Aplica una configuración y reinicia la cantidad, el máximo, el drenaje y los turnos.</summary>
     public void Initialize(AttractionConfig newConfig)
     {
         config = (newConfig ?? AttractionConfig.CreateDefault(configId)).Sanitized();
         configId = config.objectId;
-        currentMax = config.maxAttraction;
-        currentAmount = config.initialAttraction;
+        baseMax = Rules.ClampAttraction(config.maxAttraction);
+        turnVariation = 0;
+        currentMax = baseMax;
+        currentAmount = Rules.ClampAttraction(config.initialAttraction);
         regulationTimer = 0f;
         turnTimer = 0f;
         boosting = false;
+        drained = false;
+        isAttended = false;
+        drainCarry = 0f;
+        TurnCount = 0;
         areaModifiers.Clear();
         nextTurnIn = NextTurnDuration();
     }
 
-    /// <summary>Avanza la autorregulación, los turnos y las modificaciones de área.</summary>
+    /// <summary>Avanza los turnos, el drenaje o la autorregulación y las modificaciones de área.</summary>
     public void Tick(float deltaTime)
     {
         if (config == null || deltaTime <= 0f)
@@ -140,7 +180,9 @@ public class AttractionBody : MonoBehaviour, IEnvironmentAttention
             }
         }
 
-        if (IsAttended)
+        drained = HasInterestedInside != null && HasInterestedInside(this);
+
+        if (IsAttended || drained)
         {
             Drain(deltaTime);
         }
@@ -161,25 +203,38 @@ public class AttractionBody : MonoBehaviour, IEnvironmentAttention
 
     /// <summary>Segundos entre pasos de autorregulación (más corto mientras dura el impulso del turno).</summary>
     public float RegulationInterval =>
-        config == null
-            ? 2f
-            : config.regulationIntervalSeconds / (boosting ? 1f + config.generationBoostPercentage / 100f : 1f);
+        Rules.regulationIntervalSeconds / (boosting && config != null ? 1f + config.generationBoostPercentage / 100f : 1f);
 
-    /// <summary>Cierra el turno actual: elige un nuevo máximo (base ± variación) y la duración del siguiente.</summary>
+    /// <summary>Segundos entre pasos del ciclo vigente: drenaje si hay un Interesado dentro, autorregulación si no.</summary>
+    public float StepInterval => drained ? Rules.drainIntervalSeconds : RegulationInterval;
+
+    /// <summary>
+    /// Cierra el turno actual (La Roca, GDD 16.7 / S5-05): decide al azar si el máximo vigente sube o baja
+    /// exactamente <see cref="AttractionConfig.maxVariation"/> unidades (+10 o −10) y lo recorta al rango global
+    /// 1–100. La variación se acumula turno a turno sobre el máximo vigente. Si el máximo cambió y la cantidad
+    /// todavía no lo alcanza, la generación se acelera (+300 %) hasta alcanzarlo. Luego sortea la duración del
+    /// siguiente turno (9–13 s) y avisa con <see cref="TurnCompleted"/>.
+    /// </summary>
     public void AdvanceTurn()
     {
-        int variation = Mathf.RoundToInt(Mathf.Lerp(-config.maxVariation, config.maxVariation, Mathf.Clamp01(Random01())));
-        int newMax = Mathf.Clamp(config.maxAttraction + variation, AttractionConfig.MinAmount, AttractionConfig.MaxAmount);
+        int direction = Random01() < 0.5f ? -1 : 1;
+        int newMax = Rules.ClampAttraction(currentMax + direction * config.maxVariation);
+        turnVariation = newMax - baseMax;
         nextTurnIn = NextTurnDuration();
-        if (newMax == currentMax)
+        if (ApplyMax(newMax))
         {
-            return;
+            boosting = currentAmount != currentMax;
         }
 
-        int previous = currentMax;
-        currentMax = newMax;
-        boosting = currentAmount != currentMax;
-        MaxChanged?.Invoke(this, previous, newMax);
+        TurnCount++;
+        TurnCompleted?.Invoke(this);
+    }
+
+    /// <inheritdoc/>
+    public void SetMax(int newBaseMax)
+    {
+        baseMax = Rules.ClampAttraction(newBaseMax);
+        ApplyMax(Rules.ClampAttraction(baseMax + turnVariation));
     }
 
     /// <summary>True si <paramref name="worldPoint"/> está dentro del Área de Atracción (distancia horizontal).</summary>
@@ -191,7 +246,7 @@ public class AttractionBody : MonoBehaviour, IEnvironmentAttention
     }
 
     /// <inheritdoc/>
-    public int IncreaseAttraction(GameObject source, float percentage)
+    public int AddAttractionPercentage(float percentage)
     {
         if (config == null || percentage <= 0f)
         {
@@ -199,14 +254,14 @@ public class AttractionBody : MonoBehaviour, IEnvironmentAttention
         }
 
         int increase = Mathf.RoundToInt(currentAmount * percentage / 100f);
-        int next = Mathf.Min(AttractionConfig.MaxAmount, currentAmount + increase);
+        int next = Mathf.Min(Rules.maxAttraction, currentAmount + increase);
         int applied = next - currentAmount;
         currentAmount = next;
         return applied;
     }
 
     /// <inheritdoc/>
-    public void ModifyAttractionArea(GameObject source, float percentage, float duration)
+    public void ModifyArea(float percentage, float duration)
     {
         if (percentage > 0f && duration > 0f)
         {
@@ -215,9 +270,55 @@ public class AttractionBody : MonoBehaviour, IEnvironmentAttention
     }
 
     /// <inheritdoc/>
+    public int IncreaseAttraction(GameObject source, float percentage)
+    {
+        AttractionBody target = ResolveTarget(source);
+        return target != null ? target.AddAttractionPercentage(percentage) : 0;
+    }
+
+    /// <inheritdoc/>
+    public void ModifyAttractionArea(GameObject source, float percentage, float duration)
+    {
+        AttractionBody target = ResolveTarget(source);
+        if (target != null)
+        {
+            target.ModifyArea(percentage, duration);
+        }
+    }
+
+    /// <inheritdoc/>
     public float GetAttractionRadius(GameObject source)
     {
-        return CurrentRadius;
+        AttractionBody target = ResolveTarget(source);
+        return target != null ? target.CurrentRadius : 0f;
+    }
+
+    /// <summary>
+    /// Cuerpo al que va dirigida una llamada del puerto <see cref="IEnvironmentAttention"/>: este mismo si
+    /// <paramref name="source"/> es <c>null</c> o es este objeto, o el <see cref="AttractionBody"/> del
+    /// <paramref name="source"/> (o de sus padres). <c>null</c> si el objeto no tiene Atracción.
+    /// </summary>
+    public AttractionBody ResolveTarget(GameObject source)
+    {
+        if (source == null || source == gameObject)
+        {
+            return this;
+        }
+
+        return source.GetComponentInParent<AttractionBody>();
+    }
+
+    private bool ApplyMax(int newMax)
+    {
+        if (newMax == currentMax)
+        {
+            return false;
+        }
+
+        int previous = currentMax;
+        currentMax = newMax;
+        MaxChanged?.Invoke(this, previous, newMax);
+        return true;
     }
 
     /// <summary>Desactiva el emisor para el resto del intento (GDD 16.7, «Destrucción frutos»).</summary>
@@ -269,7 +370,7 @@ public class AttractionBody : MonoBehaviour, IEnvironmentAttention
         }
     }
 
-    /// <summary>Recupera la Cantidad de Atracción hacia el máximo actual (1 unidad cada 2 s).</summary>
+    /// <summary>Recupera la Cantidad de Atracción hacia el máximo vigente (1 unidad cada 2 s).</summary>
     public void Recover(float deltaTime)
     {
         if (config == null || deltaTime <= 0f)
@@ -282,20 +383,25 @@ public class AttractionBody : MonoBehaviour, IEnvironmentAttention
         while (regulationTimer >= interval)
         {
             regulationTimer -= interval;
-            RegulateOnce();
+            StepOnce();
             interval = RegulationInterval;
         }
     }
 
-    private void RegulateOnce()
+    private void StepOnce()
     {
-        if (currentAmount < currentMax)
+        AttractionSystemConfig system = Rules;
+        if (drained)
         {
-            currentAmount = Mathf.Min(currentMax, currentAmount + config.regulationStep);
+            currentAmount = Mathf.Max(system.minAttraction, currentAmount - system.drainStep);
+        }
+        else if (currentAmount < currentMax)
+        {
+            currentAmount = Mathf.Min(currentMax, currentAmount + system.regulationStep);
         }
         else if (currentAmount > currentMax)
         {
-            currentAmount = Mathf.Max(currentMax, currentAmount - config.regulationStep);
+            currentAmount = Mathf.Max(currentMax, currentAmount - system.regulationStep);
         }
 
         if (currentAmount == currentMax)
@@ -303,7 +409,7 @@ public class AttractionBody : MonoBehaviour, IEnvironmentAttention
             boosting = false;
         }
 
-        currentAmount = Mathf.Clamp(currentAmount, AttractionConfig.MinAmount, AttractionConfig.MaxAmount);
+        currentAmount = system.ClampAttraction(currentAmount);
     }
 
     private float NextTurnDuration()
@@ -341,7 +447,7 @@ public class AttractionBody : MonoBehaviour, IEnvironmentAttention
     }
 }
 
-/// <summary>Objetos con Atracción activos en la escena, para que el monstruo (S5) los perciba.</summary>
+/// <summary>Objetos con Atracción activos en la escena, para que los Interesados los perciban.</summary>
 public static class AttractionRegistry
 {
     private static readonly List<AttractionBody> bodies = new List<AttractionBody>();

@@ -6,8 +6,13 @@ using UnityEngine;
 /// <list type="bullet">
 /// <item>Es un obstáculo infranqueable (<see cref="TerrainObstacle"/>, S4-05): el vehículo choca y el Sensor
 /// Frente la marca con X.</item>
-/// <item>Tiene su propia Atracción (<see cref="AttractionBody"/>): máximo 24 ±10 por turno de 9–13 s,
-/// +300 % de generación al cambiar el máximo y Área circular de 120 m.</item>
+/// <item>Es un objeto Reactivo: fijo, no se desplaza aunque el vehículo choque con ella (su
+/// <see cref="TerrainObstacle"/> vuelve cinemático cualquier Rigidbody) y el monstruo no tiene collider.</item>
+/// <item>Tiene su propia Atracción (<see cref="AttractionBody"/>, configurada en
+/// <c>StreamingAssets/Config/Attraction/LaRoca.json</c>, S5-05): máximo base 24 y Área circular de 120 m;
+/// cada turno de 9–13 s su máximo sube o baja 10 al azar (recortado a 1–100) y, al cambiar, genera un
+/// 300 % más rápido hasta alcanzarlo. Respeta las reglas globales del contrato (S5-01): autorregulación
+/// 1 u/2 s y drenaje hasta 1 con un Interesado dentro.</item>
 /// <item>Sabe cuándo el vehículo está dentro de su Área (<see cref="VehicleEnteredArea"/>,
 /// <see cref="VehicleExitedArea"/>).</item>
 /// <item>Ejecuta sus dos acciones frente al monstruo (S5-04): «Soltar frutos» y «Destrucción frutos».</item>
@@ -42,6 +47,30 @@ public class LaRoca : MonoBehaviour
     public event Action<LaRoca> VehicleExitedArea;
 
     public AttractionBody Attraction => attraction != null ? attraction : (attraction = GetComponent<AttractionBody>());
+
+    /// <summary>Se invoca al terminar cada turno de la roca (S5-05); S5-06 engancha aquí sus acciones.</summary>
+    public event Action<LaRoca> TurnCompleted;
+
+    private void OnEnable()
+    {
+        if (Attraction != null)
+        {
+            Attraction.TurnCompleted += HandleTurnCompleted;
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (Attraction != null)
+        {
+            Attraction.TurnCompleted -= HandleTurnCompleted;
+        }
+    }
+
+    private void HandleTurnCompleted(AttractionBody body)
+    {
+        TurnCompleted?.Invoke(this);
+    }
 
     /// <summary>Umbrales de las acciones de la roca. Se cargan del JSON si nadie los inyecta.</summary>
     public RockInteractionConfig Config

@@ -63,7 +63,7 @@ public class AttractionBodyTests
         Assert.AreEqual(300f, config.generationBoostPercentage);
         Assert.AreEqual(120f, config.areaRadius);
         Assert.AreEqual("Circle", config.areaShape);
-        Assert.AreEqual(2f, config.regulationIntervalSeconds);
+        Assert.AreEqual(2f, AttractionSystemConfigLoader.LoadConfig().regulationIntervalSeconds, "Ritmo global (S5-01)");
         Assert.IsTrue(config.turnsEnabled);
     }
 
@@ -140,11 +140,10 @@ public class AttractionBodyTests
 
         body.Random01 = () => 0f;
         body.AdvanceTurn();
-        Assert.AreEqual(14, body.CurrentMax, "24 − 10");
+        Assert.AreEqual(24, body.CurrentMax, "34 − 10: la variación se acumula sobre el máximo vigente (S5-05)");
 
-        body.Random01 = () => 0.5f;
         body.AdvanceTurn();
-        Assert.AreEqual(24, body.CurrentMax);
+        Assert.AreEqual(14, body.CurrentMax, "24 − 10");
         Assert.AreEqual(3, changes);
     }
 

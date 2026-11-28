@@ -2,6 +2,9 @@
     "objectId": "Vehiculo",
     "maxAttraction": 30,
     "initialAttraction": 30,
+    "gearMaxAttraction": [
+        { "gear": "Tres", "max": 72 }
+    ],
     "regulationIntervalSeconds": 2.0,
     "regulationStep": 1,
     "drainPerSecond": 0.5,
@@ -10,6 +13,6 @@
     "turnsEnabled": false,
     "turnMinSeconds": 9.0,
     "turnMaxSeconds": 13.0,
-    "maxVariation": 10,
-    "generationBoostPercentage": 300.0
+    "maxVariation": 0,
+    "generationBoostPercentage": 0.0
 }
