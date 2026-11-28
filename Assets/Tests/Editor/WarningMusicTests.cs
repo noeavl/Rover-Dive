@@ -285,6 +285,30 @@ public class WarningMusicTests
         Object.DestroyImmediate(music.gameObject);
     }
 
+    // ── Task 3: instalación en la escena ──────────────────────────────────
+
+    [Test]
+    public void SampleScene_InstallsTheWarningMusicWithBothClipsAndTheSfxGroup()
+    {
+        string sceneYaml = System.IO.File.ReadAllText("Assets/Scenes/SampleScene.unity");
+
+        string scriptGuid = AssetDatabase.AssetPathToGUID("Assets/Scripts/Audio/CriticalWarningMusic.cs");
+        Assert.AreNotEqual(string.Empty, scriptGuid,
+            "componente sin .meta: el GUID cambiaría en el siguiente clon");
+        StringAssert.Contains(scriptGuid, sceneYaml,
+            "el componente debe estar instalado en la escena, no solo en las pruebas");
+
+        foreach (string path in new[] { WarningMusicInstaller.OxygenClipPath, WarningMusicInstaller.MonsterClipPath })
+        {
+            string clipGuid = AssetDatabase.AssetPathToGUID(path);
+            string field = path == WarningMusicInstaller.OxygenClipPath ? "oxygenWarningClip:" : "monsterWarningClip:";
+            Assert.That(sceneYaml, Does.Contain(field + " {fileID: 8300000, guid: " + clipGuid),
+                field + " sin asignar en la escena");
+        }
+
+        Assert.That(sceneYaml, Does.Contain("musicGroup:"), "la fuente de música debe quedar dentro del mixer");
+    }
+
     // ── Utilidades ────────────────────────────────────────────────────────
 
     private static AudioClip LoadDesignClip(string path)

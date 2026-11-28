@@ -1193,6 +1193,8 @@ MonoBehaviour:
   hitsToWarn: 3
   burstWindowSeconds: 8
   minWallNormalY: 0.5
+  minImpactSpeed: 0.5
+  rearmSeconds: 5
 --- !u!1 &831134904
 GameObject:
   m_ObjectHideFlags: 0
@@ -1452,6 +1454,7 @@ GameObject:
   - component: {fileID: 1216299435}
   - component: {fileID: 1216299436}
   - component: {fileID: 1216299437}
+  - component: {fileID: 1216299438}
   m_Layer: 0
   m_Name: AudioManager
   m_TagString: Untagged
@@ -1584,6 +1587,29 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   monster: {fileID: 0}
+--- !u!114 &1216299438
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1216299433}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 41be300b3bd7b43b3b7f149c04aeb69c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  oxygenWarningClip: {fileID: 8300000, guid: e68e796caed8a42eab1331d233a9b0e2, type: 3}
+  monsterWarningClip: {fileID: 8300000, guid: 658cbf4c28fde4746bc841b278de796a, type: 3}
+  musicGroup: {fileID: -414215134709619256, guid: 6cf48cb7942b140068f728e652c44466, type: 2}
+  warningVolume: 0.65
+  fadeInSeconds: 0.8
+  fadeOutSeconds: 1.2
+  monsterCloseTension: 0.6
+  monsterReleaseTension: 0.5
+  energyCriticalPercent: 20
+  oxygen: {fileID: 0}
+  energy: {fileID: 0}
 --- !u!1001 &1280090334
 PrefabInstance:
   m_ObjectHideFlags: 0
