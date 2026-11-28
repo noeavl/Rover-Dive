@@ -1350,6 +1350,7 @@ GameObject:
   - component: {fileID: 1216299434}
   - component: {fileID: 1216299435}
   - component: {fileID: 1216299436}
+  - component: {fileID: 1216299437}
   m_Layer: 0
   m_Name: AudioManager
   m_TagString: Untagged
@@ -1404,6 +1405,8 @@ MonoBehaviour:
   cabinVolume: 0.45
   engineVolume: 0.5
   ambientFadeIn: 1.5
+  ambientTenseVolume: 0.8
+  ambientTensionSmoothSeconds: 1.5
   cabinFadeIn: 1.5
   engineFadeTime: 0.35
   pitchNeutral: 1
@@ -1439,6 +1442,18 @@ MonoBehaviour:
   staticInterferenceClip: {fileID: 8300000, guid: 825d93dd9b7464834aeb2a7fd4d13bc3, type: 3}
   interferenceSource: {fileID: 0}
   interferenceVolume: 0.75
+  monsterInteractClip: {fileID: 8300000, guid: b666184b5ed014f47b733d4cd111186b, type: 3}
+  monsterImpactClip: {fileID: 8300000, guid: dbad56ba2341647069c47a2a9f8b8813, type: 3}
+  monsterDeathClip: {fileID: 8300000, guid: 5c96932f5e7b74d0d93bc394117272e2, type: 3}
+  rockBreakClip: {fileID: 8300000, guid: dbad56ba2341647069c47a2a9f8b8813, type: 3}
+  monsterInteractSource: {fileID: 0}
+  monsterImpactSource: {fileID: 0}
+  monsterDeathSource: {fileID: 0}
+  rockBreakSource: {fileID: 0}
+  monsterInteractVolume: 0.7
+  monsterImpactVolume: 0.95
+  monsterDeathVolume: 1
+  rockBreakVolume: 0.85
 --- !u!114 &1216299436
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1454,6 +1469,19 @@ MonoBehaviour:
   interferenceRadius: 15
   monster: {fileID: 0}
   vehicle: {fileID: 0}
+--- !u!114 &1216299437
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1216299433}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f911e4925d26f4e93a00242bd2070491, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  monster: {fileID: 0}
 --- !u!1001 &1280090334
 PrefabInstance:
   m_ObjectHideFlags: 0
