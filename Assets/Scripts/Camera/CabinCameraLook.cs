@@ -81,7 +81,6 @@ public class CabinCameraLook : MonoBehaviour
     private Quaternion transitionFromRotation;
     private Vector3 homeLocalPosition;
     private bool homeCached;
-    private GUIStyle exitBarGlyphStyle;   // Barra inferior sin texto: solo el glifo de salida.
 
     // Estado de ejecución, no dato de autoría: lo gobierna VehiclePowerController y nunca se serializa.
     private bool manualActionsOnly;
@@ -708,25 +707,17 @@ public class CabinCameraLook : MonoBehaviour
         Color old = GUI.color;
 
         // Cuerpo: negro casi opaco, igual que el resto de la interfaz del juego.
-        GUI.color = new Color(0f, 0f, 0f, hover ? 0.85f : 0.72f);
+        GUI.color = new Color(0f, 0f, 0f, hover ? 0.88f : 0.74f);
         GUI.DrawTexture(bar, Texture2D.whiteTexture);
 
-        // Filo superior: apenas visible en reposo, del tono del contorno de la cabina al pasar el mouse.
-        GUI.color = hover ? ExitBarHoverColor : new Color(1f, 1f, 1f, 0.16f);
-        GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width, 2f), Texture2D.whiteTexture);
+        // Contorno de 1 px: es lo que convierte el rectángulo en botón sin escribir una sola palabra.
+        // En reposo apenas se ve; con el mouse encima toma el cian del contorno de la cabina.
+        GUI.color = hover ? ExitBarHoverColor : new Color(1f, 1f, 1f, 0.20f);
+        GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width, 1f), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(bar.x, bar.yMax - 1f, bar.width, 1f), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(bar.x, bar.y, 1f, bar.height), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(bar.xMax - 1f, bar.y, 1f, bar.height), Texture2D.whiteTexture);
         GUI.color = old;
-
-        if (exitBarGlyphStyle == null)
-        {
-            exitBarGlyphStyle = new GUIStyle(GUI.skin.label)
-            {
-                alignment = TextAnchor.MiddleCenter,
-                fontSize = 18
-            };
-        }
-
-        exitBarGlyphStyle.normal.textColor = hover ? ExitBarHoverColor : new Color(1f, 1f, 1f, 0.70f);
-        GUI.Label(bar, "▼", exitBarGlyphStyle);
 
         // El clic se captura sobre toda la barra, sin botón dibujado encima.
         if (GUI.Button(bar, GUIContent.none, GUIStyle.none))
