@@ -2,6 +2,19 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>Sonidos que el monstruo puede disparar (S5-10, GDD 16.6: Reacciones 2, 4 y 5).</summary>
+public enum MonsterSoundEvent
+{
+    /// <summary>Reacción 2: se detiene junto al vehículo.</summary>
+    Interact = 0,
+
+    /// <summary>Reacción 4: abolla la cabina.</summary>
+    Impact = 1,
+
+    /// <summary>Reacción 5: destruye el vehículo.</summary>
+    Death = 2
+}
+
 /// <summary>
 /// El monstruo del nivel 2 (S5-02, GDD 16.6): objeto «Activo» que recorre el mapa por turnos y elige su
 /// objetivo por Atracción. Encadena las decisiones puras de <see cref="MonsterBrain"/> con el cuerpo
@@ -72,6 +85,16 @@ public class MonsterController : MonoBehaviour
 
     /// <summary>Se invoca al abrir cada turno, con el plan recién decidido.</summary>
     public event Action<MonsterTurnPlan> TurnStarted;
+
+    /// <summary>
+    /// Sonido de una reacción del monstruo (S5-10). Lo dispara la reacción que corresponda —2, 4 o 5—
+    /// y lo escucha <see cref="MonsterSoundBridge"/>, que lo enruta a <see cref="MonsterAudioGateway"/>.
+    /// Vive aquí y no en cada reacción para que todas suenen por el mismo punto (Regla 1).
+    /// </summary>
+    public event Action<MonsterSoundEvent> SoundEvent;
+
+    /// <summary>Dispara <see cref="SoundEvent"/>. Lo llaman las reacciones del monstruo cuando ocurren.</summary>
+    public void RaiseSound(MonsterSoundEvent sound) => SoundEvent?.Invoke(sound);
 
     /// <summary>
     /// Conductas del monstruo. Se cargan del JSON externo si nadie las inyecta antes, de modo que el

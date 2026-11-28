@@ -185,6 +185,61 @@ public class MonsterCabinAudioTests
         Object.DestroyImmediate(watcher.gameObject);
     }
 
+    // ── Task 5: enganche de roca y monstruo ────────────────────────────────
+
+    [Test]
+    public void RockBreaking_PlaysTheBreakSoundThroughTheGateway()
+    {
+        var root = new GameObject("Root");
+        var c = NewAudioController(root);
+        AssignClip(c, "rockBreakClip", Load(MonsterCabinAudioInstaller.ClipImpactPath));
+
+        var roca = new GameObject("Roca").AddComponent<LaRoca>();
+        roca.Break();
+
+        Assert.IsTrue(roca.IsBroken, "la roca queda desactivada");
+        Assert.IsNotNull(Voice(c, "rockBreakSource"), "la roca suena al romperse");
+
+        roca.Break();   // idempotente: no vuelve a sonar
+        Assert.AreEqual(1, MonsterAudioGateway.PlayCount, "la ruptura suena una sola vez");
+
+        Object.DestroyImmediate(root);
+        Object.DestroyImmediate(roca.gameObject);
+    }
+
+    [Test]
+    public void RockBreaking_WithoutController_DoesNotThrow()
+    {
+        ClearSingleton();
+        var roca = new GameObject("Roca").AddComponent<LaRoca>();
+
+        Assert.DoesNotThrow(() => roca.Break());
+        Assert.IsTrue(roca.IsBroken, "sin audio la roca igual queda rota");
+
+        Object.DestroyImmediate(roca.gameObject);
+    }
+
+    [Test]
+    public void Bridge_RoutesMonsterSoundEventToTheGateway()
+    {
+        var root = new GameObject("Root");
+        var c = NewAudioController(root);
+        AssignClip(c, "monsterImpactClip", Load(MonsterCabinAudioInstaller.ClipImpactPath));
+
+        var monster = new GameObject("Monster").AddComponent<MonsterController>();
+        var bridge = new GameObject("Bridge").AddComponent<MonsterSoundBridge>();
+        bridge.Monster = monster;
+
+        monster.RaiseSound(MonsterSoundEvent.Impact);
+
+        Assert.IsNotNull(Voice(c, "monsterImpactSource"), "el evento del monstruo llega al audio");
+        Assert.AreEqual(1, MonsterAudioGateway.PlayCount);
+
+        Object.DestroyImmediate(root);
+        Object.DestroyImmediate(monster.gameObject);
+        Object.DestroyImmediate(bridge.gameObject);
+    }
+
     // ── Utilidades de escena ───────────────────────────────────────────────
 
     [SetUp]

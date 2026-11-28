@@ -95,6 +95,15 @@ public static class MonsterCabinAudioInstaller
         serialized.ApplyModifiedProperties();
 
         EditorUtility.SetDirty(audio);
+
+        // S5-10: el puente que enruta los sonidos del monstruo al gateway. Va en el AudioManager, junto
+        // al controlador, y se suscribe al arrancar (los delegados no se serializan).
+        if (audio.GetComponent<MonsterSoundBridge>() == null)
+        {
+            audio.gameObject.AddComponent<MonsterSoundBridge>();
+            Debug.Log("[MonsterCabinAudioInstaller] MonsterSoundBridge instalado en el AudioManager.");
+        }
+
         return audio;
     }
 
