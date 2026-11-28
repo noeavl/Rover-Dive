@@ -62,6 +62,8 @@ Medidos con `loudnorm`. "Resultante" = LUFS del clip + 20·log10(volumen del Ins
 | `Assets/Audio/SFX/death_effect.wav` | −25.1 | −3.00 | 1.00 | SFX | −28.1 |
 | `Assets/Audio/SFX/breathing_effect.wav` | −23.0 | −5.4 | 0.70 | SFX | −29.1 LUFS |
 | `Assets/Audio/SFX/alarm_effect.wav` | −21.0 | −11.0 | 0.85 | SFX | −25.4 LUFS |
+| `Assets/Audio/SFX/impact_1_effect.wav` | −25.0 | −6.19 | 0.80 | SFX | −29.9 LUFS |
+| `Assets/Audio/SFX/impact_2_effect.wav` | −25.0 | −5.88 | 0.80 | SFX | −29.9 LUFS |
 | `Assets/Resources/Music/menu_soundtrack.wav` | −19.7 | −1.62 | 0.30 | Master | −33.2 LUFS |
 | `Assets/Audio/Music/warning_1_loop.wav` | −24.0 | −7.3 | 0.65 | SFX | −30.7 LUFS |
 | `Assets/Audio/Music/warning_3_loop.wav` | −24.0 | −6.5 | 0.65 | SFX | −30.7 LUFS |
@@ -191,6 +193,27 @@ En el mismo momento se cableó el golpe de muerte del diseño: `Assets/Audio/SFX
 (mono 44.1 kHz, 6.44 s, −25.1 LUFS) es ahora `deathClip` en la escena, suena en una voz propia con
 `ignoreListenerPause = true` (el menú de fin de partida pausa el `AudioListener` en el mismo frame y en la
 fuente compartida de SFX el golpe quedaba mudo) y se corta la alarma antes de dispararlo.
+
+## Impacto del terreno (S6-06)
+
+`Assets/Audio/SFX/impact_1_effect.wav` y `impact_2_effect.wav` — los dos clips del diseño (GDD § 12,
+«Impact 1 Effect» / «Impact 2 Effect»), mono PCM 44.1 kHz, **2.750 s** y **2.220 s**, −25.0 LUFS.
+
+- **Recorte:** el Impact 1 llegó como mono 44.1 kHz 24-bit de 11.02 s con el ataque en 1.50 s (1.45 s de
+  retumbe antes) y ~6 s de cola por debajo de −50 dBFS; se recorta desde 1.45 s a 4.20 s. El Impact 2
+  llegó estéreo 96 kHz de 4.00 s con 1.8 s de retumbe final inaudible; se recorta a 2.22 s y se pasa a
+  mono. Los dos llevan fundido de salida de 0.20 s y `highpass=f=15` para el DC. Reproducir el archivo
+  entero haría llegar el golpe **1.45 s tarde** y ocuparía segundos de un sonido que se repite cada 0.5 s.
+- **Alternancia:** `PlayImpact()` alterna Impact 1 / Impact 2 choque a choque (`impactPlayed % 2`),
+  siempre empezando por el primero, en una voz propia (`impactSource`) con `Stop()` + `Play()`:
+  `loop = false` y nunca dos voces encimadas. Con un solo clip asignado suena ese en cada choque.
+- **Balance:** `impactVolume = 0.80` → **−29.9 LUFS**: 9.0 dB sobre el ambiente y el motor (−38.9 y
+  −38.9), 4.0 dB sobre el ambiente tenso (−33.9), 0.8 dB bajo la respiración crítica (−29.1), 1.8 dB bajo
+  la muerte (−28.1) y 4.5 dB bajo la alarma (−25.4). La escalera de faders queda 0.45 ambiente <
+  0.60 motor < 0.70 interfaz/respiración < **0.80 impacto** < 0.85 alarma < 1.00 muerte.
+- **Sin provisional:** si los clips faltan no suena nada. `TerrainAudioPlaceholders` sigue vivo porque su
+  `Crash` sirve al estruendo de la caída y su `Impact` al chasquido del balancín y al golpe del monstruo
+  como último recurso; ninguno está en el alcance de esta HU.
 
 ## Pendiente para la mezcla final
 
