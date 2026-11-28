@@ -97,13 +97,56 @@ public class MonsterCabinAudioTests
         Object.DestroyImmediate(root);
     }
 
+    // ── Task 3: un solo punto de disparo ───────────────────────────────────
+
+    [Test]
+    public void Gateway_RoutesEveryMonsterSoundToTheController()
+    {
+        var root = new GameObject("Root");
+        var c = NewAudioController(root);
+        AssignClip(c, "monsterInteractClip", Load(MonsterCabinAudioInstaller.ClipSuffocatingPath));
+        AssignClip(c, "monsterImpactClip", Load(MonsterCabinAudioInstaller.ClipImpactPath));
+        AssignClip(c, "monsterDeathClip", Load(MonsterCabinAudioInstaller.ClipDeathPath));
+
+        MonsterAudioGateway.MonsterInteract();
+        Assert.IsNotNull(Voice(c, "monsterInteractSource"), "la interacción debe sonar por el gateway");
+        MonsterAudioGateway.MonsterImpact();
+        Assert.IsNotNull(Voice(c, "monsterImpactSource"), "el golpe debe sonar por el gateway");
+        MonsterAudioGateway.MonsterDeath();
+        Assert.IsNotNull(Voice(c, "monsterDeathSource"), "la muerte debe sonar por el gateway");
+        MonsterAudioGateway.RockBreak();
+        Assert.IsNotNull(Voice(c, "rockBreakSource"), "la roca debe sonar por el gateway");
+
+        Assert.AreEqual(4, MonsterAudioGateway.PlayCount, "los cuatro sonidos pasan por el gateway");
+
+        Object.DestroyImmediate(root);
+    }
+
+    [Test]
+    public void Gateway_WithoutController_DoesNotThrowAndDoesNotCount()
+    {
+        ClearSingleton();
+
+        Assert.DoesNotThrow(() => MonsterAudioGateway.MonsterImpact());
+        Assert.DoesNotThrow(() => MonsterAudioGateway.RockBreak());
+        Assert.AreEqual(0, MonsterAudioGateway.PlayCount, "sin controller no se cuenta ningún disparo");
+    }
+
     // ── Utilidades de escena ───────────────────────────────────────────────
 
     [SetUp]
-    public void SetUp() => ClearSingleton();
+    public void SetUp()
+    {
+        ClearSingleton();
+        MonsterAudioGateway.ResetPlayCount();
+    }
 
     [TearDown]
-    public void TearDown() => ClearSingleton();
+    public void TearDown()
+    {
+        ClearSingleton();
+        MonsterAudioGateway.ResetPlayCount();
+    }
 
     private static CabinAudioController NewAudioController(GameObject root)
     {
