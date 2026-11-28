@@ -60,6 +60,7 @@ Medidos con `loudnorm`. "Resultante" = LUFS del clip + 20·log10(volumen del Ins
 | `Assets/Audio/SFX/metal_impact_effect.wav` | −24.0 | −3.37 | 0.95 | SFX | −27.5 |
 | `Assets/Audio/SFX/suffocating_effect.wav` | −23.8 | −2.98 | 0.70 | SFX | −29.8 |
 | `Assets/Audio/SFX/death_effect.wav` | −25.1 | −3.00 | 1.00 | SFX | −28.1 |
+| `Assets/Audio/SFX/breathing_effect.wav` | −23.0 | −5.4 | 0.70 | SFX | −29.1 LUFS |
 
 ### Cómo leer esta tabla
 
@@ -124,12 +125,20 @@ Los tres sonidos del monstruo y de la roca, y el ambiente por tensión, se ajust
 La banda es la de siempre: fondo (ambiente 0.45, motor 0.60) < efectos (0.70–0.95) ≤ avisos críticos
 (1.00). Si un clip no se oye, se normaliza el WAV antes de subir el fader del grupo (regla 1 de arriba).
 
+## Respiración del oxígeno crítico (S6-08)
+
+`Assets/Audio/SFX/breathing_effect.wav` — clip del diseño (GDD § 12, «Breath Effect»), mono 44.1 kHz,
+8.33 s. Suena en bucle mientras el oxígeno está por debajo del 20 % y se corta al salir del estado.
+Normalizado en dos pasadas a −23 LUFS; el empalme del bucle salta 13/32768 (≈ −68 dBFS), así que no
+necesita recorte ni crossfade. A 0.70 en la fuente queda en −29.1 LUFS: por encima del ambiente y del
+motor y por debajo de la alarma (0.85).
+
 ## Pendiente para la mezcla final
 
-Estos sonidos se sintetizan en código (`OxygenAudioPlaceholders`, `TerrainAudioPlaceholders`,
-`FlowAudioPlaceholders`), no son archivos, así que `loudnorm` no los mide. Sus amplitudes van de 0.45 a
-0.8 sobre la envolvente, con `Mathf.Clamp` a ±1, así que no saturan, pero su balance fino es parte de la
-mezcla final del juego — fuera del alcance de S5-17.
+Los sonidos que aún se sintetizan en código (`OxygenAudioPlaceholders` para la alarma y el golpe de
+muerte, `TerrainAudioPlaceholders`, `FlowAudioPlaceholders`), no son archivos, así que `loudnorm` no los
+mide. Sus amplitudes van de 0.45 a 0.8 sobre la envolvente, con `Mathf.Clamp` a ±1, así que no saturan,
+pero su balance fino es parte de la mezcla final del juego — fuera del alcance de S5-17.
 
 ## Enlaces
 
