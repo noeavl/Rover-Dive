@@ -309,6 +309,66 @@ public class WarningMusicTests
         Assert.That(sceneYaml, Does.Contain("musicGroup:"), "la fuente de música debe quedar dentro del mixer");
     }
 
+    // ── Revisión final: fin de partida ───────────────────────────────────
+
+    [Test]
+    public void EnergyBelowTheThreshold_WithThePlayerAlreadyDead_StaysSilent()
+    {
+        using (var rig = new WarningRig())
+        {
+            rig.Energy.ConsumeExternal(910f);             // 90 u = 9 %: energía crítica
+            rig.Oxygen.Tick(1601f);                       // 199.5 u: entra en crítico
+            rig.Oxygen.Tick(400f);                        // y muere por asfixia
+            Assert.IsTrue(rig.Oxygen.IsDead);
+
+            rig.Music.Poll();
+            rig.Music.Tick(2f);
+
+            Assert.AreEqual(CriticalWarningMusic.Track.None, rig.Music.ActiveTrack,
+                "la energía baja no puede resucitar la música sobre la muerte");
+            Assert.IsFalse(rig.Music.OxygenSource != null && rig.Music.OxygenSource.isPlaying);
+        }
+    }
+
+    [Test]
+    public void EndOfTheRun_StopsTheMusic()
+    {
+        using (var rig = new WarningRig())
+        {
+            rig.Oxygen.Tick(1601f);                       // crítico de verdad: si no, Poll lo apaga solo
+            rig.Music.Poll();
+            rig.Music.Tick(1f);
+            Assert.IsTrue(rig.Music.OxygenSource.isPlaying);
+
+            GameFlow flow = GameFlow.EnsureExists();
+            try
+            {
+                // En EditMode AddComponent no ejecuta Awake: sin esto `GameFlow.Instance` queda nulo
+                // y el componente no puede ver la fase.
+                if (!ReferenceEquals(GameFlow.Instance, flow))
+                {
+                    typeof(GameFlow)
+                        .GetMethod("Awake", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                        .Invoke(flow, null);
+                }
+                Assert.AreSame(flow, GameFlow.Instance);
+
+                typeof(GameFlow).GetProperty("Phase").SetValue(flow, GameFlowPhase.Celebrating);
+
+                rig.Music.Poll();
+                rig.Music.Tick(1.2f);
+
+                Assert.AreEqual(CriticalWarningMusic.Track.None, rig.Music.ActiveTrack);
+                Assert.IsFalse(rig.Music.OxygenSource.isPlaying,
+                    "la urgencia no puede sonar sobre el jingle de nivel superado ni sobre el estruendo");
+            }
+            finally
+            {
+                Object.DestroyImmediate(flow.gameObject);
+            }
+        }
+    }
+
     // ── Utilidades ────────────────────────────────────────────────────────
 
     private static AudioClip LoadDesignClip(string path)

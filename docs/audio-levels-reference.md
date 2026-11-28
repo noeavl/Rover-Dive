@@ -106,8 +106,8 @@ Dos clips del diseño (GDD § 12, «Warning Music»), estéreo PCM 44.1 kHz, nor
   cerró con un crossfade circular de 60 ms y el salto pasó a ser un paso normal de muestra.
 - **DC:** el MP3 del diseño traía −0.037 y el WAV +0.019; un `highpass=f=15` los dejó en 0.000012.
 - **Balance:** `warningVolume = 0.65` (ambiente 0.45 < motor 0.60 < **0.65** < efectos 0.70 < alarma 0.85)
-  → −30.7 LUFS: 5.7 dB sobre el ambiente calmado (−38.9), 3.2 dB sobre el ambiente tenso (−33.9),
-  1.6 dB bajo la respiración crítica (−29.1) y 7.8 dB bajo la alarma (−25.4).
+  → −30.7 LUFS: 8.2 dB sobre el ambiente calmado (−38.9), 3.2 dB sobre el ambiente tenso (−33.9),
+  1.6 dB bajo la respiración crítica (−29.1) y 5.3 dB bajo la alarma (−25.4).
 - **Calibración en el Inspector de `CriticalWarningMusic`:** `fadeInSeconds 0.8`, `fadeOutSeconds 1.2`,
   `monsterCloseTension 0.60` y `monsterReleaseTension 0.50` (histéresis sobre la tensión del ambiente,
   ≈ 6 m con el radio de 15 m), `energyCriticalPercent 20` (provisional: el GDD no define estado crítico

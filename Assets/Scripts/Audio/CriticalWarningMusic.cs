@@ -15,7 +15,8 @@ using UnityEngine.Audio;
 /// <para>
 /// Entrada y salida se funden sobre la voz propia (<see cref="Tick"/>), nunca sobre el grupo del mixer:
 /// fundir el grupo arrastraría al ambiente y al motor. El estado se consulta por frame, así que los
-/// setters son idempotentes y repetirlos no rebobina el lazo.
+/// setters son idempotentes y repetirlos no rebobina el lazo. En cuanto el intento termina (meta, choque
+/// o derrota) el aviso se corta: la urgencia no puede sonar sobre el jingle ni sobre el estruendo.
 /// </para>
 /// </summary>
 [DisallowMultipleComponent]
@@ -128,6 +129,15 @@ public class CriticalWarningMusic : MonoBehaviour
     public void Poll()
     {
         ResolveControllers();
+
+        if (AttemptEnded())
+        {
+            // Victoria, choque o derrota: la urgencia ya no tiene sentido y no puede sonar sobre el
+            // jingle de nivel superado ni sobre el estruendo del accidente.
+            SetResourceCritical(false);
+            SetMonsterClose(false);
+            return;
+        }
 
         SetResourceCritical(IsResourceCritical());
         SetMonsterClose(IsMonsterClose());
@@ -243,7 +253,12 @@ public class CriticalWarningMusic : MonoBehaviour
 
     private bool IsResourceCritical()
     {
-        if (oxygen != null && oxygen.IsCritical && !oxygen.IsDead)
+        if (oxygen != null && oxygen.IsDead)
+        {
+            return false;   // murió por asfixia: la energía baja no puede reabrir el aviso sobre la muerte
+        }
+
+        if (oxygen != null && oxygen.IsCritical)
         {
             return true;
         }
@@ -255,6 +270,30 @@ public class CriticalWarningMusic : MonoBehaviour
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// True cuando el intento ya terminó (meta cruzada, accidente o derrota). Se lee en solo lectura del
+    /// flujo de niveles; sin flujo (tutorial, escena de pruebas) el aviso sigue vivo.
+    /// </summary>
+    private static bool AttemptEnded()
+    {
+        GameFlow flow = GameFlow.Instance;
+        if (flow == null)
+        {
+            return false;
+        }
+
+        switch (flow.Phase)
+        {
+            case GameFlowPhase.Idle:
+            case GameFlowPhase.Playing:
+            case GameFlowPhase.Loading:
+            case GameFlowPhase.FadingIn:
+                return false;
+            default:
+                return true;
+        }
     }
 
     private bool IsMonsterClose()

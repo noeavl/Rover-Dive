@@ -663,7 +663,7 @@ Con el editor abierto y la misión 1 instalada, en Play, sobre `Rover_Vehicle`:
 1. Baja `Current Oxygen` a 190 en «Telemetría»: entra el tema de oxígeno subiendo en 0.8 s (Escenario 1) y se sostiene sin reiniciarse (Escenario 2).
 2. Con el vehículo y el monstruo (`ProvisionalRearMonster`) acércate a menos de ~6 m: el tema de oxígeno baja y entra el del monstruo; al alejarte vuelve el de oxígeno.
 3. Sube `Current Oxygen` por inspección a 400 (solo alcanzable así, el oxígeno no se recupera): la música baja en 1.2 s y queda el ambiente (Escenario 3).
-4. Con el estado crítico, activa los logs (tecla 8) hasta la alarma: la alarma puntual se distingue sobre la cama musical, que queda 3.9 dB por debajo de la respiración y 7.8 dB por debajo de la alarma (Escenario 4).
+4. Con el estado crítico, activa los logs (tecla 8) hasta la alarma: la alarma puntual se distingue sobre la cama musical, que queda 1.6 dB por debajo de la respiración y 5.3 dB por debajo de la alarma (Escenario 4).
 5. Pon `Current Oxygen = 0`: la música se corta y suena el golpe de muerte, sin pelear con él.
 
 Si nadie lo escuchó, se reporta como «verificación auditiva pendiente», no como hecho.
@@ -708,3 +708,20 @@ Expected: PASS; `total = base + 17`, cero fallos nuevos. Antes de atribuir un fa
   `warning_3_loop` a 0.65; tensión 0.40 → `None` y volumen 0. El menú de arranque pausa el `AudioListener`,
   así que `isPlaying` es false con el menú abierto: **la comprobación a oído queda pendiente** y se hace
   dentro de una misión.
+
+## Revisión independiente (28/11/2026)
+
+- **Important corregido:** la rama de energía de `IsResourceCritical()` no consultaba la muerte: con el
+  oxígeno a 0 y la energía por debajo del 20 % la música volvía sobre el golpe de muerte.
+  `IsResourceCritical()` retorna false con `IsDead` y se añadió
+  `EnergyBelowTheThreshold_WithThePlayerAlreadyDead_StaysSilent` (RED→GREEN).
+- **Important corregido:** la urgencia seguía sonando al cruzar la meta (sobre el jingle) y al chocar o
+  ser aplastado (sobre el estruendo), porque `CabinAudioController.FadeOutLevel` no incluye estas voces.
+  `Poll()` ahora corta en las fases de fin de partida de `GameFlow` (solo lectura: Idle/Playing/Loading/
+  FadingIn siguen vivos; el resto apaga) y se añadió `EndOfTheRun_StopsTheMusic` (RED→GREEN).
+- **Minor diferidos:** solape de ~1 s entre pistas al cambiar (es el fundido intencional, no una voz
+  colgada); el fundido de entrada avanza con el `AudioListener` pausado (pop al reanudar el menú); el
+  grupo del mixer se asigna solo al crear la voz; las pruebas comprueban estados finales, no el punto
+  medio del fundido; el test de escena verifica `musicGroup:` pero no su GUID.
+- **Documentación corregida:** la nota de niveles decía 5.7 y 7.8 dB; los valores reales son 8.2 dB sobre
+  el ambiente calmado y 5.3 dB bajo la alarma (3.2 y 1.6 estaban bien).
