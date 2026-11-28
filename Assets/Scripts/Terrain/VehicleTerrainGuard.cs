@@ -9,7 +9,9 @@ using UnityEngine;
 /// <item><b>Barranco:</b> cuando el centro del vehículo (el mismo origen desde el que miden los sensores)
 /// queda sobre suelo que <see cref="TerrainGround"/> clasifica como barranco, el vehículo queda destruido de
 /// inmediato: sacudida, estruendo y fin del control. La partida no continúa; a dónde vuelve el jugador lo
-/// decide el flujo de niveles (S4-08) escuchando <see cref="Destroyed"/>.</item>
+/// decide el flujo de niveles (S4-08) escuchando <see cref="Destroyed"/>. Desde S5-04 la caída no es la
+/// única causa: la Reacción 5 del monstruo lo aplasta con <see cref="Destroy"/>, y la causa viaja en
+/// <see cref="LastCause"/>.</item>
 /// <item><b>Roca obstructora:</b> el choque físico detiene al vehículo y suena el Impacto, sin destruirlo ni
 /// sumar Atracción o Reacción.</item>
 /// </list>
@@ -39,8 +41,14 @@ public class VehicleTerrainGuard : MonoBehaviour
     private Rigidbody body;
     private float lastImpactTime = float.NegativeInfinity;
 
-    /// <summary>True desde que el vehículo cae por un barranco. Ya no responde a los mandos.</summary>
+    /// <summary>True desde que el vehículo queda destruido. Ya no responde a los mandos.</summary>
     public bool IsDestroyed { get; private set; }
+
+    /// <summary>
+    /// Por qué quedó destruido (S5-04). Solo tiene sentido con <see cref="IsDestroyed"/> en true; antes
+    /// vale <see cref="VehicleDestructionCause.Caida"/>, que era la única causa posible hasta S5-04.
+    /// </summary>
+    public VehicleDestructionCause LastCause { get; private set; } = VehicleDestructionCause.Caida;
 
     // Estado de ejecución, no dato de autoría: lo gobierna VehicleNoClipController y nunca se
     // serializa. Mientras está activo, la guardia no clasifica el suelo ni reacciona a choques
@@ -54,7 +62,10 @@ public class VehicleTerrainGuard : MonoBehaviour
         set => suspended = value;
     }
 
-    /// <summary>Se invoca una sola vez cuando el vehículo queda destruido por caída (S4-08 decide el reinicio).</summary>
+    /// <summary>
+    /// Se invoca una sola vez cuando el vehículo queda destruido, sea cual sea la causa (S4-08 decide a
+    /// dónde vuelve el jugador; el porqué está en <see cref="LastCause"/>).
+    /// </summary>
     public event Action<VehicleTerrainGuard> Destroyed;
 
     /// <summary>Se invoca cuando el vehículo choca con una roca obstructora (tras el enfriamiento del Impacto).</summary>
@@ -131,8 +142,18 @@ public class VehicleTerrainGuard : MonoBehaviour
         return true;
     }
 
-    /// <summary>Destruye el vehículo por caída: fin del intento con feedback perceptible.</summary>
+    /// <summary>Destruye el vehículo por caída (S4-05): atajo de <see cref="Destroy"/>.</summary>
     public void DestroyByFall()
+    {
+        Destroy(VehicleDestructionCause.Caida);
+    }
+
+    /// <summary>
+    /// Destruye el vehículo por <paramref name="cause"/>: fin del intento con feedback perceptible (fin
+    /// del control, estruendo y sacudida de cámara). Es idempotente y la primera causa que llega es la
+    /// que queda: el intento ya terminó con ella.
+    /// </summary>
+    public void Destroy(VehicleDestructionCause cause)
     {
         if (IsDestroyed)
         {
@@ -140,6 +161,7 @@ public class VehicleTerrainGuard : MonoBehaviour
         }
 
         IsDestroyed = true;
+        LastCause = cause;
         EndControl();
         PlayDestructionFeedback();
         Destroyed?.Invoke(this);

@@ -5,10 +5,10 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 /// <summary>
-/// S5-03 — Las Reacciones 1 a 3 del monstruo frente al vehículo (GDD 16.6), de punta a punta sobre el
-/// mismo <see cref="Rigidbody"/> y el mismo ciclo de turnos de S5-02: Rondar (Escenario 1), Interacción
-/// (Escenario 2), Seguir (Escenario 3), la exclusión de turno (Escenario 4) y la salida del Área con la
-/// Reacción disponible para volver a subir (Escenario 6).
+/// S5-03 y S5-04 — Las Reacciones 1 a 5 del monstruo frente al vehículo (GDD 16.6), de punta a punta
+/// sobre el mismo <see cref="Rigidbody"/> y el mismo ciclo de turnos de S5-02: Rondar, Interacción,
+/// Seguir, la exclusión de turno y la salida del Área (S5-03), más Abollar cabina y Destruir vehículo con
+/// su condición de abolladura previa (S5-04, Escenarios 1 a 4, 6 y 7).
 /// <para>
 /// Física simulada a mano (<see cref="SimulationMode.Script"/> + <see cref="Physics.Simulate"/>), como
 /// <see cref="MonsterControllerTests"/>: en EditMode no corre <c>FixedUpdate</c>, así que el reloj avanza
@@ -29,6 +29,10 @@ public class MonsterVehicleReactionControllerTests
     private ProvisionalInterested interested;
     private GameObject vehicleGO;
     private VehicleMovementController vehicle;
+    private VehicleCabinDamage cabinDamage;
+    private CabinDent cabinDent;
+    private CabinShake cabinShake;
+    private VehicleTerrainGuard terrainGuard;
     private readonly List<GameObject> spawned = new List<GameObject>();
     private readonly List<AttractionBody> registered = new List<AttractionBody>();
 
@@ -71,8 +75,18 @@ public class MonsterVehicleReactionControllerTests
         Assert.IsNotNull(attention, "SensorEffectsManager debe auto-agregar la atención provisional al vehículo");
         attention.Configure(100, 100, 50f);
 
+        // Cabina dañable (S5-04): el monstruo no toca la cabina directamente, pasa por aquí.
+        terrainGuard = vehicleGO.AddComponent<VehicleTerrainGuard>();
+        var seatGO = new GameObject("PlayerSeat");
+        seatGO.transform.SetParent(vehicleGO.transform, false);
+        cabinDent = seatGO.AddComponent<CabinDent>();
+        cabinShake = seatGO.AddComponent<CabinShake>();
+        cabinDamage = vehicleGO.AddComponent<VehicleCabinDamage>();
+        cabinDamage.ResolveDependencies();
+
         reactionController = monsterGO.GetComponent<MonsterVehicleReactionController>();
         reactionController.Vehicle = vehicle;
+        reactionController.CabinDamage = cabinDamage;
         reactionController.Config = ZeroPassiveConfig();
     }
 
@@ -341,4 +355,201 @@ public class MonsterVehicleReactionControllerTests
 
         Assert.Greater(interested.CurrentReaction, afterExit, "Dentro del Área de nuevo, la Reacción vuelve a subir sola");
     }
+
+    // ============================================================================ S5-04
+
+    /// <summary>Coloca al monstruo pegado al vehículo con la Reacción pedida y deja que actúe.</summary>
+    private void ApproachWithReaction(int reaction)
+    {
+        interested.Configure(reaction);
+        Teleport(vehicle.transform.position + Vector3.right * 5f);
+    }
+
+    // -------------------------------------- Escenario 1: Abollar cabina (Reacción mayor a 80)
+
+    [Test]
+    public void OverEightyTheMonsterTakesTheRightHandSideDentsTheCabinAndShakesTheInterior()
+    {
+        ApproachWithReaction(85);
+
+        Simulate(Dt * 2f);
+        Assert.AreEqual(MonsterReactionLevel.DentCabin, reactionController.ActiveLevel, "Con Reacción > 80 toca abollar");
+
+        Vector3 fromVehicle = monsterController.CurrentPosition - vehicle.transform.position;
+        Assert.Greater(
+            Vector3.Dot(fromVehicle, vehicle.transform.right), 1f,
+            "«El monstruo se ubicará en la parte derecha del vehículo» (GDD 16.6)");
+
+        Simulate(reactionController.Config.dentImpactSeconds + Dt * 2f);
+
+        Assert.IsTrue(cabinDent.IsDented, "La abolladura debe quedar marcada en el mamparo (Escenario 6)");
+        Assert.IsTrue(cabinShake.IsShaking, "El interior de la cabina debe sacudirse (Escenario 7)");
+        Assert.IsFalse(terrainGuard.IsDestroyed, "Abollar no destruye: eso es la Reacción 5");
+    }
+
+    [Test]
+    public void TheMonsterTakesTheRightHandSideEvenComingFromTheLeft()
+    {
+        // La Reacción 4 no elige «el lado más cercano» como las Reacciones 1 y 2: siempre la derecha.
+        interested.Configure(85);
+        Teleport(vehicle.transform.position - vehicle.transform.right * 5f);
+
+        Simulate(Dt * 2f);
+
+        Assert.AreEqual(MonsterReactionLevel.DentCabin, reactionController.ActiveLevel);
+        Assert.Greater(
+            Vector3.Dot(monsterController.CurrentPosition - vehicle.transform.position, vehicle.transform.right), 1f,
+            "La abolladura cae siempre en el mismo mamparo, el derecho");
+    }
+
+    [Test]
+    public void DentingTheCabinAddsTwentyFlatPointsOfReaction()
+    {
+        ApproachWithReaction(85);
+
+        Simulate(45f);
+
+        Assert.AreEqual(
+            105, interested.CurrentReaction,
+            "«Su Reacción contra el vehículo aumentará en 20 puntos» (GDD 16.6)");
+    }
+
+    [Test]
+    public void TheCabinIsDentedOnlyOnceNoMatterHowLongTheReactionLasts()
+    {
+        ApproachWithReaction(85);
+
+        Simulate(reactionController.Config.dentDurationSeconds + 1f);
+
+        int dents = 0;
+        foreach (Transform child in vehicleGO.GetComponentsInChildren<Transform>(true))
+        {
+            if (child.name == CabinDent.DentName)
+            {
+                dents++;
+            }
+        }
+
+        Assert.AreEqual(1, dents, "Un golpe, una abolladura");
+    }
+
+    // ----------------------------- Escenario 2: tras la abolladura, exclusión del turno siguiente
+
+    [Test]
+    public void AfterDentingTheVehicleIsExcludedFromTheNextDeterminedTurn()
+    {
+        AttractionBody vehicleTarget = RegisterVehicleAsTarget();
+        AttractionBody roca = AddRock(Arena + new Vector3(400f, 0f, 0f), 24, 120f);
+        ApproachWithReaction(85);
+
+        Simulate(45f);
+
+        Assert.AreEqual(
+            MonsterVehicleReactionController.ReactionPhase.Idle, reactionController.Phase,
+            "La Reacción 4 terminó saliendo del Área, como las anteriores");
+
+        IReadOnlyList<MonsterTargetSnapshot> nextPlanTargets = monsterController.CollectTargets();
+        Assert.AreEqual(1, nextPlanTargets.Count, "Tras abollar, el vehículo queda vedado del próximo turno");
+        Assert.AreEqual(roca.CurrentAmount, nextPlanTargets[0].Amount, "La roca sigue disponible (Escenario 2)");
+        Assert.IsNotNull(vehicleTarget);
+    }
+
+    // ------------------------------- Escenarios 3 y 4: destruir solo después de haber abollado
+
+    [Test]
+    public void OverEightyWithoutAPreviousDentTheVehicleIsNotDestroyed()
+    {
+        ApproachWithReaction(85);
+
+        Simulate(45f);
+
+        Assert.IsFalse(
+            terrainGuard.IsDestroyed,
+            "«Sin que la Reacción 4 se haya ejecutado antes... no destruye el vehículo» (Escenario 4)");
+        Assert.IsTrue(cabinDent.IsDented, "Lo que sí ocurre con Reacción > 80 y sin abolladura es abollarla");
+    }
+
+    [Test]
+    public void OnceTheCabinIsDentedComingBackOverEightyDestroysTheVehicle()
+    {
+        // Primera visita: abolla y se va.
+        ApproachWithReaction(85);
+        Simulate(45f);
+        Assert.IsTrue(cabinDent.IsDented);
+        Assert.IsFalse(terrainGuard.IsDestroyed);
+
+        // Segunda visita, con la cabina ya abollada.
+        ApproachWithReaction(85);
+        Simulate(reactionController.Config.destroyImpactSeconds + 1f);
+
+        Assert.IsTrue(terrainGuard.IsDestroyed, "Con abolladura previa y Reacción > 80, el vehículo se destruye");
+        Assert.AreEqual(
+            VehicleDestructionCause.Aplastamiento, terrainGuard.LastCause,
+            "La derrota llega con la causa que la pantalla de Game Over muestra");
+    }
+
+    [Test]
+    public void TheMonsterTakesTheFrontOrTheBackToDestroyTheVehicle()
+    {
+        cabinDent.Apply(); // la cabina ya venía abollada de un turno anterior
+        interested.Configure(85);
+        Teleport(vehicle.transform.position - vehicle.transform.forward * 5f);
+
+        Simulate(Dt * 2f);
+
+        Assert.AreEqual(MonsterReactionLevel.DestroyVehicle, reactionController.ActiveLevel);
+        Vector3 fromVehicle = monsterController.CurrentPosition - vehicle.transform.position;
+        Assert.Greater(
+            Mathf.Abs(Vector3.Dot(fromVehicle, vehicle.transform.forward)), 1f,
+            "«Se ubicará en la parte trasera o delantera del vehículo» (GDD 16.6)");
+        Assert.Less(
+            Mathf.Abs(Vector3.Dot(fromVehicle, vehicle.transform.right)), 1f,
+            "No por el costado: ese es el sitio de la Reacción 4");
+    }
+
+    [Test]
+    public void OnceTheVehicleIsDestroyedTheMonsterStopsActing()
+    {
+        cabinDent.Apply();
+        ApproachWithReaction(85);
+
+        Simulate(reactionController.Config.destroyImpactSeconds + 1f);
+        Vector3 whereItStopped = monsterController.CurrentPosition;
+
+        Simulate(30f);
+
+        Assert.AreEqual(
+            MonsterVehicleReactionController.ReactionPhase.Finished, reactionController.Phase,
+            "La partida terminó: no hay salida del Área ni reacción siguiente");
+        Assert.AreEqual(
+            whereItStopped.x, monsterController.CurrentPosition.x, 0.5f, "El monstruo ya no se mueve");
+        Assert.AreEqual(
+            whereItStopped.z, monsterController.CurrentPosition.z, 0.5f);
+    }
+
+    [Test]
+    public void DestroyingAddsNoReactionBecauseTheAttemptIsOver()
+    {
+        cabinDent.Apply();
+        ApproachWithReaction(85);
+
+        Simulate(reactionController.Config.destroyImpactSeconds + 1f);
+
+        Assert.AreEqual(85, interested.CurrentReaction, "Destruir no suma puntos: ya no hay partida que seguir");
+    }
+
+    // ----------------------------------------------- Escenario 6: la abolladura sobrevive a la reacción
+
+    [Test]
+    public void TheDentIsStillThereAfterTheMonsterLeaves()
+    {
+        ApproachWithReaction(85);
+
+        Simulate(45f);
+
+        Assert.AreEqual(MonsterVehicleReactionController.ReactionPhase.Idle, reactionController.Phase);
+        Assert.IsTrue(cabinDent.IsDented, "La marca permanece hasta que el nivel se reinicia (Escenario 6)");
+        Assert.IsTrue(reactionController.HasDentedCabin);
+    }
+
 }

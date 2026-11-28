@@ -1,8 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// Las Reacciones 1 a 3 del monstruo frente al vehículo (S5-03, GDD 16.6): rondar, interactuar y seguir,
-/// activadas por el nivel de Reacción que el monstruo acumula hacia el vehículo. Vive en el mismo prefab
+/// Las Reacciones 1 a 5 del monstruo frente al vehículo (S5-03 y S5-04, GDD 16.6): rondar, interactuar,
+/// seguir, abollar la cabina y destruir el vehículo, activadas por el nivel de Reacción que el monstruo
+/// acumula hacia el vehículo. Vive en el mismo prefab
 /// que <see cref="MonsterController"/> y mueve el mismo <see cref="Rigidbody"/>, congelando el ciclo de
 /// «Turno» mientras dura (<see cref="MonsterController.ExternalControl"/>) en vez de cancelarlo.
 /// <para>
@@ -20,10 +21,18 @@ using UnityEngine;
 /// <see cref="SensorEffectsManager.ResolveProvider{TPort,TProvisional}"/> para toda la escena.
 /// </para>
 /// <para>
-/// <b>Lo que esta HU no hace.</b> Reacciones 4 y 5 (S5-04), sonidos (S5-10), e integración real en el
-/// nivel 2 (S5-07: hoy el vehículo no es un <see cref="AttractionBody"/>, así que la exclusión de turno de
+/// <b>Las dos Reacciones que sí cobran (S5-04).</b> La Reacción 4 «Abollar cabina» se planta a la
+/// <b>derecha</b> del vehículo, deja la marca en el mamparo, sacude el interior y suma +20 de Reacción; la
+/// Reacción 5 «Destruir vehículo» se planta delante o detrás y termina la partida, pero <b>solo</b> si la
+/// 4 ya ocurrió (<see cref="HasDentedCabin"/>). Ninguna toca directamente la cabina: todo el daño pasa por
+/// <see cref="VehicleCabinDamage"/>, que es quien sabe de abolladuras, sacudidas y destrucción.
+/// </para>
+/// <para>
+/// <b>Lo que esta HU no hace.</b> Los sonidos propios del monstruo (S5-10, aquí se reutiliza el Impacto
+/// que ya existe en la cabina) y la integración real en el nivel 2 (S5-07: hoy el vehículo no es un
+/// <see cref="AttractionBody"/>, así que la exclusión de turno de
 /// <see cref="MonsterController.ExcludeFromNextDeterminedTurn"/> no tiene efecto observable en el juego
-/// todavía). Ninguna de las 3 Reacciones daña el vehículo ni la cabina.
+/// todavía).
 /// </para>
 /// </summary>
 [DisallowMultipleComponent]
@@ -41,7 +50,10 @@ public class MonsterVehicleReactionController : MonoBehaviour
         Active,
 
         /// <summary>Saliendo del Área de Atracción del vehículo a paso lento.</summary>
-        Exiting
+        Exiting,
+
+        /// <summary>Vehículo destruido (Reacción 5): el intento terminó y el monstruo ya no actúa.</summary>
+        Finished
     }
 
     [Header("Configuración")]
@@ -57,11 +69,14 @@ public class MonsterVehicleReactionController : MonoBehaviour
     private MonsterController monsterController;
     private ProvisionalInterested interested;
     private SensorEffectsManager sensorEffectsManager;
+    private VehicleCabinDamage cabinDamage;
 
     private int sideSign = 1;
+    private int axialSign = 1;
     private Vector3 activeTargetPoint;
     private Vector3 exitDirection;
     private float reactionAccumulator = float.NaN;
+    private bool impactDelivered;
 
     /// <summary>Umbrales y efectos de las 3 Reacciones. Se cargan del JSON externo si nadie las inyecta.</summary>
     public MonsterReactionConfig Config
@@ -89,6 +104,30 @@ public class MonsterVehicleReactionController : MonoBehaviour
     /// <summary>Reacción acumulada del monstruo hacia el vehículo, leída de su <see cref="ProvisionalInterested"/>.</summary>
     public int ReactionToVehicle => Interested != null ? Interested.CurrentReaction : 0;
 
+    /// <summary>
+    /// True desde que la Reacción 4 abolló la cabina. Es el requisito que la Reacción 5 exige
+    /// (Escenario 4, regla 4) y se lee del propio vehículo, no de una copia local: así reiniciar el nivel
+    /// —que recarga la escena con una cabina nueva— vuelve a dejar la destrucción fuera de alcance.
+    /// </summary>
+    public bool HasDentedCabin => CabinDamage != null && CabinDamage.IsDented;
+
+    /// <summary>Daño del vehículo (inyectable para pruebas). Vacío: se busca en el vehículo resuelto.</summary>
+    public VehicleCabinDamage CabinDamage
+    {
+        get
+        {
+            if (cabinDamage == null && vehicle != null)
+            {
+                cabinDamage = vehicle.GetComponentInParent<VehicleCabinDamage>()
+                    ?? vehicle.GetComponentInChildren<VehicleCabinDamage>(true);
+            }
+
+            return cabinDamage;
+        }
+
+        set => cabinDamage = value;
+    }
+
     private ProvisionalInterested Interested => interested != null ? interested : (interested = GetComponent<ProvisionalInterested>());
 
     private MonsterController Monster => monsterController != null ? monsterController : (monsterController = GetComponent<MonsterController>());
@@ -115,7 +154,7 @@ public class MonsterVehicleReactionController : MonoBehaviour
     /// </summary>
     public void Tick(float deltaTime)
     {
-        if (deltaTime <= 0f)
+        if (deltaTime <= 0f || phase == ReactionPhase.Finished)
         {
             return;
         }
@@ -162,7 +201,8 @@ public class MonsterVehicleReactionController : MonoBehaviour
             return;
         }
 
-        MonsterReactionLevel level = MonsterVehicleReactionBrain.SelectLevel(ReactionToVehicle, Config);
+        MonsterReactionLevel level = MonsterVehicleReactionBrain.SelectLevel(
+            ReactionToVehicle, HasDentedCabin, Config);
         if (level == MonsterReactionLevel.None)
         {
             return;
@@ -176,18 +216,38 @@ public class MonsterVehicleReactionController : MonoBehaviour
         activeLevel = level;
         phase = ReactionPhase.Active;
         phaseSecondsElapsed = 0f;
+        impactDelivered = false;
         Monster.ExternalControl = true;
 
         Vector3 monsterPosition = Monster.CurrentPosition;
         Vector3 vehiclePosition = vehicle.transform.position;
         sideSign = MonsterVehicleReactionBrain.NearestSideSign(monsterPosition, vehiclePosition, vehicle.transform.right);
+        axialSign = MonsterVehicleReactionBrain.NearestAxialSign(monsterPosition, vehiclePosition, vehicle.transform.forward);
 
-        if (level == MonsterReactionLevel.Interaction)
+        switch (level)
         {
-            // «Se ubicará... y se quedará completamente quieto»: posicionamiento instantáneo (GDD 16.6).
-            activeTargetPoint = MonsterVehicleReactionBrain.SidePoint(vehiclePosition, vehicle.transform.right, sideSign, Config.sideStandoffMeters);
-            activeTargetPoint.y = monsterPosition.y;
-            SnapTo(activeTargetPoint);
+            case MonsterReactionLevel.Interaction:
+                // «Se ubicará... y se quedará completamente quieto»: posicionamiento instantáneo (GDD 16.6).
+                activeTargetPoint = MonsterVehicleReactionBrain.SidePoint(vehiclePosition, vehicle.transform.right, sideSign, Config.sideStandoffMeters);
+                activeTargetPoint.y = monsterPosition.y;
+                SnapTo(activeTargetPoint);
+                break;
+
+            case MonsterReactionLevel.DentCabin:
+                // «Se ubicará en la parte derecha del vehículo» (GDD 16.6): el lado no se elige, es el
+                // derecho, porque la abolladura cae siempre en el mismo mamparo.
+                sideSign = 1;
+                activeTargetPoint = MonsterVehicleReactionBrain.SidePoint(vehiclePosition, vehicle.transform.right, sideSign, Config.sideStandoffMeters);
+                activeTargetPoint.y = monsterPosition.y;
+                SnapTo(activeTargetPoint);
+                break;
+
+            case MonsterReactionLevel.DestroyVehicle:
+                // «Se ubicará en la parte trasera o delantera» (GDD 16.6): el extremo que ya tenga a mano.
+                activeTargetPoint = MonsterVehicleReactionBrain.AxialPoint(vehiclePosition, vehicle.transform.forward, axialSign, Config.axialStandoffMeters);
+                activeTargetPoint.y = monsterPosition.y;
+                SnapTo(activeTargetPoint);
+                break;
         }
     }
 
@@ -215,6 +275,30 @@ public class MonsterVehicleReactionController : MonoBehaviour
                 activeTargetPoint = MonsterVehicleReactionBrain.BehindPoint(vehiclePosition, vehicle.transform.forward, Config.followDistanceMeters);
                 MoveTowards(activeTargetPoint, monsterConfig, deltaTime);
                 break;
+
+            case MonsterReactionLevel.DentCabin:
+                // Plantado a la derecha mientras golpea; el golpe cae una sola vez, a mitad de la fase.
+                StopHorizontalVelocity();
+                if (!impactDelivered && phaseSecondsElapsed >= Config.dentImpactSeconds)
+                {
+                    impactDelivered = true;
+                    DentTheCabin();
+                }
+
+                break;
+
+            case MonsterReactionLevel.DestroyVehicle:
+                StopHorizontalVelocity();
+                if (!impactDelivered && phaseSecondsElapsed >= Config.destroyImpactSeconds)
+                {
+                    impactDelivered = true;
+                    if (DestroyTheVehicle())
+                    {
+                        return;
+                    }
+                }
+
+                break;
         }
 
         float duration = MonsterVehicleReactionBrain.DurationSeconds(activeLevel, Config);
@@ -222,6 +306,39 @@ public class MonsterVehicleReactionController : MonoBehaviour
         {
             BeginExiting();
         }
+    }
+
+    /// <summary>
+    /// El golpe de la Reacción 4: marca visible en el mamparo, sacudida física del interior y sonido
+    /// (Escenarios 1, 6 y 7). El cómo lo resuelve <see cref="VehicleCabinDamage"/>; aquí solo se decide
+    /// el cuándo. Sin cabina resuelta no pasa nada: el monstruo sigue su reacción y la termina igual.
+    /// </summary>
+    private void DentTheCabin()
+    {
+        VehicleCabinDamage damage = CabinDamage;
+        if (damage != null)
+        {
+            damage.DentFromRight();
+        }
+    }
+
+    /// <summary>
+    /// El golpe de la Reacción 5: destrucción total del vehículo y derrota (Escenarios 3 y 5). Devuelve
+    /// true si el vehículo quedó destruido, en cuyo caso la reacción pasa a <see cref="ReactionPhase.Finished"/>:
+    /// no hay salida del Área ni Reacción que sumar porque el intento terminó.
+    /// </summary>
+    private bool DestroyTheVehicle()
+    {
+        VehicleCabinDamage damage = CabinDamage;
+        if (damage == null || !damage.Crush())
+        {
+            return false;
+        }
+
+        StopHorizontalVelocity();
+        phase = ReactionPhase.Finished;
+        activeLevel = MonsterReactionLevel.DestroyVehicle;
+        return true;
     }
 
     private void BeginExiting()
