@@ -175,7 +175,7 @@ public static class CrankBuilder
         // Al grupo de efectos de interfaz, no al AudioListener: así el control de volumen del mixer
         // (y su fader) también manda sobre este sonido, igual que sobre el resto de la cabina.
         AudioMixer mixer = AssetDatabase.LoadAssetAtPath<AudioMixer>(
-            "Assets/Scripts/Audio/RoverAudioMixer.mixer");
+            "Assets/Scripts/Audio/Resources/RoverAudioMixer.mixer");
         AudioMixerGroup[] sfxGroups = mixer != null ? mixer.FindMatchingGroups("SFX") : null;
         loopSource.outputAudioMixerGroup = sfxGroups != null && sfxGroups.Length > 0 ? sfxGroups[0] : null;
         if (loopSource.clip == null)

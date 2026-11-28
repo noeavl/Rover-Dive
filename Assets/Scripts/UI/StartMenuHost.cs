@@ -13,10 +13,14 @@ public class StartMenuHost : MonoBehaviour
 
     private StartMenu menu;
     private bool open;
+    private StartMenuMusic music;
 
     public bool IsOpen => open;
 
     public StartMenu Menu => menu;
+
+    /// <summary>La música de la pantalla (S6-01). Se crea la primera vez que se pide.</summary>
+    public StartMenuMusic Music => music != null ? music : (music = gameObject.AddComponent<StartMenuMusic>());
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
@@ -74,6 +78,7 @@ public class StartMenuHost : MonoBehaviour
         if (Instance == this)
         {
             Instance = null;
+            if (music != null) music.Cut();
             Freeze(false);
         }
     }
@@ -86,10 +91,16 @@ public class StartMenuHost : MonoBehaviour
         open = true;
         flow.Fader.Alpha = 0f; // el menú trae su propio fondo negro
         Freeze(true);
+        Music.Play();          // la música del menú suena con el juego congelado (GDD § 12)
     }
 
-    private void StartMission(int mission)
+    /// <summary>
+    /// Entra a la misión elegida: corta la música del menú, descongela el juego y carga el nivel. El corte va
+    /// antes de <see cref="Freeze"/> para que no se mezcle con el ambiente del nivel (Regla 2 de S6-01).
+    /// </summary>
+    public void StartMission(int mission)
     {
+        Music.Cut();
         open = false;
         Freeze(false);
         GameFlow.EnsureExists().LoadMission?.Invoke(mission);
