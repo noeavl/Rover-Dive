@@ -57,9 +57,9 @@ Medidos con `loudnorm`. "Resultante" = LUFS del clip + 20·log10(volumen del Ins
 | `Assets/Audio/Engine/reverse_loop.wav` | −25.3 | −11.80 | 0.60 | Engine | −38.7 LUFS |
 | `Assets/Audio/SFX/crank_electric_loop.wav` | −20.6 | −9.90 | 0.50 | SFX | −29.7 LUFS |
 | `Assets/Audio/SFX/fluorescent_light.wav` | −20.4 | −7.08 | 0.55 | SFX | −28.6 LUFS |
-| `Assets/Audio/SFX/metal_impact_effect.wav` | −23.0 | −2.34 | 0.95 | SFX | −26.4 |
-| `Assets/Audio/SFX/suffocating_effect.wav` | −22.0 | −1.00 | 0.70 | SFX | −28.1 |
-| `Assets/Audio/SFX/death_effect.wav` | −23.9 | −1.00 | 1.00 | SFX | −26.9 |
+| `Assets/Audio/SFX/metal_impact_effect.wav` | −24.0 | −3.37 | 0.95 | SFX | −27.5 |
+| `Assets/Audio/SFX/suffocating_effect.wav` | −23.8 | −2.98 | 0.70 | SFX | −29.8 |
+| `Assets/Audio/SFX/death_effect.wav` | −25.1 | −3.00 | 1.00 | SFX | −28.1 |
 
 ### Cómo leer esta tabla
 
