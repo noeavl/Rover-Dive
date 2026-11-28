@@ -51,19 +51,27 @@ public static class ProvisionalSensorScreens
     private static readonly Color VehicleIconColor = new Color(0.5f, 0.5f, 0.55f);
 
     // Panel del Sensor Izquierdo (S3-06): mapa a la derecha de la cuadrícula.
-    private static readonly Vector2 LeftMapVehiclePosition = new Vector2(0.19f, -0.091f);
-    private const float LeftMapScale = 0.0072f;
+    // Escala reducida para que el abanico lateral (50 m) quepa completo en el área derecha del display
+    // sin solaparse con la cuadrícula del minijuego.
+    private static readonly Vector2 LeftMapVehiclePosition = new Vector2(0.12f, -0.06f);
+    private const float LeftMapScale = 0.0042f;
     private const float LeftMapCaptionY = -0.215f;
     private const int LeftMapPoolSize = 73; // muestras cada 5° en una vuelta completa
     private static readonly Color PatternPointColor = new Color(0.3f, 0.32f, 0.35f);
     private static readonly Color PatternStrokeColor = new Color(0.4f, 0.9f, 1f);
     private static readonly Color CoverageColor = new Color(0.55f, 0.3f, 0.9f);
     private static readonly Color ContourColor = new Color(1f, 0.8f, 0.2f);
+    private static readonly Color LeftContourColor = new Color(0.5f, 0.5f, 0.55f);
     private static readonly Color MonsterColor = new Color(0.2f, 0.55f, 1f);
+    private static readonly Color FillColor = new Color(0.2f, 0.9f, 0.5f, 0.35f);
+    private static readonly Color SectorColor = new Color(1f, 0.55f, 0.1f);
+    private static readonly Color ArrowColor = new Color(0.9f, 1f, 0.3f);
 
     // Panel del Sensor Trasero (S3-08): tres casillas centradas y el mapa debajo.
-    private static readonly Vector2 RearMapVehiclePosition = new Vector2(0f, 0.16f);
-    private const float RearMapScale = 0.005f;
+    // Escala reducida para que el abanico trasero (125 m) quepa completo en el área inferior del display
+    // sin solaparse con las casillas del minijuego.
+    private static readonly Vector2 RearMapVehiclePosition = new Vector2(0f, 0.20f);
+    private const float RearMapScale = 0.0028f;
     private const float RearMapCaptionY = -0.235f;
     private const int RearMapPoolSize = 91; // media vuelta a paso mínimo de 2°
     private const float RearCellWidth = 0.18f;
@@ -251,6 +259,8 @@ public static class ProvisionalSensorScreens
 
         var coverage = new Transform[LeftMapPoolSize];
         var contour = new Transform[LeftMapPoolSize];
+        var fill = new Transform[LeftMapPoolSize];
+        var sector = new Transform[LeftMapPoolSize];
         for (int i = 0; i < LeftMapPoolSize; i++)
         {
             coverage[i] = CreatePart(map.transform, "Coverage_" + i, new Vector3(0f, 0f, -0.001f),
@@ -258,9 +268,25 @@ public static class ProvisionalSensorScreens
             coverage[i].gameObject.SetActive(false);
 
             contour[i] = CreatePart(map.transform, "Contour_" + i, new Vector3(0f, 0f, -0.003f),
-                new Vector3(0.01f, 0.006f, 0.002f), ContourColor, emission: ContourColor * 1.5f).transform;
+                new Vector3(0.01f, 0.006f, 0.002f), LeftContourColor, emission: LeftContourColor * 1.5f).transform;
             contour[i].gameObject.SetActive(false);
+
+            fill[i] = CreatePart(map.transform, "Fill_" + i, new Vector3(0f, 0f, -0.0005f),
+                new Vector3(0.006f, 0.004f, 0.001f), FillColor, emission: FillColor * 0.6f).transform;
+            fill[i].gameObject.SetActive(false);
+
+            sector[i] = CreatePart(map.transform, "Sector_" + i, new Vector3(0f, 0f, -0.0025f),
+                new Vector3(0.01f, 0.006f, 0.002f), SectorColor, emission: SectorColor * 1.5f).transform;
+            sector[i].gameObject.SetActive(false);
         }
+
+        Transform frontArrow = CreatePart(map.transform, "FrontArrow",
+            new Vector3(LeftMapVehiclePosition.x, LeftMapVehiclePosition.y + 0.03f, -0.004f),
+            new Vector3(0.012f, 0.03f, 0.002f), ArrowColor, emission: ArrowColor).transform;
+        frontArrow.gameObject.SetActive(false);
+        TextMesh frontLabel = CreateText(map.transform, "FrontLabel",
+            new Vector3(LeftMapVehiclePosition.x, LeftMapVehiclePosition.y + 0.055f, -0.004f), Quaternion.identity, 0.004f);
+        frontLabel.text = "Frente";
 
         TextMesh caption = CreateText(map.transform, "MapCaption",
             new Vector3(LeftMapVehiclePosition.x, LeftMapCaptionY, -0.002f), Quaternion.identity, 0.0045f);
@@ -278,7 +304,10 @@ public static class ProvisionalSensorScreens
             contour,
             caption,
             LeftMapVehiclePosition,
-            LeftMapScale);
+            LeftMapScale,
+            fill,
+            sector,
+            frontArrow);
     }
 
     /// <summary>
@@ -330,6 +359,8 @@ public static class ProvisionalSensorScreens
 
         var coverage = new Transform[RearMapPoolSize];
         var contour = new Transform[RearMapPoolSize];
+        var fill = new Transform[RearMapPoolSize];
+        var sector = new Transform[RearMapPoolSize];
         for (int i = 0; i < RearMapPoolSize; i++)
         {
             coverage[i] = CreatePart(map.transform, "Coverage_" + i, new Vector3(0f, 0f, -0.001f),
@@ -339,7 +370,23 @@ public static class ProvisionalSensorScreens
             contour[i] = CreatePart(map.transform, "Contour_" + i, new Vector3(0f, 0f, -0.003f),
                 new Vector3(0.01f, 0.006f, 0.002f), ContourColor, emission: ContourColor * 1.5f).transform;
             contour[i].gameObject.SetActive(false);
+
+            fill[i] = CreatePart(map.transform, "Fill_" + i, new Vector3(0f, 0f, -0.0005f),
+                new Vector3(0.006f, 0.004f, 0.001f), FillColor, emission: FillColor * 0.6f).transform;
+            fill[i].gameObject.SetActive(false);
+
+            sector[i] = CreatePart(map.transform, "Sector_" + i, new Vector3(0f, 0f, -0.0025f),
+                new Vector3(0.01f, 0.006f, 0.002f), SectorColor, emission: SectorColor * 1.5f).transform;
+            sector[i].gameObject.SetActive(false);
         }
+
+        Transform frontArrow = CreatePart(map.transform, "FrontArrow",
+            new Vector3(RearMapVehiclePosition.x, RearMapVehiclePosition.y + 0.03f, -0.004f),
+            new Vector3(0.012f, 0.03f, 0.002f), ArrowColor, emission: ArrowColor).transform;
+        frontArrow.gameObject.SetActive(false);
+        TextMesh frontLabel = CreateText(map.transform, "FrontLabel",
+            new Vector3(RearMapVehiclePosition.x, RearMapVehiclePosition.y + 0.055f, -0.004f), Quaternion.identity, 0.004f);
+        frontLabel.text = "Frente";
 
         Transform monsterMarker = CreateDisc(
             map.transform,
@@ -364,7 +411,10 @@ public static class ProvisionalSensorScreens
             monsterMarker,
             caption,
             RearMapVehiclePosition,
-            RearMapScale);
+            RearMapScale,
+            fill,
+            sector,
+            frontArrow);
     }
 
     /// <summary>

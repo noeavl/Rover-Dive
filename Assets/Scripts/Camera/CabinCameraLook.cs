@@ -94,6 +94,18 @@ public class CabinCameraLook : MonoBehaviour
         set => manualActionsOnly = value;
     }
 
+    // Estado de ejecución, no dato de autoría: lo gobierna VehicleNoClipController y nunca se
+    // serializa. Mientras está activo, Update/OnGUI no navegan entre paredes ni dibujan la retícula:
+    // el controlador de no-clip maneja el ratón y la pose de la cámara.
+    private bool noClipActive;
+
+    /// <summary>True mientras el modo no-clip controla la cámara y la navegación de cabina queda suspendida.</summary>
+    public bool NoClipActive
+    {
+        get => noClipActive;
+        set => noClipActive = value;
+    }
+
     /// <summary>Fase actual del modo pantalla de sensor.</summary>
     public ScreenFocusPhase FocusPhase => focusPhase;
 
@@ -180,6 +192,11 @@ public class CabinCameraLook : MonoBehaviour
     {
         EnsureCamera();
 
+        // Modo no-clip: el controlador externo mueve el vehículo y la cámara; la navegación de
+        // cabina (cursor, giro entre paredes, hover, drag) queda suspendida por completo.
+        if (noClipActive)
+            return;
+
         // Modo pantalla (S3-03): la cámara solo sigue la transición/pose de la pantalla; la retícula,
         // la inspección local, el giro entre paredes, el hover y el drag quedan suspendidos.
         if (IsAtScreen)
@@ -262,7 +279,7 @@ public class CabinCameraLook : MonoBehaviour
         // para que en resoluciones altas (QHD 2560x1440, 4K) el movimiento sea ágil y consistente
         float referenceHeight = 1080f;
         float resolutionFactor = Mathf.Max(0.5f, Screen.height / referenceHeight);
-        float effectiveSensitivity = cursorSensitivity * resolutionFactor;
+        float effectiveSensitivity = cursorSensitivity * resolutionFactor * SensitivitySettings.Multiplier;
 
         cursor += delta * effectiveSensitivity;
         cursor.x = Mathf.Clamp(cursor.x, 0f, Screen.width);
@@ -591,6 +608,27 @@ public class CabinCameraLook : MonoBehaviour
         return Quaternion.Euler(0f, wall * 90f, 0f);
     }
 
+    /// <summary>
+    /// Devuelve la cámara a la pose de la pared activa y bloquea el cursor. Lo llama
+    /// <see cref="VehicleNoClipController"/> al salir del modo no-clip, después de que el controlador
+    /// externo haya movido y rotado la cámara libremente.
+    /// </summary>
+    public void ResetToWallPose()
+    {
+        CacheHomePose();
+        localOffset = Vector2.zero;
+        localOffsetVelocity = Vector2.zero;
+        baseYaw = wall * 90f;
+        baseYawVelocity = 0f;
+        edgeTimer = 0f;
+        edgeDirection = 0;
+        cooldownLeft = 0f;
+        transform.localPosition = homeLocalPosition;
+        transform.localRotation = WallLocalRotation();
+        cursor = ScreenCenter();
+        LockCursor();
+    }
+
     private static Vector2 ScreenCenter()
     {
         return new Vector2(Screen.width / 2f, Screen.height / 2f);
@@ -614,6 +652,10 @@ public class CabinCameraLook : MonoBehaviour
     // En una pantalla de sensor no hay retícula (el cursor del sistema está libre) y se dibuja el botón de salida.
     private void OnGUI()
     {
+        // En no-clip no se dibuja retícula ni guías: la vista es libre.
+        if (noClipActive)
+            return;
+
         if (IsAtScreen)
         {
             DrawScreenFocusGui();

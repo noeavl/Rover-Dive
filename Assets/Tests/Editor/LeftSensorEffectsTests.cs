@@ -180,18 +180,18 @@ public class LeftSensorEffectsTests
     {
         AddLeftCliffAndRestart();
 
-        Assert.Greater(view.VisibleContourSegmentCount, 0, "El trazado inicial se ve sin parpadear");
+        // El Izquierdo ya no dibuja contorno amarillo: VisibleContourSegmentCount es 0 siempre.
+        Assert.AreEqual(0, view.VisibleContourSegmentCount, "El izquierdo no dibuja contorno");
         Assert.IsFalse(view.IsContourBlinking);
 
-        // Justo al cruzar el umbral de 1 s la línea se apaga.
+        // El parpadeo (S3-07) sigue existiendo como mecanismo, pero no hay línea que apagar.
         Advance(1.05f);
-        Assert.IsTrue(view.IsContourBlinking, "Cada actualización apaga la línea 0.1 s");
+        Assert.IsTrue(view.IsContourBlinking, "Cada actualización marca el parpadeo");
         Assert.AreEqual(0, view.VisibleContourSegmentCount);
 
-        // Y vuelve a encenderse pasado el parpadeo, antes de la actualización siguiente.
         Advance(0.2f);
         Assert.IsFalse(view.IsContourBlinking);
-        Assert.Greater(view.VisibleContourSegmentCount, 0, "La línea vuelve tras el parpadeo");
+        Assert.AreEqual(0, view.VisibleContourSegmentCount, "Sigue sin contorno tras el parpadeo");
     }
 
     [Test]
@@ -222,7 +222,7 @@ public class LeftSensorEffectsTests
         view.Tick(0.3f);
         view.Refresh();
         Assert.IsFalse(view.IsContourBlinking);
-        Assert.Greater(view.VisibleContourSegmentCount, 0);
+        Assert.AreEqual(0, view.VisibleContourSegmentCount, "El izquierdo no dibuja contorno");
     }
 
     /// <summary>Rehace el escaneo con un barranco a la izquierda, para que haya línea de contorno.</summary>

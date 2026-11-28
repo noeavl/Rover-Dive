@@ -383,8 +383,9 @@ public class LeftSensorMinigameTests
         Assert.IsFalse(view.IsLiveStrokeVisible);
         Assert.IsTrue(view.IsMapVisible);
         Assert.AreEqual("BORDE DE TERRENO FIRME", view.MapCaption);
-        Assert.AreEqual(view.CurrentScan.NearestContourSegments.Count, view.VisibleContourSegmentCount);
-        Assert.Greater(view.VisibleContourSegmentCount, 0);
+        // El Izquierdo ya no dibuja contorno amarillo; rellena el terreno transitable.
+        Assert.AreEqual(0, view.VisibleContourSegmentCount);
+        Assert.Greater(view.VisibleFillSegmentCount, 0);
 
         sensors.TickSensors(5f);
         view.Refresh();
@@ -449,11 +450,11 @@ public class LeftSensorMinigameTests
         Assert.IsFalse(scanner.IsInCoverage(new Vector3(-3f, 0f, 10f)), "Frente, dentro del recorte en V");
         Assert.IsTrue(scanner.IsInCoverage(new Vector3(-20f, 0f, 0f)), "Lateral izquierdo a distancia media");
         Assert.IsTrue(scanner.IsInCoverage(new Vector3(20f, 0f, 0f)), "Lateral derecho a distancia media");
-        Assert.IsFalse(scanner.IsInCoverage(new Vector3(-30f, 0f, 0f)), "Más allá de la distancia media");
-        Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, -6f)), "Atrás corto");
-        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -12f)), "Atrás lejano");
-        Assert.AreEqual(25f, scanner.CoverageRadius(90f), 1e-3f);
-        Assert.AreEqual(8f, scanner.CoverageRadius(180f), 1e-3f);
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(-55f, 0f, 0f)), "Más allá de la distancia media");
+        Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, -14f)), "Atrás corto");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -18f)), "Atrás lejano");
+        Assert.AreEqual(50f, scanner.CoverageRadius(90f), 1e-3f);
+        Assert.AreEqual(16f, scanner.CoverageRadius(180f), 1e-3f);
         Assert.AreEqual(0f, scanner.CoverageRadius(0f));
     }
 
@@ -494,8 +495,8 @@ public class LeftSensorMinigameTests
     [Test]
     public void Screen_WithTwoDisconnectedDrops_DrawsOnlyTheNearestShoreLine()
     {
-        // Dos caídas desconectadas dentro de la cobertura del Sensor Izquierdo (laterales ~25 m,
-        // atrás corto ~8 m; el frente se excluye). Se abren dos hoyos en la banda lateral z[-3,3]:
+        // Dos caídas desconectadas dentro de la cobertura del Sensor Izquierdo (laterales ~50 m,
+        // atrás corto ~16 m; el frente se excluye). Se abren dos hoyos en la banda lateral z[-3,3]:
         //   - hoyo cercano a la izquierda en x[-14,-6]  (orilla firme a 6 m),
         //   - hoyo lejano a la derecha en   x[10,20]    (orilla firme a 10 m).
         // El resto del suelo es firme, así que el sondeo encuentra exactamente dos cadenas.
@@ -513,13 +514,9 @@ public class LeftSensorMinigameTests
         Assert.IsTrue(view.IsMapVisible);
         Assert.AreEqual(2, view.CurrentScan.ContourChainCount,
             "El terreno tiene dos caídas separadas");
-        Assert.AreEqual(view.CurrentScan.NearestContourSegments.Count,
-            view.VisibleContourSegmentCount,
-            "La pantalla dibuja solo la cota de la orilla más cercana, no las dos");
-        Assert.Less(view.VisibleContourSegmentCount,
-            view.CurrentScan.ContourSegments.Count,
-            "La línea completa traía las dos cadenas; la dibujada conserva solo una");
-        Assert.Greater(view.VisibleContourSegmentCount, 0);
+        // El Izquierdo ya no dibuja contorno amarillo; solo rellena el terreno transitable.
+        Assert.AreEqual(0, view.VisibleContourSegmentCount);
+        Assert.Greater(view.VisibleFillSegmentCount, 0);
     }
 
     // ── Avisos observables (S5-20) ─────────────────────────────────────────
@@ -614,5 +611,159 @@ public class LeftSensorMinigameTests
         minigame.PointerMove(Point(2)); // falla otra vez
 
         CollectionAssert.AreEqual(new[] { "error", "error" }, cues, "Dos fallas, sin reset (suena al terminar escaneo)");
+    }
+
+    [Test]
+    public void Coverage_IsCircularWithNarrowerFrontCut_AndDoubledRanges()
+    {
+        // Base circular: mismo alcance a 90° (derecha) y 270° (izquierda).
+        Assert.AreEqual(50f, scanner.LateralRange, 1e-3f);
+        Assert.AreEqual(16f, scanner.RearRange, 1e-3f);
+        Assert.AreEqual(30f, scanner.FrontExclusionHalfAngle, 1e-3f);
+        Assert.AreEqual(50f, scanner.CoverageRadius(90f), 1e-3f);
+        Assert.AreEqual(50f, scanner.CoverageRadius(270f), 1e-3f);
+        // Atrás corto: 16 m.
+        Assert.AreEqual(16f, scanner.CoverageRadius(180f), 1e-3f);
+        // Recorte frontal reducido a ±30°: 0° y 20° fuera, 30° (borde) dentro.
+        Assert.AreEqual(0f, scanner.CoverageRadius(0f), 1e-3f);
+        Assert.AreEqual(0f, scanner.CoverageRadius(20f), 1e-3f);
+        Assert.Greater(scanner.CoverageRadius(30f), 0f, "El borde del recorte (30°) sí escanea");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, 10f)), "Frente");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(-3f, 0f, 10f)), "Frente dentro del recorte");
+        Assert.IsTrue(scanner.IsInCoverage(new Vector3(-45f, 0f, 0f)), "Lateral a 45 m (antes 25)");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(-55f, 0f, 0f)), "Más allá de 50 m");
+        Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, -14f)), "Atrás a 14 m (antes 8)");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -18f)), "Atrás más allá de 16 m");
+    }
+
+    [Test]
+    public void Coverage_LateralIsWiderThanRear()
+    {
+        // La cobertura efectiva es mayor hacia los laterales que hacia atrás.
+        Assert.Greater(scanner.CoverageRadius(90f), scanner.CoverageRadius(180f));
+        Assert.Greater(scanner.CoverageRadius(270f), scanner.CoverageRadius(180f));
+    }
+
+    [Test]
+    public void Screen_DrawsFillForTransitableGround_AndSectorOutline_AndFrontArrow()
+    {
+        AddLeftCliff(); // suelo firme hasta x=-10 m; resto firme
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.Greater(view.VisibleFillSegmentCount, 0, "El terreno transitable se rellena");
+        Assert.IsTrue(view.IsSectorOutlineVisible, "El sector escaneado lleva contorno");
+        Assert.IsTrue(view.IsFrontArrowVisible, "La flecha del frente es visible");
+    }
+
+    [Test]
+    public void Screen_HidesFillAndIndicators_WhenScanEnds()
+    {
+        AddLeftCliff();
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+        Assert.IsTrue(view.IsFrontArrowVisible);
+
+        sensors.TickSensors(5f);
+        view.Refresh();
+        Assert.IsFalse(view.IsMapVisible);
+        Assert.AreEqual(0, view.VisibleFillSegmentCount);
+        Assert.IsFalse(view.IsSectorOutlineVisible);
+        Assert.IsFalse(view.IsFrontArrowVisible);
+    }
+
+    [Test]
+    public void Screen_WithoutScanner_ShowsNoFillOrIndicators()
+    {
+        view.Scanner = null;
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.AreEqual(0, view.VisibleFillSegmentCount);
+        Assert.IsFalse(view.IsSectorOutlineVisible);
+        Assert.IsFalse(view.IsFrontArrowVisible);
+    }
+
+    [Test]
+    public void FrontArrowAndSector_RefreshOnEachScanUpdate()
+    {
+        AddLeftCliff();
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+        Assert.IsTrue(view.IsFrontArrowVisible);
+        Assert.IsTrue(view.IsSectorOutlineVisible);
+        int scansBefore = view.TerrainScanCount;
+
+        // Actualización informativa (S3-07): el escaneo sigue activo y redibuja.
+        sensors.TickSensors(1.4f);
+        view.Refresh();
+        Assert.IsTrue(view.IsFrontArrowVisible, "La flecha sigue tras actualizar");
+        Assert.IsTrue(view.IsSectorOutlineVisible);
+        Assert.Greater(view.TerrainScanCount, scansBefore, "Se re-sondeó en la actualización");
+    }
+
+    [Test]
+    public void FrontArrowAndSector_RestoredAfterMidScanFocusSwitch()
+    {
+        AddLeftCliff();
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+        Assert.IsTrue(view.IsFrontArrowVisible);
+        Assert.IsTrue(view.IsSectorOutlineVisible);
+
+        // Salir y volver a enfocar mientras el escaneo sigue activo (cambio de sensor).
+        leftScreen.EndFocus();
+        view.Refresh();
+        Assert.IsFalse(view.IsFrontArrowVisible);
+        leftScreen.BeginFocus();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsFrontArrowVisible, "La flecha se restaura al volver al sensor");
+        Assert.IsTrue(view.IsSectorOutlineVisible, "El contorno de sector se restaura");
+        Assert.Greater(view.VisibleFillSegmentCount, 0, "El relleno se restaura");
+    }
+
+    [Test]
+    public void Screen_LeftSensor_DoesNotDrawYellowContour()
+    {
+        AddLeftCliff();
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+        // El izquierdo rellena y delimita, pero no usa el contorno amarillo.
+        Assert.AreEqual(0, view.VisibleContourSegmentCount, "El izquierdo no dibuja contorno amarillo");
+        Assert.Greater(view.VisibleFillSegmentCount, 0);
+    }
+
+    [Test]
+    public void Screen_LeftMapContent_StaysInsidePanel()
+    {
+        AddFlatGround(); // sin borde: relleno llega a 50 m, excede el panel
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+        Assert.IsTrue(view.IsMapVisible);
+        // Toda barra de relleno visible debe estar dentro del rectángulo del mapa.
+        Assert.IsFalse(view.HasBarOutsidePanel(), "Ninguna marca fuera de la pantalla");
+    }
+
+    [Test]
+    public void Screen_LeftSensor_ShowsFrontArrowAndLeftSector()
+    {
+        AddLeftCliff();
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+        Assert.IsTrue(view.IsFrontArrowVisible, "La flecha Frente es visible");
+        Assert.IsTrue(view.IsActiveSectorVisible, "El sector izquierdo se resalta");
+        // El sector del Izquierdo cubre laterales y parte trasera (x<0 y z<0 en el mapa).
+        Assert.IsTrue(view.IsActiveSectorOnLeftSide(), "El sector incluye el lado izquierdo");
     }
 }

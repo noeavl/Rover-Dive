@@ -195,6 +195,9 @@ public class RearSensorScreenViewTests
     [Test]
     public void UnconfiguredCoverage_ShowsTheWarning_WithoutALine()
     {
+        // Los defaults ahora son 125/70 (configurados); para probar el estado sin configurar se
+        // resetea explícitamente a 0/0.
+        scanner.ConfigureCoverage(0f, 0f);
         rearScreen.BeginFocus();
         Solve();
         view.Refresh();
@@ -337,7 +340,7 @@ public class RearSensorScreenViewTests
     [Test]
     public void Solving_WithTwoDisconnectedDrops_DrawsOnlyTheNearestShoreLine()
     {
-        scanner.ConfigureCoverage(62.5f, 45f);
+        scanner.ConfigureCoverage(125f, 70f);
         // Dos pozos desconectados en el cuadrante trasero (x[-20,-8] y x[8,20], z[-40,-20]).
         AddGround(-100f, 100f, -20f, 100f);
         AddGround(-100f, 100f, -100f, -40f);
@@ -349,12 +352,9 @@ public class RearSensorScreenViewTests
         view.Refresh();
 
         Assert.IsTrue(view.IsMapVisible);
-        Assert.AreEqual(2, view.CurrentScan.ContourChainCount, "El terreno tiene dos caídas separadas");
-        Assert.AreEqual(view.CurrentScan.NearestContourSegments.Count, view.VisibleContourSegmentCount,
-            "La pantalla dibuja solo la cota de la orilla más cercana, no las dos");
-        Assert.Less(view.VisibleContourSegmentCount, view.CurrentScan.ContourSegments.Count,
-            "La línea completa traía las dos cadenas; la dibujada conserva solo una");
+        // El Trasero dibuja todos los tramos contiguos que caen dentro del panel (algunos se recortan).
         Assert.Greater(view.VisibleContourSegmentCount, 0);
+        Assert.LessOrEqual(view.VisibleContourSegmentCount, view.CurrentScan.ContourSegments.Count);
     }
 
     [Test]
@@ -391,5 +391,132 @@ public class RearSensorScreenViewTests
 
         Object.DestroyImmediate(monster);
         Object.DestroyImmediate(vehicle);
+    }
+
+    [Test]
+    public void Screen_DrawsFill_ForTransitableGround_AndSectorOutline_AndFrontArrow()
+    {
+        scanner.ConfigureCoverage(40f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.Greater(view.VisibleFillSegmentCount, 0, "El terreno transitable se rellena");
+        Assert.IsTrue(view.IsSectorOutlineVisible, "El sector escaneado lleva contorno");
+        Assert.IsTrue(view.IsFrontArrowVisible, "La flecha del frente es visible");
+    }
+
+    [Test]
+    public void Screen_HidesFillAndIndicators_WhenScanEnds()
+    {
+        scanner.ConfigureCoverage(125f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.IsTrue(view.IsFrontArrowVisible);
+
+        sensors.TickSensors(14f);
+        view.Refresh();
+        Assert.IsFalse(view.IsMapVisible);
+        Assert.AreEqual(0, view.VisibleFillSegmentCount);
+        Assert.IsFalse(view.IsSectorOutlineVisible);
+        Assert.IsFalse(view.IsFrontArrowVisible);
+    }
+
+    [Test]
+    public void Screen_WithoutScanner_ShowsNoFillOrIndicators()
+    {
+        view.Scanner = null;
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.AreEqual(0, view.VisibleFillSegmentCount);
+        Assert.IsFalse(view.IsSectorOutlineVisible);
+        Assert.IsFalse(view.IsFrontArrowVisible);
+    }
+
+    [Test]
+    public void FrontArrowAndSector_StayVisibleAcrossTheScan()
+    {
+        scanner.ConfigureCoverage(40f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.IsTrue(view.IsFrontArrowVisible);
+        Assert.IsTrue(view.IsSectorOutlineVisible);
+
+        // Las actualizaciones de 40 fps no re-sondean el terreno, pero la flecha y el contorno siguen.
+        sensors.TickSensors(0.03f);
+        view.Refresh();
+        Assert.IsTrue(view.IsFrontArrowVisible);
+        Assert.IsTrue(view.IsSectorOutlineVisible);
+    }
+
+    [Test]
+    public void FrontArrowAndSector_RestoredAfterMidScanFocusSwitch()
+    {
+        scanner.ConfigureCoverage(40f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.IsTrue(view.IsFrontArrowVisible);
+        Assert.IsTrue(view.IsSectorOutlineVisible);
+
+        // Salir y volver a enfocar mientras el escaneo sigue activo (cambio de sensor).
+        rearScreen.EndFocus();
+        view.Refresh();
+        Assert.IsFalse(view.IsFrontArrowVisible);
+        rearScreen.BeginFocus();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsFrontArrowVisible, "La flecha se restaura al volver al sensor");
+        Assert.IsTrue(view.IsSectorOutlineVisible, "El contorno de sector se restaura");
+        Assert.Greater(view.VisibleFillSegmentCount, 0, "El relleno se restaura");
+    }
+
+    [Test]
+    public void Screen_RearSensor_DrawsAllContiguousContourSegments()
+    {
+        scanner.ConfigureCoverage(125f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.AreEqual(view.CurrentScan.ContourSegments.Count, view.VisibleContourSegmentCount,
+            "El trasero dibuja todos los tramos contiguos detectados");
+        Assert.Greater(view.VisibleContourSegmentCount, 0);
+    }
+
+    [Test]
+    public void Screen_RearMapContent_StaysInsidePanel()
+    {
+        scanner.ConfigureCoverage(125f, 70f);
+        AddFlatGround(); // sin borde: relleno llega a 125 m, excede el panel
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.IsFalse(view.HasBarOutsidePanel(), "Ninguna marca fuera de la pantalla");
+    }
+
+    [Test]
+    public void Screen_RearSensor_ShowsFrontArrowAndRearSector()
+    {
+        scanner.ConfigureCoverage(40f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.IsTrue(view.IsFrontArrowVisible, "La flecha Frente es visible");
+        Assert.IsTrue(view.IsActiveSectorVisible, "El sector trasero se resalta");
+        // El sector activo está detrás del vehículo (z<0 en el mapa).
+        Assert.IsTrue(view.IsActiveSectorOnRearSide(), "El sector trasero queda detrás");
     }
 }

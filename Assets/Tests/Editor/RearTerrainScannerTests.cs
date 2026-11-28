@@ -110,6 +110,9 @@ public class RearTerrainScannerTests
     [Test]
     public void UnconfiguredCoverage_ReturnsAnEmptyScan()
     {
+        // Los defaults ahora son 125/70 (configurados); para probar el estado sin configurar se
+        // resetea explícitamente a 0/0.
+        scanner.ConfigureCoverage(0f, 0f);
         Assert.IsFalse(scanner.IsConfigured);
         Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -10f)));
         TerrainEdgeScan scan = scanner.Scan();
@@ -191,5 +194,119 @@ public class RearTerrainScannerTests
         Assert.AreEqual(0f, scanner.CoverageRange, 1e-3f);
         Assert.AreEqual(0f, scanner.CoverageHalfAngle, 1e-3f);
         Assert.IsFalse(scanner.IsConfigured, "Sin alcance ni semiángulo no hay cobertura");
+    }
+
+    [Test]
+    public void Coverage_WiderFanReachesRearCorners_AndDoubledRange()
+    {
+        // Defaults del componente: alcance duplicado y abanico ampliado (la escena depende de ellos).
+        Assert.AreEqual(125f, scanner.CoverageRange, 1e-3f, "Alcance por defecto duplicado");
+        Assert.AreEqual(70f, scanner.CoverageHalfAngle, 1e-3f, "Semiángulo por defecto ampliado");
+        Assert.IsTrue(scanner.IsConfigured);
+
+        scanner.ConfigureCoverage(125f, 70f);
+        Assert.IsTrue(scanner.IsConfigured);
+        // Esquinas traseras (≈135° y 225° absolutos, 45° del eje trasero) dentro del abanico.
+        Assert.IsTrue(scanner.IsAngleCovered(135f), "45° del eje trasero: esquina trasera");
+        Assert.IsTrue(scanner.IsAngleCovered(225f), "45° del eje trasero: otra esquina");
+        // 70° del eje trasero = 110°/250° absolutos: borde del abanico, dentro.
+        Assert.IsTrue(scanner.IsAngleCovered(110f), "70° del eje trasero (borde)");
+        Assert.IsTrue(scanner.IsAngleCovered(250f), "70° del eje trasero (borde)");
+        // 71° del eje trasero: fuera.
+        Assert.IsFalse(scanner.IsAngleCovered(109f), "71° del eje trasero");
+        // No alcanza el frente ni el lateral exacto.
+        Assert.IsFalse(scanner.IsAngleCovered(0f), "Frente");
+        Assert.IsFalse(scanner.IsAngleCovered(90f), "Lateral derecho exacto");
+        Assert.IsFalse(scanner.IsAngleCovered(270f), "Lateral izquierdo exacto");
+        // Alcance duplicado.
+        Assert.AreEqual(125f, scanner.CoverageRadius(180f), 1e-3f);
+        Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, -120f)), "Atrás a 120 m (antes 62.5)");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -130f)), "Más allá de 125 m");
+    }
+
+    /// <summary>Losa de suelo plano (coordenadas locales del vehículo) en todo el plano.</summary>
+    private void AddFlatGround() => AddGround(-200f, 200f, -200f, 200f);
+
+    [Test]
+    public void Scan_ExposesFillRadius_PerSample()
+    {
+        // Suelo firme hasta 10 m detrás; más allá, barranco. Cobertura 125 m.
+        scanner.ConfigureCoverage(125f, 70f);
+        AddGround(-100f, 100f, -10f, 100f);
+        TerrainEdgeScan scan = scanner.Scan();
+
+        int rear = System.Linq.Enumerable.Range(0, scan.SampleCount)
+            .First(i => Mathf.Approximately(scan.GetAngle(i), 180f));
+        // Hay borde a 10 m: el relleno transitable llega hasta el borde.
+        Assert.AreEqual(10f, scan.GetFillRadius(rear), 0.15f);
+        Assert.IsTrue(scan.IsTransitableAt(rear));
+        Assert.Greater(scan.FillSampleCount, 0);
+    }
+
+    [Test]
+    public void Scan_FillRadius_IsCoverageRadius_WhenNoEdge()
+    {
+        scanner.ConfigureCoverage(125f, 70f);
+        AddFlatGround();
+        TerrainEdgeScan scan = scanner.Scan();
+
+        int rear = System.Linq.Enumerable.Range(0, scan.SampleCount)
+            .First(i => Mathf.Approximately(scan.GetAngle(i), 180f));
+        // Sin borde: todo el alcance es transitable.
+        Assert.AreEqual(125f, scan.GetFillRadius(rear), 0.15f);
+        Assert.IsTrue(scan.IsTransitableAt(rear));
+    }
+
+    [Test]
+    public void Scan_NonFirmFirstSample_IsNotTransitable()
+    {
+        // Hoyo justo detrás del vehículo: la primera muestra ya no es firme.
+        scanner.ConfigureCoverage(125f, 70f);
+        AddGround(-100f, -3f, -100f, 100f);   // izquierda
+        AddGround(3f, 100f, -100f, 100f);     // derecha
+        AddGround(-3f, 3f, 0f, 100f);         // frente (z>=0)
+        // z<0 entre x[-3,3] queda sin suelo: no transitable justo detrás.
+        TerrainEdgeScan scan = scanner.Scan();
+        int rear = System.Linq.Enumerable.Range(0, scan.SampleCount)
+            .First(i => Mathf.Approximately(scan.GetAngle(i), 180f));
+        Assert.IsFalse(scan.IsTransitableAt(rear));
+        Assert.AreEqual(0f, scan.GetFillRadius(rear), 1e-3f);
+    }
+
+    [Test]
+    public void Scan_RockInCoverage_IsNotTransitable_AndFlaggedObstacle()
+    {
+        scanner.ConfigureCoverage(125f, 70f);
+        AddFlatGround();
+        // Roca a 20 m detrás del vehículo.
+        var rock = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        rock.name = "Rock_Test";
+        rock.transform.SetParent(groundRoot.transform, false);
+        rock.transform.localPosition = new Vector3(0f, 0.5f, -20f);
+        rock.transform.localScale = new Vector3(2f, 1f, 2f);
+        rock.AddComponent<TerrainObstacle>();
+        Physics.SyncTransforms();
+        TerrainEdgeScan scan = scanner.Scan();
+
+        int rear = System.Linq.Enumerable.Range(0, scan.SampleCount)
+            .First(i => Mathf.Approximately(scan.GetAngle(i), 180f));
+        Assert.IsFalse(scan.IsTransitableAt(rear), "La roca no es transitable");
+        Assert.IsTrue(scan.IsObstacleAt(rear), "Se marca como obstáculo");
+        Assert.AreEqual(0f, scan.GetFillRadius(rear), 1e-3f);
+    }
+
+    [Test]
+    public void Scan_Pit_IsNotTransitable_AndFlaggedCliff()
+    {
+        scanner.ConfigureCoverage(125f, 70f);
+        // Suelo con hoyo detrás (z<-10).
+        AddGround(-100f, 100f, -10f, 100f);
+        TerrainEdgeScan scan = scanner.Scan();
+        int rear = System.Linq.Enumerable.Range(0, scan.SampleCount)
+            .First(i => Mathf.Approximately(scan.GetAngle(i), 180f));
+        // El borde es un barranco (no obstáculo); el relleno llega hasta el borde.
+        Assert.AreEqual(TerrainKind.Cliff, scan.GetEdgeKind(rear));
+        Assert.IsFalse(scan.IsObstacleAt(rear));
+        Assert.Greater(scan.GetFillRadius(rear), 0f, "El relleno llega hasta el borde del barranco");
     }
 }

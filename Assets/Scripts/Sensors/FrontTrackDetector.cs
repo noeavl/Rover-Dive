@@ -30,6 +30,12 @@ public class FrontTrackDetector : MonoBehaviour
     [Tooltip("Capas que cuentan como obstáculo.")]
     [SerializeField] private LayerMask obstacleLayers = ~0;
 
+    [Tooltip("Capas que cuentan como suelo para detectar pozos/precipicios.")]
+    [SerializeField] private LayerMask groundLayers = ~0;
+
+    [Tooltip("Paso (m) del sondeo del terreno a lo largo de la oruga.")]
+    [SerializeField] private float radialStep = 0.5f;
+
     /// <summary>Semiextensiones de la hitbox en espacio local del vehículo.</summary>
     public Vector3 HitboxHalfExtents
     {
@@ -57,8 +63,9 @@ public class FrontTrackDetector : MonoBehaviour
     }
 
     /// <summary>
-    /// Busca el primer obstáculo frente a <paramref name="track"/> hasta <paramref name="maxDistance"/>
-    /// metros. Retorna true y la distancia (desde el frente del vehículo) si encuentra uno.
+    /// Busca el primer obstáculo o peligro del terreno (pozo/precipicio) frente a
+    /// <paramref name="track"/> hasta <paramref name="maxDistance"/> metros. Retorna true y la
+    /// distancia (desde el frente del vehículo) si encuentra uno.
     /// </summary>
     public bool TryDetectObstacle(FrontTrack track, float maxDistance, out float distance)
     {
@@ -67,6 +74,8 @@ public class FrontTrackDetector : MonoBehaviour
         {
             return false;
         }
+
+        float nearest = float.PositiveInfinity;
 
         RaycastHit[] hits = Physics.BoxCastAll(
             GetWorldOrigin(track),
@@ -77,7 +86,6 @@ public class FrontTrackDetector : MonoBehaviour
             obstacleLayers,
             QueryTriggerInteraction.Ignore);
 
-        float nearest = float.PositiveInfinity;
         foreach (RaycastHit hit in hits)
         {
             if (!IsObstacle(hit))
@@ -88,6 +96,13 @@ public class FrontTrackDetector : MonoBehaviour
             nearest = Mathf.Min(nearest, hit.distance);
         }
 
+        // Sondeo del terreno: pozos y precipicios a lo largo de la oruga.
+        float terrain = FindTerrainHazard(track, maxDistance);
+        if (terrain < nearest)
+        {
+            nearest = terrain;
+        }
+
         if (float.IsPositiveInfinity(nearest))
         {
             return false;
@@ -95,6 +110,34 @@ public class FrontTrackDetector : MonoBehaviour
 
         distance = nearest;
         return true;
+    }
+
+    /// <summary>
+    /// Distancia (m) al primer pozo/precipicio a lo largo de la oruga indicada, o infinito si no hay.
+    /// Solo cuenta un peligro si el terreno arrancó firme (desde el vehículo) y luego termina en
+    /// barranco, para no marcar como pozo un escenario sin suelo inicial ni una isla firme aislada.
+    /// </summary>
+    private float FindTerrainHazard(FrontTrack track, float maxDistance)
+    {
+        Vector3 origin = GetLocalOrigin(track);
+        float step = Mathf.Max(0.05f, radialStep);
+        // El primer sondeo debe ser firme para considerar un pozo real.
+        TerrainKind first = TerrainGround.ClassifyDetailed(transform, origin.x, origin.z + step, groundLayers, null);
+        if (first != TerrainKind.Firm)
+        {
+            return float.PositiveInfinity;
+        }
+        for (float d = step * 2f; d <= maxDistance; d += step)
+        {
+            float localX = origin.x;
+            float localZ = origin.z + d;
+            TerrainKind kind = TerrainGround.ClassifyDetailed(transform, localX, localZ, groundLayers, null);
+            if (kind == TerrainKind.Cliff)
+            {
+                return d;
+            }
+        }
+        return float.PositiveInfinity;
     }
 
     private bool IsObstacle(RaycastHit hit)

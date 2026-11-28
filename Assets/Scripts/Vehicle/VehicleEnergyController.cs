@@ -63,6 +63,17 @@ public class VehicleEnergyController : MonoBehaviour
         set => enableEnergyLogs = value;
     }
 
+    // Estado de ejecución, no dato de autoría: lo gobierna VehicleNoClipController y nunca se
+    // serializa. Mientras está activo, Update no drena energía (modo no-clip).
+    private bool consumptionPaused;
+
+    /// <summary>True mientras el consumo por marcha está en pausa (modo no-clip). No afecta a <see cref="ConsumeStep"/>.</summary>
+    public bool ConsumptionPaused
+    {
+        get => consumptionPaused;
+        set => consumptionPaused = value;
+    }
+
     public VehicleEnergySettings Settings
     {
         get => settings;
@@ -165,6 +176,9 @@ public class VehicleEnergyController : MonoBehaviour
     private void Update()
     {
         CheckLogToggleInput();
+
+        // Modo no-clip: el consumo por marcha queda en pausa; el tanque no baja.
+        if (consumptionPaused) return;
 
         if (movementController == null) return;
 

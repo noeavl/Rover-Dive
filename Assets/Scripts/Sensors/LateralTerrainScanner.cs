@@ -3,8 +3,9 @@ using UnityEngine;
 
 /// <summary>
 /// Resultado genérico de un escaneo de terreno (Sensor Izquierdo S3-06 / Sensor Trasero S3-08): por
-/// cada dirección cubierta, el alcance de la cobertura y la distancia al borde del terreno firme
-/// (NaN si no hay borde dentro de la cobertura). Los puntos se expresan en el plano del vehículo:
+/// cada dirección cubierta, el alcance de la cobertura, la distancia al borde del terreno firme
+/// (NaN si no hay borde) y el relleno transitable (distancia del vehículo al límite del terreno
+/// firme; 0 si la muestra no es transitable). Los puntos se expresan en el plano del vehículo:
 /// x = derecha, y = adelante (metros).
 /// </summary>
 public sealed class TerrainEdgeScan
@@ -12,16 +13,19 @@ public sealed class TerrainEdgeScan
     private readonly float[] angles;
     private readonly float[] coverageRadii;
     private readonly float[] edgeDistances;
+    private readonly float[] fillRadii;
+    private readonly TerrainKind[] edgeKinds;
     private readonly List<KeyValuePair<Vector2, Vector2>> contour = new List<KeyValuePair<Vector2, Vector2>>();
 
     /// <summary>Segmentos de la única cota que se conserva: la de la orilla más cercana.</summary>
     private readonly List<KeyValuePair<Vector2, Vector2>> nearestContour = new List<KeyValuePair<Vector2, Vector2>>();
 
-    public TerrainEdgeScan(float[] angles, float[] coverageRadii, float[] edgeDistances)
+    public TerrainEdgeScan(float[] angles, float[] coverageRadii, float[] edgeDistances, float innerRadius = 0f, TerrainKind[] edgeKinds = null)
     {
         this.angles = angles;
         this.coverageRadii = coverageRadii;
         this.edgeDistances = edgeDistances;
+        this.edgeKinds = edgeKinds;
 
         // Agrupa las muestras con borde en cadenas contiguas (una por cada caída/desnivel).
         var chains = new List<List<int>>();
@@ -54,6 +58,30 @@ public sealed class TerrainEdgeScan
             if (HasEdgeAt(i))
             {
                 EdgeSampleCount++;
+            }
+        }
+
+        // Relleno transitable por muestra: distancia del vehículo al límite del terreno transitable.
+        // - Sin cobertura (coverageRadii[i] <= 0) → 0 (no transitable).
+        // - Primer punto ya no firme (edgeDistances[i] <= innerRadius) → 0 (no transitable).
+        // - Borde con obstáculo → 0 (el obstáculo bloquea la dirección).
+        // - Con borde (barranco) → min(borde, cobertura) (relleno hasta el borde).
+        // - Sin borde (NaN) → toda la cobertura es transitable.
+        fillRadii = new float[SampleCount];
+        FillSampleCount = 0;
+        for (int i = 0; i < SampleCount; i++)
+        {
+            float coverage = coverageRadii[i];
+            float edge = edgeDistances[i];
+            bool hasEdge = !float.IsNaN(edge);
+            bool firstPointFirm = !hasEdge || edge > innerRadius;
+            bool obstacle = hasEdge && GetEdgeKind(i) == TerrainKind.Obstacle;
+            bool transitable = coverage > 0f && firstPointFirm && !obstacle;
+            float fill = !transitable ? 0f : (hasEdge ? Mathf.Min(edge, coverage) : coverage);
+            fillRadii[i] = fill;
+            if (fill > 0f)
+            {
+                FillSampleCount++;
             }
         }
 
@@ -127,8 +155,27 @@ public sealed class TerrainEdgeScan
     /// <summary>Distancia (m) al borde del terreno firme, o NaN si no hay borde.</summary>
     public float GetEdgeDistance(int index) => edgeDistances[index];
 
+    /// <summary>Clase del terreno en el borde de la muestra <paramref name="index"/> (Firm/Cliff/Obstacle).</summary>
+    public TerrainKind GetEdgeKind(int index) => edgeKinds != null && index < edgeKinds.Length ? edgeKinds[index] : TerrainKind.Firm;
+
+    /// <summary>True si el borde de la muestra <paramref name="index"/> es un obstáculo físico (roca/pared).</summary>
+    public bool IsObstacleAt(int index) => GetEdgeKind(index) == TerrainKind.Obstacle;
+
     /// <summary>True si en la muestra <paramref name="index"/> se encontró borde.</summary>
     public bool HasEdgeAt(int index) => !float.IsNaN(edgeDistances[index]);
+
+    /// <summary>Cantidad de muestras con relleno transitable (&gt; 0).</summary>
+    public int FillSampleCount { get; }
+
+    /// <summary>
+    /// Distancia (m) del vehículo al límite del terreno transitable en la muestra
+    /// <paramref name="index"/>: 0 si la muestra no es transitable (sin cobertura o primer punto no
+    /// firme), <c>min(borde, cobertura)</c> si hay borde, o la cobertura completa si no hay borde.
+    /// </summary>
+    public float GetFillRadius(int index) => fillRadii[index];
+
+    /// <summary>True si la muestra <paramref name="index"/> tiene relleno transitable (&gt; 0).</summary>
+    public bool IsTransitableAt(int index) => fillRadii[index] > 0f;
 
     /// <summary>Punto del límite de la cobertura en la muestra <paramref name="index"/>.</summary>
     public Vector2 GetCoveragePoint(int index) => Polar(angles[index], coverageRadii[index]);
@@ -144,12 +191,13 @@ public sealed class TerrainEdgeScan
 }
 
 /// <summary>
-/// Detección del Sensor Izquierdo (S3-06, GDD 16.8.3): cubre el suelo de los laterales a distancia
-/// media y una distancia corta hacia atrás, con un recorte en «V» que excluye toda la parte delantera.
-/// Por cada dirección cubierta sondea el suelo hacia abajo, desde fuera de la carrocería hacia afuera;
-/// el primer punto sin suelo o con un desnivel igual o mayor que <see cref="DropThreshold"/> bajo la base
-/// del vehículo marca el borde del terreno firme (refinado por bisección). Qué es firme lo decide
-/// <see cref="TerrainGround"/> (S4-05), el mismo dato que usa el filo físico del mundo. Ignora los colliders del propio
+/// Detección del Sensor Izquierdo (S3-06, GDD 16.8.3): base circular con recorte frontal en «V»
+/// que excluye la parte delantera. La cobertura es mayor hacia los laterales (50 m) que hacia
+/// atrás (16 m, elipse que se acorta en el cuadrante trasero). Por cada dirección cubierta sondea
+/// el suelo hacia abajo, desde fuera de la carrocería hacia afuera; el primer punto sin suelo o con
+/// un desnivel igual o mayor que <see cref="DropThreshold"/> bajo la base del vehículo marca el
+/// borde del terreno firme (refinado por bisección). Qué es firme lo decide <see cref="TerrainGround"/>
+/// (S4-05), el mismo dato que usa el filo físico del mundo. Ignora los colliders del propio
 /// vehículo y los triggers.
 /// </summary>
 public class LateralTerrainScanner : MonoBehaviour
@@ -157,13 +205,13 @@ public class LateralTerrainScanner : MonoBehaviour
     private const int RefineIterations = 6;
 
     [Tooltip("Alcance (m) hacia los laterales (distancia media).")]
-    [SerializeField] private float lateralRange = 25f;
+    [SerializeField] private float lateralRange = 50f;
 
     [Tooltip("Alcance (m) hacia atrás (distancia corta).")]
-    [SerializeField] private float rearRange = 8f;
+    [SerializeField] private float rearRange = 16f;
 
     [Tooltip("Mitad del recorte en «V» frontal (grados a cada lado del frente) que el sensor no cubre.")]
-    [SerializeField, Range(0f, 89f)] private float frontExclusionHalfAngle = 45f;
+    [SerializeField, Range(0f, 89f)] private float frontExclusionHalfAngle = 30f;
 
     [Tooltip("Distancia (m) desde el centro del vehículo a partir de la cual se sondea (fuera de la carrocería).")]
     [SerializeField] private float innerRadius = 2.2f;
@@ -197,8 +245,10 @@ public class LateralTerrainScanner : MonoBehaviour
     }
 
     /// <summary>
-    /// Alcance (m) de la cobertura en la dirección <paramref name="angle"/>: distancia media hacia los
-    /// laterales y elipse que se acorta hasta la distancia trasera; 0 dentro del recorte frontal.
+    /// Alcance (m) de la cobertura en la dirección <paramref name="angle"/>: base circular
+    /// (<see cref="lateralRange"/>) en el hemisferio frontal/lateral y elipse que se acorta hasta
+    /// la distancia trasera (<see cref="rearRange"/>) en el cuadrante trasero; 0 dentro del recorte
+    /// frontal.
     /// </summary>
     public float CoverageRadius(float angle)
     {
@@ -212,9 +262,11 @@ public class LateralTerrainScanner : MonoBehaviour
         float cos = Mathf.Cos(radians);
         if (cos >= 0f)
         {
+            // Hemisferio frontal/lateral: base perfectamente circular.
             return lateralRange;
         }
 
+        // Cuadrante trasero: elipse que se acorta hasta la distancia corta.
         float x = sin / lateralRange;
         float z = cos / rearRange;
         return 1f / Mathf.Sqrt(x * x + z * z);
@@ -255,14 +307,16 @@ public class LateralTerrainScanner : MonoBehaviour
         var angles = new float[count];
         var coverage = new float[count];
         var edges = new float[count];
+        var kinds = new TerrainKind[count];
         for (int i = 0; i < count; i++)
         {
             angles[i] = Mathf.Min(end, start + i * step);
             coverage[i] = CoverageRadius(angles[i]);
             edges[i] = FindEdge(angles[i], coverage[i]);
+            kinds[i] = ClassifyAt(angles[i], edges[i]);
         }
 
-        return new TerrainEdgeScan(angles, coverage, edges);
+        return new TerrainEdgeScan(angles, coverage, edges, innerRadius, kinds);
     }
 
     private float FindEdge(float angle, float maxRadius)
@@ -274,7 +328,7 @@ public class LateralTerrainScanner : MonoBehaviour
 
         float radians = angle * Mathf.Deg2Rad;
         var direction = new Vector2(Mathf.Sin(radians), Mathf.Cos(radians));
-        if (!IsFirm(direction, innerRadius))
+        if (!IsFirmDetailed(direction, innerRadius))
         {
             return innerRadius;
         }
@@ -284,7 +338,7 @@ public class LateralTerrainScanner : MonoBehaviour
         while (lastFirm < maxRadius)
         {
             float next = Mathf.Min(maxRadius, lastFirm + step);
-            if (!IsFirm(direction, next))
+            if (!IsFirmDetailed(direction, next))
             {
                 return Refine(direction, lastFirm, next);
             }
@@ -295,12 +349,30 @@ public class LateralTerrainScanner : MonoBehaviour
         return float.NaN;
     }
 
+    private TerrainKind ClassifyAt(float angle, float edgeDistance)
+    {
+        if (float.IsNaN(edgeDistance))
+        {
+            return TerrainKind.Firm;
+        }
+        float radians = angle * Mathf.Deg2Rad;
+        var direction = new Vector2(Mathf.Sin(radians), Mathf.Cos(radians));
+        // Clasifica justo más allá del borde (donde el terreno deja de ser firme).
+        float probe = edgeDistance + 0.1f;
+        return TerrainGround.ClassifyDetailed(transform, direction.x * probe, direction.y * probe, groundLayers, null);
+    }
+
+    private bool IsFirmDetailed(Vector2 direction, float radius)
+    {
+        return TerrainGround.ClassifyDetailed(transform, direction.x * radius, direction.y * radius, groundLayers, null) == TerrainKind.Firm;
+    }
+
     private float Refine(Vector2 direction, float firm, float notFirm)
     {
         for (int i = 0; i < RefineIterations; i++)
         {
             float middle = (firm + notFirm) * 0.5f;
-            if (IsFirm(direction, middle))
+            if (IsFirmDetailed(direction, middle))
             {
                 firm = middle;
             }
@@ -311,11 +383,6 @@ public class LateralTerrainScanner : MonoBehaviour
         }
 
         return (firm + notFirm) * 0.5f;
-    }
-
-    private bool IsFirm(Vector2 direction, float radius)
-    {
-        return IsFirmGround(direction.x * radius, direction.y * radius);
     }
 
     private void OnDrawGizmosSelected()

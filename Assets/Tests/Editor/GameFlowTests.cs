@@ -34,6 +34,7 @@ public class GameFlowTests
         quits = 0;
         flow.LoadMission = m => loads.Add(m);
         flow.QuitGame = () => quits++;
+        flow.Progress = new GameProgress(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rd_gameflow_progress_unused.json"));
     }
 
     [TearDown]
@@ -156,10 +157,12 @@ public class GameFlowTests
     // ---------------------------------------------------------------- Escenario 3 — Final
 
     [Test]
-    public void Scenario3_CompletingMission2_EndsTheGameInBlack()
+    public void Scenario3_CompletingMission2_EndsTheGame_WithCredits()
     {
         StartMission(2);
         bool finished = false;
+        int credits = 0;
+        flow.ShowCredits = () => credits++;
         flow.GameFinished += () => finished = true;
 
         level.NotifyGoalReached(level.Goals[0]);
@@ -168,10 +171,12 @@ public class GameFlowTests
         Assert.AreEqual(GameFlowPhase.Finished, flow.Phase);
         Assert.IsTrue(finished);
         Assert.IsEmpty(loads, "No hay misión 3 ni menú");
-        Assert.AreEqual(1f, flow.Fader.Alpha, 1e-4f, "Fundido directo a negro, sin título ni créditos");
+        Assert.AreEqual(1f, flow.Fader.Alpha, 1e-4f, "Fundido directo a negro");
+        Assert.AreEqual(1, credits, "Los créditos son el final del juego (S5-14)");
 
         Advance(10f);
-        Assert.AreEqual(1, quits, "La partida concluye");
+        Assert.AreEqual(0, quits, "El juego no se cierra solo: tras los créditos vuelve el menú");
+        Assert.AreEqual(1, credits);
         Assert.AreEqual(1f, flow.Fader.Alpha, 1e-4f);
     }
 

@@ -42,6 +42,18 @@ public class VehicleTerrainGuard : MonoBehaviour
     /// <summary>True desde que el vehículo cae por un barranco. Ya no responde a los mandos.</summary>
     public bool IsDestroyed { get; private set; }
 
+    // Estado de ejecución, no dato de autoría: lo gobierna VehicleNoClipController y nunca se
+    // serializa. Mientras está activo, la guardia no clasifica el suelo ni reacciona a choques
+    // (modo no-clip: el vehículo vuela por encima de barrancos sin destruirse).
+    private bool suspended;
+
+    /// <summary>True mientras la guardia de terreno está suspendida (modo no-clip).</summary>
+    public bool Suspended
+    {
+        get => suspended;
+        set => suspended = value;
+    }
+
     /// <summary>Se invoca una sola vez cuando el vehículo queda destruido por caída (S4-08 decide el reinicio).</summary>
     public event Action<VehicleTerrainGuard> Destroyed;
 
@@ -62,11 +74,13 @@ public class VehicleTerrainGuard : MonoBehaviour
 
     private void FixedUpdate()
     {
+        if (suspended) return;
         EvaluateTerrain();
     }
 
     private void OnCollisionEnter(Collision collision)
     {
+        if (suspended) return;
         HandleCollision(collision.collider);
     }
 

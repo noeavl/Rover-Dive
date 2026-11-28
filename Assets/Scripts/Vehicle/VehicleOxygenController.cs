@@ -79,6 +79,17 @@ public class VehicleOxygenController : MonoBehaviour
     /// <summary>True desde que el jugador murió por asfixia. El tanque deja de drenar.</summary>
     public bool IsDead => isDead;
 
+    // Estado de ejecución, no dato de autoría: lo gobierna VehicleNoClipController y nunca se
+    // serializa. Mientras está activo, Update no avanza el drenaje (modo no-clip).
+    private bool consumptionPaused;
+
+    /// <summary>True mientras el drenaje de oxígeno está en pausa (modo no-clip).</summary>
+    public bool ConsumptionPaused
+    {
+        get => consumptionPaused;
+        set => consumptionPaused = value;
+    }
+
     /// <summary>True si la alarma ya sonó en el ciclo actual (se limpia con <see cref="ResetDrain"/>).</summary>
     public bool AlarmFired => alarmFired;
 
@@ -373,6 +384,10 @@ public class VehicleOxygenController : MonoBehaviour
     private void Update()
     {
         CheckLogToggleInput();
+
+        // Modo no-clip: el drenaje de oxígeno queda en pausa; el tanque no baja.
+        if (consumptionPaused) return;
+
         Tick(Time.deltaTime);
         EmitPeriodicLog(Time.deltaTime);
         PushLevelToDial(Time.deltaTime);

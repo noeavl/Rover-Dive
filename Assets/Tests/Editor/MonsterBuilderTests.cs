@@ -69,6 +69,34 @@ public class MonsterBuilderTests
         Assert.AreEqual(1, monster.GetComponentsInChildren<MonsterController>(true).Length);
     }
 
+    // ---------------------------------------------- Reacciones 1 a 3 frente al vehículo (S5-03)
+
+    [Test]
+    public void ItCarriesItsReactionToTheVehicleAsAnInterestedStartingAtZero()
+    {
+        var interested = monster.GetComponent<ProvisionalInterested>();
+
+        Assert.IsNotNull(interested, "ProvisionalEnemyReaction lo encuentra junto con el resto de Interesados");
+        Assert.AreEqual(0, interested.CurrentReaction, "No reacciona a un vehículo que todavía no se ha acercado");
+    }
+
+    [Test]
+    public void ItCarriesItsVehicleReactionController()
+    {
+        Assert.IsNotNull(monster.GetComponent<MonsterVehicleReactionController>());
+    }
+
+    [Test]
+    public void ItStillDoesNotImplementIEnemyReaction()
+    {
+        // La HU no implementa IEnemyReaction en el monstruo: eso desplazaría la resolución de
+        // SensorEffectsManager.ResolveProvider para toda la escena, no solo para el monstruo.
+        foreach (Component component in monster.GetComponentsInChildren<Component>(true))
+        {
+            Assert.IsFalse(component is IEnemyReaction, $"{component.GetType().Name} no debería implementar IEnemyReaction");
+        }
+    }
+
     [Test]
     public void TheSilhouetteIsVisibleAndStandsOnItsOrigin()
     {

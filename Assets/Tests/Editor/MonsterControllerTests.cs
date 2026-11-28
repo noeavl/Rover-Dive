@@ -444,6 +444,47 @@ public class MonsterControllerTests
         }
     }
 
+    // ----------------------------- Puntos de extensión para las Reacciones 1 a 3 (S5-03)
+
+    [Test]
+    public void FreezingTheTurnKeepsTheWaitCountdownAndTheLandingPointIntact()
+    {
+        monster.Initialize();
+        monster.Tick(3f);
+        float secondsLeftBeforeFreeze = monster.SecondsToNextTurn;
+
+        monster.ExternalControl = true;
+        monster.Tick(100f);
+
+        Assert.AreEqual(MonsterController.TurnPhase.Waiting, monster.Phase, "Congelado no avanza de fase");
+        Assert.AreEqual(secondsLeftBeforeFreeze, monster.SecondsToNextTurn, 1e-4f, "El progreso de la espera no se pierde");
+
+        monster.ExternalControl = false;
+        monster.Tick(monster.SecondsToNextTurn + Dt);
+        Assert.AreEqual(MonsterController.TurnPhase.Moving, monster.Phase, "Al descongelar retoma donde iba");
+    }
+
+    [Test]
+    public void ExclusionAppliesToExactlyOneUpcomingPlanThenClears()
+    {
+        // Se simula el vehículo como un AttractionBody más (hoy el real es S5-07): el mecanismo de
+        // exclusión debe funcionar sobre cualquier identidad, no solo sobre un tipo concreto.
+        AttractionBody roca = AddTarget(Arena, 24, 120f);
+        AttractionBody fakeVehicle = AddTarget(Arena + Vector3.right * 10f, 90, 50f);
+
+        monster.ExcludeFromNextDeterminedTurn(fakeVehicle.gameObject);
+
+        IReadOnlyList<MonsterTargetSnapshot> filtered = monster.CollectTargets();
+        Assert.AreEqual(1, filtered.Count, "El objetivo vedado no aparece mientras la exclusión siga sin consumirse");
+        Assert.AreEqual(roca.CurrentAmount, filtered[0].Amount, "La roca sigue disponible");
+
+        monster.Initialize();
+        monster.Tick(monster.SecondsToNextTurn + Dt);
+
+        IReadOnlyList<MonsterTargetSnapshot> afterOneTurn = monster.CollectTargets();
+        Assert.AreEqual(2, afterOneTurn.Count, "La exclusión se consumió en el primer BeginDisplacement y no vuelve a aplicarse");
+    }
+
     // ------------------------------------------ Escenario 7: ajustable sin recompilar
 
     [Test]
