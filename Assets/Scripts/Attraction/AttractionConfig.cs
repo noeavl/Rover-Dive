@@ -58,6 +58,15 @@ public class AttractionConfig
     [Tooltip("Aumento (%) de la velocidad de generación mientras alcanza un máximo recién modificado (+300 % = 4×).")]
     public float generationBoostPercentage = 300f;
 
+    [Tooltip("Cada cuántos segundos la cantidad se acerca 1 unidad a su máximo actual (autorregulación).")]
+    public float regulationIntervalSeconds = 2f;
+
+    [Tooltip("Unidades que se acercan al máximo en cada paso de autorregulación.")]
+    public int regulationStep = 1;
+
+    [Tooltip("Unidades por segundo que baja la Atracción mientras un Interesado atiende el Área (GDD 16.3: hasta 1).")]
+    public float drainPerSecond = 0.5f;
+
     /// <summary>Valores del GDD 16.7 para La Roca: máximo 24, +10 o −10 por turno de 9–13 s, +300 %, círculo de 120 m.</summary>
     public static AttractionConfig CreateLaRocaDefault()
     {
@@ -84,6 +93,9 @@ public class AttractionConfig
         copy.turnMaxSeconds = Mathf.Max(copy.turnMinSeconds, turnMaxSeconds);
         copy.maxVariation = Mathf.Max(0, maxVariation);
         copy.generationBoostPercentage = Mathf.Max(0f, generationBoostPercentage);
+        copy.regulationIntervalSeconds = regulationIntervalSeconds > 0f ? regulationIntervalSeconds : 2f;
+        copy.regulationStep = Mathf.Max(1, regulationStep);
+        copy.drainPerSecond = NonNegative(drainPerSecond, 0.5f);
         return copy;
     }
 
@@ -124,6 +136,11 @@ public class AttractionConfig
         }
 
         return copy;
+    }
+
+    private static float NonNegative(float value, float fallback)
+    {
+        return float.IsNaN(value) ? fallback : Mathf.Max(0f, value);
     }
 }
 

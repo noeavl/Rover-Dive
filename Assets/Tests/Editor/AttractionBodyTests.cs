@@ -43,6 +43,12 @@ public class AttractionBodyTests
         return config;
     }
 
+    private AttractionBody NewBody(int max, int initial)
+    {
+        body.Initialize(NoTurns(max, initial));
+        return body;
+    }
+
     // ---------------------------------------------------------------- Valores del GDD
 
     [Test]
@@ -215,5 +221,44 @@ public class AttractionBodyTests
         CollectionAssert.Contains(AttractionRegistry.BodiesAt(new Vector3(100f, 0f, 0f)), body);
         CollectionAssert.DoesNotContain(AttractionRegistry.BodiesAt(new Vector3(200f, 0f, 0f)), body);
         Assert.IsInstanceOf<IEnvironmentAttention>(body, "Usa el mismo puerto que los sensores");
+    }
+
+    // ---------------------------------------------------------------- Drenaje y recuperación
+
+    [Test]
+    public void AttendedBodyDrainsToMinimumOne()
+    {
+        AttractionBody attended = NewBody(max: 24, initial: 24);
+
+        attended.SetAttended(true);
+        attended.Tick(48f);
+
+        Assert.AreEqual(1, attended.CurrentAmount);
+        Assert.IsTrue(attended.IsAttended);
+    }
+
+    [Test]
+    public void ReEntryInterruptsRecoveryAndDrainsAgain()
+    {
+        AttractionBody attended = NewBody(max: 24, initial: 24);
+
+        attended.SetAttended(true);
+        attended.Tick(10f);
+        attended.SetAttended(false);
+        attended.Tick(4f);
+        attended.SetAttended(true);
+        attended.Tick(4f);
+
+        Assert.AreEqual(19, attended.CurrentAmount);
+    }
+
+    [Test]
+    public void UnattendedBodyRecoversOneUnitEveryTwoSeconds()
+    {
+        AttractionBody attended = NewBody(max: 24, initial: 10);
+
+        attended.Tick(6f);
+
+        Assert.AreEqual(13, attended.CurrentAmount);
     }
 }

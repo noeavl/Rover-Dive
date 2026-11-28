@@ -2,6 +2,19 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>Sonidos que el monstruo puede disparar (S5-10, GDD 16.6: Reacciones 2, 4 y 5).</summary>
+public enum MonsterSoundEvent
+{
+    /// <summary>Reacción 2: se detiene junto al vehículo.</summary>
+    Interact = 0,
+
+    /// <summary>Reacción 4: abolla la cabina.</summary>
+    Impact = 1,
+
+    /// <summary>Reacción 5: destruye el vehículo.</summary>
+    Death = 2
+}
+
 /// <summary>
 /// El monstruo del nivel 2 (S5-02, GDD 16.6): objeto «Activo» que recorre el mapa por turnos y elige su
 /// objetivo por Atracción. Encadena las decisiones puras de <see cref="MonsterBrain"/> con el cuerpo
@@ -77,9 +90,20 @@ public class MonsterController : MonoBehaviour
     private Bounds mapBounds;
     private MonsterTurnPlan plan;
     private bool started;
+    private bool forcedDeterminedNext;
 
     /// <summary>Se invoca al abrir cada turno, con el plan recién decidido.</summary>
     public event Action<MonsterTurnPlan> TurnStarted;
+
+    /// <summary>
+    /// Sonido de una reacción del monstruo (S5-10). Lo dispara la reacción que corresponda —2, 4 o 5—
+    /// y lo escucha <see cref="MonsterSoundBridge"/>, que lo enruta a <see cref="MonsterAudioGateway"/>.
+    /// Vive aquí y no en cada reacción para que todas suenen por el mismo punto (Regla 1).
+    /// </summary>
+    public event Action<MonsterSoundEvent> SoundEvent;
+
+    /// <summary>Dispara <see cref="SoundEvent"/>. Lo llaman las reacciones del monstruo cuando ocurren.</summary>
+    public void RaiseSound(MonsterSoundEvent sound) => SoundEvent?.Invoke(sound);
 
     /// <summary>
     /// Conductas del monstruo. Se cargan del JSON externo si nadie las inyecta antes, de modo que el
@@ -100,6 +124,12 @@ public class MonsterController : MonoBehaviour
     /// <see cref="MonsterBrain.PlanTurn"/>.
     /// </summary>
     public Func<float> Random01 { get; set; } = () => UnityEngine.Random.value;
+
+    /// <summary>True si el monstruo debe existir en el nivel (perfil y amenazas permitidas).</summary>
+    public static bool ShouldSpawn(MonsterProfile profile, bool allowsThreats)
+    {
+        return profile != MonsterProfile.None && allowsThreats;
+    }
 
     /// <summary>Parte del turno en curso.</summary>
     public TurnPhase Phase => phase;
@@ -165,13 +195,13 @@ public class MonsterController : MonoBehaviour
 
     private void Start()
     {
-        // Misma puerta que CabinTestRig: en el tutorial no hay enemigos ni objetos reactivos.
         LevelSession.EnsureInstalled();
-        if (!LevelSession.AllowsThreats)
+        MonsterProfile profile = LevelSession.MonsterProfile;
+        if (!ShouldSpawn(profile, LevelSession.AllowsThreats))
         {
             if (enableMonsterLogs)
             {
-                Debug.Log("[Monstruo] El nivel instalado no admite amenazas: el monstruo se queda fuera.");
+                Debug.Log("[Monstruo] El nivel instalado no admite monstruo: se queda fuera.");
             }
 
             gameObject.SetActive(false);
@@ -385,6 +415,54 @@ public class MonsterController : MonoBehaviour
         return true;
     }
 
+    /// <summary>Fuerza una «Acción determinada» inmediata, sin esperar el Turno ni el sorteo 30/70.</summary>
+    public void ForceDeterminedTurnNow()
+    {
+        if (!started)
+        {
+            return;
+        }
+
+        if (phase == TurnPhase.Waiting)
+        {
+            BeginDisplacement(true);
+        }
+        else
+        {
+            forcedDeterminedNext = true;
+        }
+    }
+
+    /// <summary>Coloca el monstruo en <paramref name="position"/> y anula su velocidad.</summary>
+    public void Teleport(Vector3 position)
+    {
+        CurrentPosition = position;
+        if (body != null)
+        {
+            body.linearVelocity = Vector3.zero;
+        }
+    }
+
+    /// <summary>Sale del Área de <paramref name="area"/> por el lado más cercano.</summary>
+    public void TeleportOutside(AttractionBody area)
+    {
+        if (area == null)
+        {
+            return;
+        }
+
+        Vector3 center = area.transform.position;
+        Vector3 away = CurrentPosition - center;
+        away.y = 0f;
+        if (away.sqrMagnitude < 1e-6f)
+        {
+            away = Vector3.forward;
+        }
+
+        float radius = area.CurrentRadius + Mathf.Max(0f, Config.edgeMarginMeters);
+        Teleport(center + away.normalized * radius);
+    }
+
     private void BeginWait()
     {
         phase = TurnPhase.Waiting;
@@ -393,18 +471,21 @@ public class MonsterController : MonoBehaviour
         secondsToNextTurn = Mathf.Lerp(cfg.turnMinSeconds, cfg.turnMaxSeconds, Mathf.Clamp01(Random01()));
     }
 
-    private void BeginDisplacement()
+    private void BeginDisplacement(bool forceDetermined = false)
     {
         MonsterConfig cfg = Config;
         IReadOnlyList<MonsterTargetSnapshot> currentTargets = CollectTargets();
         excludedFromNextDeterminedTurn.Clear();
+
+        bool determined = forceDetermined || forcedDeterminedNext;
+        forcedDeterminedNext = false;
 
         plan = MonsterBrain.PlanTurn(
             CurrentPosition,
             currentTargets,
             cfg,
             mapBounds,
-            Random01(),
+            determined ? 1f : Random01(),
             Random01(),
             Random01(),
             Random01(),

@@ -24,6 +24,9 @@ public static class Mision2PlanoLayout
 
     public static int MissionNumber => Config.missionNumber;
 
+    /// <summary>Perfil del monstruo de este nivel.</summary>
+    public static MonsterProfile Monster => MonsterProfile.Full;
+
     public static float CellSize => Config.cellSize;
 
     /// <summary>Origen del nivel en el mundo: al este de la Misión 1 y lejos del suelo de pruebas.</summary>

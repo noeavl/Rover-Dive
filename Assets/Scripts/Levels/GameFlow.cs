@@ -18,6 +18,12 @@ public enum GameFlowPhase
     /// <summary>Vehículo destruido: se deja terminar la sacudida y el estruendo.</summary>
     CrashPerceiving,
 
+    /// <summary>
+    /// Intento perdido: la pantalla de Game Over está a la vista con la causa, esperando a que el jugador
+    /// elija Reintentar o Menu. El flujo no avanza solo (S5-04).
+    /// </summary>
+    Defeated,
+
     /// <summary>Fundido a negro antes de cargar el siguiente intento o el final.</summary>
     FadingOut,
 
@@ -37,8 +43,10 @@ public enum GameFlowPhase
 /// <item><b>Meta:</b> el nivel queda completado al instante. La señal es toda interna: se apaga el motor,
 /// suena la cabina y la pantalla funde a negro. Tras la misión 1 empieza la misión 2; tras la 2 la partida
 /// termina en negro (decisión de PM: sin título, sin pantalla de cierre y sin créditos).</item>
-/// <item><b>Caída:</b> cuando el vehículo queda destruido (<see cref="VehicleTerrainGuard"/>) se deja terminar la
-/// percepción del accidente, se funde a negro y el nivel reinicia desde su inicio.</item>
+/// <item><b>Derrota:</b> cuando el vehículo queda destruido (<see cref="VehicleTerrainGuard"/>) —por caída
+/// o aplastado por el monstruo— se deja terminar la percepción del accidente y aparece la pantalla de
+/// Game Over con la causa (<see cref="DefeatCause"/>), desde donde el jugador elige Reintentar o Menu
+/// (S5-04). El flujo ya no reinicia solo: esperar al jugador es parte de la derrota.</item>
 /// </list>
 /// Pasar de misión y reiniciar recargan la escena: vehículo, cámara, palancas, energía, oxígeno y peligros
 /// vuelven a su estado inicial sin restaurar cada sistema a mano, y el intento anterior no deja ventaja ni
@@ -84,6 +92,12 @@ public class GameFlow : MonoBehaviour
 
     public LevelDefinition CurrentLevel => level;
 
+    /// <summary>
+    /// Por qué se perdió el intento en curso. Solo tiene sentido en
+    /// <see cref="GameFlowPhase.CrashPerceiving"/> y <see cref="GameFlowPhase.Defeated"/>.
+    /// </summary>
+    public VehicleDestructionCause DefeatCause { get; private set; } = VehicleDestructionCause.Caida;
+
     private GameProgress progress;
 
     /// <summary>Avance guardado (S5-13). Se carga la primera vez que se usa; inyectable para pruebas y el menú.</summary>
@@ -108,6 +122,12 @@ public class GameFlow : MonoBehaviour
 
     /// <summary>Muestra los créditos al terminar la partida (S5-14). Por defecto, los de <see cref="StartMenuHost"/>.</summary>
     public Action ShowCredits { get; set; } = StartMenuHost.ShowCredits;
+
+    /// <summary>
+    /// Muestra la pantalla de Game Over con la causa (S5-04). Por defecto, la de
+    /// <see cref="GameOverMenuHost"/>; inyectable para probar la derrota sin escenas ni GUI.
+    /// </summary>
+    public Action<VehicleDestructionCause> ShowGameOver { get; set; } = GameOverMenuHost.Show;
 
     /// <summary>Cierra el juego (entrada Salir del menú). Por defecto, <see cref="Application.Quit()"/> fuera del Editor.</summary>
     public Action QuitGame { get; set; } = DefaultQuit;
@@ -233,18 +253,42 @@ public class GameFlow : MonoBehaviour
         return true;
     }
 
-    /// <summary>Vehículo destruido. Devuelve true si inicia el reinicio del nivel.</summary>
+    /// <summary>Vehículo destruido por caída. Atajo de <see cref="NotifyVehicleDestroyed(VehicleDestructionCause)"/>.</summary>
     public bool NotifyVehicleDestroyed()
+    {
+        return NotifyVehicleDestroyed(VehicleDestructionCause.Caida);
+    }
+
+    /// <summary>
+    /// Vehículo destruido por <paramref name="cause"/>. Devuelve true si inicia la derrota: percepción del
+    /// accidente y, al terminar, pantalla de Game Over.
+    /// </summary>
+    public bool NotifyVehicleDestroyed(VehicleDestructionCause cause)
     {
         if (Phase != GameFlowPhase.Playing)
         {
             return false;
         }
 
+        DefeatCause = cause;
         Phase = GameFlowPhase.CrashPerceiving;
         timer = 0f;
         LevelRestarting?.Invoke(CurrentMission);
         return true;
+    }
+
+    /// <summary>
+    /// Reintentar desde la pantalla de Game Over (S5-04): recarga la misión en curso, que vuelve a su
+    /// estado inicial —vehículo, cámara, palancas, recursos y la cabina sin abolladura— porque recargar la
+    /// escena es lo mismo que hace el reinicio de S4-08.
+    /// </summary>
+    public void RetryCurrentMission()
+    {
+        int mission = CurrentMission;
+        Phase = GameFlowPhase.Loading;
+        timer = 0f;
+        Unbind();
+        LoadMission?.Invoke(mission);
     }
 
     /// <summary>Avanza el flujo <paramref name="deltaTime"/> segundos (tiempo real, sin escala).</summary>
@@ -269,7 +313,7 @@ public class GameFlow : MonoBehaviour
             case GameFlowPhase.CrashPerceiving:
                 if (timer >= crashPerceptionSeconds)
                 {
-                    BeginFadeOut(CurrentMission);
+                    BeginDefeat();
                 }
 
                 break;
@@ -314,6 +358,17 @@ public class GameFlow : MonoBehaviour
 
                 break;
         }
+    }
+
+    /// <summary>
+    /// Fin de la percepción del accidente: el intento queda perdido y la pantalla de Game Over recoge al
+    /// jugador con la causa. No se funde a negro ni se recarga nada hasta que él elija (S5-04).
+    /// </summary>
+    private void BeginDefeat()
+    {
+        Phase = GameFlowPhase.Defeated;
+        timer = 0f;
+        ShowGameOver?.Invoke(DefeatCause);
     }
 
     private void BeginFadeOut(int mission)
@@ -377,7 +432,7 @@ public class GameFlow : MonoBehaviour
 
     private void HandleVehicleDestroyed(VehicleTerrainGuard destroyed)
     {
-        NotifyVehicleDestroyed();
+        NotifyVehicleDestroyed(destroyed != null ? destroyed.LastCause : VehicleDestructionCause.Caida);
     }
 
     private void Unbind()

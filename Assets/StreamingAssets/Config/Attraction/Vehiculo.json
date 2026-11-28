@@ -5,6 +5,9 @@
     "gearMaxAttraction": [
         { "gear": "Tres", "max": 72 }
     ],
+    "regulationIntervalSeconds": 2.0,
+    "regulationStep": 1,
+    "drainPerSecond": 0.5,
     "areaShape": "Circle",
     "areaRadius": 20.0,
     "turnsEnabled": false,

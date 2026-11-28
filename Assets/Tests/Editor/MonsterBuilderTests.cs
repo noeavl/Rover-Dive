@@ -1,6 +1,7 @@
 // Assets/Tests/Editor/MonsterBuilderTests.cs
 using NUnit.Framework;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 /// <summary>
 /// S5-02 — El prefab del monstruo: cuerpo físico con el mismo modelo que el vehículo pero sin gravedad y
@@ -28,11 +29,17 @@ public class MonsterBuilderTests
     }
 
     [Test]
-    public void TheMonsterHasNoCollidersSoNothingCanStopIt()
+    public void TheSilhouetteHasNoCollidersButTheHitboxIsATrigger()
     {
+        Transform silhouette = monster.transform.Find(MonsterBuilder.SilhouetteName);
         Assert.IsEmpty(
-            monster.GetComponentsInChildren<Collider>(true),
-            "Sin collider no hay nada que resolver: atraviesa paredes, rocas y hoyos");
+            silhouette.GetComponentsInChildren<Collider>(true),
+            "La silueta no tiene colliders: atraviesa paredes, rocas y hoyos");
+
+        Collider[] all = monster.GetComponentsInChildren<Collider>(true);
+        Assert.AreEqual(1, all.Length, "Solo la hitbox de contacto tiene collider");
+        Assert.IsTrue(all[0].isTrigger, "Es un trigger: detecta el choque sin empujar al vehículo");
+        Assert.AreEqual(MonsterBuilder.HitboxName, all[0].transform.name);
     }
 
     [Test]
@@ -147,5 +154,32 @@ public class MonsterBuilderTests
         Assert.AreEqual(layout.Height * layout.CellSize, map.size.z, 1e-3f);
         Assert.AreEqual(Mision2PlanoLayout.WorldOrigin.x, map.min.x, 1e-3f);
         Assert.AreEqual(Mision2PlanoLayout.WorldOrigin.z, map.min.z, 1e-3f);
+    }
+
+    // ------------------------------------------------- S5-04, regla 7: tocarlo no mata
+
+    [Test]
+    public void TheMonsterHasOneTriggerHitboxSoContactIsDetected()
+    {
+        GameObject monster = MonsterBuilder.BuildMonsterHierarchy();
+
+        try
+        {
+            Collider[] colliders = monster.GetComponentsInChildren<Collider>(true);
+
+            Assert.AreEqual(1, colliders.Length, "Una sola hitbox de contacto");
+            Assert.IsTrue(colliders[0].isTrigger, "Trigger: el contacto no bloquea el movimiento");
+            Assert.AreEqual(MonsterBuilder.HitboxName, colliders[0].transform.name);
+        }
+        finally
+        {
+            Object.DestroyImmediate(monster);
+        }
+    }
+
+    [Test]
+    public void MonsterProvidesItsPositionToTheRearSensor()
+    {
+        Assert.IsNotNull(monster.GetComponent<RearSensorMonster>());
     }
 }

@@ -519,4 +519,28 @@ public class RearSensorScreenViewTests
         // El sector activo está detrás del vehículo (z<0 en el mapa).
         Assert.IsTrue(view.IsActiveSectorOnRearSide(), "El sector trasero queda detrás");
     }
+
+    [Test]
+    public void RearSensorMarkerHidesOutsideCoverageAndAfterScan()
+    {
+        scanner.ConfigureCoverage(62.5f, 45f);
+        AddFlatGround();
+        AddMonster(new Vector3(0f, 0f, -25f));
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible, "Dentro del abanico trasero se ve");
+
+        AddMonster(new Vector3(0f, 0f, 25f));
+        view.Refresh();
+        Assert.IsFalse(view.IsMonsterMarkerVisible, "Delante del vehículo no se ve");
+
+        AddMonster(new Vector3(0f, 0f, -25f));
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible);
+
+        sensors.TickSensors(14f);
+        view.Refresh();
+        Assert.IsFalse(view.IsMonsterMarkerVisible, "Al terminar el escaneo se oculta");
+    }
 }

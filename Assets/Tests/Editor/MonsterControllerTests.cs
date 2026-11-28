@@ -542,4 +542,35 @@ public class MonsterControllerTests
 
         Assert.AreEqual(1f, monster.SecondsToNextTurn, 1e-4f);
     }
+
+    // ------------------------------------- S5-04: turno forzado y teletransporte
+
+    [Test]
+    public void ForcedTurnHappensOnlyOnce()
+    {
+        AddTarget(Arena + Vector3.forward * 40f, 24, 120f);
+        monster.Random01 = () => 0.1f; // 0.1 < 30 %: vagaría
+        monster.Initialize();
+
+        monster.ForceDeterminedTurnNow();
+        Assert.AreEqual(MonsterTurnKind.Determined, monster.CurrentPlan.Kind);
+
+        monster.Tick(monster.Config.maxDisplacementSeconds + 1f);
+        monster.Tick(monster.Config.turnMaxSeconds + 1f);
+
+        Assert.AreEqual(MonsterTurnKind.Wander, monster.CurrentPlan.Kind);
+    }
+
+    [Test]
+    public void TeleportOutsideLeavesTheArea()
+    {
+        AttractionBody area = AddTarget(Arena, 24, 20f);
+        monsterGO.transform.position = area.transform.position;
+        monster.Body.position = area.transform.position;
+        Physics.SyncTransforms();
+
+        monster.TeleportOutside(area);
+
+        Assert.IsFalse(area.IsInsideArea(monster.CurrentPosition));
+    }
 }

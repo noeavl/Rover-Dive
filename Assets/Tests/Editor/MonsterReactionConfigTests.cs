@@ -75,4 +75,35 @@ public class MonsterReactionConfigTests
         Assert.AreEqual(MonsterReactionConfig.DefaultExitSpeedMultiplier, config.exitSpeedMultiplier, 1e-4f);
         Assert.AreEqual(MonsterReactionConfig.DefaultInteractionReactionDelta, config.interactionReactionDelta, "Un delta negativo vuelve al GDD");
     }
+
+    // ------------------------------------------------- S5-04: Reacciones 4 y 5 en el mismo archivo
+
+    [Test]
+    public void TheShippedJsonCarriesTheGddValuesForDentingAndDestroying()
+    {
+        MonsterReactionConfig shipped = MonsterReactionConfigLoader.LoadConfig();
+
+        Assert.AreEqual(81, shipped.dentMinReaction, "Reacción 4: «mayor a 80» es desde 81 (GDD 16.6)");
+        Assert.AreEqual(81, shipped.destroyMinReaction, "Reacción 5: mismo umbral que la 4");
+        Assert.AreEqual(200, shipped.dentMaxReaction, "El tope es el de la escala de Reacción (GDD 16.4)");
+        Assert.AreEqual(200, shipped.destroyMaxReaction);
+        Assert.AreEqual(20, shipped.dentReactionDelta, "Abollar suma 20 puntos planos (GDD 16.6)");
+    }
+
+    [Test]
+    public void TheHitCanNeverFallAfterTheReactionIsOver()
+    {
+        File.WriteAllText(
+            MonsterReactionConfigLoader.GetConfigJsonPath(tempDir),
+            "{ \"dentDurationSeconds\": 2.0, \"dentImpactSeconds\": 9.0, " +
+            "\"destroyDurationSeconds\": 2.0, \"destroyImpactSeconds\": 9.0, \"dentReactionDelta\": -3 }");
+
+        MonsterReactionConfig config = MonsterReactionConfigLoader.LoadConfig(tempDir);
+
+        Assert.AreEqual(2f, config.dentImpactSeconds, 1e-4f, "Un golpe fuera de plazo nunca ocurriría");
+        Assert.AreEqual(2f, config.destroyImpactSeconds, 1e-4f);
+        Assert.AreEqual(
+            MonsterReactionConfig.DefaultDentReactionDelta, config.dentReactionDelta,
+            "Un delta negativo vuelve al GDD");
+    }
 }

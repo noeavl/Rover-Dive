@@ -14,9 +14,9 @@ using UnityEngine;
 /// 300 % más rápido hasta alcanzarlo. Respeta las reglas globales del contrato (S5-01): autorregulación
 /// 1 u/2 s y drenaje hasta 1 con un Interesado dentro.</item>
 /// <item>Sabe cuándo el vehículo está dentro de su Área (<see cref="VehicleEnteredArea"/>,
-/// <see cref="VehicleExitedArea"/>), para que el monstruo de S5 la use como señuelo.</item>
+/// <see cref="VehicleExitedArea"/>).</item>
+/// <item>Ejecuta sus dos acciones frente al monstruo (S5-04): «Soltar frutos» y «Destrucción frutos».</item>
 /// </list>
-/// Las acciones de la roca sobre el monstruo llegan con S5-06, enganchadas a <see cref="TurnCompleted"/>.
 /// </summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(AttractionBody), typeof(TerrainObstacle))]
@@ -24,9 +24,21 @@ public class LaRoca : MonoBehaviour
 {
     private AttractionBody attraction;
     private Transform vehicle;
+    private MonsterController monster;
+    private ProvisionalInterested interested;
+    private RockInteractionConfig config;
 
     /// <summary>True mientras el vehículo está dentro del Área de Atracción de la roca.</summary>
     public bool IsVehicleInArea { get; private set; }
+
+    /// <summary>True desde que «Destrucción frutos» desactivó la roca para el resto del intento.</summary>
+    public bool IsDisabled { get; private set; }
+
+    /// <summary>False en el perfil reducido del tutorial: la roca no puede destruir frutos.</summary>
+    public bool DestructiveEnabled { get; set; } = true;
+
+    /// <summary>True una vez que la roca rompió sus frutos (Acción 2, GDD 16.7).</summary>
+    public bool IsBroken { get; private set; }
 
     /// <summary>El vehículo entra en el Área de Atracción de la roca.</summary>
     public event Action<LaRoca> VehicleEnteredArea;
@@ -60,18 +72,109 @@ public class LaRoca : MonoBehaviour
         TurnCompleted?.Invoke(this);
     }
 
+    /// <summary>Umbrales de las acciones de la roca. Se cargan del JSON si nadie los inyecta.</summary>
+    public RockInteractionConfig Config
+    {
+        get => config ??= RockInteractionConfigLoader.LoadConfig();
+        set => config = value != null ? value.Sanitized() : null;
+    }
+
     private void Start()
     {
         VehicleMovementController movement = FindFirstObjectByType<VehicleMovementController>();
         vehicle = movement != null ? movement.transform : null;
+        ApplyProfile(LevelSession.MonsterProfile);
+    }
+
+    /// <summary>Aplica el perfil del nivel: la roca destructiva solo existe en el perfil completo.</summary>
+    public void ApplyProfile(MonsterProfile profile)
+    {
+        if (profile == MonsterProfile.None)
+        {
+            gameObject.SetActive(false);
+            return;
+        }
+
+        DestructiveEnabled = profile == MonsterProfile.Full;
     }
 
     private void FixedUpdate()
     {
+        Tick(Time.fixedDeltaTime);
+
         if (vehicle != null)
         {
             EvaluateVehicle(vehicle.position);
         }
+    }
+
+    /// <summary>Avanza las acciones de la roca frente al monstruo.</summary>
+    public void Tick(float deltaTime)
+    {
+        if (IsDisabled || deltaTime <= 0f)
+        {
+            return;
+        }
+
+        if (monster == null)
+        {
+            monster = FindFirstObjectByType<MonsterController>();
+        }
+
+        if (monster == null)
+        {
+            return;
+        }
+
+        if (interested == null)
+        {
+            interested = monster.GetComponent<ProvisionalInterested>();
+        }
+
+        if (interested == null)
+        {
+            return;
+        }
+
+        bool inside = Attraction != null && Attraction.IsInsideArea(monster.CurrentPosition);
+        int reaction = interested.ReactionTo(gameObject);
+
+        if (RockInteractionBrain.ShouldReleaseFruit(inside, reaction, Config))
+        {
+            TryReleaseFruit(monster, interested);
+        }
+        else if (RockInteractionBrain.ShouldDestroyFruit(inside, !IsDisabled, DestructiveEnabled))
+        {
+            TryDestroyFruit(monster);
+        }
+    }
+
+    /// <summary>«Soltar frutos»: +Reacción hacia la roca, expulsión y exclusión del turno siguiente.</summary>
+    public void TryReleaseFruit(MonsterController monster, ProvisionalInterested interested)
+    {
+        if (IsDisabled || monster == null || interested == null)
+        {
+            return;
+        }
+
+        int current = interested.ReactionTo(gameObject);
+        interested.Configure(gameObject, Mathf.Clamp(current + Config.releaseReactionDelta, 0, 200));
+        monster.TeleportOutside(Attraction);
+        monster.ExcludeFromNextDeterminedTurn(gameObject);
+    }
+
+    /// <summary>«Destrucción frutos»: sonido, roca desactivada y una Acción determinada inmediata.</summary>
+    public void TryDestroyFruit(MonsterController monster)
+    {
+        if (IsDisabled || !DestructiveEnabled || monster == null)
+        {
+            return;
+        }
+
+        IsDisabled = true;
+        Attraction.SetDisabled(true);
+        Break();
+        monster.ForceDeterminedTurnNow();
     }
 
     /// <summary>
@@ -95,5 +198,20 @@ public class LaRoca : MonoBehaviour
         }
 
         return inside;
+    }
+    /// <summary>
+    /// La roca rompe sus frutos y queda desactivada por el resto de la partida (Acción 2, GDD 16.7).
+    /// Suena su ruptura a través de <see cref="MonsterAudioGateway"/> (S5-10, Escenario 4). Idempotente:
+    /// la segunda llamada no vuelve a sonar el golpe.
+    /// </summary>
+    public void Break()
+    {
+        if (IsBroken)
+        {
+            return;
+        }
+
+        IsBroken = true;
+        MonsterAudioGateway.RockBreak();
     }
 }

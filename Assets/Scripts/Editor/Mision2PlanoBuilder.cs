@@ -22,6 +22,12 @@ public static class Mision2PlanoBuilder
         Material laRoca = EnsureLaRocaMaterial();
         AudioClip presence = AssetDatabase.LoadAssetAtPath<AudioClip>(Mision1TutorialBuilder.PresenceLoopPath);
 
+        GameObject monsterPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(MonsterBuilder.PrefabPath);
+        if (monsterPrefab == null)
+        {
+            Debug.LogWarning("[Mision2PlanoBuilder] No se encontró el prefab del monstruo; genera «Generate Monster Prefab».");
+        }
+
         LevelDefinition level = LevelGeometryBuilder.Build(
             Mision2PlanoLayout.Create(),
             Mision2PlanoLayout.MissionNumber,
@@ -31,7 +37,12 @@ public static class Mision2PlanoBuilder
             rock,
             presence,
             hasThreats: true,
-            laRocaMaterial: laRoca);
+            laRocaMaterial: laRoca,
+            monster: MonsterProfile.Full,
+            monsterPrefab: monsterPrefab,
+            monsterSpawnLocal: new Vector3(0f, 0f, -40f));
+
+        AddNaturalAttractionPoints(level);
 
         Mision1TutorialBuilder.EnsureFolder(Path.GetDirectoryName(PrefabPath));
         PrefabUtility.SaveAsPrefabAsset(level.gameObject, PrefabPath, out bool success);
@@ -40,6 +51,33 @@ public static class Mision2PlanoBuilder
         Debug.Log(success
             ? $"[Mision2PlanoBuilder] Misión 2 generada en {PrefabPath}."
             : $"[Mision2PlanoBuilder] No se pudo guardar {PrefabPath}.");
+    }
+
+    /// <summary>Crea 2–3 puntos de Atracción naturales del nivel 2 (GDD 16.1/16.6).</summary>
+    public static void AddNaturalAttractionPoints(LevelDefinition level)
+    {
+        if (level == null)
+        {
+            return;
+        }
+
+        AttractionConfig config = AttractionConfigLoader.LoadConfig("NaturalPoint");
+        Vector3[] positions =
+        {
+            new Vector3(-40f, 0f, -30f),
+            new Vector3(40f, 0f, 30f),
+            new Vector3(0f, 0f, 60f)
+        };
+
+        for (int i = 0; i < positions.Length; i++)
+        {
+            var go = new GameObject("PuntoAtraccionNatural_" + (i + 1));
+            go.transform.SetParent(level.transform, false);
+            go.transform.localPosition = positions[i];
+            AttractionBody body = go.AddComponent<AttractionBody>();
+            body.ConfigId = "NaturalPoint";
+            body.Initialize(config);
+        }
     }
 
     private static Material EnsureLaRocaMaterial()
