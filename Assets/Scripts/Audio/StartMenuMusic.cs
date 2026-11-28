@@ -18,6 +18,14 @@ using UnityEngine.Audio;
 /// <see cref="StartMenuHost"/> congela el juego con <c>AudioListener.pause = true</c>: sin
 /// <c>ignoreListenerPause</c> la música quedaría muda justo en el único momento en que debe oírse.
 /// </para>
+///
+/// <para>
+/// <b>Por qué espera a que exista un <see cref="AudioListener"/>.</b> El menú abre en
+/// <c>BeforeSceneLoad</c>, antes de que la escena cargue su cámara. Una voz que arranca en ese instante no
+/// tiene quién la renderice: queda «sonando» y muda para siempre. Por eso el arranque no se da por cumplido
+/// hasta que hay un oyente en escena, y la voz que arrancó sin él se reinicia una sola vez en cuanto
+/// aparece — así el tema suena desde la primera entrada al juego, no solo al volver al menú.
+/// </para>
 /// </summary>
 public class StartMenuMusic : MonoBehaviour
 {
@@ -41,9 +49,16 @@ public class StartMenuMusic : MonoBehaviour
     /// </summary>
     private const float RetryIntervalSeconds = 0.5f;
 
+    /// <summary>
+    /// Reintento mientras solo falta el <see cref="AudioListener"/> de la escena: es cuestión de frames, no
+    /// de segundos, así que el tema entra en cuanto la escena termina de cargar.
+    /// </summary>
+    private const float ListenerRetrySeconds = 0.1f;
+
     private static bool warnedAboutClip;
     private AudioSource source;
     private bool requested;
+    private bool startedWithoutListener;
     private float retryTimer;
 
     /// <summary>La voz de la música. Nula hasta el primer <see cref="Play"/>.</summary>
@@ -51,8 +66,21 @@ public class StartMenuMusic : MonoBehaviour
 
     public bool IsPlaying => source != null && source.isPlaying;
 
+    /// <summary>
+    /// El arranque sigue pendiente: falta el clip o, más a menudo, un <see cref="AudioListener"/> en la
+    /// escena que lo renderice. Es lectura para pruebas y calibración.
+    /// </summary>
+    public bool WaitingForAudio => requested;
+
     /// <summary>Ruta del clip en Resources. Inyectable para probar el caso del clip ausente.</summary>
     public string ClipResourcePath { get; set; } = ClipPath;
+
+    /// <summary>
+    /// Oyente de la escena. Inyectable para pruebas: en el Editor la escena abierta ya trae el suyo, así que
+    /// sin esto no se puede representar el arranque real, donde el menú abre antes de que exista ninguno.
+    /// Vacío: el primer <see cref="AudioListener"/> activo de la escena.
+    /// </summary>
+    public System.Func<AudioListener> ListenerSource { get; set; }
 
     /// <summary>
     /// Arranca la música del menú en bucle. Volver a llamarlo mientras suena no rebobina el tema ni abre
@@ -83,18 +111,20 @@ public class StartMenuMusic : MonoBehaviour
         source.volume = 0f;
     }
 
+    private void Update() => Tick(Time.unscaledDeltaTime);
+
     /// <summary>
-    /// Reintenta el arranque mientras la pantalla está abierta: al abrirse en <c>BeforeSceneLoad</c>, el clip
-    /// todavía puede no estar disponible (importación en curso, índice de <c>Resources</c> sin refrescar).
+    /// Un paso del reintento. Lo llama <see cref="Update"/> con tiempo no escalado —el menú congela el
+    /// juego— y las pruebas de edición lo invocan a mano, porque en EditMode no corre el bucle de frames.
     /// </summary>
-    private void Update()
+    public void Tick(float deltaTime)
     {
         if (!requested)
         {
             return;
         }
 
-        retryTimer -= Time.unscaledDeltaTime;
+        retryTimer -= deltaTime;
         if (retryTimer > 0f)
         {
             return;
@@ -111,12 +141,6 @@ public class StartMenuMusic : MonoBehaviour
             source = BuildVoice();
         }
 
-        if (source.isPlaying)
-        {
-            requested = false;
-            return;
-        }
-
         AudioClip clip = Resources.Load<AudioClip>(ClipResourcePath);
         if (clip == null)
         {
@@ -130,11 +154,52 @@ public class StartMenuMusic : MonoBehaviour
             return;
         }
 
-        source.clip = clip;
+        AudioListener listener = CurrentListener();
+
+        // La voz arrancó antes de que la escena existiera: sin oyente no la oyó nadie y Unity no la vuelve a
+        // renderizar sola. Con el primer oyente se reinicia una vez; después, esta rama no vuelve a entrar.
+        if (listener != null && source.isPlaying && startedWithoutListener)
+        {
+            source.Stop();
+            source.Play();
+            startedWithoutListener = false;
+        }
+
+        if (listener != null && source.isPlaying)
+        {
+            requested = false;
+            return;
+        }
+
+        if (source.clip != clip)
+        {
+            source.clip = clip;
+        }
+
         source.volume = BedVolume;
-        source.Play();
-        requested = false;
+
+        if (!source.isPlaying)
+        {
+            source.Play();
+            startedWithoutListener = listener == null;
+        }
+
+        if (listener != null && source.isPlaying)
+        {
+            requested = false;   // suena y hay quién lo oiga: el arranque queda cumplido
+        }
+        else
+        {
+            // Sin oyente todavía (el menú abrió antes de la escena): se reintenta en frames, no en segundos.
+            retryTimer = listener == null ? ListenerRetrySeconds : RetryIntervalSeconds;
+        }
     }
+
+    private static AudioListener FindAnyListener() =>
+        Object.FindFirstObjectByType<AudioListener>(FindObjectsInactive.Exclude);
+
+    private AudioListener CurrentListener() =>
+        ListenerSource != null ? ListenerSource() : FindAnyListener();
 
     /// <summary>
     /// Crea la única voz de la música: 2D, en bucle, a salvo del congelado del menú y colgada del master del

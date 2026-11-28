@@ -192,6 +192,10 @@ crea en runtime y no puede recibir el clip por serialización.
   ambiente del nivel (Regla 2 de la HU).
 - **Congelado:** va con `ignoreListenerPause = true`; el menú pausa el `AudioListener` y sin eso la
   música quedaría muda.
+- **Primera entrada:** el menú abre en `BeforeSceneLoad`, cuando la escena —y su `AudioListener`— todavía
+  no existen. Una voz que arranca en ese instante queda «sonando» sin nadie que la renderice; por eso el
+  arranque no se da por cumplido hasta que hay un oyente y la voz se reinicia una sola vez cuando aparece.
+  Antes de este ajuste el tema solo se oía al volver al menú desde la partida.
 
 ## Música del aviso crítico (S6-02)
 
