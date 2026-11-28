@@ -62,6 +62,7 @@ Medidos con `loudnorm`. "Resultante" = LUFS del clip + 20·log10(volumen del Ins
 | `Assets/Audio/SFX/death_effect.wav` | −25.1 | −3.00 | 1.00 | SFX | −28.1 |
 | `Assets/Audio/SFX/breathing_effect.wav` | −23.0 | −5.4 | 0.70 | SFX | −29.1 LUFS |
 | `Assets/Audio/SFX/alarm_effect.wav` | −21.0 | −11.0 | 0.85 | SFX | −25.4 LUFS |
+| `Assets/Resources/Music/menu_soundtrack.wav` | −19.7 | −1.62 | 0.30 | Master | −33.2 LUFS |
 
 ### Cómo leer esta tabla
 
@@ -70,12 +71,33 @@ Medidos con `loudnorm`. "Resultante" = LUFS del clip + 20·log10(volumen del Ins
   para que la acción siempre se oiga sin tapar el ambiente.
 - **Avisos críticos** (alarma de oxígeno, muerte) van por encima de todo: son volumen 0.85 y 1.0 en la
   fuente, con su propio punto en la cadena.
+- **La música de menú** (S6-01) es la cama más baja del juego a propósito: **−33 LUFS**, sin ningún otro
+  sonido compitiendo en la pantalla de arranque. Un efecto de interfaz a 0.70 (≈ −29 LUFS) queda unos
+  6 dB por encima, así que elegir, confirmar o borrar siempre se oye sobre la música.
 
-Ningún sonido satura: el clip más caliente queda en −7.08 dBTP y el techo del proyecto es −1 dBTP.
+Ningún sonido satura: el clip más caliente queda en −7.08 dBTP y el techo del proyecto es −1 dBTP. La
+música del menú entra a −1.62 dBTP, dentro del techo.
+
+### La música del menú (S6-01)
+
+`Assets/Resources/Music/menu_soundtrack.wav` — clip del diseño (GDD § 12, «Menu Soundtrack»), estéreo
+PCM 44.1 kHz, 2:04.5, **−19.72 LUFS / −1.62 dBTP**. Vive en `Resources` porque la pantalla de arranque se
+crea en runtime y no puede recibir el clip por serialización.
+
+- **Loop sin costura:** el clip termina en silencio (últimos 100 ms a −38 dB RMS) y el salto entre el
+  último y el primer sample es ~−32 dBFS, inaudible. Por eso se importa en **PCM** y no en Vorbis: el
+  codificador de Vorbis mete un hueco de decenas de milisegundos en cada vuelta.
+- **Corte al entrar:** se corta en seco antes de descongelar el `AudioListener`, para no mezclarse con el
+  ambiente del nivel (Regla 2 de la HU).
+- **Congelado:** va con `ignoreListenerPause = true`; el menú pausa el `AudioListener` y sin eso la
+  música quedaría muda.
 
 ## Grupos del mixer
 
-`Assets/Scripts/Audio/RoverAudioMixer.mixer`
+`Assets/Scripts/Audio/Resources/RoverAudioMixer.mixer`
+
+Es la misma mesa de siempre, movida a `Resources` para que una fuente creada en runtime (la música del
+menú) pueda engancharse al master. El GUID no cambió: las referencias de `SampleScene` siguen válidas.
 
 | Grupo | fileID | Ganancia | Qué va ahí |
 |---|---|---|---|

@@ -151,7 +151,7 @@ public static class SeesawLeverBuilder
         clack.volume = 0.7f;
         // Al grupo de efectos de interfaz: así el fader del mixer manda también sobre este golpe.
         AudioMixer mixer = AssetDatabase.LoadAssetAtPath<AudioMixer>(
-            "Assets/Scripts/Audio/RoverAudioMixer.mixer");
+            "Assets/Scripts/Audio/Resources/RoverAudioMixer.mixer");
         AudioMixerGroup[] sfxGroups = mixer != null ? mixer.FindMatchingGroups("SFX") : null;
         clack.outputAudioMixerGroup = sfxGroups != null && sfxGroups.Length > 0 ? sfxGroups[0] : null;
 

@@ -117,6 +117,26 @@ public class StartMenuTests
     }
 
     [Test]
+    public void Credits_ListEveryAuthorOfTheGame()
+    {
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "ROVER DIVE",
+                "",
+                "Juan Alfredo Gómez González",
+                "Tobías Gabriel Rodríguez Lujan",
+                "Aaron Alejandro Martinez Solis",
+                "Noé Abel Vargas López",
+                "Jonathan Iram Talavera Pardo",
+                "",
+                "Universidad Tecnológica de Torreón",
+                "Integradora II"
+            },
+            StartMenu.CreditsLines);
+    }
+
+    [Test]
     public void Scenario7_CreditsCanBeOpenedDirectly_AndGoBackToTheMenu()
     {
         menu.Show(StartMenuScreen.Credits);

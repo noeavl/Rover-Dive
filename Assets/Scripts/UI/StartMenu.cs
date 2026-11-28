@@ -44,9 +44,12 @@ public class StartMenu
         "",
         "Juan Alfredo Gómez González",
         "Tobías Gabriel Rodríguez Lujan",
+        "Aaron Alejandro Martinez Solis",
+        "Noé Abel Vargas López",
+        "Jonathan Iram Talavera Pardo",
         "",
-        "Universidad Tecnológica de Tijuana",
-        "Creación de Videojuegos"
+        "Universidad Tecnológica de Torreón",
+        "Integradora II"
     };
 
     private readonly GameProgress progress;
