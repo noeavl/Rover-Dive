@@ -55,7 +55,6 @@ public static class ProvisionalSensorScreens
     // sin solaparse con la cuadrícula del minijuego.
     private static readonly Vector2 LeftMapVehiclePosition = new Vector2(0.12f, -0.06f);
     private const float LeftMapScale = 0.0042f;
-    private const float LeftMapCaptionY = -0.215f;
     private const int LeftMapPoolSize = 73; // muestras cada 5° en una vuelta completa
     private static readonly Color PatternPointColor = new Color(0.3f, 0.32f, 0.35f);
     private static readonly Color PatternStrokeColor = new Color(0.4f, 0.9f, 1f);
@@ -72,7 +71,6 @@ public static class ProvisionalSensorScreens
     // sin solaparse con las casillas del minijuego.
     private static readonly Vector2 RearMapVehiclePosition = new Vector2(0f, 0.20f);
     private const float RearMapScale = 0.0028f;
-    private const float RearMapCaptionY = -0.235f;
     private const int RearMapPoolSize = 91; // media vuelta a paso mínimo de 2°
     private const float RearCellWidth = 0.18f;
     private const float RearCellHeight = 0.16f;
@@ -288,9 +286,6 @@ public static class ProvisionalSensorScreens
             new Vector3(LeftMapVehiclePosition.x, LeftMapVehiclePosition.y + 0.055f, -0.004f), Quaternion.identity, 0.004f);
         frontLabel.text = "Frente";
 
-        TextMesh caption = CreateText(map.transform, "MapCaption",
-            new Vector3(LeftMapVehiclePosition.x, LeftMapCaptionY, -0.002f), Quaternion.identity, 0.0045f);
-
         LeftSensorScreenView view = root.gameObject.AddComponent<LeftSensorScreenView>();
         view.Configure(
             minigame,
@@ -302,7 +297,6 @@ public static class ProvisionalSensorScreens
             map,
             coverage,
             contour,
-            caption,
             LeftMapVehiclePosition,
             LeftMapScale,
             fill,
@@ -313,8 +307,8 @@ public static class ProvisionalSensorScreens
     /// <summary>
     /// Panel del Sensor Trasero (S3-08): fila de tres casillas numeradas con collider (el clic del
     /// minijuego las localiza por raycast) y, debajo, el mapa con el icono del vehículo, la capa
-    /// topográfica del abanico de cobertura (puntos), una única línea de terreno firme, el marcador
-    /// azul del monstruo y la leyenda.
+    /// topográfica del abanico de cobertura (puntos), una única línea de terreno firme y el marcador
+    /// azul del monstruo. Sin leyenda: el borde se lee en el relleno y el contorno, no en un texto.
     /// </summary>
     private static void BuildRearPanel(Transform root, SensorScreen screen, RearSensorMinigame minigame, float depth)
     {
@@ -396,9 +390,6 @@ public static class ProvisionalSensorScreens
             MonsterColor);
         monsterMarker.gameObject.SetActive(false);
 
-        TextMesh caption = CreateText(map.transform, "MapCaption",
-            new Vector3(RearMapVehiclePosition.x, RearMapCaptionY, -0.002f), Quaternion.identity, 0.005f);
-
         RearSensorScreenView view = root.gameObject.AddComponent<RearSensorScreenView>();
         view.Configure(
             minigame,
@@ -409,7 +400,6 @@ public static class ProvisionalSensorScreens
             coverage,
             contour,
             monsterMarker,
-            caption,
             RearMapVehiclePosition,
             RearMapScale,
             fill,

@@ -50,8 +50,8 @@ public class CabinCameraLook : MonoBehaviour
     [Tooltip("Distancia máxima (metros) a la que la retícula detecta objetos interactuables.")]
     [SerializeField] private float maxInteractDistance = 3f;
 
-    private const float ExitButtonWidth = 280f;
-    private const float ExitButtonHeight = 48f;
+    private const float ExitButtonWidth = 96f;
+    private const float ExitButtonHeight = 56f;
     private const float ExitButtonBottomMargin = 70f;
 
     private Camera cam;
@@ -77,6 +77,7 @@ public class CabinCameraLook : MonoBehaviour
     private Quaternion transitionFromRotation;
     private Vector3 homeLocalPosition;
     private bool homeCached;
+    private GUIStyle exitButtonStyle;   // Botón inferior sin texto: solo el glifo de salida.
 
     // Estado de ejecución, no dato de autoría: lo gobierna VehiclePowerController y nunca se serializa.
     private bool manualActionsOnly;
@@ -696,7 +697,14 @@ public class CabinCameraLook : MonoBehaviour
             ExitButtonWidth,
             ExitButtonHeight);
 
-        if (GUI.Button(exitButton, "▼  DESCONECTAR"))
+        // Sin texto: el botón se entiende solo por la flecha hacia abajo. Se le da un poco más de
+        // cuerpo para que se vea como un control y no como una barra vacía.
+        if (exitButtonStyle == null)
+        {
+            exitButtonStyle = new GUIStyle(GUI.skin.button) { fontSize = 24, alignment = TextAnchor.MiddleCenter };
+        }
+
+        if (GUI.Button(exitButton, "▼", exitButtonStyle))
             ExitScreenFocus();
     }
 }
