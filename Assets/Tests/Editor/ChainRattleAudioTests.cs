@@ -181,14 +181,192 @@ public class ChainRattleAudioTests
         Assert.That(sceneYaml, Does.Contain("chainRattleMaxVolume: 0.75"), "el máximo debe quedar en 0.75");
     }
 
+    // ── Task 3: el disparo por el movimiento del foco ─────────────────────
+
+    [Test]
+    public void FirstTick_DoesNotRattle()
+    {
+        HangingLampRattle rattle = NewRattle(() => 9f);   // el foco ya arranca inclinado
+
+        rattle.Tick(Dt);
+
+        Assert.AreEqual(0, rattle.RattlesFired, "la inclinación de partida no es un movimiento");
+        Object.DestroyImmediate(rattle.gameObject);
+    }
+
+    [Test]
+    public void Scenario1_IdleLamp_StaysSilent()
+    {
+        HangingLampRattle rattle = NewRattle(() => 0f);
+
+        for (int i = 0; i < 250; i++) rattle.Tick(Dt);   // 5 s quieto
+
+        Assert.AreEqual(0, rattle.RattlesFired, "sin movimiento no hay tintineo (Regla 2)");
+        Object.DestroyImmediate(rattle.gameObject);
+    }
+
+    [Test]
+    public void Scenario1_ABrake_MakesTheChainRattle()
+    {
+        HangingLamp lamp = NewLamp(out Rigidbody vehicle);
+        HangingLampRattle rattle = lamp.GetComponent<HangingLampRattle>();
+
+        Cruise(vehicle, lamp, rattle, 5f, 150);
+        int before = rattle.RattlesFired;
+        vehicle.linearVelocity = Vector3.zero;
+        for (int i = 0; i < 100; i++) Advance(lamp, rattle);   // 2 s frenando
+
+        Assert.Greater(rattle.RattlesFired, before, "frenar mece el foco y tintinea la cadena");
+        Assert.IsFalse(Voice().loop, "sigue siendo un one-shot");
+        Assert.That(Voice().clip, Is.EqualTo(Load(ChainRattleInstaller.Chain1ClipPath)).Or
+            .EqualTo(Load(ChainRattleInstaller.Chain2ClipPath)), "suena un clip del diseño");
+
+        DestroyLamp(lamp, vehicle);
+    }
+
+    [Test]
+    public void Scenario2_LampThatSettles_StopsRattling()
+    {
+        HangingLamp lamp = NewLamp(out Rigidbody vehicle);
+        HangingLampRattle rattle = lamp.GetComponent<HangingLampRattle>();
+
+        Cruise(vehicle, lamp, rattle, 5f, 150);
+        vehicle.linearVelocity = Vector3.zero;
+
+        // Deja que el foco se asiente: mientras se mece puede seguir tintineando.
+        int quiet = 0;
+        for (int i = 0; i < 2000 && quiet < 50; i++)
+        {
+            int before = rattle.RattlesFired;
+            Advance(lamp, rattle);
+            quiet = rattle.RattlesFired == before ? quiet + 1 : 0;
+        }
+        Assert.GreaterOrEqual(quiet, 50, "el foco debe terminar de asentarse");
+
+        int settled = rattle.RattlesFired;
+        for (int i = 0; i < 300; i++) Advance(lamp, rattle);   // 6 s más, quieto
+        Assert.AreEqual(settled, rattle.RattlesFired,
+            "detenido y quieto no vuelve a sonar: es reacción al movimiento, no un bucle");
+
+        DestroyLamp(lamp, vehicle);
+    }
+
+    [Test]
+    public void Scenario3_SteadyCruise_DoesNotBecomeConstant()
+    {
+        HangingLamp lamp = NewLamp(out Rigidbody vehicle);
+        HangingLampRattle rattle = lamp.GetComponent<HangingLampRattle>();
+
+        Cruise(vehicle, lamp, rattle, 5f, 150);        // llega a 5 m/s y se acomoda
+        int afterRamp = rattle.RattlesFired;
+        Cruise(vehicle, lamp, rattle, 5f, 500);        // 10 s de crucero sostenido
+
+        Assert.AreEqual(afterRamp, rattle.RattlesFired,
+            "a velocidad constante el temblor del motor no puede convertir la cadena en un bucle");
+
+        DestroyLamp(lamp, vehicle);
+    }
+
+    [Test]
+    public void Scenario3_HarderSwing_RattlesLouder()
+    {
+        float soft = RattleVolumeForAmplitude(18f);
+        float hard = RattleVolumeForAmplitude(32f);
+
+        Assert.Greater(hard, soft, "el tintineo acompaña la intensidad del movimiento");
+        Assert.LessOrEqual(hard, audio.ChainRattleMaxVolume + 1e-3f, "sin pasar el techo de la banda");
+    }
+
+    [Test]
+    public void Cooldown_GatesRattlesCloserThanTheClip()
+    {
+        float angle = 0f;
+        HangingLampRattle rattle = NewRattle(() => angle);
+
+        var fireTimes = new System.Collections.Generic.List<float>();
+        float clock = 0f;
+        int last = 0;
+
+        // Balanceos encadenados cada 1.4 s durante 10 s (0.6 s fuera del centro, 0.8 s de vuelta):
+        // sin cadencia, cada flanco dispararía y dos tintineos se encimarían.
+        for (int i = 0; i < 500; i++)
+        {
+            angle = (i % 70) < 30 ? 20f : 0f;
+            rattle.Tick(Dt);
+            clock += Dt;
+            if (rattle.RattlesFired > last)
+            {
+                fireTimes.Add(clock);
+                last = rattle.RattlesFired;
+            }
+        }
+
+        Assert.GreaterOrEqual(fireTimes.Count, 3, "la prueba necesita varios tintineos");
+        for (int i = 1; i < fireTimes.Count; i++)
+        {
+            Assert.GreaterOrEqual(fireTimes[i] - fireTimes[i - 1], 0.8f - Dt,
+                "la cadencia impide que dos tintineos se encimen");
+        }
+
+        Object.DestroyImmediate(rattle.gameObject);
+    }
+
+    [Test]
+    public void SwingAngle_MeasuresTheLampInsideTheCabin_NotTheTerrain()
+    {
+        HangingLamp lamp = NewLamp(out Rigidbody vehicle);
+        HangingLampRattle rattle = lamp.GetComponent<HangingLampRattle>();
+
+        for (int i = 0; i < 100; i++) Advance(lamp, rattle);
+        Assert.Less(lamp.SwingAngle, 2f, "el foco centrado no tiene balanceo");
+
+        Cruise(vehicle, lamp, rattle, 5f, 150);
+        float max = 0f;
+        vehicle.linearVelocity = Vector3.zero;
+        for (int i = 0; i < 60; i++)
+        {
+            Advance(lamp, rattle);
+            max = Mathf.Max(max, lamp.SwingAngle);
+        }
+        Assert.Greater(max, 5f, "frenando, el foco se adelanta dentro de la cabina");
+
+        DestroyLamp(lamp, vehicle);
+    }
+
+    [Test]
+    public void WithoutTheAudioController_TickingTheLamp_DoesNotThrow()
+    {
+        ClearSingleton();
+        HangingLamp lamp = NewLamp(out Rigidbody vehicle);
+        HangingLampRattle rattle = lamp.GetComponent<HangingLampRattle>();
+
+        Cruise(vehicle, lamp, rattle, 5f, 150);
+        vehicle.linearVelocity = Vector3.zero;
+
+        Assert.DoesNotThrow(() =>
+        {
+            for (int i = 0; i < 100; i++) Advance(lamp, rattle);
+        }, "sin audio en escena la partida sigue corriendo");
+        Assert.Greater(rattle.RattlesFired, 0, "el foco sigue decidiendo sus tintineos");
+
+        DestroyLamp(lamp, vehicle);
+    }
+
     // ── Escenario de pruebas ──────────────────────────────────────────────
 
     private GameObject rig;
     private CabinAudioController audio;
+    private SimulationMode prevMode;
+    private Vector3 prevGravity;
 
     [SetUp]
     public void SetUp()
     {
+        prevMode = Physics.simulationMode;
+        prevGravity = Physics.gravity;
+        Physics.simulationMode = SimulationMode.Script;
+        Physics.gravity = new Vector3(0f, -9.81f, 0f);
+
         ClearSingleton();
         rig = new GameObject("Audio_S6-03_Test");
         audio = rig.AddComponent<CabinAudioController>();
@@ -203,6 +381,9 @@ public class ChainRattleAudioTests
     [TearDown]
     public void TearDown()
     {
+        Physics.simulationMode = prevMode;
+        Physics.gravity = prevGravity;
+
         ClearSingleton();
         if (rig != null) Object.DestroyImmediate(rig);
     }
@@ -266,5 +447,63 @@ public class ChainRattleAudioTests
         foreach (AudioSource source in controller.GetComponents<AudioSource>())
             if (source.clip == clip) count++;
         return count;
+    }
+
+    // ── Rig de pruebas (mismo patrón que HangingLampTests) ────────────────
+
+    private static HangingLamp NewLamp(out Rigidbody vehicle)
+    {
+        var go = new GameObject("Rover_S6-03_Test");
+        go.transform.position = new Vector3(0f, 10f, 0f);
+        vehicle = go.AddComponent<Rigidbody>();
+        vehicle.useGravity = false;
+        vehicle.mass = 800f;
+        return HangingLamp.CreatePlaceholder(vehicle, go.transform.position + Vector3.up * 2f, 0.5f);
+    }
+
+    private static HangingLampRattle NewRattle(System.Func<float> angle)
+    {
+        var go = new GameObject("Rattle_S6-03_Test");
+        HangingLampRattle rattle = go.AddComponent<HangingLampRattle>();
+        rattle.SwingAngleSource = angle;
+        return rattle;
+    }
+
+    private float RattleVolumeForAmplitude(float amplitude)
+    {
+        float angle = 0f;
+        HangingLampRattle rattle = NewRattle(() => angle);
+        for (int i = 0; i < 40; i++) rattle.Tick(Dt);
+        angle = amplitude;
+        for (int i = 0; i < 40; i++) rattle.Tick(Dt);
+
+        Assert.AreEqual(1, rattle.RattlesFired, "la prueba necesita exactamente un tintineo");
+        float volume = Voice().volume;
+        Object.DestroyImmediate(rattle.gameObject);
+        return volume;
+    }
+
+    private static void Cruise(Rigidbody vehicle, HangingLamp lamp, HangingLampRattle rattle,
+        float metersPerSecond, int ticks)
+    {
+        for (int i = 0; i < ticks; i++)
+        {
+            vehicle.linearVelocity = new Vector3(0f, 0f, metersPerSecond);
+            vehicle.position += vehicle.linearVelocity * Dt;
+            Advance(lamp, rattle);
+        }
+    }
+
+    private static void Advance(HangingLamp lamp, HangingLampRattle rattle)
+    {
+        lamp.Tick(Dt);
+        Physics.Simulate(Dt);
+        rattle.Tick(Dt);
+    }
+
+    private static void DestroyLamp(HangingLamp lamp, Rigidbody vehicle)
+    {
+        if (lamp != null && lamp.LampBody != null) Object.DestroyImmediate(lamp.LampBody.gameObject);
+        if (vehicle != null) Object.DestroyImmediate(vehicle.gameObject);
     }
 }
