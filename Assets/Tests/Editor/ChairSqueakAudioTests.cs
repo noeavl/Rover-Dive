@@ -4,61 +4,54 @@ using UnityEngine;
 using UnityEngine.Audio;
 using Object = UnityEngine.Object;
 
-/// <summary>S6-04 — El chirrido del sillón al girar la vista: clips del diseño, voz, balance y disparo por el giro.</summary>
+/// <summary>S6-04 — El chirrido del sillón al girar la vista: clip del diseño, voz, balance y disparo por el giro.</summary>
 public class ChairSqueakAudioTests
 {
     private const float Dt = 0.0167f;   // 60 fps: el mismo paso al que corre el giro de la cámara
 
-    // ── Task 1: los clips del diseño ──────────────────────────────────────
+    // ── Task 1: el clip del diseño ────────────────────────────────────────
 
     [Test]
-    public void BothClips_AreTheTrimmedDesignSqueaks_InMono44100()
+    public void TheClip_IsTheTrimmedDesignSqueak_InMono44100()
     {
         AssertClip(ChairSqueakInstaller.ChairSqueak1ClipPath, 0.40f);
-        AssertClip(ChairSqueakInstaller.ChairMoanClipPath, 1.24f);
     }
 
     [Test]
-    public void BothClips_StayUnderTheProjectPeakCeiling_AndCarryNoDC()
+    public void TheClip_StaysUnderTheProjectPeakCeiling_AndCarriesNoDC()
     {
-        foreach (string path in BothPaths())
+        AudioClip clip = Load(ChairSqueakInstaller.ChairSqueak1ClipPath);
+        var data = new float[clip.samples * clip.channels];
+        Assert.IsTrue(clip.GetData(data, 0), "no se pudo leer el clip");
+
+        float peak = 0f;
+        double sum = 0;
+        foreach (float sample in data)
         {
-            AudioClip clip = Load(path);
-            var data = new float[clip.samples * clip.channels];
-            Assert.IsTrue(clip.GetData(data, 0), "no se pudo leer " + path);
-
-            float peak = 0f;
-            double sum = 0;
-            foreach (float sample in data)
-            {
-                peak = Mathf.Max(peak, Mathf.Abs(sample));
-                sum += sample;
-            }
-
-            Assert.Less(peak, 0.71f, "techo del proyecto a −26 LUFS: −3 dBFS en " + path);
-            Assert.Less(System.Math.Abs(sum / data.Length), 0.001, "el clip no puede traer DC: " + path);
+            peak = Mathf.Max(peak, Mathf.Abs(sample));
+            sum += sample;
         }
+
+        Assert.Less(peak, 0.71f, "techo del proyecto a −26 LUFS: −3 dBFS");
+        Assert.Less(System.Math.Abs(sum / data.Length), 0.001, "el clip no puede traer DC");
     }
 
     [Test]
-    public void ConfigureClips_LeavesBothImportersAsMonoPcmSfx()
+    public void ConfigureClips_LeavesTheImporterAsMonoPcmSfx()
     {
         ChairSqueakInstaller.ConfigureClips();   // idempotente: reescribe los mismos valores
 
-        foreach (string path in BothPaths())
-        {
-            AudioImporter importer = (AudioImporter)AssetImporter.GetAtPath(path);
-            Assert.IsNotNull(importer, "el clip debe existir: " + path);
+        AudioImporter importer = (AudioImporter)AssetImporter.GetAtPath(ChairSqueakInstaller.ChairSqueak1ClipPath);
+        Assert.IsNotNull(importer, "el clip debe existir");
 
-            AudioImporterSampleSettings s = importer.defaultSampleSettings;
-            Assert.AreEqual(AudioClipLoadType.DecompressOnLoad, s.loadType, path);
-            Assert.AreEqual(AudioCompressionFormat.PCM, s.compressionFormat, path);
-            Assert.AreEqual(AudioSampleRateSetting.OverrideSampleRate, s.sampleRateSetting, path);
-            Assert.AreEqual(44100, s.sampleRateOverride, path);
-            Assert.IsTrue(s.preloadAudioData, path);
-            Assert.IsTrue(importer.forceToMono, path);
-            Assert.IsFalse(importer.loadInBackground, path);
-        }
+        AudioImporterSampleSettings s = importer.defaultSampleSettings;
+        Assert.AreEqual(AudioClipLoadType.DecompressOnLoad, s.loadType);
+        Assert.AreEqual(AudioCompressionFormat.PCM, s.compressionFormat);
+        Assert.AreEqual(AudioSampleRateSetting.OverrideSampleRate, s.sampleRateSetting);
+        Assert.AreEqual(44100, s.sampleRateOverride);
+        Assert.IsTrue(s.preloadAudioData);
+        Assert.IsTrue(importer.forceToMono);
+        Assert.IsFalse(importer.loadInBackground);
     }
 
     // ── Task 2: la voz del sillón ─────────────────────────────────────────
@@ -77,19 +70,18 @@ public class ChairSqueakAudioTests
     }
 
     [Test]
-    public void TwoTurns_AlternateTheTwoClips_AndTheThirdStartsOver()
+    public void EveryTurn_PlaysTheSingleDesignSqueak()
     {
-        AudioClip first = Load(ChairSqueakInstaller.ChairSqueak1ClipPath);
-        AudioClip second = Load(ChairSqueakInstaller.ChairMoanClipPath);
+        AudioClip squeak = Load(ChairSqueakInstaller.ChairSqueak1ClipPath);
 
         audio.PlayChairSqueak();
-        Assert.AreEqual(first, Voice().clip, "el primer chirrido es el 1");
+        Assert.AreEqual(squeak, Voice().clip, "el sillón tiene un solo chirrido: siempre ese");
 
         audio.PlayChairSqueak();
-        Assert.AreEqual(second, Voice().clip, "el segundo no repite el mismo clip");
+        Assert.AreEqual(squeak, Voice().clip, "el segundo giro no cambia de sonido");
 
         audio.PlayChairSqueak();
-        Assert.AreEqual(first, Voice().clip, "la alternancia vuelve a empezar");
+        Assert.AreEqual(squeak, Voice().clip, "y el tercero tampoco");
     }
 
     [Test]
@@ -105,7 +97,6 @@ public class ChairSqueakAudioTests
         Assert.AreEqual(voiceCount, audio.GetComponents<AudioSource>().Length,
             "no se crea una voz por chirrido");
         Assert.LessOrEqual(CountSourcesWithClip(audio, Load(ChairSqueakInstaller.ChairSqueak1ClipPath)), 1);
-        Assert.LessOrEqual(CountSourcesWithClip(audio, Load(ChairSqueakInstaller.ChairMoanClipPath)), 1);
     }
 
     [Test]
@@ -161,10 +152,9 @@ public class ChairSqueakAudioTests
     }
 
     [Test]
-    public void WithoutTheDesignClips_ItStaysSilent_InsteadOfSynthesizing()
+    public void WithoutTheDesignClip_ItStaysSilent_InsteadOfSynthesizing()
     {
-        Assign(audio, "chairSqueakClip1", null);
-        Assign(audio, "chairSqueakClip2", null);
+        Assign(audio, "chairSqueakClip", null);
 
         Assert.DoesNotThrow(() => audio.PlayChairSqueak());
         AudioSource voice = Voice();
@@ -187,107 +177,15 @@ public class ChairSqueakAudioTests
     }
 
     [Test]
-    public void SampleScene_HasBothClips_AndTheCalibratedVolume()
+    public void SampleScene_HasTheClip_AndTheCalibratedVolume()
     {
         string sceneYaml = System.IO.File.ReadAllText("Assets/Scenes/SampleScene.unity");
+        string guid = AssetDatabase.AssetPathToGUID(ChairSqueakInstaller.ChairSqueak1ClipPath);
 
-        foreach (string path in BothPaths())
-        {
-            string guid = AssetDatabase.AssetPathToGUID(path);
-            Assert.AreNotEqual(string.Empty, guid, "clip sin .meta: " + path);
-
-            string field = path == ChairSqueakInstaller.ChairSqueak1ClipPath
-                ? "chairSqueakClip1:" : "chairSqueakClip2:";
-            Assert.That(sceneYaml, Does.Contain(field + " {fileID: 8300000, guid: " + guid),
-                field + " sin asignar en SampleScene");
-        }
-
+        Assert.AreNotEqual(string.Empty, guid, "clip sin .meta");
+        Assert.That(sceneYaml, Does.Contain("chairSqueakClip: {fileID: 8300000, guid: " + guid),
+            "chairSqueakClip sin asignar en SampleScene");
         Assert.That(sceneYaml, Does.Contain("chairSqueakVolume: 0.45"), "el volumen debe quedar en 0.45");
-    }
-
-    // ── Utilidades ────────────────────────────────────────────────────────
-
-    private GameObject rig;
-    private CabinAudioController audio;
-
-    [SetUp]
-    public void SetUp()
-    {
-        ClearSingleton();
-        rig = new GameObject("Audio_S6-04_Test");
-        audio = rig.AddComponent<CabinAudioController>();
-        // En EditMode AddComponent no ejecuta Awake: sin esto no hay Instance ni fuentes.
-        typeof(CabinAudioController)
-            .GetMethod("Awake", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-            .Invoke(audio, null);
-        Assign(audio, "chairSqueakClip1", Load(ChairSqueakInstaller.ChairSqueak1ClipPath));
-        Assign(audio, "chairSqueakClip2", Load(ChairSqueakInstaller.ChairMoanClipPath));
-    }
-
-    [TearDown]
-    public void TearDown()
-    {
-        ClearSingleton();
-        if (rig != null) Object.DestroyImmediate(rig);
-    }
-
-    private static string[] BothPaths() => new[]
-    {
-        ChairSqueakInstaller.ChairSqueak1ClipPath,
-        ChairSqueakInstaller.ChairMoanClipPath
-    };
-
-    private static AudioClip Load(string path)
-    {
-        AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
-        Assert.IsNotNull(clip, "Falta " + path);
-        return clip;
-    }
-
-    private static void AssertClip(string path, float expectedLength)
-    {
-        AudioClip clip = Load(path);
-        Assert.AreEqual(1, clip.channels, path + " debe ser mono");
-        Assert.AreEqual(44100, clip.frequency, path + " debe ser 44.1 kHz");
-        Assert.AreEqual(expectedLength, clip.length, 0.01f, path + " no es el recorte del diseño");
-    }
-
-    private static void ClearSingleton() =>
-        typeof(CabinAudioController)
-            .GetProperty("Instance", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
-            .SetValue(null, null);
-
-    private static void Assign(CabinAudioController controller, string field, AudioClip clip)
-    {
-        var serialized = new SerializedObject(controller);
-        serialized.FindProperty(field).objectReferenceValue = clip;
-        serialized.ApplyModifiedProperties();
-    }
-
-    private static void AssignGroup(CabinAudioController controller, AudioMixerGroup group)
-    {
-        var serialized = new SerializedObject(controller);
-        serialized.FindProperty("sfxGroup").objectReferenceValue = group;
-        serialized.ApplyModifiedProperties();
-    }
-
-    private static AudioSource Voice() =>
-        (AudioSource)typeof(CabinAudioController)
-            .GetField("chairSqueakSource", System.Reflection.BindingFlags.Instance |
-                                           System.Reflection.BindingFlags.NonPublic)
-            .GetValue(CabinAudioController.Instance);
-
-    private static float ReadVolume(string field) =>
-        (float)typeof(CabinAudioController)
-            .GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-            .GetValue(CabinAudioController.Instance);
-
-    private static int CountSourcesWithClip(CabinAudioController controller, AudioClip clip)
-    {
-        int count = 0;
-        foreach (AudioSource source in controller.GetComponents<AudioSource>())
-            if (source.clip == clip) count++;
-        return count;
     }
 
     // ── Task 3: el disparo por el giro de la vista ────────────────────────
@@ -326,8 +224,7 @@ public class ChairSqueakAudioTests
 
         Assert.AreEqual(1, squeak.SqueaksFired, "girar la vista hace chirriar el sillón una vez");
         Assert.IsFalse(Voice().loop, "sigue siendo un one-shot");
-        Assert.That(Voice().clip, Is.EqualTo(Load(ChairSqueakInstaller.ChairSqueak1ClipPath)).Or
-            .EqualTo(Load(ChairSqueakInstaller.ChairMoanClipPath)), "suena un clip del diseño");
+        Assert.AreEqual(Load(ChairSqueakInstaller.ChairSqueak1ClipPath), Voice().clip, "suena el clip del diseño");
         Assert.AreEqual(audio.ChairSqueakVolume, Voice().volume, 1e-3f, "al volumen bajo del sillón");
 
         var wallTurn = new YawScript(90f, 0.12f);       // giro entre paredes: 750 °/s
@@ -374,7 +271,7 @@ public class ChairSqueakAudioTests
     }
 
     [Test]
-    public void Scenario3_TwoSeparateTurns_AlternateTheClips()
+    public void Scenario3_OneSqueakPerTurn_NeverAMechanicalRepeat()
     {
         var yaw = new YawScript(18f, 0.30f);
         ChairSqueakAudio squeak = NewSqueak(yaw.Read);
@@ -386,8 +283,13 @@ public class ChairSqueakAudioTests
         yaw.Tick(squeak, 20);
 
         Assert.AreEqual(2, squeak.SqueaksFired, "dos giros separados son dos chirridos");
-        Assert.AreEqual(Load(ChairSqueakInstaller.ChairMoanClipPath), Voice().clip,
-            "el segundo giro suena el otro clip del sillón (Regla 2)");
+        Assert.AreEqual(Load(ChairSqueakInstaller.ChairSqueak1ClipPath), Voice().clip,
+            "el sillón suena siempre su único clip del diseño");
+
+        // Mirar quieto no vuelve a sonar: la repetición la marca la cadencia, no el turno de dos clips.
+        int before = squeak.SqueaksFired;
+        for (int i = 0; i < 120; i++) squeak.Tick(Dt);   // 2 s de reposo
+        Assert.AreEqual(before, squeak.SqueaksFired, "sin giro nuevo no hay chirrido nuevo");
 
         Object.DestroyImmediate(squeak.gameObject);
     }
@@ -465,6 +367,84 @@ public class ChairSqueakAudioTests
         Assert.AreNotEqual(string.Empty, guid, "el componente no tiene .meta");
         Assert.That(sceneYaml, Does.Contain("guid: " + guid),
             "la cámara de SampleScene debe llevar ChairSqueakAudio");
+    }
+
+    // ── Utilidades ────────────────────────────────────────────────────────
+
+    private GameObject rig;
+    private CabinAudioController audio;
+
+    [SetUp]
+    public void SetUp()
+    {
+        ClearSingleton();
+        rig = new GameObject("Audio_S6-04_Test");
+        audio = rig.AddComponent<CabinAudioController>();
+        // En EditMode AddComponent no ejecuta Awake: sin esto no hay Instance ni fuentes.
+        typeof(CabinAudioController)
+            .GetMethod("Awake", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .Invoke(audio, null);
+        Assign(audio, "chairSqueakClip", Load(ChairSqueakInstaller.ChairSqueak1ClipPath));
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        ClearSingleton();
+        if (rig != null) Object.DestroyImmediate(rig);
+    }
+
+    private static AudioClip Load(string path)
+    {
+        AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+        Assert.IsNotNull(clip, "Falta " + path);
+        return clip;
+    }
+
+    private static void AssertClip(string path, float expectedLength)
+    {
+        AudioClip clip = Load(path);
+        Assert.AreEqual(1, clip.channels, path + " debe ser mono");
+        Assert.AreEqual(44100, clip.frequency, path + " debe ser 44.1 kHz");
+        Assert.AreEqual(expectedLength, clip.length, 0.01f, path + " no es el recorte del diseño");
+    }
+
+    private static void ClearSingleton() =>
+        typeof(CabinAudioController)
+            .GetProperty("Instance", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .SetValue(null, null);
+
+    private static void Assign(CabinAudioController controller, string field, AudioClip clip)
+    {
+        var serialized = new SerializedObject(controller);
+        serialized.FindProperty(field).objectReferenceValue = clip;
+        serialized.ApplyModifiedProperties();
+    }
+
+    private static void AssignGroup(CabinAudioController controller, AudioMixerGroup group)
+    {
+        var serialized = new SerializedObject(controller);
+        serialized.FindProperty("sfxGroup").objectReferenceValue = group;
+        serialized.ApplyModifiedProperties();
+    }
+
+    private static AudioSource Voice() =>
+        (AudioSource)typeof(CabinAudioController)
+            .GetField("chairSqueakSource", System.Reflection.BindingFlags.Instance |
+                                           System.Reflection.BindingFlags.NonPublic)
+            .GetValue(CabinAudioController.Instance);
+
+    private static float ReadVolume(string field) =>
+        (float)typeof(CabinAudioController)
+            .GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .GetValue(CabinAudioController.Instance);
+
+    private static int CountSourcesWithClip(CabinAudioController controller, AudioClip clip)
+    {
+        int count = 0;
+        foreach (AudioSource source in controller.GetComponents<AudioSource>())
+            if (source.clip == clip) count++;
+        return count;
     }
 
     // ── Rig de pruebas del disparo ────────────────────────────────────────

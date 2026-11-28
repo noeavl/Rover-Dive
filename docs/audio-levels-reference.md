@@ -162,7 +162,6 @@ Medidos con `loudnorm`. "Resultante" = LUFS del clip + 20·log10(volumen del Ins
 | `Assets/Audio/SFX/chain_rattle_1_effect.wav` | −26.0 | −11.46 | 0.65–0.75 | SFX | −32.7 a −31.5 LUFS |
 | `Assets/Audio/SFX/chain_rattle_2_effect.wav` | −26.0 | −9.59 | 0.65–0.75 | SFX | −32.7 a −31.5 LUFS |
 | `Assets/Audio/SFX/chair_squeak_1_effect.wav` | −26.0 | −4.34 | 0.45 | SFX | −35.9 LUFS |
-| `Assets/Audio/SFX/chair_moan_effect.wav` | −26.0 | −10.99 | 0.45 | SFX | −35.9 LUFS |
 | `Assets/Resources/Music/menu_soundtrack.wav` | −19.7 | −1.62 | 0.30 | Master | −33.2 LUFS |
 | `Assets/Audio/Music/warning_1_loop.wav` | −24.0 | −7.3 | 0.65 | SFX | −30.7 LUFS |
 | `Assets/Audio/Music/warning_3_loop.wav` | −24.0 | −6.5 | 0.65 | SFX | −30.7 LUFS |
@@ -347,25 +346,26 @@ en los primeros 50 ms, 74 % de su energía en el primer 30 %) y 16.23→17.03.
 
 ## Chirrido del sillón (S6-04)
 
-`Assets/Audio/SFX/chair_squeak_1_effect.wav` y `chair_moan_effect.wav` — los dos sonidos del sillón
-(GDD § 12, «Old Chair Squeaks Effect» / «Moaning Chair Effect»), mono PCM 44.1 kHz, **0.40 s** y
-**1.24 s**, −26.0 LUFS.
+`Assets/Audio/SFX/chair_squeak_1_effect.wav` — el chirrido del sillón (GDD § 12, «Old Chair Squeaks
+Effect»), mono PCM 44.1 kHz, **0.40 s**, −25.95 LUFS.
 
-- **Recorte:** el Old Chair Squeaks llegó como un montaje de **6.92 s** (mono 44.1 kHz, −27.0 LUFS, pico
+- **Recorte:** el archivo del diseño llegó como un montaje de **6.92 s** (mono 44.1 kHz, −27.0 LUFS, pico
   −0.71 dBFS) con tres chirridos separados por silencio (0–0.29, 0.60–2.25, 3.81–6.13). Se extrajo **uno**
-  de 0.40 s (0.60→1.00, el de ataque pleno, cortado en el valle natural que hay en 1.00 s). El Moaning
-  Chair se recortó de sus silencios de cabeza y cola (0.02→1.26). Fundidos de 5 ms y 10–50 ms,
-  `highpass=f=15` para el DC, ganancia lineal a −26.0 LUFS: TP **−4.34** y **−10.99 dBTP**, DC 0.000003 y
-  0.000015.
+  de 0.40 s (0.60→1.00, el de ataque pleno, cortado en el valle natural que hay en 1.00 s): reproducir el
+  montaje entero pondría siete segundos de sonido con dos silencios dentro por cada giro. Fundidos de 5 ms
+  y 10 ms, `highpass=f=15` para el DC y ganancia lineal a −26.0 LUFS: TP **−4.34 dBTP**, pico 0.596, DC
+  0.000003.
+- **El Moaning Chair no entra.** El GDD lista dos sonidos de sillón, pero el PM descartó el segundo al
+  oírlo; la HU se queda con un solo chirrido y el archivo no se importa al proyecto.
 - **Disparo:** `ChairSqueakAudio` lee el yaw del sillón en `CabinCameraLook.ViewYaw` (propiedad de solo
   lectura, `baseYaw + localOffset.x`) y dispara por su **velocidad angular**: arranque **8 °/s**,
   liberación **3 °/s**, rearme **0.15 s**, fundido de corte **0.08 s**. Medido sobre el amortiguado real de
   la cámara a 60 fps: roce de 1° en 0.3 s → **3.3 °/s** (silencio), barrido de 18° en 0.3 s → **60 °/s**,
   giro de 90° entre paredes → **550 °/s**. Un chirrido por episodio de giro; el rearme se cuenta desde que
   la vista se detiene, no desde que el clip termina.
-- **Alternancia:** `PlayChairSqueak()` alterna Old Chair 1 / Moaning Chair giro a giro en una sola voz
-  (`chairSqueakSource`), `loop = false` siempre; `StopChairSqueak(0.08)` funde y apaga al detenerse la
-  vista. Sin clips del diseño no suena nada: no se sintetiza un sustituto.
+- **Una sola voz, sin bucle:** `PlayChairSqueak()` reproduce el clip en `chairSqueakSource` con
+  `loop = false`; `StopChairSqueak(0.08)` funde y apaga al detenerse la vista. Sin el clip no suena nada:
+  no se sintetiza un sustituto.
 - **Balance:** volumen **0.45** → **−35.9 LUFS**: 3.0 dB sobre el motor (−38.9) por ser un transitorio
   corto, y en el fader empata con el ambiente (0.45) y queda por debajo de la cabina (0.55), el motor
   (0.60), la cadena (0.65), la interfaz (0.70), el impacto (0.80), la alarma (0.85) y la muerte (1.00).
