@@ -77,8 +77,10 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     [SerializeField, Range(0f, 1f)] private float chainRattleMaxVolume = 0.75f;
 
     [Header("Chirrido del sillón (S6-04)")]
-    [Tooltip("Chirrido del sillón (GDD § 12, «Old Chair Squeaks Effect»). El único clip del diseño que suena al girar la vista.")]
-    [SerializeField] private AudioClip chairSqueakClip;
+    [Tooltip("Chirridos del sillón (GDD § 12, «Old Chair Squeaks Effect»). Tres recortes del mismo montaje del diseño que se rotan giro a giro.")]
+    [SerializeField] private AudioClip chairSqueakClip1;
+    [SerializeField] private AudioClip chairSqueakClip2;
+    [SerializeField] private AudioClip chairSqueakClip3;
     [Tooltip("Fuente del chirrido. Vacía: se crea una al arrancar, para no tener que tocar la escena.")]
     [SerializeField] private AudioSource chairSqueakSource;
     [Tooltip("Volumen bajo del sillón: por debajo de la cabina (0.55), el motor (0.60) y todos los avisos.")]
@@ -170,6 +172,7 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     private bool levelStarted;
     private int impactPlayed;   // S6-06: cuántos choques van, para alternar Impact 1 / Impact 2
     private int chainRattlePlayed;   // S6-03: cuántos tintineos van, para alternar los dos clips
+    private int chairSqueaksPlayed;   // S6-04: cuántos chirridos van, para rotar las tres variaciones
     private float chairFadeLeft;      // S6-04: segundos que le quedan al fundido de salida
     private float chairFadeTotal;     // S6-04: duración total del fundido, para interpolar
     private float chairFadeFrom;      // S6-04: volumen desde el que arranca el fundido
@@ -439,8 +442,8 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     /// <summary>
     /// Chirrido del sillón al girar la vista (S6-04, GDD § 12). Lo dispara el giro de la cámara, no un
     /// temporizador (Regla 1), y siempre es un one-shot (<c>loop = false</c>): nunca un bucle. El sillón
-    /// tiene **un solo** clip del diseño; lo que evita que suene mecánico es la cadencia del disparo —un
-    /// chirrido por episodio de giro—, no el turno de dos sonidos.
+    /// tiene tres variaciones del mismo clip del diseño y rotan giro a giro; la cadencia del disparo —un
+    /// chirrido por episodio de giro— es lo que evita que se encadenen.
     /// <para>
     /// Va en su propia voz y no por <see cref="PlaySFX"/>: un <c>PlayOneShot</c> de la fuente compartida
     /// mezcla voces y no se puede fundir, así que el corte al detenerse la vista
@@ -459,9 +462,10 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
             return;
         }
 
-        if (chairSqueakClip == null)
+        AudioClip next = NextChairSqueakClip();
+        if (next == null)
         {
-            return;   // sin clip del diseño no se sintetiza un sustituto
+            return;   // sin clips del diseño no se sintetiza un sustituto
         }
 
         // Un giro nuevo manda sobre el fundido de salida en curso: si siguiera vivo, cortaría el
@@ -469,7 +473,7 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
         chairFadeLeft = 0f;
 
         chairSqueakSource.Stop();
-        chairSqueakSource.clip = chairSqueakClip;
+        chairSqueakSource.clip = next;
         chairSqueakSource.loop = false;
         chairSqueakSource.volume = chairSqueakVolume;
         chairSqueakSource.Play();
@@ -525,6 +529,28 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
 
         chairSqueakSource.volume =
             Mathf.Lerp(chairFadeFrom, 0f, 1f - chairFadeLeft / Mathf.Max(0.0001f, chairFadeTotal));
+    }
+
+    /// <summary>
+    /// Clip del próximo chirrido (S6-04): rota las tres variaciones del mismo montaje del diseño
+    /// (1 → 2 → 3 → 1), así que dos giros seguidos nunca suenan igual y el orden es el mismo en cada
+    /// partida. Con una o dos asignadas rota solo entre las que existen, en vez de caer al vacío.
+    /// </summary>
+    private AudioClip NextChairSqueakClip()
+    {
+        AudioClip[] variations = { chairSqueakClip1, chairSqueakClip2, chairSqueakClip3 };
+        int start = chairSqueaksPlayed++ % variations.Length;
+
+        for (int i = 0; i < variations.Length; i++)
+        {
+            AudioClip clip = variations[(start + i) % variations.Length];
+            if (clip != null)
+            {
+                return clip;
+            }
+        }
+
+        return null;   // ninguna variación asignada
     }
 
     /// <summary>

@@ -16,10 +16,10 @@
 - **Máximo 2 SP por HU** (SCRUM.md). Esta HU es 1 SP: no crece.
 - **La HU es autosuficiente**: los IDs de otras HUs solo viven en `Bloqueada por`, `Desbloquea a` y `Alcance (Fuera)`; nunca en el cuerpo.
 - **Regla 1:** los clips son los del diseño y suenan atados al movimiento del giro, **nunca en bucle** (`loop = false` siempre).
-- **Regla 2:** un chirrido por episodio de giro: el sillón suena cuando la vista gira y nunca se convierte en un bucle ni en una ametralladora.
+- **Regla 2:** un chirrido por episodio de giro, con **tres variaciones** del clip del diseño rotando; nunca un bucle ni una ametralladora.
 - **Regla 3:** volumen bajo, por debajo de los avisos y del motor.
 - **Regla 4:** esta HU **no cambia cómo funciona el giro de vista ni su alcance**; solo lee su yaw y le pone sonido.
-- **Clip final:** `chair_squeak_1_effect.wav`, mono, PCM 16-bit, **44.1 kHz**, **0.40 s**, **−26.0 LUFS**, techo de proyecto −1 dBTP (medido: TP −4.34 dBTP, pico 0.596), DC 0.000003.
+- **Clips finales:** `chair_squeak_1/2/3_effect.wav`, mono, PCM 16-bit, **44.1 kHz**, **0.40 / 0.56 / 0.49 s**, los tres **−26.0 LUFS**, techo de proyecto −1 dBTP (medidos: TP −4.34 / −4.61 / −4.65 dBTP; picos 0.596 / 0.585 / 0.582), DC < 0.00001.
 - **Volumen en la fuente:** `chairSqueakVolume = 0.45` → resultante **−35.9 LUFS** con el master a −3 dB. Escalera de faders: ambiente 0.45 = **sillón 0.45** < cabina 0.55 < motor 0.60 < cadena 0.65 < interfaz 0.70 < impacto 0.80 < alarma 0.85 < muerte 1.00.
 - **Instalador re-ejecutable, nunca YAML a mano.** `.meta` obligatorio en todo archivo nuevo (`.cs`, `.wav`); `git status` limpio antes de stagear.
 - **Pruebas por cableado, no por audio audible** (en batchmode no hay dispositivo de salida): qué voz, qué clip, `loop`, volumen, grupo, cuántos chirridos disparó el componente y en qué punto se fundió a silencio.
@@ -40,7 +40,7 @@ Cinco clases de entrada/fallo que la historia implica y que ningún test cubre h
 | Supuesto / valor | Lo que hay realmente | Sustitución que hace este plan | Ratifica |
 |---|---|---|---|
 | «Los clips del diseño están en la carpeta de audio en la nube» | Se entregan en `~/Downloads`: `old_chair_squeaks_effect.wav` (**6.92 s**, mono 44.1 kHz 16-bit, −27.0 LUFS) y `moaning_chair_effect.mp3` (1.45 s, mono 44.1 kHz, −21.0 LUFS) | Se trabaja con los archivos entregados, identificados por su medida; no se descarga de Drive | PM |
-| El GDD entrega **dos** sonidos de sillón | El de Old Chair **no es un chirrido**: es un montaje de 6.92 s con tres chirridos separados por silencio (0–0.29, 0.60–2.25, 3.81–6.13). Reproducirlo entero pondría 7 s de sonido con dos silencios dentro por cada giro. **El PM descartó el Moaning Chair al oírlo**: no entra en la HU | Se extrae **un** chirrido de 0.40 s (0.60→1.00, ataque pleno, valle natural en 1.00 s) y es el único sonido del sillón. Con un solo clip no hay alternancia: la repetición la evita la cadencia del disparo, no el turno de dos sonidos | PM (decidido el 28/11/2026) |
+| El GDD entrega **dos** sonidos de sillón | El de Old Chair **no es un chirrido**: es un montaje de 6.92 s con tres chirridos separados por silencio (0–0.29, 0.60–2.25, 3.81–6.13). Reproducirlo entero pondría 7 s de sonido con dos silencios dentro por cada giro. **El PM descartó el Moaning Chair al oírlo**: no entra en la HU | Se recortan **tres variaciones** del propio montaje —0.60→1.00, 1.27→1.83 y 5.54→6.03—, cada una cortada en un valle natural del nivel, y rotan giro a giro (1 → 2 → 3 → 1). La variedad sale del clip del diseño, no de un segundo archivo | PM (decidido el 28/11/2026) |
 | «El giro de vista ya funciona y se maneja con el mouse» | Cierto, pero `CabinCameraLook` no expone ninguna señal de movimiento; el yaw vive en dos campos privados (`baseYaw` + `localOffset.x`) | Se añade **una propiedad de solo lectura** `ViewYaw` (no toca el control ni sus límites, Regla 4). El detector la lee; ningún cambio en `Update`/`UpdateRotation` | PM |
 | El GDD no fija umbrales de disparo | La cámara amortigua con `SmoothDamp` (0.15 s inspección, 0.12 s giro de pared). Simulado a 60 fps: un roce de 1° en 0.3 s pica **3.3 °/s**; un barrido de 18° en 0.3 s pica **60 °/s**; un giro de pared de 90° pica **550 °/s** | Arranque **8 °/s**, liberación **3 °/s**, rearme **0.15 s**, fundido de corte **0.08 s**, volumen **0.45** | PM |
 | Escenario 2: «el chirrido termina con el movimiento» | Un giro típico mueve el sillón 0.3–0.6 s y el clip dura 0.40 s | El chirrido se **corta con fundido de 0.08 s** en cuanto la velocidad cae bajo 3 °/s: si el giro es más corto que el clip no queda cola sonando, y si el sillón sigue girando el chirrido sigue con él | PM |
@@ -53,13 +53,15 @@ Cinco clases de entrada/fallo que la historia implica y que ningún test cubre h
 
 **Files:**
 - Create: `Assets/Audio/SFX/chair_squeak_1_effect.wav` (+ `.meta`)
+- Create: `Assets/Audio/SFX/chair_squeak_2_effect.wav` (+ `.meta`)
+- Create: `Assets/Audio/SFX/chair_squeak_3_effect.wav` (+ `.meta`)
 - Create: `Assets/Scripts/Editor/ChairSqueakInstaller.cs` (+ `.meta`)
 - Create: `Assets/Tests/Editor/ChairSqueakAudioTests.cs` (+ `.meta`)
 - Modify: `docs/audio-levels-reference.md` (fila de la tabla + nota S6-04)
 
 **Interfaces:**
 - Consumes: nada previo (primera tarea).
-- Produces: `ChairSqueakInstaller.ChairSqueak1ClipPath` (const `string`); `public const float Volume = 0.45f`; `public static void ConfigureClips()` (idempotente).
+- Produces: `ChairSqueakInstaller.ChairSqueak1ClipPath`, `ChairSqueak2ClipPath` y `ChairSqueak3ClipPath` (const `string`); `public const float Volume = 0.45f`; `public static void ConfigureClips()` (idempotente).
 
 - [ ] **Step 1: Escribe los tests que fallan (el clip y su importación)**
 
@@ -78,36 +80,43 @@ public class ChairSqueakAudioTests
     // ── Task 1: el clip del diseño ────────────────────────────────────────
 
     [Test]
-    public void TheClip_IsTheTrimmedDesignSqueak_InMono44100()
+    public void TheClips_AreThreeTrimmedVariationsOfTheDesignSqueak_InMono44100()
     {
         AssertClip(ChairSqueakInstaller.ChairSqueak1ClipPath, 0.40f);
+        AssertClip(ChairSqueakInstaller.ChairSqueak2ClipPath, 0.56f);
+        AssertClip(ChairSqueakInstaller.ChairSqueak3ClipPath, 0.49f);
     }
 
     [Test]
-    public void TheClip_StaysUnderTheProjectPeakCeiling_AndCarriesNoDC()
+    public void TheClips_StayUnderTheProjectPeakCeiling_AndCarryNoDC()
     {
-        AudioClip clip = Load(ChairSqueakInstaller.ChairSqueak1ClipPath);
-        var data = new float[clip.samples * clip.channels];
-        Assert.IsTrue(clip.GetData(data, 0), "no se pudo leer el clip");
-
-        float peak = 0f;
-        double sum = 0;
-        foreach (float sample in data)
+        foreach (string path in AllPaths())   // { las tres rutas de ChairSqueakInstaller }
         {
-            peak = Mathf.Max(peak, Mathf.Abs(sample));
-            sum += sample;
-        }
+            AudioClip clip = Load(path);
+            var data = new float[clip.samples * clip.channels];
+            Assert.IsTrue(clip.GetData(data, 0), "no se pudo leer " + path);
 
-        Assert.Less(peak, 0.71f, "techo del proyecto a −26 LUFS: −3 dBFS");
-        Assert.Less(System.Math.Abs(sum / data.Length), 0.001, "el clip no puede traer DC");
+            float peak = 0f;
+            double sum = 0;
+            foreach (float sample in data)
+            {
+                peak = Mathf.Max(peak, Mathf.Abs(sample));
+                sum += sample;
+            }
+
+            Assert.Less(peak, 0.71f, "techo del proyecto a −26 LUFS: −3 dBFS en " + path);
+            Assert.Less(System.Math.Abs(sum / data.Length), 0.001, "el clip no puede traer DC: " + path);
+        }
     }
 
     [Test]
-    public void ConfigureClips_LeavesTheImporterAsMonoPcmSfx()
+    public void ConfigureClips_LeavesEveryImporterAsMonoPcmSfx()
     {
         ChairSqueakInstaller.ConfigureClips();   // idempotente: reescribe los mismos valores
 
-        AudioImporter importer = (AudioImporter)AssetImporter.GetAtPath(ChairSqueakInstaller.ChairSqueak1ClipPath);
+        foreach (string path in AllPaths())
+        {
+        AudioImporter importer = (AudioImporter)AssetImporter.GetAtPath(path);
         Assert.IsNotNull(importer, "el clip debe existir");
 
         AudioImporterSampleSettings s = importer.defaultSampleSettings;
@@ -118,6 +127,29 @@ public class ChairSqueakAudioTests
         Assert.IsTrue(s.preloadAudioData);
         Assert.IsTrue(importer.forceToMono);
         Assert.IsFalse(importer.loadInBackground);
+        }
+    }
+
+    private static string[] AllPaths() => new[]
+    {
+        ChairSqueakInstaller.ChairSqueak1ClipPath,
+        ChairSqueakInstaller.ChairSqueak2ClipPath,
+        ChairSqueakInstaller.ChairSqueak3ClipPath
+    };
+
+    private static AudioClip Load(string path)
+    {
+        AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+        Assert.IsNotNull(clip, "Falta " + path);
+        return clip;
+    }
+
+    private static void AssertClip(string path, float expectedLength)
+    {
+        AudioClip clip = Load(path);
+        Assert.AreEqual(1, clip.channels, path + " debe ser mono");
+        Assert.AreEqual(44100, clip.frequency, path + " debe ser 44.1 kHz");
+        Assert.AreEqual(expectedLength, clip.length, 0.01f, path + " no es el recorte del diseño");
     }
 }
 ```
@@ -127,39 +159,55 @@ public class ChairSqueakAudioTests
 Run: `bash ~/.hermes/skills/software-development/unity-acceptance-review/scripts/unity-editmode-tests.sh "$HOME/Rover Dive" "ChairSqueakAudioTests"`
 Expected: FAIL — `ChairSqueakInstaller` no existe (error de compilación).
 
-- [ ] **Step 3: Produce el chirrido con la receta del proyecto**
+- [ ] **Step 3: Produce las tres variaciones con la receta del proyecto**
 
 Las cifras están **medidas en esta máquina** sobre el archivo entregado; si tu ffmpeg imprime otro `input_i`, usa **ese** en la ganancia y comprueba que el resultado sigue en −26.0 ±0.2.
 
 ```bash
 FF=~/.hermes/tools/ffmpeg-9.0.1-darwin-arm64/ffmpeg
-SRC_SQUEAK=~/Downloads/old_chair_squeaks_effect.wav     # 6.92 s, mono 44.1k, −27.0 LUFS, pico −0.71 dBFS
+SRC=~/Downloads/old_chair_squeaks_effect.wav    # 6.92 s, mono 44.1k, −27.0 LUFS, pico −0.71 dBFS
 
-# Primer chirrido pleno del montaje (el silencio termina en 0.6037; hay un valle natural en 1.00)
-"$FF" -y -i "$SRC_SQUEAK" \
-  -af "atrim=start=0.60:end=1.00,asetpts=N/SR/TB,highpass=f=15,afade=t=in:st=0:d=0.005,afade=t=out:st=0.390:d=0.010" \
-  -ar 44100 -ac 1 -c:a pcm_s16le "$TMPDIR/s604_squeak_raw.wav"
-"$FF" -hide_banner -nostats -i "$TMPDIR/s604_squeak_raw.wav" \
-  -af loudnorm=I=-24:TP=-1:print_format=json -f null - 2>&1 | grep -E 'input_i|input_tp'
-# medido: input_i = −22.25, input_tp = −0.59 → ganancia −3.75 dB (objetivo −26.0)
+# Tres trozos del mismo montaje, cada uno cortado en un valle natural del nivel
+# V1 0.60→1.00 (ataque pleno) · V2 1.27→1.83 (sostenido) · V3 5.54→6.03 (alto y entrecortado)
+"$FF" -y -i "$SRC" -af "atrim=start=0.60:end=1.00,asetpts=N/SR/TB,highpass=f=15,afade=t=in:st=0:d=0.005,afade=t=out:st=0.390:d=0.010" -ar 44100 -ac 1 -c:a pcm_s16le "$TMPDIR/s604_v1_raw.wav"
+"$FF" -y -i "$SRC" -af "atrim=start=1.27:end=1.83,asetpts=N/SR/TB,highpass=f=15,afade=t=in:st=0:d=0.005,afade=t=out:st=0.540:d=0.020" -ar 44100 -ac 1 -c:a pcm_s16le "$TMPDIR/s604_v2_raw.wav"
+"$FF" -y -i "$SRC" -af "atrim=start=5.54:end=6.03,asetpts=N/SR/TB,highpass=f=15,afade=t=in:st=0:d=0.005,afade=t=out:st=0.470:d=0.020" -ar 44100 -ac 1 -c:a pcm_s16le "$TMPDIR/s604_v3_raw.wav"
 
-# Ganancia lineal (clip de menos de 3 s: loudnorm no es estable, se desplaza con volume)
-"$FF" -y -i "$TMPDIR/s604_squeak_raw.wav" -af "volume=-3.75dB" -ar 44100 -ac 1 -c:a pcm_s16le Assets/Audio/SFX/chair_squeak_1_effect.wav
+for v in v1 v2 v3; do
+  echo "== $v"
+  "$FF" -hide_banner -nostats -i "$TMPDIR/s604_${v}_raw.wav" -af loudnorm=I=-24:TP=-1:print_format=json -f null - 2>&1 | grep -E 'input_i|input_tp'
+done
+# medido: v1 −22.25 / −0.59 → −3.75 dB · v2 −27.94 / −6.55 → +1.94 dB · v3 −26.15 / −4.80 → +0.15 dB
+
+"$FF" -y -i "$TMPDIR/s604_v1_raw.wav" -af "volume=-3.75dB" -ar 44100 -ac 1 -c:a pcm_s16le Assets/Audio/SFX/chair_squeak_1_effect.wav
+"$FF" -y -i "$TMPDIR/s604_v2_raw.wav" -af "volume=1.94dB"  -ar 44100 -ac 1 -c:a pcm_s16le Assets/Audio/SFX/chair_squeak_2_effect.wav
+"$FF" -y -i "$TMPDIR/s604_v3_raw.wav" -af "volume=0.15dB"  -ar 44100 -ac 1 -c:a pcm_s16le Assets/Audio/SFX/chair_squeak_3_effect.wav
 ```
 
 Verificación obligatoria:
 
 ```bash
-"$FF" -hide_banner -nostats -i Assets/Audio/SFX/chair_squeak_1_effect.wav -af loudnorm=I=-24:TP=-1:print_format=json -f null - 2>&1 | grep -E 'input_i|input_tp'
-"$FF" -hide_banner -nostats -i Assets/Audio/SFX/chair_squeak_1_effect.wav -af astats=measure_overall=DC_offset:measure_perchannel=none -f null - 2>&1 | grep -i "DC offset"
-afinfo Assets/Audio/SFX/chair_squeak_1_effect.wav | grep -E "Data format|estimated duration"
+for f in 1 2 3; do
+  echo "== chair_squeak_${f}_effect"
+  "$FF" -hide_banner -nostats -i "Assets/Audio/SFX/chair_squeak_${f}_effect.wav" -af loudnorm=I=-24:TP=-1:print_format=json -f null - 2>&1 | grep -E 'input_i|input_tp'
+  "$FF" -hide_banner -nostats -i "Assets/Audio/SFX/chair_squeak_${f}_effect.wav" -af astats=measure_overall=DC_offset:measure_perchannel=none -f null - 2>&1 | grep -i "DC offset"
+  afinfo "Assets/Audio/SFX/chair_squeak_${f}_effect.wav" | grep -E "Data format|estimated duration"
+done
 ```
 
-Esperado (**cifras medidas en el plan**): `−25.95 LUFS`, `−4.34 dBTP`, DC `0.000003`, `1 ch, 44100 Hz, Int16`, `0.400000 s`, 35358 bytes, pico de muestra 0.596 (−4.50 dBFS). Primer y último sample a 0 (fundidos de 5 ms y 10 ms), sin clic de empalme.
+Esperado (**cifras medidas en el plan**):
 
-- [ ] **Step 4: Implementa `ChairSqueakInstaller` (solo clip e importación)**
+| Archivo | Loudness | True Peak | DC | Formato | Duración | Bytes |
+|---|---|---|---|---|---|---|
+| `chair_squeak_1_effect.wav` | −25.95 LUFS | −4.34 dBTP | 0.000003 | 1 ch, 44100 Hz, Int16 | 0.400000 s | 35358 |
+| `chair_squeak_2_effect.wav` | −25.99 LUFS | −4.61 dBTP | −0.000002 | 1 ch, 44100 Hz, Int16 | 0.560000 s | 49470 |
+| `chair_squeak_3_effect.wav` | −26.05 LUFS | −4.65 dBTP | −0.000007 | 1 ch, 44100 Hz, Int16 | 0.490000 s | 43296 |
 
-Sigue el patrón exacto de `ChainRattleInstaller`: constantes `ChairSqueak1ClipPath` / `Volume`, `ConfigureClips()` con `AssetImporter.GetAtPath`, `loadType = DecompressOnLoad`, `compressionFormat = PCM`, `sampleRateSetting = OverrideSampleRate`, `sampleRateOverride = 44100`, `preloadAudioData = true` (**dentro de `defaultSampleSettings`**: en Unity 6 la propiedad vieja del `AudioImporter` es CS0619 y tumba la compilación), `forceToMono = true`, `loadInBackground = false`, `SaveAndReimport()`. `[MenuItem("Tools/Rover-Dive/Audio/Importar clips del sillón")]` para `ConfigureClips`. `ConfigureClip` privado que registre con `Debug.LogError` si el clip no existe y degrade sin lanzar.
+Picos de muestra 0.596, 0.585 y 0.582; primer y último sample a 0 en las tres (fundidos de 5 ms y 10–20 ms), sin clic de empalme.
+
+- [ ] **Step 4: Implementa `ChairSqueakInstaller` (solo clips e importación)**
+
+Sigue el patrón exacto de `ChainRattleInstaller`: constantes `ChairSqueak1ClipPath`, `ChairSqueak2ClipPath`, `ChairSqueak3ClipPath` y `Volume`, `ConfigureClips()` recorre las tres, `ConfigureClips()` con `AssetImporter.GetAtPath`, `loadType = DecompressOnLoad`, `compressionFormat = PCM`, `sampleRateSetting = OverrideSampleRate`, `sampleRateOverride = 44100`, `preloadAudioData = true` (**dentro de `defaultSampleSettings`**: en Unity 6 la propiedad vieja del `AudioImporter` es CS0619 y tumba la compilación), `forceToMono = true`, `loadInBackground = false`, `SaveAndReimport()`. `[MenuItem("Tools/Rover-Dive/Audio/Importar clips del sillón")]` para `ConfigureClips`. `ConfigureClip` privado que registre con `Debug.LogError` si el clip no existe y degrade sin lanzar.
 
 - [ ] **Step 5: Corre el test y verifica que pasa**
 
@@ -172,18 +220,22 @@ En `docs/audio-levels-reference.md`, añade a la tabla de «Los WAV del proyecto
 
 ```markdown
 | `Assets/Audio/SFX/chair_squeak_1_effect.wav` | −26.0 | −4.34 | 0.45 | SFX | −35.9 LUFS |
+| `Assets/Audio/SFX/chair_squeak_2_effect.wav` | −26.0 | −4.61 | 0.45 | SFX | −35.9 LUFS |
+| `Assets/Audio/SFX/chair_squeak_3_effect.wav` | −26.0 | −4.65 | 0.45 | SFX | −35.9 LUFS |
 ```
 
-y una nota «Chirrido del sillón (S6-04)» que diga: el Old Chair Squeaks llegó como un montaje de 6.92 s (mono 44.1 kHz, −27.0 LUFS, pico −0.71 dBFS) con tres chirridos separados por silencio; se extrajo **uno** de 0.40 s (0.60→1.00, el de ataque pleno, cortado en su valle natural), con `highpass=f=15` para el DC, fundidos de 5 ms y 10 ms y ganancia lineal a −26.0 LUFS. El Moaning Chair del GDD **no entra**: el PM lo descartó al oírlo. El volumen **0.45** deja el chirrido en −35.9 LUFS: 3.0 dB sobre el motor (−38.9) por ser un transitorio corto, y en el fader por debajo de la cabina (0.55), el motor (0.60), la cadena (0.65) y todos los avisos.
+y una nota «Chirrido del sillón (S6-04)» que diga: el Old Chair Squeaks llegó como un montaje de 6.92 s (mono 44.1 kHz, −27.0 LUFS, pico −0.71 dBFS) con tres chirridos separados por silencio; se recortan **tres variaciones** de 0.40, 0.56 y 0.49 s (0.60→1.00, 1.27→1.83 y 5.54→6.03), cada una cortada en un valle natural, con `highpass=f=15` para el DC, fundidos de 5 ms y 10–20 ms y ganancia lineal a −26.0 LUFS, que rotan giro a giro. El Moaning Chair del GDD **no entra**: el PM lo descartó al oírlo. El volumen **0.45** deja el chirrido en −35.9 LUFS: 3.0 dB sobre el motor (−38.9) por ser un transitorio corto, y en el fader por debajo de la cabina (0.55), el motor (0.60), la cadena (0.65) y todos los avisos.
 
 - [ ] **Step 7: Commit**
 
 ```bash
 git add Assets/Audio/SFX/chair_squeak_1_effect.wav Assets/Audio/SFX/chair_squeak_1_effect.wav.meta \
+        Assets/Audio/SFX/chair_squeak_2_effect.wav Assets/Audio/SFX/chair_squeak_2_effect.wav.meta \
+        Assets/Audio/SFX/chair_squeak_3_effect.wav Assets/Audio/SFX/chair_squeak_3_effect.wav.meta \
         Assets/Scripts/Editor/ChairSqueakInstaller.cs Assets/Scripts/Editor/ChairSqueakInstaller.cs.meta \
         Assets/Tests/Editor/ChairSqueakAudioTests.cs Assets/Tests/Editor/ChairSqueakAudioTests.cs.meta \
         docs/audio-levels-reference.md
-git commit -m "feat(S6-04): el chirrido del sillón recortado y normalizado"
+git commit -m "feat(S6-04): las tres variaciones del chirrido del sillón recortadas y normalizadas"
 ```
 
 ---
@@ -198,31 +250,36 @@ git commit -m "feat(S6-04): el chirrido del sillón recortado y normalizado"
 **Interfaces:**
 - Consumes: `ChairSqueakInstaller.ChairSqueak1ClipPath` / `Volume` (Task 1); `sfxGroup` y `SetupSource` de `CabinAudioController`.
 - Produces:
-  - `public void CabinAudioController.PlayChairSqueak()` — suena el clip del sillón, one-shot, en su voz propia.
+  - `public void CabinAudioController.PlayChairSqueak()` — rota las tres variaciones del sillón, one-shot, en su voz propia.
   - `public void CabinAudioController.StopChairSqueak(float fadeSeconds)` — `<= 0` corta en seco; `> 0` funde y apaga.
   - `public void CabinAudioController.TickChairFade(float deltaTime)` — avanza el fundido; público para verificarlo en EditMode (`Update` lo llama con tiempo no escalado).
   - `public float CabinAudioController.ChairSqueakVolume` → 0.45.
-  - Campos serializados `chairSqueakClip`, `chairSqueakSource`, `chairSqueakVolume`.
+  - Campos serializados `chairSqueakClip1`, `chairSqueakClip2`, `chairSqueakClip3`, `chairSqueakSource`, `chairSqueakVolume`.
   - `public static CabinAudioController ChairSqueakInstaller.InstallInScene(Scene scene)`; `public static void ChairSqueakInstaller.InstallInSampleScene()`.
 
 - [ ] **Step 1: Escribe los tests que fallan (voz, fundido, balance, escena)**
 
-Los 10 tests de voz son, en este orden: `PlayChairSqueak_PlaysTheDesignClipInItsOwnVoice_AsAOneShot`, `EveryTurn_PlaysTheSingleDesignSqueak`, `EverySqueakReusesOneVoice_ItNeverStacks`, `StopChairSqueak_FadesToSilence_InsteadOfCuttingInPlace`, `StopChairSqueak_WithoutFade_CutsImmediately`, `PlayChairSqueak_CancelsAPendingFade`, `Scenario4_TheSqueakSitsUnderTheEngine_AndTheAlerts`, `WithoutTheDesignClip_ItStaysSilent_InsteadOfSynthesizing`, `ChairSqueakSource_RoutesToTheSfxGroup` y `SampleScene_HasTheClip_AndTheCalibratedVolume`. Los tres que discriminan de verdad:
+Los 10 tests de voz son, en este orden: `PlayChairSqueak_PlaysTheDesignClipInItsOwnVoice_AsAOneShot`, `ThreeTurns_RotateTheThreeVariations_AndTheFourthStartsOver`, `EverySqueakReusesOneVoice_ItNeverStacks`, `StopChairSqueak_FadesToSilence_InsteadOfCuttingInPlace`, `StopChairSqueak_WithoutFade_CutsImmediately`, `PlayChairSqueak_CancelsAPendingFade`, `Scenario4_TheSqueakSitsUnderTheEngine_AndTheAlerts`, `WithoutTheDesignClips_ItStaysSilent_InsteadOfSynthesizing`, `ChairSqueakSource_RoutesToTheSfxGroup` y `SampleScene_HasTheThreeVariations_AndTheCalibratedVolume`. Los tres que discriminan de verdad:
 
 ```csharp
     [Test]
-    public void EveryTurn_PlaysTheSingleDesignSqueak()
+    public void ThreeTurns_RotateTheThreeVariations_AndTheFourthStartsOver()
     {
-        AudioClip squeak = Load(ChairSqueakInstaller.ChairSqueak1ClipPath);
+        AudioClip first = Load(ChairSqueakInstaller.ChairSqueak1ClipPath);
+        AudioClip second = Load(ChairSqueakInstaller.ChairSqueak2ClipPath);
+        AudioClip third = Load(ChairSqueakInstaller.ChairSqueak3ClipPath);
 
         audio.PlayChairSqueak();
-        Assert.AreEqual(squeak, Voice().clip, "el sillón tiene un solo chirrido: siempre ese");
+        Assert.AreEqual(first, Voice().clip, "el primer giro es la variación 1");
 
         audio.PlayChairSqueak();
-        Assert.AreEqual(squeak, Voice().clip, "el segundo giro no cambia de sonido");
+        Assert.AreEqual(second, Voice().clip, "el segundo no repite el sonido anterior");
 
         audio.PlayChairSqueak();
-        Assert.AreEqual(squeak, Voice().clip, "y el tercero tampoco");
+        Assert.AreEqual(third, Voice().clip, "el tercero tampoco");
+
+        audio.PlayChairSqueak();
+        Assert.AreEqual(first, Voice().clip, "la rotación vuelve a empezar");
     }
 
     [Test]
@@ -254,7 +311,7 @@ Los 10 tests de voz son, en este orden: `PlayChairSqueak_PlaysTheDesignClipInIts
     }
 ```
 
-El `[SetUp]` crea el `CabinAudioController` en un GameObject, invoca su `Awake` por reflexión (en EditMode `AddComponent` no lo ejecuta), y asigna `chairSqueakClip` con `SerializedObject`. `Voice()` lee el campo privado `chairSqueakSource`; `ReadVolume(field)` lee cualquier fader privado.
+El `[SetUp]` crea el `CabinAudioController` en un GameObject, invoca su `Awake` por reflexión (en EditMode `AddComponent` no lo ejecuta), y asigna `chairSqueakClip1..3` con `SerializedObject`. `AllPaths()` devuelve las tres rutas. `Voice()` lee el campo privado `chairSqueakSource`; `ReadVolume(field)` lee cualquier fader privado.
 
 - [ ] **Step 2: Corre el test y verifica que falla**
 
@@ -267,8 +324,10 @@ Bloque de campos, después del de «Cadena del foco colgante (S6-03)»:
 
 ```csharp
 [Header("Chirrido del sillón (S6-04)")]
-[Tooltip("Chirrido del sillón (GDD § 12, «Old Chair Squeaks Effect»). El único clip del diseño que suena al girar la vista.")]
-[SerializeField] private AudioClip chairSqueakClip;
+[Tooltip("Chirridos del sillón (GDD § 12, «Old Chair Squeaks Effect»). Tres recortes del mismo montaje del diseño que se rotan giro a giro.")]
+[SerializeField] private AudioClip chairSqueakClip1;
+[SerializeField] private AudioClip chairSqueakClip2;
+[SerializeField] private AudioClip chairSqueakClip3;
 [Tooltip("Fuente del chirrido. Vacía: se crea una al arrancar, para no tener que tocar la escena.")]
 [SerializeField] private AudioSource chairSqueakSource;
 [Tooltip("Volumen bajo del sillón: por debajo de la cabina (0.55), el motor (0.60) y todos los avisos.")]
@@ -278,12 +337,13 @@ Bloque de campos, después del de «Cadena del foco colgante (S6-03)»:
 Estado del fundido, junto a `impactPlayed` / `chainRattlePlayed`:
 
 ```csharp
+private int chairSqueaksPlayed;   // S6-04: cuántos chirridos van, para rotar las tres variaciones
 private float chairFadeLeft;      // S6-04: segundos que le quedan al fundido de salida
 private float chairFadeTotal;     // S6-04: duración total del fundido, para interpolar
 private float chairFadeFrom;      // S6-04: volumen desde el que arranca el fundido
 ```
 
-Métodos, junto a los de la cadena: `ChairSqueakVolume`; `PlayChairSqueak()` que llama `EnsureChairSqueakSource()`, sale si no hay clip, cancela el fundido pendiente, hace `Stop()`+`clip`+`loop = false`+`volume`+`Play()`; `StopChairSqueak(fadeSeconds)` que con valor no positivo hace `Stop()` y volumen 0 y con positivo fija `chairFadeFrom`/`chairFadeTotal`/`chairFadeLeft`; `TickChairFade(deltaTime)` que descuenta y al llegar a cero deja volumen 0 y `Stop()`, interpolando con `Mathf.Lerp(chairFadeFrom, 0f, 1f - chairFadeLeft / chairFadeTotal)`; y `EnsureChairSqueakSource()` con `SetupSource(chairSqueakSource, sfxGroup, false)`.
+Métodos, junto a los de la cadena: `ChairSqueakVolume`; `PlayChairSqueak()` que llama `EnsureChairSqueakSource()`, sale si `NextChairSqueakClip()` devuelve null, cancela el fundido pendiente, hace `Stop()`+`clip`+`loop = false`+`volume`+`Play()`; `StopChairSqueak(fadeSeconds)` que con valor no positivo hace `Stop()` y volumen 0 y con positivo fija `chairFadeFrom`/`chairFadeTotal`/`chairFadeLeft`; `TickChairFade(deltaTime)` que descuenta y al llegar a cero deja volumen 0 y `Stop()`, interpolando con `Mathf.Lerp(chairFadeFrom, 0f, 1f - chairFadeLeft / chairFadeTotal)`; y `NextChairSqueakClip()` que arranca en `chairSqueaksPlayed++ % 3` y devuelve la primera variación asignada desde ahí (rota 1 → 2 → 3 → 1 y salta los huecos); y `EnsureChairSqueakSource()` con `SetupSource(chairSqueakSource, sfxGroup, false)`.
 
 Y en `Update`, junto a `TickUiCues()`:
 
@@ -293,7 +353,7 @@ TickChairFade(Time.unscaledDeltaTime);
 
 - [ ] **Step 4: Añade `InstallInScene` / `InstallInSampleScene` al instalador**
 
-Copia la forma de `ChainRattleInstaller`: `InstallInSampleScene()` llama `ConfigureClips()`, guarda la escena si el usuario quiere, abre `Assets/Scenes/SampleScene.unity` en `Single`, llama `InstallInScene(scene)`, `MarkSceneDirty` + `SaveScene`. `InstallInScene(Scene)` carga el clip con `AssetDatabase.LoadAssetAtPath<AudioClip>`, busca `Object.FindFirstObjectByType<CabinAudioController>()`, asigna `chairSqueakClip` y `chairSqueakVolume` (**`Volume` = 0.45f**) por `SerializedObject`, aplica y `EditorUtility.SetDirty`. Si falta el clip o el controlador, `Debug.LogError` y devuelve `null` sin tocar la escena.
+Copia la forma de `ChainRattleInstaller`: `InstallInSampleScene()` llama `ConfigureClips()`, guarda la escena si el usuario quiere, abre `Assets/Scenes/SampleScene.unity` en `Single`, llama `InstallInScene(scene)`, `MarkSceneDirty` + `SaveScene`. `InstallInScene(Scene)` carga el clip con `AssetDatabase.LoadAssetAtPath<AudioClip>`, busca `Object.FindFirstObjectByType<CabinAudioController>()`, asigna `chairSqueakClip1`, `chairSqueakClip2`, `chairSqueakClip3` y `chairSqueakVolume` (**`Volume` = 0.45f**) por `SerializedObject`, aplica y `EditorUtility.SetDirty`. Si falta alguna variación o el controlador, `Debug.LogError` y devuelve `null` sin tocar la escena.
 
 - [ ] **Step 5: Corre el instalador y verifica la asignación**
 
@@ -303,8 +363,8 @@ Cierra el editor si está abierto: batchmode necesita el lock del proyecto.
 pgrep -fl "Unity.app/Contents/MacOS/Unity"    # esperado: vacío
 "/Applications/Unity/Unity.app/Contents/MacOS/Unity" -batchmode -projectPath "$HOME/Rover Dive" \
   -executeMethod ChairSqueakInstaller.InstallInSampleScene -quit -logFile "$TMPDIR/s604-install.log"
-grep -n "chairSqueakClip:\|chairSqueakVolume" "Assets/Scenes/SampleScene.unity"
-# esperado: un GUID (no fileID: 0) y 0.45
+grep -n "chairSqueakClip1:\|chairSqueakClip2:\|chairSqueakClip3:\|chairSqueakVolume" "Assets/Scenes/SampleScene.unity"
+# esperado: tres GUIDs (no fileID: 0) y 0.45
 ```
 
 - [ ] **Step 6: Corre el test y verifica que pasa**
@@ -550,7 +610,7 @@ Abre el editor, entra en Play en `SampleScene`:
 
 1. **Suena al girar:** mueve el mouse para mirar a la derecha, a la izquierda y atrás; cada barrido de la vista **chirría** (Escenario 1). Sostén el cursor en el borde lateral hasta que la cámara gire 90° a la pared vecina: el chirrido acompaña el giro completo, incluida la vuelta del sillón.
 2. **Termina con el movimiento:** suelta el mouse y espera; el chirrido se apaga en el mismo instante en que la vista deja de girar y **no queda nada sonando** (Escenario 2).
-3. **Un sillón, no una ametralladora:** da varios giros seguidos en direcciones distintas; suena **siempre el mismo chirrido del diseño**, uno por giro y sin encadenarse cuando la vista se queda quieta (Escenario 3, con el Moaning Chair descartado por el PM).
+3. **Tres chirridos, un sillón:** da varios giros seguidos en direcciones distintas; las **tres variaciones rotan** (no repiten la anterior) y la cadencia impide que se encadenen cuando la vista se queda quieta (Escenario 3, con el Moaning Chair descartado por el PM).
 4. **No tapa los avisos:** con el motor encendido (marcha 1) y la alarma de oxígeno sonando, gira la vista: el chirrido se oye **bajo el motor** y muy por debajo de la alarma (Escenario 4).
 
 - [ ] **Step 2: Documenta la calibración**
@@ -577,8 +637,9 @@ git commit -m "docs(S6-04): el chirrido del sillón medido y balanceado"
 
 ## Verificación final
 
-- El chirrido es el del diseño: 0.40 s, mono 44.1 kHz, −25.95 LUFS, TP −4.34 dBTP, DC 0.000003; el Moaning Chair **no** entra en la HU.
-- `PlayChairSqueak()` suena ese único clip en una sola voz, `loop = false` siempre; `StopChairSqueak(0.08)` lo funde a silencio y `TickChairFade` lo verifica.
+- Los chirridos son del diseño: tres variaciones de 0.40 / 0.56 / 0.49 s, mono 44.1 kHz, −25.95 / −25.99 / −26.05 LUFS, TP −4.34 / −4.61 / −4.65 dBTP; el Moaning Chair **no** entra en la HU.
+- `PlayChairSqueak()` rota las tres variaciones en una sola voz, `loop = false` siempre; `StopChairSqueak(0.08)` lo funde a silencio y `TickChairFade` lo verifica.
 - `ChairSqueakAudio` dispara **un** chirrido por episodio: arranque 8 °/s, liberación 3 °/s, rearme 0.15 s contado desde que la vista se detiene; un roce de 1° en 0.3 s (3.3 °/s) no suena y un salto de pose al volver de una pantalla tampoco.
 - El giro de vista sigue igual: `CabinCameraLook` solo gana una propiedad de lectura y ningún test de navegación se rompe.
+- La variedad sale del propio clip del diseño: rotación 1 → 2 → 3 → 1, sin repetir nunca la anterior.
 - Escalera de faders: ambiente 0.45 = **sillón 0.45** < cabina 0.55 < motor 0.60 < cadena 0.65 < interfaz 0.70 < impacto 0.80 < alarma 0.85 < muerte 1.00.

@@ -13,15 +13,21 @@ using UnityEngine.SceneManagement;
 /// el montaje entero pondría siete segundos de sonido con dos silencios dentro por cada giro.
 /// </para>
 /// <para>
-/// El «Moaning Chair Effect» del GDD no entra: el PM lo descartó al oírlo, y el sillón se queda con un
-/// solo chirrido. Con un único clip no hay alternancia; lo que evita que suene mecánico es la cadencia
-/// del disparo (un chirrido por episodio de giro), no el turno de dos sonidos.
+/// El «Moaning Chair Effect» del GDD no entra: el PM lo descartó al oírlo. Para que el sillón no suene
+/// repetido, del mismo montaje se extraen **tres** variaciones (0.60→1.00, 1.27→1.83 y 5.54→6.03) que
+/// rotan giro a giro; la variedad sale del propio clip del diseño, no de un segundo sonido.
 /// </para>
 /// </summary>
 public static class ChairSqueakInstaller
 {
-    /// <summary>Primer chirrido del sillón, recortado y nivelado a −26.0 LUFS.</summary>
+    /// <summary>Primera variación del chirrido, recortada y nivelada a −26.0 LUFS (0.60→1.00 del montaje).</summary>
     public const string ChairSqueak1ClipPath = "Assets/Audio/SFX/chair_squeak_1_effect.wav";
+
+    /// <summary>Segunda variación, del mismo montaje (1.27→1.83), más sostenida.</summary>
+    public const string ChairSqueak2ClipPath = "Assets/Audio/SFX/chair_squeak_2_effect.wav";
+
+    /// <summary>Tercera variación, del mismo montaje (5.54→6.03), más alta y entrecortada.</summary>
+    public const string ChairSqueak3ClipPath = "Assets/Audio/SFX/chair_squeak_3_effect.wav";
 
     /// <summary>Volumen del sillón: el más bajo de la banda de efectos, por debajo de cabina, motor y avisos.</summary>
     public const float Volume = 0.45f;
@@ -48,16 +54,19 @@ public static class ChairSqueakInstaller
     }
 
     /// <summary>
-    /// Asigna el chirrido y su volumen al <see cref="CabinAudioController"/> de
+    /// Asigna las tres variaciones y su volumen al <see cref="CabinAudioController"/> de
     /// <paramref name="scene"/>. Devuelve null y deja la escena intacta si falta un clip o el controlador;
     /// la fuente se crea al arrancar, así que aquí solo van clips y volumen.
     /// </summary>
     public static CabinAudioController InstallInScene(Scene scene)
     {
-        AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(ChairSqueak1ClipPath);
-        if (clip == null)
+        AudioClip first = AssetDatabase.LoadAssetAtPath<AudioClip>(ChairSqueak1ClipPath);
+        AudioClip second = AssetDatabase.LoadAssetAtPath<AudioClip>(ChairSqueak2ClipPath);
+        AudioClip third = AssetDatabase.LoadAssetAtPath<AudioClip>(ChairSqueak3ClipPath);
+        if (first == null || second == null || third == null)
         {
-            Debug.LogError("[ChairSqueakInstaller] No se encontró el clip en " + ChairSqueak1ClipPath + ".");
+            Debug.LogError("[ChairSqueakInstaller] Faltan variaciones del chirrido: " +
+                           ChairSqueak1ClipPath + ", " + ChairSqueak2ClipPath + " o " + ChairSqueak3ClipPath + ".");
             return null;
         }
 
@@ -69,7 +78,9 @@ public static class ChairSqueakInstaller
         }
 
         var serialized = new SerializedObject(audio);
-        Assign(serialized, "chairSqueakClip", clip);
+        Assign(serialized, "chairSqueakClip1", first);
+        Assign(serialized, "chairSqueakClip2", second);
+        Assign(serialized, "chairSqueakClip3", third);
 
         SerializedProperty volume = serialized.FindProperty("chairSqueakVolume");
         if (volume != null)
@@ -109,6 +120,8 @@ public static class ChairSqueakInstaller
     public static void ConfigureClips()   // idempotente
     {
         ConfigureClip(ChairSqueak1ClipPath);
+        ConfigureClip(ChairSqueak2ClipPath);
+        ConfigureClip(ChairSqueak3ClipPath);
     }
 
     private static void ConfigureClip(string path)

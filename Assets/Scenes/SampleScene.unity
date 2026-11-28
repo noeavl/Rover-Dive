@@ -1547,7 +1547,9 @@ MonoBehaviour:
   chainRattleSource: {fileID: 0}
   chainRattleMinVolume: 0.65
   chainRattleMaxVolume: 0.75
-  chairSqueakClip: {fileID: 8300000, guid: e2d4706cf28de46c781b8f24316941ce, type: 3}
+  chairSqueakClip1: {fileID: 8300000, guid: e2d4706cf28de46c781b8f24316941ce, type: 3}
+  chairSqueakClip2: {fileID: 8300000, guid: 8831552fc64a247f2bd5ac48d911f04f, type: 3}
+  chairSqueakClip3: {fileID: 8300000, guid: b7944a0dffa7d4c7d94d251e61a00333, type: 3}
   chairSqueakSource: {fileID: 0}
   chairSqueakVolume: 0.45
   alarmClip: {fileID: 8300000, guid: d6a7ef902a09f4b1099bccb4b97d5ce6, type: 3}
