@@ -50,9 +50,13 @@ public class CabinCameraLook : MonoBehaviour
     [Tooltip("Distancia máxima (metros) a la que la retícula detecta objetos interactuables.")]
     [SerializeField] private float maxInteractDistance = 3f;
 
-    private const float ExitButtonWidth = 96f;
-    private const float ExitButtonHeight = 56f;
-    private const float ExitButtonBottomMargin = 70f;
+    private const float ExitBarMaxWidth = 760f;
+    private const float ExitBarWidthFraction = 0.62f;
+    private const float ExitBarHeight = 44f;
+    private const float ExitBarBottomMargin = 28f;
+
+    // Tono del contorno de la cabina (el mismo de MenuGui.Highlight): la barra se enciende con él.
+    private static readonly Color ExitBarHoverColor = new Color(0.55f, 0.95f, 1f, 1f);
 
     private Camera cam;
     private Vector2 cursor;            // Píxeles de pantalla, origen abajo-izquierda.
@@ -77,7 +81,7 @@ public class CabinCameraLook : MonoBehaviour
     private Quaternion transitionFromRotation;
     private Vector3 homeLocalPosition;
     private bool homeCached;
-    private GUIStyle exitButtonStyle;   // Botón inferior sin texto: solo el glifo de salida.
+    private GUIStyle exitBarGlyphStyle;   // Barra inferior sin texto: solo el glifo de salida.
 
     // Estado de ejecución, no dato de autoría: lo gobierna VehiclePowerController y nunca se serializa.
     private bool manualActionsOnly;
@@ -685,26 +689,47 @@ public class CabinCameraLook : MonoBehaviour
         GUI.color = old;
     }
 
-    // Botón inferior de desconexión, siempre visible mientras la vista está en una pantalla (Regla 4).
+    // Barra inferior de desconexión, siempre visible mientras la vista está en una pantalla (Regla 4).
+    // Es una barra rectangular ancha y sin texto, como la del monitor de la referencia: se entiende sola
+    // y no le roba espacio a la pantalla del sensor.
     private void DrawScreenFocusGui()
     {
         if (!IsExitButtonVisible)
             return;
 
-        var exitButton = new Rect(
-            (Screen.width - ExitButtonWidth) / 2f,
-            Screen.height - ExitButtonBottomMargin,
-            ExitButtonWidth,
-            ExitButtonHeight);
+        float width = Mathf.Min(ExitBarMaxWidth, Screen.width * ExitBarWidthFraction);
+        var bar = new Rect(
+            (Screen.width - width) / 2f,
+            Screen.height - ExitBarBottomMargin - ExitBarHeight,
+            width,
+            ExitBarHeight);
 
-        // Sin texto: el botón se entiende solo por la flecha hacia abajo. Se le da un poco más de
-        // cuerpo para que se vea como un control y no como una barra vacía.
-        if (exitButtonStyle == null)
+        bool hover = bar.Contains(Event.current.mousePosition);
+        Color old = GUI.color;
+
+        // Cuerpo: negro casi opaco, igual que el resto de la interfaz del juego.
+        GUI.color = new Color(0f, 0f, 0f, hover ? 0.85f : 0.72f);
+        GUI.DrawTexture(bar, Texture2D.whiteTexture);
+
+        // Filo superior: apenas visible en reposo, del tono del contorno de la cabina al pasar el mouse.
+        GUI.color = hover ? ExitBarHoverColor : new Color(1f, 1f, 1f, 0.16f);
+        GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width, 2f), Texture2D.whiteTexture);
+        GUI.color = old;
+
+        if (exitBarGlyphStyle == null)
         {
-            exitButtonStyle = new GUIStyle(GUI.skin.button) { fontSize = 24, alignment = TextAnchor.MiddleCenter };
+            exitBarGlyphStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 18
+            };
         }
 
-        if (GUI.Button(exitButton, "▼", exitButtonStyle))
+        exitBarGlyphStyle.normal.textColor = hover ? ExitBarHoverColor : new Color(1f, 1f, 1f, 0.70f);
+        GUI.Label(bar, "▼", exitBarGlyphStyle);
+
+        // El clic se captura sobre toda la barra, sin botón dibujado encima.
+        if (GUI.Button(bar, GUIContent.none, GUIStyle.none))
             ExitScreenFocus();
     }
 }
