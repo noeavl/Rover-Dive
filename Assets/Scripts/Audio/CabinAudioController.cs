@@ -110,6 +110,25 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     [Tooltip("Volumen de la estática: por encima del ambiente y del motor, por debajo de los avisos críticos.")]
     [SerializeField, Range(0f, 1f)] private float interferenceVolume = 0.75f;
 
+    [Header("Familia de efectos de monstruo y roca (S5-10)")]
+    [Tooltip("Sonido de la interacción del monstruo (Reacción 2): se detiene junto al vehículo. Sin clip se usa un provisional sintetizado.")]
+    [SerializeField] private AudioClip monsterInteractClip;
+    [Tooltip("Golpe metálico de la abolladura de cabina (Reacción 4). Sin clip se usa un provisional sintetizado.")]
+    [SerializeField] private AudioClip monsterImpactClip;
+    [Tooltip("Sonido de la destrucción del vehículo (Reacción 5). Sin clip se usa un provisional sintetizado.")]
+    [SerializeField] private AudioClip monsterDeathClip;
+    [Tooltip("Ruptura de la roca al desactivar sus frutos (Acción 2). Sin clip se usa un provisional sintetizado.")]
+    [SerializeField] private AudioClip rockBreakClip;
+    [Tooltip("Fuentes dedicadas. Vacías: se crean una al arrancar, para no tener que tocar la escena.")]
+    [SerializeField] private AudioSource monsterInteractSource;
+    [SerializeField] private AudioSource monsterImpactSource;
+    [SerializeField] private AudioSource monsterDeathSource;
+    [SerializeField] private AudioSource rockBreakSource;
+    [SerializeField, Range(0f, 1f)] private float monsterInteractVolume = 0.70f;
+    [SerializeField, Range(0f, 1f)] private float monsterImpactVolume = 0.95f;
+    [SerializeField, Range(0f, 1f)] private float monsterDeathVolume = 1f;
+    [SerializeField, Range(0f, 1f)] private float rockBreakVolume = 0.85f;
+
     private Coroutine ambientFadeCo;
     private Coroutine cabinFadeCo;
     private Coroutine engineFadeCo;
@@ -466,6 +485,87 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
         }
 
         SetupSource(radarSource, sfxGroup, false);
+    }
+
+    /// <summary>Volumen de la interacción del monstruo (S5-10), por encima del ambiente.</summary>
+    public float MonsterInteractVolume => monsterInteractVolume;
+
+    /// <summary>Volumen del golpe de abolladura (S5-10), por debajo de la muerte.</summary>
+    public float MonsterImpactVolume => monsterImpactVolume;
+
+    /// <summary>Volumen de la destrucción del vehículo (S5-10): el aviso más alto.</summary>
+    public float MonsterDeathVolume => monsterDeathVolume;
+
+    /// <summary>Volumen de la ruptura de la roca (S5-10), por debajo de la muerte.</summary>
+    public float RockBreakVolume => rockBreakVolume;
+
+    /// <summary>
+    /// Interacción del monstruo (Reacción 2, GDD 16.6): se detiene junto al vehículo y produce un sonido.
+    /// Va en su propia fuente y no por <see cref="PlaySFX"/>: un <c>PlayOneShot</c> de la fuente compartida
+    /// mezcla voces y no se puede cortar, así que dos interacciones seguidas se solaparían (Escenario 1).
+    /// </summary>
+    public void PlayMonsterInteract()
+    {
+        PlayEffect(ref monsterInteractSource, monsterInteractClip, monsterInteractVolume, MonsterAudioPlaceholders.Interact);
+    }
+
+    /// <summary>Golpe metálico de la abolladura de cabina (Reacción 4, GDD 16.6).</summary>
+    public void PlayMonsterImpact()
+    {
+        PlayEffect(ref monsterImpactSource, monsterImpactClip, monsterImpactVolume, TerrainAudioPlaceholders.Impact);
+    }
+
+    /// <summary>Destrucción del vehículo (Reacción 5, GDD 16.6): el sonido de la derrota.</summary>
+    public void PlayMonsterDeath()
+    {
+        PlayEffect(ref monsterDeathSource, monsterDeathClip, monsterDeathVolume, OxygenAudioPlaceholders.Death);
+    }
+
+    /// <summary>Ruptura de la roca al desactivar sus frutos (Acción 2, GDD 16.7).</summary>
+    public void PlayRockBreak()
+    {
+        PlayEffect(ref rockBreakSource, rockBreakClip, rockBreakVolume, MonsterAudioPlaceholders.RockBreak);
+    }
+
+    /// <summary>
+    /// Reproduce un efecto en su fuente dedicada. Si no hay clip asignado cae al provisional; si tampoco
+    /// hay provisional, no suena (el juego sigue funcionando sin audio). Dos disparos seguidos reutilizan
+    /// la misma voz en vez de encimar otra (Escenario 7, Regla 3).
+    /// </summary>
+    private void PlayEffect(ref AudioSource source, AudioClip clip, float volume, AudioClip placeholder)
+    {
+        EnsureEffectSource(ref source);
+        if (source == null)
+        {
+            return;
+        }
+
+        AudioClip resolved = clip != null ? clip : placeholder;
+        if (resolved == null)
+        {
+            return;
+        }
+
+        source.Stop();
+        source.clip = resolved;
+        source.loop = false;
+        source.volume = volume;
+        source.Play();
+    }
+
+    /// <summary>
+    /// Garantiza la fuente de un efecto. Se crea aquí y no en la escena por el mismo motivo que
+    /// <see cref="EnsureRadarSource"/>: añadir AudioSource serializadas al gestor obligaría a editar el
+    /// YAML de SampleScene. Es idempotente.
+    /// </summary>
+    private void EnsureEffectSource(ref AudioSource source)
+    {
+        if (source == null)
+        {
+            source = gameObject.AddComponent<AudioSource>();
+        }
+
+        SetupSource(source, sfxGroup, false);
     }
 
     /// <summary>Volumen de la estática de interferencia (S5-19), por debajo de los avisos críticos.</summary>

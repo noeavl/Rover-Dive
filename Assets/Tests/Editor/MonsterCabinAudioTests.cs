@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Audio;
 
 /// <summary>S5-10 — Clips de monstruo y cabina: existen, son mono PCM 44.1 kHz y el instalador los deja como one-shot.</summary>
 public class MonsterCabinAudioTests
@@ -23,11 +24,149 @@ public class MonsterCabinAudioTests
         AssertImporter(MonsterCabinAudioInstaller.ClipDeathPath);
     }
 
+    // ── Task 2: familia de efectos con fuente propia ────────────────────────
+
+    [Test]
+    public void MonsterImpact_UsesOneDedicatedVoice_AboveAmbientBelowDeath()
+    {
+        var go = new GameObject("Audio_S5-10_Test");
+        var c = go.AddComponent<CabinAudioController>();
+        AssignClip(c, "monsterImpactClip", Load(MonsterCabinAudioInstaller.ClipImpactPath));
+
+        c.PlayMonsterImpact();
+        AudioSource v = Voice(c, "monsterImpactSource");
+        Assert.IsNotNull(v, "PlayMonsterImpact debe prender su voz");
+        Assert.AreEqual(Load(MonsterCabinAudioInstaller.ClipImpactPath), v.clip, "debe sonar el clip del diseño");
+        Assert.IsFalse(v.loop, "es un golpe, nunca un bucle");
+        Assert.AreEqual(c.MonsterImpactVolume, v.volume, 1e-3f);
+
+        c.PlayMonsterImpact();
+        Assert.AreSame(v, Voice(c, "monsterImpactSource"), "un solo golpe: reutiliza la voz, no encima otra");
+        Assert.AreEqual(1, CountSourcesUsing(c, Load(MonsterCabinAudioInstaller.ClipImpactPath)), "no se encima otra voz");
+
+        Object.DestroyImmediate(go);
+    }
+
+    [Test]
+    public void Volumes_StayBetweenTheAmbienceAndTheCriticalAlerts()
+    {
+        var go = new GameObject("Audio_S5-10_Test");
+        var c = go.AddComponent<CabinAudioController>();
+
+        Assert.Greater(c.MonsterInteractVolume, ReadVolume(c, "ambientVolume"), "interacción por encima del ambiente");
+        Assert.Greater(c.MonsterImpactVolume, ReadVolume(c, "ambientVolume"), "golpe por encima del ambiente");
+        Assert.Less(c.MonsterInteractVolume, c.MonsterDeathVolume, "interacción por debajo de la muerte");
+        Assert.Less(c.MonsterImpactVolume, c.MonsterDeathVolume, "golpe por debajo de la muerte");
+        Assert.Less(c.RockBreakVolume, c.MonsterDeathVolume, "roca por debajo de la muerte");
+
+        Object.DestroyImmediate(go);
+    }
+
+    [Test]
+    public void WithoutClips_TheEffectsDegradeToTheSynthesizedPlaceholder()
+    {
+        var go = new GameObject("Audio_S5-10_Test");
+        var c = go.AddComponent<CabinAudioController>();
+
+        Assert.DoesNotThrow(() => c.PlayMonsterImpact());
+        Assert.IsNotNull(Voice(c, "monsterImpactSource"), "sin clip sigue sonando el provisional");
+
+        Object.DestroyImmediate(go);
+    }
+
+    [Test]
+    public void EveryEffectVoice_RoutesToTheSfxGroup()
+    {
+        var root = new GameObject("Root");
+        var c = NewAudioController(root);
+        AssignClip(c, "monsterDeathClip", Load(MonsterCabinAudioInstaller.ClipDeathPath));
+
+        // El grupo SFX del mixer del proyecto: sin él la aserción sería null == null y no probaría nada.
+        var mixer = AssetDatabase.LoadAssetAtPath<AudioMixer>("Assets/Scripts/Audio/RoverAudioMixer.mixer");
+        Assert.IsNotNull(mixer, "falta el mixer del proyecto");
+        AudioMixerGroup[] groups = mixer.FindMatchingGroups("SFX");
+        Assert.Greater(groups.Length, 0, "el mixer debe tener un grupo SFX");
+        AssignSfxGroup(c, groups[0]);
+
+        c.PlayMonsterDeath();
+        AudioSource voice = Voice(c, "monsterDeathSource");
+        Assert.IsNotNull(voice, "PlayMonsterDeath debe prender su voz");
+        Assert.AreEqual(groups[0], voice.outputAudioMixerGroup, "el efecto debe ir al grupo SFX");
+        Assert.AreEqual(0f, voice.spatialBlend, 1e-3f, "es un sonido de cabina, no del mundo");
+
+        Object.DestroyImmediate(root);
+    }
+
+    // ── Utilidades de escena ───────────────────────────────────────────────
+
+    [SetUp]
+    public void SetUp() => ClearSingleton();
+
+    [TearDown]
+    public void TearDown() => ClearSingleton();
+
+    private static CabinAudioController NewAudioController(GameObject root)
+    {
+        var go = new GameObject("Audio_S5-10_Test");
+        go.transform.SetParent(root.transform, false);
+        var controller = go.AddComponent<CabinAudioController>();
+        if (CabinAudioController.Instance != controller)
+        {
+            typeof(CabinAudioController)
+                .GetMethod("Awake", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(controller, null);
+        }
+        return controller;
+    }
+
+    private static void ClearSingleton()
+    {
+        typeof(CabinAudioController)
+            .GetProperty("Instance", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .SetValue(null, null);
+    }
+
+    private static void AssignClip(CabinAudioController controller, string field, AudioClip clip)
+    {
+        var serialized = new SerializedObject(controller);
+        serialized.FindProperty(field).objectReferenceValue = clip;
+        serialized.ApplyModifiedProperties();
+    }
+
+    private static void AssignSfxGroup(CabinAudioController controller, AudioMixerGroup group)
+    {
+        var serialized = new SerializedObject(controller);
+        serialized.FindProperty("sfxGroup").objectReferenceValue = group;
+        serialized.ApplyModifiedProperties();
+    }
+
+    private static AudioSource Voice(CabinAudioController controller, string field) =>
+        (AudioSource)typeof(CabinAudioController)
+            .GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .GetValue(controller);
+
+    private static float ReadVolume(CabinAudioController controller, string field) =>
+        (float)typeof(CabinAudioController)
+            .GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .GetValue(controller);
+
+    private static int CountSourcesUsing(CabinAudioController controller, AudioClip clip)
+    {
+        int count = 0;
+        foreach (AudioSource source in controller.GetComponents<AudioSource>())
+        {
+            if (source.clip == clip) count++;
+        }
+        return count;
+    }
+
     // ── Utilidades ─────────────────────────────────────────────────────────
+
+    private static AudioClip Load(string path) => AssetDatabase.LoadAssetAtPath<AudioClip>(path);
 
     private static void AssertClip(string path, float minSeconds)
     {
-        AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+        AudioClip clip = Load(path);
         Assert.IsNotNull(clip, "Falta " + path);
         Assert.AreEqual(1, clip.channels, path + " debe ser mono");
         Assert.AreEqual(44100, clip.frequency, path + " debe ser 44.1 kHz");
