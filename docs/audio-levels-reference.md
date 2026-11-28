@@ -144,12 +144,18 @@ A 0.85 en la fuente queda en −25.4 LUFS: el punto más alto del proyecto, 3.7 
 crítica (−29.1) y 2.7 dB sobre la muerte (−28.1). La música de aviso crítica aún no existe; el balance
 contra ella se re-mide en la mezcla final.
 
+En el mismo momento se cableó el golpe de muerte del diseño: `Assets/Audio/SFX/death_effect.wav`
+(mono 44.1 kHz, 6.44 s, −25.1 LUFS) es ahora `deathClip` en la escena, suena en una voz propia con
+`ignoreListenerPause = true` (el menú de fin de partida pausa el `AudioListener` en el mismo frame y en la
+fuente compartida de SFX el golpe quedaba mudo) y se corta la alarma antes de dispararlo.
+
 ## Pendiente para la mezcla final
 
-Los sonidos que aún se sintetizan en código (`OxygenAudioPlaceholders` para la alarma y el golpe de
-muerte, `TerrainAudioPlaceholders`, `FlowAudioPlaceholders`), no son archivos, así que `loudnorm` no los
-mide. Sus amplitudes van de 0.45 a 0.8 sobre la envolvente, con `Mathf.Clamp` a ±1, así que no saturan,
-pero su balance fino es parte de la mezcla final del juego — fuera del alcance de S5-17.
+Los sonidos que aún se sintetizan en código (`OxygenAudioPlaceholders` para el golpe de muerte de
+respaldo —solo si `deathClip` falta—, `TerrainAudioPlaceholders`, `FlowAudioPlaceholders`), no son
+archivos, así que `loudnorm` no los mide. Sus amplitudes van de 0.45 a 0.8 sobre la envolvente, con
+`Mathf.Clamp` a ±1, así que no saturan, pero su balance fino es parte de la mezcla final del juego —
+fuera del alcance de S5-17.
 
 ## Enlaces
 

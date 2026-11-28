@@ -5,8 +5,9 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// Tanque de oxígeno del vehículo (S4-03, GDD 16.8.1). Es la cuenta regresiva sin retorno de la partida:
 /// el oxígeno arranca en 1500 unidades, baja a 0.5 unidades por segundo y ese ritmo se incrementa un 30 %
-/// cada 10–15 segundos. A la novena subida consecutiva suena una alarma de 5 segundos; por debajo del
-/// 20 % de la capacidad hay estado crítico perceptible; al llegar a 0 el jugador muere.
+/// cada 10–15 segundos. A la novena subida consecutiva suena la alarma del sistema (un aviso puntual de
+/// 4.25 s, el clip del diseño); por debajo del 20 % de la capacidad hay estado crítico perceptible; al
+/// llegar a 0 el jugador muere.
 ///
 /// A diferencia de la energía, <b>lo consumido no se recupera jamás</b>: no existe ningún espejo de
 /// <see cref="VehicleEnergyController.RestoreEnergy"/>, a propósito. La única defensa del jugador es
@@ -244,12 +245,12 @@ public class VehicleOxygenController : MonoBehaviour
 
             if (CabinAudioController.Instance != null)
             {
-                CabinAudioController.Instance.PlayAlarm(seconds);
+                CabinAudioController.Instance.PlayAlarm();
             }
 
             if (enableOxygenLogs)
             {
-                Debug.LogWarning($"[VehicleOxygen] ⚠ ALARMA: {consecutiveIncrements} subidas consecutivas sin reinicio ({seconds:0} s).");
+                Debug.LogWarning($"[VehicleOxygen] ⚠ ALARMA: {consecutiveIncrements} subidas consecutivas sin reinicio.");
             }
 
             AlarmTriggered?.Invoke(seconds);

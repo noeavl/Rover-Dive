@@ -2,39 +2,21 @@ using UnityEngine;
 
 /// <summary>
 /// Sonidos provisionales sintetizados del soporte vital (S4-03) mientras no existan los clips
-/// definitivos en Assets/Audio/SFX: la alarma de peligro crítico y el golpe de la muerte. La
-/// respiración del estado crítico ya tiene clip de diseño (S6-08); esta versión solo suena si el
-/// controlador no tiene `breathingClip` asignado. Misma técnica que <see cref="TerrainAudioPlaceholders"/>
-/// (<see cref="AudioClip.Create"/> sobre muestras generadas), y se reemplazan igual: basta con asignar
-/// los clips reales en <see cref="CabinAudioController"/>.
+/// definitivos en Assets/Audio/SFX: solo queda el golpe de la muerte. La alarma ya tiene clip de diseño
+/// (S6-07) y la respiración del estado crítico también (S6-08); esta versión suena únicamente si el
+/// controlador no tiene `deathClip` asignado. Misma técnica que <see cref="TerrainAudioPlaceholders"/>
+/// (<see cref="AudioClip.Create"/> sobre muestras generadas), y se reemplaza igual: basta con asignar
+/// el clip real en <see cref="CabinAudioController"/>.
 ///
-/// La mezcla y el ajuste final son de audio y quedan fuera de esta historia; lo que aquí importa es que
-/// los tres momentos se perciban en Play Mode.
+/// La mezcla y el ajuste final son de audio y quedan fuera de estas historias; lo que aquí importa es que
+/// los momentos se perciban en Play Mode.
 /// </summary>
 public static class OxygenAudioPlaceholders
 {
     private const int SampleRate = 44100;
 
-    private static AudioClip alarm;
-    private static float alarmSeconds;
     private static AudioClip breathing;
     private static AudioClip death;
-
-    /// <summary>
-    /// Alarma de <paramref name="seconds"/> segundos: pulsos de dos tonos disonantes, pensada para
-    /// resultar desagradable y no musical (GDD 16.8.1: «advertir del peligro crítico»).
-    /// Se cachea por duración, porque el conteo de la alarma es calibrable desde la configuración.
-    /// </summary>
-    public static AudioClip Alarm(float seconds)
-    {
-        seconds = Mathf.Clamp(seconds, 0.1f, 30f);
-        if (alarm != null && Mathf.Approximately(alarmSeconds, seconds))
-            return alarm;
-
-        alarmSeconds = seconds;
-        alarm = BuildAlarm("SFX_OxygenAlarm_Placeholder", seconds);
-        return alarm;
-    }
 
     /// <summary>
     /// Respaldo sintetizado de la respiración del estado crítico: bucle de inhalación y exhalación de
@@ -49,44 +31,6 @@ public static class OxygenAudioPlaceholders
     public static AudioClip Death => death != null
         ? death
         : (death = BuildDeath("SFX_OxygenDeath_Placeholder", 1.1f));
-
-    /// <summary>
-    /// Pulsos de 0.25 s encendido / 0.25 s apagado con dos tonos a la vez (740 y 990 Hz, un intervalo
-    /// deliberadamente áspero) y flancos suavizados para que el pulso no chasquee.
-    /// </summary>
-    private static AudioClip BuildAlarm(string name, float seconds)
-    {
-        const float pulseOn = 0.25f;
-        const float pulsePeriod = 0.5f;
-        const float edge = 0.012f;
-
-        int samples = Mathf.CeilToInt(seconds * SampleRate);
-        var data = new float[samples];
-
-        for (int i = 0; i < samples; i++)
-        {
-            float t = i / (float)SampleRate;
-            float inPulse = t % pulsePeriod;
-
-            float gate;
-            if (inPulse >= pulseOn)
-                gate = 0f;
-            else
-                gate = Mathf.Min(1f, Mathf.Min(inPulse, pulseOn - inPulse) / edge);
-
-            if (gate <= 0f)
-                continue;
-
-            float tone = Mathf.Sin(2f * Mathf.PI * 740f * t) * 0.6f
-                       + Mathf.Sin(2f * Mathf.PI * 990f * t) * 0.4f;
-
-            // Un desvanecido global al final evita cortar el último pulso en seco.
-            float tail = Mathf.Clamp01((seconds - t) / 0.08f);
-            data[i] = Mathf.Clamp(tone * gate * tail * 0.7f, -1f, 1f);
-        }
-
-        return Create(name, data);
-    }
 
     /// <summary>
     /// Ruido grave filtrado con dos jorobas por ciclo (inhalar y exhalar). La envolvente es

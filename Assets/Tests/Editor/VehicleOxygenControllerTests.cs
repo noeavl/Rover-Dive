@@ -167,7 +167,7 @@ public class VehicleOxygenControllerTests
     // ── Escenario 3: alarma a la novena subida ────────────────────────────────
 
     [Test]
-    public void TheAlarmSoundsForFiveSecondsOnTheNinthIncrement()
+    public void TheAlarmFiresOnTheNinthIncrement_AndAnnouncesTheConfiguredSeconds()
     {
         UseConfig(GddConfig(), interval: 10f);
         var alarms = new List<float>();
