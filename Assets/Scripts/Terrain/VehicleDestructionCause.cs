@@ -13,5 +13,11 @@ public enum VehicleDestructionCause
     /// Aplastamiento por el monstruo (S5-04, Reacción 5 «Destruir vehículo»): solo ocurre después de
     /// que la Reacción 4 abolló la cabina.
     /// </summary>
-    Aplastamiento
+    Aplastamiento,
+
+    /// <summary>
+    /// Asfixia (S6-07): el oxígeno llegó a 0 sin que el vehículo se destruyera. También termina la
+    /// partida y abre la pantalla de fin de intento.
+    /// </summary>
+    Asfixia
 }

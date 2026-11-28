@@ -255,6 +255,42 @@ public class GameFlowTests
     }
 
     [Test]
+    public void DyingOfOxygenShowsGameOverWithTheAsphyxiaCause()
+    {
+        StartMission(2);
+
+        VehicleOxygenController oxygen = vehicle.AddComponent<VehicleOxygenController>();
+        VehicleStorageConfig config = VehicleStorageConfig.CreateDefault();
+        config.oxygenCapacity = 1f;
+        config.oxygenIncrementMinSeconds = 100000f;
+        config.oxygenIncrementMaxSeconds = 100000f;
+        oxygen.Config = config;
+        oxygen.RandomRange = (min, max) => 100000f;
+        oxygen.Initialize();
+        flow.Bind(level, guard, oxygen);   // el flujo también escucha la asfixia
+
+        oxygen.Tick(10f);                  // 1 u de capacidad y 0,5 u/s: se agota de inmediato
+
+        Assert.AreEqual(GameFlowPhase.CrashPerceiving, flow.Phase,
+            "morir de oxígeno también es derrota: el jugador tiene que ver el fin de partida");
+        Assert.AreEqual(VehicleDestructionCause.Asfixia, flow.DefeatCause);
+
+        Advance(flow.CrashPerceptionSeconds + 0.1f);
+
+        Assert.AreEqual(GameFlowPhase.Defeated, flow.Phase);
+        CollectionAssert.AreEqual(new[] { VehicleDestructionCause.Asfixia }, gameOvers,
+            "La pantalla de Game Over debe recibir la causa «Asfixia»");
+    }
+
+    [Test]
+    public void TheGameOverMenuLabelsAsphyxia()
+    {
+        Assert.AreEqual("Asfixia", GameOverMenu.CauseLabel(VehicleDestructionCause.Asfixia));
+        Assert.AreEqual("Caída", GameOverMenu.CauseLabel(VehicleDestructionCause.Caida));
+        Assert.AreEqual("Aplastamiento", GameOverMenu.CauseLabel(VehicleDestructionCause.Aplastamiento));
+    }
+
+    [Test]
     public void TheGameOverScreenAppearsExactlyOnce()
     {
         StartMission(2);

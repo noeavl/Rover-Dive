@@ -77,6 +77,7 @@ public class GameFlow : MonoBehaviour
     private ScreenFader fader;
     private LevelDefinition level;
     private VehicleTerrainGuard guard;
+    private VehicleOxygenController oxygen;
     private float timer;
     private int targetMission;
 
@@ -191,14 +192,15 @@ public class GameFlow : MonoBehaviour
     }
 
     /// <summary>
-    /// Conecta el flujo con un nivel recién instalado: escucha su meta y la destrucción del vehículo. Si la
-    /// pantalla venía en negro (paso de misión o reinicio), vuelve de él.
+    /// Conecta el flujo con un nivel recién instalado: escucha su meta, la destrucción del vehículo y la
+    /// asfixia (el oxígeno llegó a 0). Si la pantalla venía en negro (paso de misión o reinicio), vuelve de él.
     /// </summary>
-    public void Bind(LevelDefinition newLevel, VehicleTerrainGuard vehicleGuard)
+    public void Bind(LevelDefinition newLevel, VehicleTerrainGuard vehicleGuard, VehicleOxygenController vehicleOxygen = null)
     {
         Unbind();
         level = newLevel;
         guard = vehicleGuard;
+        oxygen = vehicleOxygen;
         if (level == null)
         {
             Phase = GameFlowPhase.Idle;
@@ -211,6 +213,11 @@ public class GameFlow : MonoBehaviour
         if (guard != null)
         {
             guard.Destroyed += HandleVehicleDestroyed;
+        }
+
+        if (oxygen != null)
+        {
+            oxygen.Died += HandleVehicleAsphyxiated;
         }
 
         timer = 0f;
@@ -435,6 +442,15 @@ public class GameFlow : MonoBehaviour
         NotifyVehicleDestroyed(destroyed != null ? destroyed.LastCause : VehicleDestructionCause.Caida);
     }
 
+    /// <summary>
+    /// El oxígeno llegó a 0 (S6-07): es una derrota más, con su propia causa. El flujo ya cortó el
+    /// control y sonó el golpe de muerte; aquí se percibe y se abre la pantalla de fin de intento.
+    /// </summary>
+    private void HandleVehicleAsphyxiated(VehicleOxygenController _)
+    {
+        NotifyVehicleDestroyed(VehicleDestructionCause.Asfixia);
+    }
+
     private void Unbind()
     {
         if (level != null)
@@ -447,8 +463,14 @@ public class GameFlow : MonoBehaviour
             guard.Destroyed -= HandleVehicleDestroyed;
         }
 
+        if (oxygen != null)
+        {
+            oxygen.Died -= HandleVehicleAsphyxiated;
+        }
+
         level = null;
         guard = null;
+        oxygen = null;
     }
 
     private ScreenFader GetOrAddFader()
@@ -486,6 +508,7 @@ public class GameFlow : MonoBehaviour
         }
 
         VehicleTerrainGuard vehicleGuard = Object.FindFirstObjectByType<VehicleTerrainGuard>();
-        EnsureExists().Bind(installed, vehicleGuard);
+        VehicleOxygenController vehicleOxygen = Object.FindFirstObjectByType<VehicleOxygenController>();
+        EnsureExists().Bind(installed, vehicleGuard, vehicleOxygen);
     }
 }
