@@ -61,6 +61,7 @@ Medidos con `loudnorm`. "Resultante" = LUFS del clip + 20·log10(volumen del Ins
 | `Assets/Audio/SFX/suffocating_effect.wav` | −23.8 | −2.98 | 0.70 | SFX | −29.8 |
 | `Assets/Audio/SFX/death_effect.wav` | −25.1 | −3.00 | 1.00 | SFX | −28.1 |
 | `Assets/Audio/SFX/breathing_effect.wav` | −23.0 | −5.4 | 0.70 | SFX | −29.1 LUFS |
+| `Assets/Audio/SFX/alarm_effect.wav` | −21.0 | −11.0 | 0.85 | SFX | −25.4 LUFS |
 
 ### Cómo leer esta tabla
 
@@ -132,6 +133,16 @@ La banda es la de siempre: fondo (ambiente 0.45, motor 0.60) < efectos (0.70–0
 Normalizado en dos pasadas a −23 LUFS; el empalme del bucle salta 13/32768 (≈ −68 dBFS), así que no
 necesita recorte ni crossfade. A 0.70 en la fuente queda en −29.1 LUFS: por encima del ambiente y del
 motor y por debajo de la alarma (0.85).
+
+## Alarma del sistema (S6-07)
+
+`Assets/Audio/SFX/alarm_effect.wav` — clip del diseño (GDD § 12, «Alarm Effect»), mono 44.1 kHz, 4.25 s.
+Normalizado en dos pasadas a −21 LUFS; el clip tiene un factor de cresta alto, así que su pico queda en
+−11.0 dBTP, muy por debajo del techo de −1.5 y sin DC. Un solo clip para los dos disparos (muerte
+inminente por oxígeno y choques repetidos contra la misma pared) y `loop = false`: es un aviso puntual.
+A 0.85 en la fuente queda en −25.4 LUFS: el punto más alto del proyecto, 3.7 dB sobre la respiración
+crítica (−29.1) y 2.7 dB sobre la muerte (−28.1). La música de aviso crítica aún no existe; el balance
+contra ella se re-mide en la mezcla final.
 
 ## Pendiente para la mezcla final
 

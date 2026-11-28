@@ -1503,9 +1503,9 @@ MonoBehaviour:
   crashClip: {fileID: 0}
   impactVolume: 0.9
   crashVolume: 1
-  alarmClip: {fileID: 0}
+  alarmClip: {fileID: 8300000, guid: d6a7ef902a09f4b1099bccb4b97d5ce6, type: 3}
   breathingClip: {fileID: 8300000, guid: 32afb64b684f140d6af7093b5aeaab5a, type: 3}
-  deathClip: {fileID: 0}
+  deathClip: {fileID: 8300000, guid: 5c96932f5e7b74d0d93bc394117272e2, type: 3}
   alarmSource: {fileID: 0}
   breathingSource: {fileID: 0}
   alarmVolume: 0.85
