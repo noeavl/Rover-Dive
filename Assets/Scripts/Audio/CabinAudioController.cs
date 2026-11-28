@@ -54,11 +54,15 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     [SerializeField, Range(0.1f, 3f)] private float pitchTres = 1.35f;
 
     [Header("Efectos de terreno (S4-05)")]
-    [Tooltip("Sonido de Impacto al chocar con un obstáculo del terreno (roca). Sin clip se usa un provisional sintetizado.")]
+    [Tooltip("Sonido de Impacto al chocar con un obstáculo del terreno (roca). Sin clip no suena: no se inventa un sustituto.")]
     [SerializeField] private AudioClip impactClip;
+    [Tooltip("Segundo clip de Impacto del diseño (GDD § 12). Se alterna con el primero choque a choque.")]
+    [SerializeField] private AudioClip impactClip2;
+    [Tooltip("Fuente del Impacto. Vacía: se crea una al arrancar, para no tener que tocar la escena.")]
+    [SerializeField] private AudioSource impactSource;
     [Tooltip("Sonido de destrucción del vehículo al caer por un barranco. Sin clip se usa un provisional sintetizado.")]
     [SerializeField] private AudioClip crashClip;
-    [SerializeField, Range(0f, 1f)] private float impactVolume = 0.9f;
+    [SerializeField, Range(0f, 1f)] private float impactVolume = 0.80f;
     [SerializeField, Range(0f, 1f)] private float crashVolume = 1f;
 
     [Header("Soporte vital (S4-03)")]
@@ -145,6 +149,7 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
 
     private bool engineRunning;
     private bool levelStarted;
+    private int impactPlayed;   // S6-06: cuántos choques van, para alternar Impact 1 / Impact 2
 
     private void Awake()
     {
@@ -254,10 +259,78 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
             sfxSource.PlayOneShot(clip, volume);
     }
 
-    /// <summary>Efecto de Impacto: el vehículo choca con un obstáculo del terreno (S4-05).</summary>
+    /// <summary>Volumen del Impacto (S6-06): la banda de efectos, por debajo de los avisos críticos.</summary>
+    public float ImpactVolume => impactVolume;
+
+    /// <summary>
+    /// Efecto de Impacto: el vehículo choca con un obstáculo del terreno (S4-05) o el monstruo abolla la
+    /// cabina (S5-04). Desde S6-06 suenan los <b>dos clips del diseño</b> alternándose choque a choque
+    /// (GDD § 12), una sola vez por golpe y nunca en bucle.
+    /// <para>
+    /// Va en su propia voz y no por <see cref="PlaySFX"/>: un <c>PlayOneShot</c> sobre la fuente
+    /// compartida encima voces —dos golpes seguidos suenan a la vez— y no deja leer qué clip sonó. Con
+    /// voz propia el segundo choque reutiliza la voz y la alternancia se oye limpia.
+    /// </para>
+    /// <para>
+    /// <b>Sin provisional.</b> Si falta un clip no se sintetiza nada: el silencio deja visible el fallo
+    /// de importación, mientras que un pitido lo disfraza de función cumplida. Los dos clips ya no
+    /// están: la HU existe para quitarlos.
+    /// </para>
+    /// </summary>
     public void PlayImpact()
     {
-        PlaySFX(impactClip != null ? impactClip : TerrainAudioPlaceholders.Impact, impactVolume);
+        EnsureImpactSource();
+        if (impactSource == null)
+        {
+            return;
+        }
+
+        AudioClip next = NextImpactClip();
+        if (next == null)
+        {
+            return;
+        }
+
+        impactSource.Stop();
+        impactSource.clip = next;
+        impactSource.loop = false;
+        impactSource.volume = impactVolume;
+        impactSource.Play();
+    }
+
+    /// <summary>
+    /// Clip del próximo choque (S6-06). Con los dos asignados alterna Impact 1 / Impact 2 empezando
+    /// siempre por el primero, de modo que dos golpes seguidos no suenan igual y el orden es el mismo
+    /// en cada partida. Con uno solo asignado se repite ese, en vez de alternar hacia el vacío.
+    /// </summary>
+    private AudioClip NextImpactClip()
+    {
+        if (impactClip == null)
+        {
+            return impactClip2;
+        }
+
+        if (impactClip2 == null)
+        {
+            return impactClip;
+        }
+
+        return (impactPlayed++ % 2 == 0) ? impactClip : impactClip2;
+    }
+
+    /// <summary>
+    /// Garantiza la fuente del Impacto. Se crea aquí y no en la escena por el mismo motivo que
+    /// <see cref="EnsureRadarSource"/>: añadir AudioSource serializadas al gestor obligaría a editar el
+    /// YAML de SampleScene. Es idempotente.
+    /// </summary>
+    private void EnsureImpactSource()
+    {
+        if (impactSource == null)
+        {
+            impactSource = gameObject.AddComponent<AudioSource>();
+        }
+
+        SetupSource(impactSource, sfxGroup, false);
     }
 
     /// <summary>Efecto de destrucción: el vehículo cae por un barranco (S4-05).</summary>
