@@ -289,4 +289,223 @@ public class ChairSqueakAudioTests
             if (source.clip == clip) count++;
         return count;
     }
+
+    // ── Task 3: el disparo por el giro de la vista ────────────────────────
+
+    [Test]
+    public void FirstTick_DoesNotSqueak()
+    {
+        // La vista arranca ya girada 40°: sin la guarda de inicialización, ese primer frame sería un giro.
+        float yaw = 40f;
+        ChairSqueakAudio squeak = NewSqueak(() => yaw);
+
+        for (int i = 0; i < 15; i++) squeak.Tick(Dt);
+
+        Assert.AreEqual(0, squeak.SqueaksFired, "el yaw de partida no es un giro");
+        Object.DestroyImmediate(squeak.gameObject);
+    }
+
+    [Test]
+    public void Scenario1_IdleView_StaysSilent()
+    {
+        float yaw = 0f;
+        ChairSqueakAudio squeak = NewSqueak(() => yaw);
+
+        for (int i = 0; i < 300; i++) squeak.Tick(Dt);   // 5 s con la vista quieta
+
+        Assert.AreEqual(0, squeak.SqueaksFired, "sin giro no hay chirrido (Regla 1)");
+        Object.DestroyImmediate(squeak.gameObject);
+    }
+
+    [Test]
+    public void Scenario1_AViewTurn_MakesTheSeatSqueak()
+    {
+        var localTurn = new YawScript(18f, 0.30f);      // barrido local: 60 °/s
+        ChairSqueakAudio squeak = NewSqueak(localTurn.Read);
+        localTurn.Tick(squeak, 100);                    // 1.6 s (barrido + reposo)
+
+        Assert.AreEqual(1, squeak.SqueaksFired, "girar la vista hace chirriar el sillón una vez");
+        Assert.IsFalse(Voice().loop, "sigue siendo un one-shot");
+        Assert.That(Voice().clip, Is.EqualTo(Load(ChairSqueakInstaller.ChairSqueak1ClipPath)).Or
+            .EqualTo(Load(ChairSqueakInstaller.ChairMoanClipPath)), "suena un clip del diseño");
+        Assert.AreEqual(audio.ChairSqueakVolume, Voice().volume, 1e-3f, "al volumen bajo del sillón");
+
+        var wallTurn = new YawScript(90f, 0.12f);       // giro entre paredes: 750 °/s
+        ChairSqueakAudio wall = NewSqueak(wallTurn.Read);
+        wallTurn.Tick(wall, 100);
+
+        Assert.AreEqual(1, wall.SqueaksFired, "el giro de 90° entre paredes también chirría");
+
+        Object.DestroyImmediate(squeak.gameObject);
+        Object.DestroyImmediate(wall.gameObject);
+    }
+
+    [Test]
+    public void ReviewFocus2_TinyNudge_StaysSilent()
+    {
+        // Roce de 1° repartido en 0.3 s = 3.3 °/s: mirar un mando no puede hacer sonar el sillón.
+        var nudge = new YawScript(1f, 0.30f);
+        ChairSqueakAudio squeak = NewSqueak(nudge.Read);
+        nudge.Tick(squeak, 120);
+
+        Assert.AreEqual(0, squeak.SqueaksFired, "el roce mínimo queda bajo el arranque de 8 °/s");
+        Object.DestroyImmediate(squeak.gameObject);
+    }
+
+    [Test]
+    public void Scenario2_WhenTheViewStops_TheSqueakStops()
+    {
+        var turn = new YawScript(18f, 0.30f);
+        ChairSqueakAudio squeak = NewSqueak(turn.Read);
+
+        turn.Tick(squeak, 40);                          // gira y se detiene
+        Assert.AreEqual(1, squeak.SqueaksFired);
+        Assert.AreEqual(1, squeak.SqueaksStopped, "al detenerse la vista el chirrido se corta");
+
+        audio.TickChairFade(0.05f);
+        audio.TickChairFade(0.05f);
+        Assert.IsFalse(Voice().isPlaying, "no queda nada sonando: el chirrido termina con el movimiento");
+
+        int firedBefore = squeak.SqueaksFired;
+        for (int i = 0; i < 300; i++) squeak.Tick(Dt);   // 5 s más quieto
+        Assert.AreEqual(firedBefore, squeak.SqueaksFired, "quieto no vuelve a sonar: nunca en bucle");
+
+        Object.DestroyImmediate(squeak.gameObject);
+    }
+
+    [Test]
+    public void Scenario3_TwoSeparateTurns_AlternateTheClips()
+    {
+        var yaw = new YawScript(18f, 0.30f);
+        ChairSqueakAudio squeak = NewSqueak(yaw.Read);
+
+        yaw.Tick(squeak, 20);            // primer giro
+        // 0.30 s de reposo: por encima del rearme, así que el segundo giro es un episodio nuevo
+        for (int i = 0; i < 20; i++) squeak.Tick(Dt);
+        yaw.Restart();
+        yaw.Tick(squeak, 20);
+
+        Assert.AreEqual(2, squeak.SqueaksFired, "dos giros separados son dos chirridos");
+        Assert.AreEqual(Load(ChairSqueakInstaller.ChairMoanClipPath), Voice().clip,
+            "el segundo giro suena el otro clip del sillón (Regla 2)");
+
+        Object.DestroyImmediate(squeak.gameObject);
+    }
+
+    [Test]
+    public void ReviewFocus4_RearmIsCountedFromTheStop_NotFromTheClip()
+    {
+        var yaw = new YawScript(18f, 0.30f);
+        ChairSqueakAudio squeak = NewSqueak(yaw.Read);
+
+        yaw.Tick(squeak, 20);                            // primer giro
+        Assert.AreEqual(1, squeak.SqueaksFired);
+
+        // 0.10 s de reposo: menos que los 0.15 s de rearme, así que el toque siguiente es el mismo episodio.
+        for (int i = 0; i < 6; i++) squeak.Tick(Dt);
+        yaw.Restart();
+        yaw.Tick(squeak, 20);
+
+        Assert.AreEqual(1, squeak.SqueaksFired, "dos toques encadenados no reinician el chirrido");
+
+        // 0.30 s de reposo: el rearme se cumple y el tercer giro vuelve a chirriar.
+        for (int i = 0; i < 18; i++) squeak.Tick(Dt);
+        yaw.Restart();
+        yaw.Tick(squeak, 20);
+
+        Assert.AreEqual(2, squeak.SqueaksFired, "el chirrido siguiente exige reposo real");
+
+        Object.DestroyImmediate(squeak.gameObject);
+    }
+
+    [Test]
+    public void ReviewFocus3_SuspendedView_DoesNotSqueak()
+    {
+        // Con la vista en una pantalla de sensor el yaw salta al volver: no es el sillón girando.
+        float yaw = 0f;
+        bool suspended = true;
+        ChairSqueakAudio squeak = NewSqueak(() => yaw, () => suspended);
+
+        for (int i = 0; i < 20; i++) squeak.Tick(Dt);
+        yaw = 90f;                                        // con la vista en la pantalla el yaw se mueve solo
+        for (int i = 0; i < 20; i++) squeak.Tick(Dt);
+        Assert.AreEqual(0, squeak.SqueaksFired, "mientras la vista está en la pantalla no chirría");
+
+        suspended = false;                                // vuelve la navegación: el primer frame re-ancla
+        yaw = 126f;                                       // el salto de pose llega ya con la navegación de vuelta
+        squeak.Tick(Dt);
+        Assert.AreEqual(0, squeak.SqueaksFired, "el salto de vuelta se toma como reposo");
+
+        yaw = 144f;                                       // y a partir de ahí, un giro normal sí chirría
+        squeak.Tick(Dt);
+        Assert.AreEqual(1, squeak.SqueaksFired);
+
+        Object.DestroyImmediate(squeak.gameObject);
+    }
+
+    [Test]
+    public void WithoutTheAudioController_TickingTheCamera_DoesNotThrow()
+    {
+        ClearSingleton();
+        var yaw = new YawScript(18f, 0.30f);
+        ChairSqueakAudio squeak = NewSqueak(yaw.Read);
+
+        Assert.DoesNotThrow(() => yaw.Tick(squeak, 60), "sin audio en escena la partida sigue corriendo");
+        Assert.Greater(squeak.SqueaksFired, 0, "la cámara sigue decidiendo sus chirridos");
+
+        Object.DestroyImmediate(squeak.gameObject);
+    }
+
+    [Test]
+    public void SampleScene_HasTheSqueakDriverOnTheCamera()
+    {
+        string sceneYaml = System.IO.File.ReadAllText("Assets/Scenes/SampleScene.unity");
+        string guid = AssetDatabase.AssetPathToGUID("Assets/Scripts/Audio/ChairSqueakAudio.cs");
+
+        Assert.AreNotEqual(string.Empty, guid, "el componente no tiene .meta");
+        Assert.That(sceneYaml, Does.Contain("guid: " + guid),
+            "la cámara de SampleScene debe llevar ChairSqueakAudio");
+    }
+
+    // ── Rig de pruebas del disparo ────────────────────────────────────────
+
+    private static ChairSqueakAudio NewSqueak(System.Func<float> yaw, System.Func<bool> suspended = null)
+    {
+        var go = new GameObject("Squeak_S6-04_Test");
+        ChairSqueakAudio squeak = go.AddComponent<ChairSqueakAudio>();
+        squeak.YawSource = yaw;
+        squeak.SuspendedSource = suspended;
+        return squeak;
+    }
+
+    /// <summary>Barrido lineal de <c>degrees</c> grados en <c>seconds</c>, y luego reposo en el yaw final.</summary>
+    private sealed class YawScript
+    {
+        private readonly float degrees, seconds;
+        private float baseline, elapsed;
+
+        public YawScript(float degrees, float seconds)
+        {
+            this.degrees = degrees;
+            this.seconds = seconds;
+        }
+
+        /// <summary>Empieza un barrido nuevo desde el yaw donde quedó el anterior.</summary>
+        public void Restart()
+        {
+            baseline = Read();
+            elapsed = 0f;
+        }
+
+        public float Read() => baseline + degrees * Mathf.Clamp01(elapsed / seconds);
+
+        public void Tick(ChairSqueakAudio squeak, int ticks)
+        {
+            for (int i = 0; i < ticks; i++)
+            {
+                squeak.Tick(Dt);
+                elapsed += Dt;
+            }
+        }
+    }
 }

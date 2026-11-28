@@ -80,6 +80,16 @@ public static class ChairSqueakInstaller
 
         serialized.ApplyModifiedProperties();
         EditorUtility.SetDirty(audio);
+
+        // El disparador vive con la cámara; se añade aquí y no en la escena a mano, para que reinstalar
+        // no dependa de acordarse del inspector.
+        CabinCameraLook camera = Object.FindFirstObjectByType<CabinCameraLook>();
+        if (camera != null && camera.GetComponent<ChairSqueakAudio>() == null)
+        {
+            camera.gameObject.AddComponent<ChairSqueakAudio>();
+            EditorUtility.SetDirty(camera.gameObject);
+        }
+
         return audio;
     }
 
