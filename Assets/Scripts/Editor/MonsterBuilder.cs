@@ -24,6 +24,7 @@ public static class MonsterBuilder
     public const string PrefabPath = "Assets/Prefabs/Monstruo.prefab";
     public const string MonsterName = "Monstruo";
     public const string SilhouetteName = "Silueta";
+    public const string HitboxName = "Hitbox";
 
     private const string MaterialsDirectory = "Assets/Materials/Monster";
 
@@ -68,6 +69,11 @@ public static class MonsterBuilder
 
         MonsterController controller = instance.GetComponent<MonsterController>();
         controller.MapBounds = Mission2MapBounds();
+        MonsterVehicleReactionController reactions = instance.GetComponent<MonsterVehicleReactionController>();
+        if (reactions != null)
+        {
+            reactions.ApplyProfile(LevelSession.MonsterProfile);
+        }
 
         Selection.activeGameObject = instance;
         Debug.Log(
@@ -123,17 +129,32 @@ public static class MonsterBuilder
         ProvisionalInterested interested = monster.AddComponent<ProvisionalInterested>();
         interested.Configure(0);
 
+        // Atención única y Reacción pasiva por emisor (S5-04, GDD 16.3/16.4).
+        monster.AddComponent<MonsterAttentionController>();
+
         // Reacciones 1 a 3 frente al vehículo (S5-03, GDD 16.6): rondar, interactuar y seguir.
         monster.AddComponent<MonsterVehicleReactionController>();
 
         // Target del marcador azul de la pantalla del Sensor Trasero (S3-08).
         monster.AddComponent<RearSensorMonster>();
 
+        // Hitbox de contacto (S5-04): volumen trigger independiente de la silueta. Es la única
+        // geometría que detecta el choque letal; la malla visible sigue sin colliders.
+        GameObject hitboxGO = new GameObject(HitboxName);
+        hitboxGO.transform.SetParent(monster.transform, false);
+        hitboxGO.transform.localPosition = new Vector3(0f, 1.5f, 0f);
+        BoxCollider hitboxCollider = hitboxGO.AddComponent<BoxCollider>();
+        hitboxCollider.isTrigger = true;
+        MonsterHitbox hitbox = hitboxGO.AddComponent<MonsterHitbox>();
+        hitbox.NormalSize = new Vector3(2f, 3f, 2f);
+        hitbox.ReducedSize = new Vector3(1f, 1.5f, 1f);
+        hitboxGO.AddComponent<MonsterContactController>();
+
         Transform silhouette = new GameObject(SilhouetteName).transform;
         silhouette.SetParent(monster.transform, false);
 
         Material hide = GetOrCreateMonsterMaterial(
-            "M_Monstruo", new Color(0.10f, 0.11f, 0.13f), new Color(0.03f, 0.05f, 0.08f));
+            "M_Monstruo", new Color(0.85f, 0.28f, 0.12f), new Color(0.25f, 0.04f, 0.01f));
         Material eyes = GetOrCreateMonsterMaterial(
             "M_Monstruo_Ojos", new Color(0.55f, 0.72f, 1f), new Color(0.25f, 0.45f, 0.9f));
 
@@ -182,6 +203,13 @@ public static class MonsterBuilder
         Material existing = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (existing != null)
         {
+            existing.SetColor("_BaseColor", baseColor);
+            existing.SetColor("_Color", baseColor);
+            existing.SetFloat("_Metallic", 0f);
+            existing.SetFloat("_Smoothness", 0.12f);
+            existing.EnableKeyword("_EMISSION");
+            existing.SetColor("_EmissionColor", emission);
+            EditorUtility.SetDirty(existing);
             return existing;
         }
 

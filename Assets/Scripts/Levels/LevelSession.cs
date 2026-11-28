@@ -62,6 +62,9 @@ public static class LevelSession
     /// </summary>
     public static bool AllowsThreats => Current == null || Current.HasThreats;
 
+    /// <summary>Perfil del monstruo del nivel vigente (completo si no hay nivel instalado).</summary>
+    public static MonsterProfile MonsterProfile => Current != null ? Current.Monster : MonsterProfile.Full;
+
     /// <summary>
     /// True solo sin nivel instalado: el monstruo y los Interesados provisionales de S3 son herramientas del
     /// suelo de pruebas. Ningún nivel los usa: el tutorial no admite amenazas y el nivel 2 recibe al monstruo
@@ -122,11 +125,31 @@ public static class LevelSession
         if (level != null)
         {
             level.PlaceAtStart(vehicle);
+            EnsureVehicleAttraction(vehicle);
+            MonsterSpawner.Spawn(level);
             Debug.Log($"[LevelSession] {level.DisplayName} instalado.");
             Installed?.Invoke(level);
         }
 
         return level;
+    }
+
+    /// <summary>Convierte el vehículo en emisor de Atracción al instalar un nivel (S5-04).</summary>
+    private static void EnsureVehicleAttraction(Transform vehicle)
+    {
+        if (vehicle == null)
+        {
+            return;
+        }
+
+        AttractionBody body = vehicle.GetComponent<AttractionBody>();
+        if (body == null)
+        {
+            body = vehicle.gameObject.AddComponent<AttractionBody>();
+        }
+
+        body.ConfigId = "Vehiculo";
+        body.Initialize(AttractionConfigLoader.LoadConfig("Vehiculo"));
     }
 
     /// <summary>Olvida el nivel vigente y permite volver a instalar en la escena actual (pruebas).</summary>
