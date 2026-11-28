@@ -63,6 +63,8 @@ Medidos con `loudnorm`. "Resultante" = LUFS del clip + 20·log10(volumen del Ins
 | `Assets/Audio/SFX/breathing_effect.wav` | −23.0 | −5.4 | 0.70 | SFX | −29.1 LUFS |
 | `Assets/Audio/SFX/alarm_effect.wav` | −21.0 | −11.0 | 0.85 | SFX | −25.4 LUFS |
 | `Assets/Resources/Music/menu_soundtrack.wav` | −19.7 | −1.62 | 0.30 | Master | −33.2 LUFS |
+| `Assets/Audio/Music/warning_1_loop.wav` | −24.0 | −7.3 | 0.65 | SFX | −30.7 LUFS |
+| `Assets/Audio/Music/warning_3_loop.wav` | −24.0 | −6.5 | 0.65 | SFX | −30.7 LUFS |
 
 ### Cómo leer esta tabla
 
@@ -91,6 +93,25 @@ crea en runtime y no puede recibir el clip por serialización.
   ambiente del nivel (Regla 2 de la HU).
 - **Congelado:** va con `ignoreListenerPause = true`; el menú pausa el `AudioListener` y sin eso la
   música quedaría muda.
+
+## Música del aviso crítico (S6-02)
+
+Dos clips del diseño (GDD § 12, «Warning Music»), estéreo PCM 44.1 kHz, normalizados en dos pasadas a
+−24.0 LUFS: `warning_1_loop.wav` (127.97 s, −7.3 dBTP) para el estado crítico de oxígeno o energía, y
+`warning_3_loop.wav` (19.14 s, −6.5 dBTP) para el monstruo muy cerca. El GDD lista tres avisos, pero
+«Warning 2» y «Warning 3» comparten enlace: existen dos audios distintos.
+
+- **Empalme:** `warning_1` termina en silencio (últimos 100 ms a −55 dBFS) y empalma sin retoque;
+  `warning_3` cortaba en mitad del contenido con un salto de 0.0346 (el mayor del archivo), así que se
+  cerró con un crossfade circular de 60 ms y el salto pasó a ser un paso normal de muestra.
+- **DC:** el MP3 del diseño traía −0.037 y el WAV +0.019; un `highpass=f=15` los dejó en 0.000012.
+- **Balance:** `warningVolume = 0.65` (ambiente 0.45 < motor 0.60 < **0.65** < efectos 0.70 < alarma 0.85)
+  → −30.7 LUFS: 8.2 dB sobre el ambiente calmado (−38.9), 3.2 dB sobre el ambiente tenso (−33.9),
+  1.6 dB bajo la respiración crítica (−29.1) y 5.3 dB bajo la alarma (−25.4).
+- **Calibración en el Inspector de `CriticalWarningMusic`:** `fadeInSeconds 0.8`, `fadeOutSeconds 1.2`,
+  `monsterCloseTension 0.60` y `monsterReleaseTension 0.50` (histéresis sobre la tensión del ambiente,
+  ≈ 6 m con el radio de 15 m), `energyCriticalPercent 20` (provisional: el GDD no define estado crítico
+  de energía, solo 0 como corte total).
 
 ## Grupos del mixer
 
