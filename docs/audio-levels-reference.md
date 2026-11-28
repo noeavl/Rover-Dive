@@ -57,6 +57,9 @@ Medidos con `loudnorm`. "Resultante" = LUFS del clip + 20·log10(volumen del Ins
 | `Assets/Audio/Engine/reverse_loop.wav` | −25.3 | −11.80 | 0.60 | Engine | −38.7 LUFS |
 | `Assets/Audio/SFX/crank_electric_loop.wav` | −20.6 | −9.90 | 0.50 | SFX | −29.7 LUFS |
 | `Assets/Audio/SFX/fluorescent_light.wav` | −20.4 | −7.08 | 0.55 | SFX | −28.6 LUFS |
+| `Assets/Audio/SFX/metal_impact_effect.wav` | −23.0 | −2.34 | 0.95 | SFX | −26.4 |
+| `Assets/Audio/SFX/suffocating_effect.wav` | −22.0 | −1.00 | 0.70 | SFX | −28.1 |
+| `Assets/Audio/SFX/death_effect.wav` | −23.9 | −1.00 | 1.00 | SFX | −26.9 |
 
 ### Cómo leer esta tabla
 
@@ -103,6 +106,23 @@ Sirven de aviso para no repetirlos:
 - **`seesaw_lever_clack.wav` referenciado pero inexistente.** El `SeesawLeverController` ya cae a su
   golpe sintetizado; se quitó la referencia muerta.
 - **`fluorescent_light.wav` a −42.5 LUFS.** El clip del GDD venía muy bajo; normalizado a −20.4 LUFS.
+
+## Calibrar la atmósfera sin recompilar (S5-10)
+
+Los tres sonidos del monstruo y de la roca, y el ambiente por tensión, se ajustan desde el Inspector del
+`CabinAudioController` en la escena; ninguno vive en código:
+
+| Parámetro | Qué mueve |
+|---|---|
+| `monsterInteractVolume` (0.70) | El sonido de la interacción del monstruo. |
+| `monsterImpactVolume` (0.95) | El golpe metálico de la abolladura. |
+| `monsterDeathVolume` (1.00) | La derrota: el aviso más alto de la HU. |
+| `rockBreakVolume` (0.85) | La ruptura de los frutos de la roca. |
+| `ambientTenseVolume` (0.80) | A dónde sube el ambiente con el monstruo encima. |
+| `ambientTensionSmoothSeconds` (1.5) | Cuánto tarda el ambiente en acompañar la tensión. |
+
+La banda es la de siempre: fondo (ambiente 0.45, motor 0.60) < efectos (0.70–0.95) ≤ avisos críticos
+(1.00). Si un clip no se oye, se normaliza el WAV antes de subir el fader del grupo (regla 1 de arriba).
 
 ## Pendiente para la mezcla final
 

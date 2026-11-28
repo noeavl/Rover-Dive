@@ -240,6 +240,37 @@ public class MonsterCabinAudioTests
         Object.DestroyImmediate(bridge.gameObject);
     }
 
+    // ── Task 6: mezcla clara ───────────────────────────────────────────────
+
+    [Test]
+    public void Mix_StaysClear_EveryFamilyInItsBand()
+    {
+        var go = new GameObject("Audio_S5-10_Test");
+        var c = go.AddComponent<CabinAudioController>();
+
+        Assert.Less(c.AmbientVolume, c.MonsterInteractVolume, "los efectos por encima del fondo ambiente");
+        Assert.Less(c.EngineVolume, c.MonsterImpactVolume, "el golpe por encima del motor");
+        Assert.LessOrEqual(c.MonsterDeathVolume, 1f, "nada pasa de 1 en el inspector");
+        Assert.Less(c.AmbientTenseVolume, c.MonsterDeathVolume, "ni siquiera el ambiente tenso tapa la derrota");
+
+        float peak = PeakOf(Load(MonsterCabinAudioInstaller.ClipDeathPath));
+        Assert.Less(peak, 0.9f, "el clip más fuerte del diseño no satura: techo del proyecto −1 dBTP");
+
+        Object.DestroyImmediate(go);
+    }
+
+    [Test]
+    public void EveryTenseAmbient_StaysUnderTheEffects()
+    {
+        var go = new GameObject("Audio_S5-10_Test");
+        var c = go.AddComponent<CabinAudioController>();
+
+        Assert.Greater(c.AmbientTenseVolume, c.AmbientVolume, "tenso debe sonar más que en calma");
+        Assert.Less(c.AmbientTenseVolume, c.MonsterImpactVolume, "pero sin tapar el golpe");
+
+        Object.DestroyImmediate(go);
+    }
+
     // ── Utilidades de escena ───────────────────────────────────────────────
 
     [SetUp]
@@ -315,6 +346,22 @@ public class MonsterCabinAudioTests
         typeof(CabinAudioController)
             .GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
             .SetValue(controller, value);
+
+    /// <summary>Pico absoluto del clip (0..1) leído de sus muestras reales.</summary>
+    private static float PeakOf(AudioClip clip)
+    {
+        Assert.IsNotNull(clip, "el clip debe existir para medir su pico");
+        var samples = new float[clip.samples * clip.channels];
+        clip.GetData(samples, 0);
+
+        float peak = 0f;
+        foreach (float sample in samples)
+        {
+            float magnitude = Mathf.Abs(sample);
+            if (magnitude > peak) peak = magnitude;
+        }
+        return peak;
+    }
 
     // ── Utilidades ─────────────────────────────────────────────────────────
 

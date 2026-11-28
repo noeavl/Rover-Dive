@@ -755,6 +755,12 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     /// <summary>Fuente del ambiente (S5-10, lectura para pruebas y calibración).</summary>
     public AudioSource AmbientSource => ambientSource;
 
+    /// <summary>Volumen de calma del ambiente (S5-10, lectura para verificar la mezcla).</summary>
+    public float AmbientVolume => ambientVolume;
+
+    /// <summary>Volumen base del motor (S5-10, lectura para verificar la mezcla).</summary>
+    public float EngineVolume => engineVolume;
+
     /// <summary>
     /// Fija la tensión del ambiente (0 = calma, 1 = peligro encima): el loop sube hacia
     /// <see cref="AmbientTenseVolume"/> y vuelve a <c>ambientVolume</c> al alejarse el peligro
