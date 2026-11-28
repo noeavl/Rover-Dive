@@ -828,17 +828,16 @@ Añade al final del archivo, después de las utilidades de Task 2:
         ChairSqueakAudio squeak = NewSqueak(() => yaw, () => suspended);
 
         for (int i = 0; i < 20; i++) squeak.Tick(Dt);
-        yaw = 90f;                                        // salto al desconectarse de la pantalla
+        yaw = 90f;                                        // con la vista en la pantalla el yaw se mueve solo
         for (int i = 0; i < 20; i++) squeak.Tick(Dt);
-        Assert.AreEqual(0, squeak.SqueaksFired, "volver de una pantalla no chirría");
+        Assert.AreEqual(0, squeak.SqueaksFired, "mientras la vista está en la pantalla no chirría");
 
-        suspended = false;                                // vuelve la navegación: primer frame = re-ancla
-        squeak.Tick(Dt);
-        yaw = 108f;
+        suspended = false;                                // vuelve la navegación: el primer frame re-ancla
+        yaw = 126f;                                       // el salto de pose llega ya con la navegación de vuelta
         squeak.Tick(Dt);
         Assert.AreEqual(0, squeak.SqueaksFired, "el salto de vuelta se toma como reposo");
 
-        yaw = 126f;                                       // y a partir de ahí, un giro normal sí chirría
+        yaw = 144f;                                       // y a partir de ahí, un giro normal sí chirría
         squeak.Tick(Dt);
         Assert.AreEqual(1, squeak.SqueaksFired);
 

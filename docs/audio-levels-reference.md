@@ -345,6 +345,31 @@ en los primeros 50 ms, 74 % de su energía en el primer 30 %) y 16.23→17.03.
 - **Alternancia:** los dos clips se alternan tintineo a tintineo en una sola voz (`chainRattleSource`),
   `loop = false` siempre. Sin clips del diseño no suena nada: no se sintetiza un sustituto.
 
+## Chirrido del sillón (S6-04)
+
+`Assets/Audio/SFX/chair_squeak_1_effect.wav` y `chair_moan_effect.wav` — los dos sonidos del sillón
+(GDD § 12, «Old Chair Squeaks Effect» / «Moaning Chair Effect»), mono PCM 44.1 kHz, **0.40 s** y
+**1.24 s**, −26.0 LUFS.
+
+- **Recorte:** el Old Chair Squeaks llegó como un montaje de **6.92 s** (mono 44.1 kHz, −27.0 LUFS, pico
+  −0.71 dBFS) con tres chirridos separados por silencio (0–0.29, 0.60–2.25, 3.81–6.13). Se extrajo **uno**
+  de 0.40 s (0.60→1.00, el de ataque pleno, cortado en el valle natural que hay en 1.00 s). El Moaning
+  Chair se recortó de sus silencios de cabeza y cola (0.02→1.26). Fundidos de 5 ms y 10–50 ms,
+  `highpass=f=15` para el DC, ganancia lineal a −26.0 LUFS: TP **−4.34** y **−10.99 dBTP**, DC 0.000003 y
+  0.000015.
+- **Disparo:** `ChairSqueakAudio` lee el yaw del sillón en `CabinCameraLook.ViewYaw` (propiedad de solo
+  lectura, `baseYaw + localOffset.x`) y dispara por su **velocidad angular**: arranque **8 °/s**,
+  liberación **3 °/s**, rearme **0.15 s**, fundido de corte **0.08 s**. Medido sobre el amortiguado real de
+  la cámara a 60 fps: roce de 1° en 0.3 s → **3.3 °/s** (silencio), barrido de 18° en 0.3 s → **60 °/s**,
+  giro de 90° entre paredes → **550 °/s**. Un chirrido por episodio de giro; el rearme se cuenta desde que
+  la vista se detiene, no desde que el clip termina.
+- **Alternancia:** `PlayChairSqueak()` alterna Old Chair 1 / Moaning Chair giro a giro en una sola voz
+  (`chairSqueakSource`), `loop = false` siempre; `StopChairSqueak(0.08)` funde y apaga al detenerse la
+  vista. Sin clips del diseño no suena nada: no se sintetiza un sustituto.
+- **Balance:** volumen **0.45** → **−35.9 LUFS**: 3.0 dB sobre el motor (−38.9) por ser un transitorio
+  corto, y en el fader empata con el ambiente (0.45) y queda por debajo de la cabina (0.55), el motor
+  (0.60), la cadena (0.65), la interfaz (0.70), el impacto (0.80), la alarma (0.85) y la muerte (1.00).
+
 ## Pendiente para la mezcla final
 
 Los sonidos que aún se sintetizan en código (`OxygenAudioPlaceholders` para el golpe de muerte de
