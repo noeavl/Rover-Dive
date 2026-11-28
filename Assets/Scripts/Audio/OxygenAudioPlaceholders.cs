@@ -2,8 +2,9 @@ using UnityEngine;
 
 /// <summary>
 /// Sonidos provisionales sintetizados del soporte vital (S4-03) mientras no existan los clips
-/// definitivos en Assets/Audio/SFX: la alarma de peligro crítico, la respiración de apoyo del estado
-/// crítico y el golpe de la muerte. Misma técnica que <see cref="TerrainAudioPlaceholders"/>
+/// definitivos en Assets/Audio/SFX: la alarma de peligro crítico y el golpe de la muerte. La
+/// respiración del estado crítico ya tiene clip de diseño (S6-08); esta versión solo suena si el
+/// controlador no tiene `breathingClip` asignado. Misma técnica que <see cref="TerrainAudioPlaceholders"/>
 /// (<see cref="AudioClip.Create"/> sobre muestras generadas), y se reemplazan igual: basta con asignar
 /// los clips reales en <see cref="CabinAudioController"/>.
 ///
@@ -36,7 +37,8 @@ public static class OxygenAudioPlaceholders
     }
 
     /// <summary>
-    /// Respiración de apoyo del estado crítico: bucle de inhalación y exhalación de ruido filtrado.
+    /// Respaldo sintetizado de la respiración del estado crítico: bucle de inhalación y exhalación de
+    /// ruido filtrado. Solo suena si <c>breathingClip</c> no está asignado en el controlador (S6-08).
     /// La envolvente vale cero en los dos extremos del clip, así que el bucle empalma sin chasquido.
     /// </summary>
     public static AudioClip Breathing => breathing != null
