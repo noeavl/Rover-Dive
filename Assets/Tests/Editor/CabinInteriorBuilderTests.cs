@@ -33,7 +33,8 @@ public class CabinInteriorBuilderTests
         Assert.IsNotNull(cabin.transform.Find("Structure/Pared_Izquierda"));
         Assert.IsNotNull(cabin.transform.Find("Structure/Piso_Cabina"));
         Assert.IsNotNull(cabin.transform.Find("Structure/Techo_Cabina"));
-        Assert.AreEqual(4, cabin.transform.Find("Structure/Corners").childCount);
+        Assert.AreEqual(8, cabin.transform.Find("Structure/Corners").childCount,
+            "Cuatro postes y cuatro cartelas de esquina.");
     }
 
     [Test]
@@ -70,6 +71,37 @@ public class CabinInteriorBuilderTests
         {
             Assert.IsTrue(c.transform.IsChildOf(structure),
                 $"'{c.name}' no debe llevar collider: solo la estructura es sólida.");
+        }
+    }
+
+    [Test]
+    public void BuildHierarchy_CornerRaysHitTheCabin()
+    {
+        cabin = CabinInteriorBuilder.BuildHierarchy();
+        cabin.transform.position = new Vector3(-1700f, 0f, -1700f);
+        Physics.SyncTransforms();
+        Vector3 origin = cabin.transform.position;
+
+        for (int sx = -1; sx <= 1; sx += 2)
+        {
+            for (int sz = -1; sz <= 1; sz += 2)
+            {
+                // Centro real de la ranura: el paño lateral termina en ±1.79 y el poste empieza en ±1.95.
+                float gapX = sx * (CabinInteriorInfo.HalfWidth + 0.04f);
+                float gapZ = sz * (CabinInteriorInfo.FrontZ - 0.23f);
+                float yaw = Mathf.Atan2(gapX, gapZ) * Mathf.Rad2Deg;
+                float gapDistance = new Vector3(gapX, 0f, gapZ).magnitude;
+                for (int p = -1; p <= 1; p++)
+                {
+                    Vector3 dir = Quaternion.Euler(p * 20f, yaw, 0f) * Vector3.forward;
+                    Assert.IsTrue(Physics.Raycast(origin, dir, out RaycastHit hit, 20f),
+                        $"Rayo de ranura ({sx},{sz},pitch {p * 20f}) escapó de la cabina.");
+                    Assert.IsTrue(hit.collider.transform.IsChildOf(cabin.transform),
+                        $"Rayo de ranura ({sx},{sz},pitch {p * 20f}) golpeó algo fuera: {hit.collider.name}");
+                    Assert.LessOrEqual(hit.distance, gapDistance + 0.05f,
+                        $"Rayo de ranura ({sx},{sz},pitch {p * 20f}) no cerró en el plano de la esquina: golpeó {hit.collider.name} a {hit.distance:F2} m (ranura a {gapDistance:F2} m).");
+                }
+            }
         }
     }
 

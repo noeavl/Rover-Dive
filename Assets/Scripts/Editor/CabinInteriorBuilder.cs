@@ -294,6 +294,13 @@ public static class CabinInteriorBuilder
                     new Vector3(sx * CabinInteriorInfo.HalfWidth, 0f, sz * CabinInteriorInfo.FrontZ),
                     Quaternion.identity, postSize, CabinInteriorMaterials.Trim);
                 AddBoxCollider(post, postSize);
+
+                // Cartela de esquina: solapa el final del paño lateral, el frontal/trasero y el poste.
+                // Sin ella queda una ranura vertical de ~0.16 m entre el paño lateral (±1.79) y el poste (±1.95).
+                Transform filler = EnergyTankBuilder.Piece(corners, "Filler_" + name, PanelPrefab,
+                    new Vector3(sx * CabinInteriorInfo.HalfWidth, 0f, sz * (CabinInteriorInfo.FrontZ - 0.10f)),
+                    Quaternion.identity, new Vector3(0.50f, postSize.y, 0.50f), CabinInteriorMaterials.Wall);
+                AddBoxCollider(filler, new Vector3(0.50f, postSize.y, 0.50f));
             }
         }
     }
