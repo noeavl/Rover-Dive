@@ -58,6 +58,9 @@ public class RearSensorScreenView : MonoBehaviour
     /// <summary>True mientras se ve el mapa del terreno.</summary>
     public bool IsMapVisible => mapRoot != null && mapRoot.activeSelf;
 
+    /// <summary>Raíz de lo dibujado en el mapa (para las pruebas: en ella no debe quedar ningún texto).</summary>
+    public GameObject MapRoot => mapRoot;
+
     /// <summary>Cantidad de casillas visibles (0 si el grupo está oculto).</summary>
     public int VisibleCellCount => IsCellsVisible ? CountActiveCells() : 0;
 

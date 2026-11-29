@@ -78,6 +78,9 @@ public static class ProvisionalSensorScreens
     private const float RearCellGap = 0.04f;
     private const float RearCellY = 0.02f;
 
+    /// <summary>Altura (m) de la flecha del frente sobre el centro del icono del vehículo en el mapa.</summary>
+    private const float FrontArrowOffsetY = 0.024f;
+
     /// <summary>
     /// Crea las cuatro pantallas como hijas rígidas de <paramref name="seat"/>, mirando hacia el asiento.
     /// </summary>
@@ -278,13 +281,7 @@ public static class ProvisionalSensorScreens
             sector[i].gameObject.SetActive(false);
         }
 
-        Transform frontArrow = CreatePart(map.transform, "FrontArrow",
-            new Vector3(LeftMapVehiclePosition.x, LeftMapVehiclePosition.y + 0.03f, -0.004f),
-            new Vector3(0.012f, 0.03f, 0.002f), ArrowColor, emission: ArrowColor).transform;
-        frontArrow.gameObject.SetActive(false);
-        TextMesh frontLabel = CreateText(map.transform, "FrontLabel",
-            new Vector3(LeftMapVehiclePosition.x, LeftMapVehiclePosition.y + 0.055f, -0.004f), Quaternion.identity, 0.004f);
-        frontLabel.text = "Frente";
+        Transform frontArrow = BuildFrontArrow(map.transform, LeftMapVehiclePosition);
 
         LeftSensorScreenView view = root.gameObject.AddComponent<LeftSensorScreenView>();
         view.Configure(
@@ -374,13 +371,7 @@ public static class ProvisionalSensorScreens
             sector[i].gameObject.SetActive(false);
         }
 
-        Transform frontArrow = CreatePart(map.transform, "FrontArrow",
-            new Vector3(RearMapVehiclePosition.x, RearMapVehiclePosition.y + 0.03f, -0.004f),
-            new Vector3(0.012f, 0.03f, 0.002f), ArrowColor, emission: ArrowColor).transform;
-        frontArrow.gameObject.SetActive(false);
-        TextMesh frontLabel = CreateText(map.transform, "FrontLabel",
-            new Vector3(RearMapVehiclePosition.x, RearMapVehiclePosition.y + 0.055f, -0.004f), Quaternion.identity, 0.004f);
-        frontLabel.text = "Frente";
+        Transform frontArrow = BuildFrontArrow(map.transform, RearMapVehiclePosition);
 
         Transform monsterMarker = CreateDisc(
             map.transform,
@@ -455,6 +446,32 @@ public static class ProvisionalSensorScreens
             panel.gameObject,
             FrontTraceBottomY,
             FrontTraceTopY);
+    }
+
+    /// <summary>
+    /// Marca del frente del rover en el mapa: una flecha (mástil y punta en «V») apoyada en el morro del
+    /// icono del vehículo. Es el único indicador de dirección del mapa: no lleva ningún rótulo, la
+    /// dirección se lee de la propia flecha.
+    /// </summary>
+    private static Transform BuildFrontArrow(Transform map, Vector2 vehiclePosition)
+    {
+        var arrow = new GameObject("FrontArrow");
+        arrow.transform.SetParent(map, false);
+        arrow.transform.localPosition = new Vector3(vehiclePosition.x, vehiclePosition.y + FrontArrowOffsetY, -0.004f);
+
+        CreatePart(arrow.transform, "Shaft", new Vector3(0f, 0.001f, 0f),
+            new Vector3(0.007f, 0.026f, 0.002f), ArrowColor, emission: ArrowColor);
+
+        Renderer leftHead = CreatePart(arrow.transform, "HeadLeft", new Vector3(-0.005f, 0.0135f, 0f),
+            new Vector3(0.0045f, 0.013f, 0.002f), ArrowColor, emission: ArrowColor);
+        leftHead.transform.localRotation = Quaternion.Euler(0f, 0f, 38f);
+
+        Renderer rightHead = CreatePart(arrow.transform, "HeadRight", new Vector3(0.005f, 0.0135f, 0f),
+            new Vector3(0.0045f, 0.013f, 0.002f), ArrowColor, emission: ArrowColor);
+        rightHead.transform.localRotation = Quaternion.Euler(0f, 0f, -38f);
+
+        arrow.SetActive(false);
+        return arrow.transform;
     }
 
     private static GameObject[] CreateDots(Transform panel, string side, float x)

@@ -39,8 +39,15 @@ public class LeftSensorScreenView : MonoBehaviour
     [SerializeField] private Transform[] sectorOutline;
     [Tooltip("Flecha que señala el frente del rover en el mapa.")]
     [SerializeField] private Transform frontArrow;
-    [Tooltip("Rectángulo visible del mapa (espacio local): el dibujo se recorta a estos límites.")]
-    [SerializeField] private Rect mapBounds = new Rect(-0.02f, -0.24f, 0.44f, 0.42f);
+
+    /// <summary>Margen (m) que se deja alrededor del abanico dentro del área del mapa.</summary>
+    public const float MapClipMargin = 0.005f;
+
+    /// <summary>Alcance lateral (m) del GDD 16.8.3, mientras la escena no tenga escáner.</summary>
+    private const float DefaultLateralRange = 50f;
+
+    /// <summary>Alcance trasero (m) del GDD 16.8.3, mientras la escena no tenga escáner.</summary>
+    private const float DefaultRearRange = 16f;
 
     [Header("Colores (emisión)")]
     [SerializeField, ColorUsage(false, true)] private Color idlePointEmission = new Color(0.12f, 0.12f, 0.14f);
@@ -76,6 +83,9 @@ public class LeftSensorScreenView : MonoBehaviour
 
     /// <summary>True mientras se ve el mapa del terreno.</summary>
     public bool IsMapVisible => mapRoot != null && mapRoot.activeSelf;
+
+    /// <summary>Raíz de lo dibujado en el mapa (para las pruebas: en ella no debe quedar ningún texto).</summary>
+    public GameObject MapRoot => mapRoot;
 
     /// <summary>Leyenda del mapa.</summary>
 
@@ -172,6 +182,63 @@ public class LeftSensorScreenView : MonoBehaviour
 
     /// <summary>True mientras la flecha del frente del rover está visible en el mapa.</summary>
     public bool IsFrontArrowVisible => frontArrow != null && frontArrow.gameObject.activeSelf;
+
+    /// <summary>
+    /// Área del mapa (espacio local del panel) a la que se recorta el dibujo: el abanico completo que
+    /// sondea el escáner alrededor del icono del vehículo —alcance lateral a cada lado y alcance
+    /// trasero— más un margen. Se deriva de la posición del vehículo en el mapa, de la escala y de los
+    /// alcances del escáner, así que mover el icono o cambiar la escala no vuelve a dejar medio abanico
+    /// cortado contra un rectángulo fijo que ya no le quedaba.
+    /// </summary>
+    public Rect MapClipBounds
+    {
+        get
+        {
+            LateralTerrainScanner currentScanner = Scanner;
+            float lateral = currentScanner != null ? currentScanner.LateralRange : DefaultLateralRange;
+            float rear = currentScanner != null ? currentScanner.RearRange : DefaultRearRange;
+            float side = lateral * mapScale + MapClipMargin;
+            float top = lateral * mapScale + MapClipMargin;
+            float bottom = rear * mapScale + MapClipMargin;
+            return new Rect(
+                mapVehiclePosition.x - side,
+                mapVehiclePosition.y - bottom,
+                2f * side,
+                top + bottom);
+        }
+    }
+
+    /// <summary>Cantidad de segmentos visibles del contorno del sector escaneado (borde del abanico).</summary>
+    public int VisibleSectorSegmentCount => CountActive(sectorOutline);
+
+    /// <summary>Posición del icono del vehículo en el mapa (m, plano del panel).</summary>
+    public Vector2 MapVehiclePosition => mapVehiclePosition;
+
+    /// <summary>Cantidad de puntos de cobertura visibles (una por muestra sondeada).</summary>
+    public int VisibleCoverageDotCount => CountActive(coverageDots);
+
+    /// <summary>
+    /// Alcance (m de terreno) que dibuja la barra de relleno de la muestra <paramref name="index"/>:
+    /// distancia del icono del vehículo al extremo dibujado de la barra, o 0 si esa muestra no se ve.
+    /// Delata un área de mapa demasiado pequeña: la barra sigue encendida pero pierde alcance.
+    /// </summary>
+    public float VisibleFillRadius(int index)
+    {
+        if (fillBars == null || index < 0 || index >= fillBars.Length)
+        {
+            return 0f;
+        }
+
+        Transform bar = fillBars[index];
+        if (bar == null || !bar.gameObject.activeSelf)
+        {
+            return 0f;
+        }
+
+        Vector2 origin = MapPoint(Vector2.zero);
+        Vector3 tip = bar.localPosition + bar.localRotation * new Vector3(bar.localScale.x * 0.5f, 0f, 0f);
+        return Vector2.Distance(origin, new Vector2(tip.x, tip.y)) / mapScale;
+    }
 
     /// <summary>Cantidad de segmentos visibles de la línea de terreno firme.</summary>
     public int VisibleContourSegmentCount => CountActive(contourBars);
@@ -376,13 +443,14 @@ public class LeftSensorScreenView : MonoBehaviour
 
         if (coverageDots != null)
         {
+            Rect bounds = MapClipBounds;
             for (int i = 0; i < coverageDots.Length; i++)
             {
                 bool active = i < samples;
                 if (active)
                 {
                     Vector2 p = MapPoint(scan.GetCoveragePoint(i));
-                    active = mapBounds.Contains(p);
+                    active = bounds.Contains(p);
                     if (active)
                     {
                         coverageDots[i].localPosition = ToMap(scan.GetCoveragePoint(i), coverageDots[i].localPosition.z);
@@ -421,6 +489,7 @@ public class LeftSensorScreenView : MonoBehaviour
         Vector2 origin = MapPoint(Vector2.zero);
         if (fillBars != null)
         {
+            Rect bounds = MapClipBounds;
             for (int i = 0; i < fillBars.Length; i++)
             {
                 bool active = scan != null && i < samples && scan.IsTransitableAt(i);
@@ -430,7 +499,7 @@ public class LeftSensorScreenView : MonoBehaviour
                     float angle = scan.GetAngle(i);
                     float radius = scan.GetFillRadius(i);
                     Vector2 edge = Polar(angle, radius);
-                    PlaceBarClipped(fillBars[i], origin, MapPoint(edge));
+                    PlaceBarClipped(fillBars[i], origin, MapPoint(edge), bounds);
                 }
             }
         }
@@ -448,13 +517,14 @@ public class LeftSensorScreenView : MonoBehaviour
         }
 
         int segments = samples > 0 ? samples - 1 : 0;
+        Rect bounds = MapClipBounds;
         for (int i = 0; i < sectorOutline.Length; i++)
         {
             bool active = scan != null && i < segments;
             sectorOutline[i].gameObject.SetActive(active);
             if (active)
             {
-                PlaceBarClipped(sectorOutline[i], MapPoint(scan.GetCoveragePoint(i)), MapPoint(scan.GetCoveragePoint(i + 1)));
+                PlaceBarClipped(sectorOutline[i], MapPoint(scan.GetCoveragePoint(i)), MapPoint(scan.GetCoveragePoint(i + 1)), bounds);
             }
         }
     }
@@ -497,13 +567,13 @@ public class LeftSensorScreenView : MonoBehaviour
     }
 
     /// <summary>Coloca una barra recortada al rectángulo del mapa. Oculta la barra si no cruza el rect.</summary>
-    private void PlaceBarClipped(Transform bar, Vector2 from, Vector2 to)
+    private void PlaceBarClipped(Transform bar, Vector2 from, Vector2 to, Rect bounds)
     {
         if (bar == null)
         {
             return;
         }
-        if (!TryClipToBounds(from, to, out Vector2 clippedFrom, out Vector2 clippedTo))
+        if (!TryClipToBounds(from, to, bounds, out Vector2 clippedFrom, out Vector2 clippedTo))
         {
             bar.gameObject.SetActive(false);
             return;
@@ -511,15 +581,15 @@ public class LeftSensorScreenView : MonoBehaviour
         PlaceBar(bar, clippedFrom, clippedTo);
     }
 
-    /// <summary>Recorta el segmento from→to al rectángulo mapBounds (Liang-Barsky). False si no cruza.</summary>
-    private bool TryClipToBounds(Vector2 from, Vector2 to, out Vector2 clippedFrom, out Vector2 clippedTo)
+    /// <summary>Recorta el segmento from→to al rectángulo <paramref name="bounds"/> (Liang-Barsky). False si no cruza.</summary>
+    private static bool TryClipToBounds(Vector2 from, Vector2 to, Rect bounds, out Vector2 clippedFrom, out Vector2 clippedTo)
     {
         clippedFrom = from;
         clippedTo = to;
         float t0 = 0f, t1 = 1f;
         Vector2 delta = to - from;
-        if (!ClipAxis(ref t0, ref t1, from.x, delta.x, mapBounds.xMin, mapBounds.xMax)) return false;
-        if (!ClipAxis(ref t0, ref t1, from.y, delta.y, mapBounds.yMin, mapBounds.yMax)) return false;
+        if (!ClipAxis(ref t0, ref t1, from.x, delta.x, bounds.xMin, bounds.xMax)) return false;
+        if (!ClipAxis(ref t0, ref t1, from.y, delta.y, bounds.yMin, bounds.yMax)) return false;
         clippedFrom = from + delta * t0;
         clippedTo = from + delta * t1;
         return true;
@@ -551,6 +621,8 @@ public class LeftSensorScreenView : MonoBehaviour
         {
             return false;
         }
+
+        Rect bounds = MapClipBounds;
         foreach (Transform bar in bars)
         {
             if (bar == null || !bar.gameObject.activeSelf)
@@ -559,8 +631,8 @@ public class LeftSensorScreenView : MonoBehaviour
             }
             // Tras el recorte, los extremos caen en el borde; basta comprobar que el centro está dentro.
             Vector3 p = bar.localPosition;
-            if (p.x < mapBounds.xMin || p.x > mapBounds.xMax
-                || p.y < mapBounds.yMin || p.y > mapBounds.yMax)
+            if (p.x < bounds.xMin || p.x > bounds.xMax
+                || p.y < bounds.yMin || p.y > bounds.yMax)
             {
                 return true;
             }

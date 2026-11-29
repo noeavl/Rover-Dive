@@ -406,6 +406,23 @@ public class LeftSensorMinigameTests
     }
 
     [Test]
+    public void Screen_LeftMap_WritesNoText()
+    {
+        AddFlatGround();
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.IsTrue(view.IsFrontArrowVisible, "El frente lo dice la flecha del mapa");
+        // El mapa no escribe ningún rótulo: la dirección del frente se entiende por la flecha sola.
+        foreach (TextMesh text in view.MapRoot.GetComponentsInChildren<TextMesh>(true))
+        {
+            Assert.Fail("El mapa del sensor no debe llevar texto: " + text.gameObject.name + " («" + text.text + "»)");
+        }
+    }
+
+    [Test]
     public void Screen_DrawsALiveLineToThePointer_FromTheFirstPoint()
     {
         leftScreen.BeginFocus();
@@ -752,6 +769,73 @@ public class LeftSensorMinigameTests
         Assert.IsTrue(view.IsMapVisible);
         // Toda barra de relleno visible debe estar dentro del rectángulo del mapa.
         Assert.IsFalse(view.HasBarOutsidePanel(), "Ninguna marca fuera de la pantalla");
+    }
+
+    [Test]
+    public void Screen_LeftMapFan_IsDrawnComplete()
+    {
+        AddFlatGround(); // sin borde: cada muestra llega al alcance lateral completo (50 m)
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+
+        TerrainEdgeScan scan = view.CurrentScan;
+        Assert.IsNotNull(scan, "El escaneo quedó dibujado");
+        Assert.IsTrue(view.IsMapVisible);
+
+        // Ninguna muestra pierde alcance al dibujarse: un área de mapa descentrada recortaba el abanico
+        // por la mitad sin apagar las barras (se veían más cortas hacia un lado, con el contorno roto).
+        Assert.AreEqual(scan.SampleCount, view.VisibleFillSegmentCount, "Todas las muestras se rellenan");
+        Assert.AreEqual(scan.SampleCount, view.VisibleCoverageDotCount, "Todas las muestras dejan su punto");
+        for (int i = 0; i < scan.SampleCount; i++)
+        {
+            Assert.AreEqual(scan.GetCoverageRadius(i), view.VisibleFillRadius(i), 0.01f,
+                "La muestra a " + scan.GetAngle(i) + "° se dibuja con su alcance completo");
+        }
+
+        // El contorno del abanico se dibuja sin huecos: un tramo por cada par de muestras consecutivas.
+        Assert.AreEqual(scan.SampleCount - 1, view.VisibleSectorSegmentCount, "El contorno del abanico no tiene huecos");
+    }
+
+    [Test]
+    public void Screen_LeftMapArea_CoversTheFanAndStaysClearOfTheGrid()
+    {
+        AddFlatGround();
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+
+        Rect map = view.MapClipBounds;
+        Vector2 vehicle = view.MapVehiclePosition;
+        float fanHalfWidth = scanner.LateralRange * MapScaleForTest;
+
+        // El abanico completo cabe alrededor del icono del vehículo: lateral (50 m) a cada lado, atrás
+        // hasta el alcance corto y al frente hasta el borde del recorte en «V» (50 m de radio).
+        Assert.LessOrEqual(map.xMin, vehicle.x - fanHalfWidth, "El área del mapa corta el abanico por la izquierda");
+        Assert.GreaterOrEqual(map.xMax, vehicle.x + fanHalfWidth, "El área del mapa corta el abanico por la derecha");
+        Assert.LessOrEqual(map.yMin, vehicle.y - scanner.RearRange * MapScaleForTest, "El área del mapa corta el abanico por atrás");
+        Assert.GreaterOrEqual(map.yMax, vehicle.y + fanHalfWidth, "El área del mapa corta el abanico por delante");
+
+        // ...y no invade la cuadrícula del patrón, que vive a su izquierda.
+        Assert.Greater(map.xMin, GridRightEdge(),
+            "El mapa invade la cuadrícula: el área empieza en x=" + map.xMin + " y la cuadrícula llega a x=" + GridRightEdge());
+    }
+
+    /// <summary>Ancho (m de panel por m de terreno) del mapa del Sensor Izquierdo (ProvisionalSensorScreens).</summary>
+    private const float MapScaleForTest = 0.0042f;
+
+    /// <summary>Borde derecho (m, plano del panel) de la cuadrícula de 9 puntos, contando su tamaño visible.</summary>
+    private float GridRightEdge()
+    {
+        // Mitad del lado del cubo de cada punto de la cuadrícula (ProvisionalSensorScreens).
+        const float pointHalfSize = 0.0175f;
+        float right = float.NegativeInfinity;
+        for (int i = 0; i < PatternLock.PointCount; i++)
+        {
+            right = Mathf.Max(right, minigame.GetPointPosition(i).x + pointHalfSize);
+        }
+
+        return right;
     }
 
     [Test]

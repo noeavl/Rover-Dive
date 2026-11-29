@@ -278,6 +278,24 @@ public class RearSensorScreenViewTests
     }
 
     [Test]
+    public void Screen_RearMap_WritesNoText()
+    {
+        scanner.ConfigureCoverage(62.5f, 45f);
+        AddFlatGround();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.IsTrue(view.IsFrontArrowVisible, "El frente lo dice la flecha del mapa");
+        // El mapa no escribe ningún rótulo: la dirección del frente se entiende por la flecha sola.
+        foreach (TextMesh text in view.MapRoot.GetComponentsInChildren<TextMesh>(true))
+        {
+            Assert.Fail("El mapa del sensor no debe llevar texto: " + text.gameObject.name + " («" + text.text + "»)");
+        }
+    }
+
+    [Test]
     public void Screen_ShowsTheMonsterMarker_InsideTheRearFan()
     {
         scanner.ConfigureCoverage(62.5f, 45f);
