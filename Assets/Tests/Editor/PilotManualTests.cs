@@ -137,6 +137,40 @@ public class PilotManualTests
     }
 
     [Test]
+    public void TheInstructionSheet_HasABloodyHandprintInTheCorner_WithoutTouchingTheText()
+    {
+        var stained = manual.PageAt(PilotManualContent.HandprintPageIndex).Paper.sharedMaterial
+            .GetTexture("_BaseMap") as Texture2D;
+        var clean = manual.PageAt(0).Paper.sharedMaterial.GetTexture("_BaseMap") as Texture2D;
+
+        Assert.IsNotNull(stained);
+        Assert.IsNotNull(clean);
+        Assert.IsTrue(HasBlood(stained, 180, ManualPaper.TextureWidth - 1, 0, 60),
+            "falta la mancha de sangre en la esquina inferior derecha");
+        Assert.IsFalse(HasBlood(stained, 0, ManualPaper.TextureWidth - 1, 64, ManualPaper.TextureHeight - 1),
+            "la mancha no puede meterse en la zona del texto");
+        Assert.IsFalse(HasBlood(clean, 0, ManualPaper.TextureWidth - 1, 0, ManualPaper.TextureHeight - 1),
+            "la portada va limpia");
+    }
+
+    private static bool HasBlood(Texture2D texture, int minX, int maxX, int minY, int maxY)
+    {
+        for (int x = minX; x <= maxX; x += 2)
+        {
+            for (int y = minY; y <= maxY; y += 2)
+            {
+                Color pixel = texture.GetPixel(x, y);
+                if (pixel.r > 0.25f && pixel.r > pixel.g * 1.8f && pixel.r > pixel.b * 1.8f)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    [Test]
     public void EveryPage_HasTitleAndBody_AndFitsInsideTheSheet()
     {
         Assert.AreEqual(PilotManual.PageCount, manual.Pages.Length);

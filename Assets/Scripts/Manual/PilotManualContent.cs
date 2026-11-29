@@ -26,6 +26,9 @@ public static class PilotManualContent
 {
     public const string CoverTitle = "MANUAL DEL PILOTO";
 
+    /// <summary>Hoja que lleva la huella de sangre en la esquina inferior derecha: la de instrucciones.</summary>
+    public const int HandprintPageIndex = 1;
+
     public static readonly PilotManualPageText[] Pages =
     {
         new PilotManualPageText(CoverTitle,
@@ -43,7 +46,7 @@ public static class PilotManualContent
             "Oxígeno: baja la palanca al tope. No se repone.\n" +
             "Aviso: los escaneos y las marchas altas atraen cosas; la reversa, más.\n" +
             "Objetivo: diamante.\n" +
-            "— R.V.",
+            "Evita el contacto si encuentras algo.",
             false),
     };
 }

@@ -341,7 +341,8 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
     private void BuildModel()
     {
         Material metal = CreateMetal();
-        Material paper = ManualPaper.CreateMaterial(ManualPaper.CreateTexture(1977));
+        Material cleanPaper = ManualPaper.CreateMaterial(ManualPaper.CreateTexture(1977));
+        Material stainedPaper = ManualPaper.CreateMaterial(ManualPaper.CreateTexture(1977, withHandprint: true));
 
         Renderer board = CreatePart(transform, "Board", new Vector3(0f, 0f, -0.010f),
             new Vector3(0.30f, 0.38f, 0.012f), metal, keepCollider: true);
@@ -373,7 +374,8 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
             PilotManualPageText data = i < PilotManualContent.Pages.Length
                 ? PilotManualContent.Pages[i]
                 : new PilotManualPageText("HOJA " + (i + 1), string.Empty, false);
-            pages[i] = PilotManualPage.Create(transform, i, data, paper, PageCount);
+            Material pagePaper = i == PilotManualContent.HandprintPageIndex ? stainedPaper : cleanPaper;
+            pages[i] = PilotManualPage.Create(transform, i, data, pagePaper, PageCount);
         }
 
         // Solo la hoja abierta se dibuja. Dejar las demás activas apila sus textos a milímetros de
