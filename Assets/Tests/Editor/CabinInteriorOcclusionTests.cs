@@ -102,4 +102,124 @@ public class CabinInteriorOcclusionTests
             Object.DestroyImmediate(vehicle);
         }
     }
+
+    [Test]
+    public void RightWallInnerFace_MatchesTheRealParedDerecha()
+    {
+        GameObject seat = new GameObject("PlayerSeat_S6-07_InnerFace_Test");
+        seat.transform.position = Arena;
+        GameObject cabin = CabinInteriorBuilder.BuildHierarchy();
+        cabin.transform.SetParent(seat.transform, false);
+        try
+        {
+            Transform rightWall = cabin.transform.Find("Structure/Pared_Derecha");
+            Assert.IsNotNull(rightWall, "La cabina debe traer el mamparo derecho.");
+
+            // Cara interior real: el mínimo de x (en el eje del asiento) de la envolvente de sus renderers.
+            float innerFace = float.MaxValue;
+            foreach (Renderer renderer in rightWall.GetComponentsInChildren<Renderer>(true))
+            {
+                float face = Vector3.Dot(renderer.bounds.min - seat.transform.position, seat.transform.right);
+                innerFace = Mathf.Min(innerFace, face);
+            }
+
+            Assert.Less(innerFace, float.MaxValue, "El mamparo derecho debe traer renderers.");
+            Assert.AreEqual(
+                CabinInteriorInfo.RightWallInnerFace, innerFace, 0.02f,
+                "RightWallInnerFace debe ser la cara interior real del Pared_Derecha (respaldo de la abolladura).");
+        }
+        finally
+        {
+            Object.DestroyImmediate(cabin);
+            Object.DestroyImmediate(seat);
+        }
+    }
+
+    [Test]
+    public void Dent_IgnoresAWallNamedRendererOutsideTheCabin()
+    {
+        GameObject seat = new GameObject("PlayerSeat_S6-07_OutsideWall_Test");
+        seat.transform.position = Arena;
+        GameObject cabin = CabinInteriorBuilder.BuildHierarchy();
+        cabin.transform.SetParent(seat.transform, false);
+        GameObject outsider = null;
+        try
+        {
+            // Un "Wall" ajeno a la cabina, más a la derecha que el mamparo real: si la búsqueda saliera
+            // de CabinInterior lo elegiría por geometría.
+            outsider = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            outsider.name = "Wall_Ajeno";
+            Object.DestroyImmediate(outsider.GetComponent<Collider>());
+            outsider.transform.SetParent(seat.transform, false);
+            outsider.transform.position = seat.transform.position + seat.transform.right * 3f;
+            outsider.transform.localScale = new Vector3(1f, 4f, 1f);
+
+            var dent = seat.AddComponent<CabinDent>();
+            Renderer wall = dent.FindRightWall();
+
+            Assert.IsNotNull(wall, "Debe detectar el mamparo real de la cabina.");
+            Assert.IsTrue(
+                wall.transform.IsChildOf(cabin.transform),
+                "La abolladura no debe confundir un 'Wall' ajeno con la estructura de la cabina.");
+        }
+        finally
+        {
+            if (outsider != null)
+            {
+                Object.DestroyImmediate(outsider);
+            }
+
+            Object.DestroyImmediate(cabin);
+            Object.DestroyImmediate(seat);
+        }
+    }
+
+    [Test]
+    public void NoClip_DoesNotHideAWallNamedRendererOutsideTheCabin()
+    {
+        GameObject vehicle = new GameObject("Vehicle_NoClip_OutsideWall_Test");
+        vehicle.transform.position = Arena;
+        GameObject outsider = null;
+        try
+        {
+            vehicle.AddComponent<Rigidbody>();
+            vehicle.AddComponent<BoxCollider>();
+
+            GameObject seat = new GameObject("PlayerSeat");
+            seat.transform.SetParent(vehicle.transform, false);
+
+            GameObject camera = new GameObject("Main Camera");
+            camera.transform.SetParent(seat.transform, false);
+            camera.AddComponent<Camera>();
+            camera.AddComponent<CabinCameraLook>();
+
+            GameObject cabin = CabinInteriorBuilder.BuildHierarchy();
+            cabin.transform.SetParent(seat.transform, false);
+
+            // Renderer "Wall" colgado del asiento pero fuera de CabinInterior: no es estructura de cabina.
+            outsider = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            outsider.name = "Wall_Ajeno";
+            Object.DestroyImmediate(outsider.GetComponent<Collider>());
+            outsider.transform.SetParent(seat.transform, false);
+            outsider.transform.localScale = new Vector3(1f, 4f, 1f);
+            Renderer outsiderRenderer = outsider.GetComponent<Renderer>();
+            Assert.IsTrue(outsiderRenderer.enabled, "Antes del no-clip el 'Wall' ajeno debe verse.");
+
+            var noClip = vehicle.AddComponent<VehicleNoClipController>();
+            noClip.EnterNoClip();
+
+            Assert.IsTrue(
+                outsiderRenderer.enabled,
+                "El no-clip no debe ocultar un 'Wall' que no pertenece a la cabina.");
+        }
+        finally
+        {
+            if (outsider != null)
+            {
+                Object.DestroyImmediate(outsider);
+            }
+
+            Object.DestroyImmediate(vehicle);
+        }
+    }
 }

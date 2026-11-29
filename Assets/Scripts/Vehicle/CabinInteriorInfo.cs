@@ -32,8 +32,14 @@ public static class CabinInteriorInfo
     /// <summary>Espesor de los paneles de pared, piso y techo.</summary>
     public const float WallThickness = 0.08f;
 
-    /// <summary>Cara interior de la pared derecha, donde cae la abolladura del monstruo.</summary>
-    public const float RightWallInnerFace = 1.76f;
+    /// <summary>
+    /// Cara interior de la pared derecha, donde cae la abolladura del monstruo. Es la cota del modelo real
+    /// (<c>Pared_Derecha</c>): el paño se centra en <see cref="HalfWidth"/> + medio <see cref="WallThickness"/>
+    /// y su cara interior queda a <see cref="HalfWidth"/> (1.80 m), no a <c>HalfWidth - WallThickness/2</c>.
+    /// Este valor es el respaldo cuando no se puede resolver la pared por jerarquía; el nominal del colisionador
+    /// no tiene por qué coincidir.
+    /// </summary>
+    public const float RightWallInnerFace = 1.80f;
 
     /// <summary>Anclaje local del foco colgante respecto al asiento (se conserva la pose actual).</summary>
     public static readonly Vector3 LampAnchorLocal = new Vector3(0f, 1.95f, 0.9f);

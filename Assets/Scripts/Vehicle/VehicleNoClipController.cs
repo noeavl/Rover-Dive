@@ -342,10 +342,18 @@ public class VehicleNoClipController : MonoBehaviour
             ? cameraLook.transform.parent
             : transform;
 
+        // La búsqueda de estructura se limita a la cabina: un renderer de pared/piso/techo ajeno a
+        // CabinInterior (aunque cuelgue del asiento o del vehículo) no debe ocultarse.
+        Transform boundary = CabinInteriorInfo.Find(root);
+        if (boundary == null)
+        {
+            boundary = root;
+        }
+
         var collected = new HashSet<Renderer>();
         foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
         {
-            if (IsWallOrScreen(renderer))
+            if (IsWallOrScreen(renderer, boundary))
                 collected.Add(renderer);
         }
 
@@ -366,13 +374,25 @@ public class VehicleNoClipController : MonoBehaviour
         }
     }
 
-    private static bool IsWallOrScreen(Renderer renderer)
+    /// <summary>
+    /// True si el renderer pertenece a la estructura de la cabina (pared, piso, techo o pantalla) y debe
+    /// ocultarse en no-clip. Solo cuenta lo que cuelga de <paramref name="boundary"/> (la raíz
+    /// <c>CabinInterior</c>, o el vehículo si no hay cabina): un objeto <c>Wall</c>/<c>Pared</c>/
+    /// <c>Floor</c>/<c>Piso</c>/<c>Techo</c>/<c>Ceiling</c> fuera de la cabina no se toca.
+    /// </summary>
+    private static bool IsWallOrScreen(Renderer renderer, Transform boundary)
     {
+        if (boundary != null && !renderer.transform.IsChildOf(boundary))
+        {
+            return false;
+        }
+
         if (renderer.GetComponentInParent<SensorScreen>() != null)
             return true;
 
         // Los renderers de la cabina cuelgan de grupos (Pared_*, Piso_Cabina, Techo_Cabina) y el
-        // GameObject del renderer se llama "Mesh": hay que mirar también los ancestros.
+        // GameObject del renderer se llama "Mesh": hay que mirar también los ancestros, pero sin pasar
+        // de la raíz de la cabina.
         for (Transform candidate = renderer.transform; candidate != null; candidate = candidate.parent)
         {
             string name = candidate.name;
@@ -384,6 +404,11 @@ public class VehicleNoClipController : MonoBehaviour
                 || name.Contains("Piso"))
             {
                 return true;
+            }
+
+            if (candidate == boundary)
+            {
+                break;
             }
         }
 
