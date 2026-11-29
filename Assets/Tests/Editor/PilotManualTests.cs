@@ -85,10 +85,19 @@ public class PilotManualTests
         Vector3 toSeat = (cameraGO.transform.position - manual.transform.position).normalized;
         foreach (PilotManualPage page in manual.Pages)
         {
+            // Las hojas cerradas están giradas 180°; se ponen al frente un momento para medir el texto.
+            float angle = page.Angle;
+            bool wasActive = page.gameObject.activeSelf;
+            page.SetVisible(true);
+            page.SetAngle(0f);
+
             Assert.Less(
                 Vector3.Dot(page.BodyText.transform.forward, toSeat),
                 -0.99f,
                 "la hoja " + page.Index + " quedaría espejada: el texto se lee desde su -Z");
+
+            page.SetAngle(angle);
+            page.SetVisible(wasActive);
         }
     }
 
@@ -134,8 +143,14 @@ public class PilotManualTests
             Assert.IsFalse(string.IsNullOrWhiteSpace(page.Data.Title), "página " + page.Index + " sin título");
             Assert.IsFalse(string.IsNullOrWhiteSpace(page.Data.Body), "página " + page.Index + " sin cuerpo");
 
+            // Solo la hoja abierta se dibuja; se enciende un momento para medir su texto.
+            bool wasActive = page.gameObject.activeSelf;
+            page.gameObject.SetActive(true);
+
             Bounds text = page.BodyText.GetComponent<MeshRenderer>().bounds;
             Bounds sheet = page.Paper.bounds;
+
+            page.gameObject.SetActive(wasActive);
 
             Assert.GreaterOrEqual(text.min.y, sheet.min.y + 0.008f, "el texto se sale por abajo: " + page.Index);
             Assert.LessOrEqual(text.max.y, sheet.max.y - 0.008f, "el texto se sale por arriba: " + page.Index);

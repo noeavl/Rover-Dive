@@ -19,7 +19,13 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
     public const int PageCount = 7;
     public const float PageWidth = 0.24f;
     public const float PageHeight = 0.30f;
-    public const float PageSpacing = 0.0012f;
+
+    /// <summary>
+    /// Separación entre hojas. Tiene que ser mayor que el grosor del papel más el vuelo del texto
+    /// (0.0008 + 0.0006), o el texto de una hoja asoma por delante del papel de la anterior y se leen
+    /// todas encimadas.
+    /// </summary>
+    public const float PageSpacing = 0.0020f;
     public const float FocusDistance = 0.34f;
     public const float FocusTransition = 0.25f;
     public const float TurnDuration = 0.28f;
@@ -60,6 +66,8 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
     private readonly PilotManualPage[] pages = new PilotManualPage[PageCount];
 
     private OutlineHighlighter outline;
+    private Renderer boardRenderer;
+    private Renderer clipRenderer;
     private int currentPage;
     private bool isFocused;
     private bool isHighlighted;
@@ -251,6 +259,19 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
 
         turningPage = null;
         turning = false;
+
+        RefreshOutline();
+    }
+
+    /// <summary>El contorno sigue a la hoja abierta: la portada puede quedar girada detrás de la pila.</summary>
+    private void RefreshOutline()
+    {
+        if (outline == null || boardRenderer == null || clipRenderer == null)
+        {
+            return;
+        }
+
+        outline.Configure(new[] { boardRenderer, clipRenderer, CurrentPageView.Paper });
     }
 
     /// <summary>
@@ -354,8 +375,18 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
             pages[i] = PilotManualPage.Create(transform, i, data, paper, PageCount);
         }
 
+        // Solo la hoja abierta se dibuja. Dejar las demás activas apila sus textos a milímetros de
+        // distancia y se leen todas encimadas, aunque el papel las tape.
+        for (int i = 1; i < PageCount; i++)
+        {
+            pages[i].SetVisible(false);
+            pages[i].SetAngle(180f);
+        }
+
         outline = gameObject.AddComponent<OutlineHighlighter>();
         outline.Configure(new[] { board, clip, pages[0].Paper });
+        boardRenderer = board;
+        clipRenderer = clip;
 
         BuildPageTurnAudio();
     }

@@ -741,3 +741,9 @@ Lo que la primera prueba en el juego destapó, y cómo quedó:
   suenen iguales. Una sola voz con `Stop()` antes de `Play()`, `spatialBlend = 0` y el grupo SFX del
   mezclador (cargado de `Resources`), sin tocar la escena. `PilotManual` expone `PageTurnCount` y
   `LastPageTurnClip` para que las pruebas midan la rotación sin depender del audio real.
+- **Se veían todas las hojas encimadas.** Con las siete activas y 1.2 mm de separación, el texto de cada
+  hoja (que vuela delante de su papel) asomaba por delante del papel de la anterior y se leían todos los
+  cuerpos a la vez. Ahora la separación entre hojas es de **2 mm**, el papel de **0.8 mm** y el texto vuela
+  **0.6 mm** (cabe en el hueco), y **solo se dibuja la hoja abierta**: las demás se activan una justo
+  antes del giro y se apagan al terminar. Lo fijan `OnlyTheOpenSheet_IsDrawn` y la medición de
+  `EveryPage_HasTitleAndBody_AndFitsInsideTheSheet` (que enciende cada hoja para medirla).

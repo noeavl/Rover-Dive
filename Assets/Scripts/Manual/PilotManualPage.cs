@@ -13,8 +13,9 @@ public sealed class PilotManualPage : MonoBehaviour
 
     // El grupo Content gira 180° en Y: su -Z local cae sobre el +Z de la hoja (la cara que ve el
     // jugador) y, sobre todo, el TextMesh queda legible (en este proyecto se lee desde su -Z, como
-    // las etiquetas de las pantallas de sensor).
-    private const float TextDepth = -0.0012f;
+    // las etiquetas de las pantallas de sensor). El vuelo (0.6 mm) es menor que la separación entre
+    // hojas (2 mm) para que el texto no se escape por delante del papel de la hoja anterior.
+    private const float TextDepth = -0.0006f;
 
     // Recuadro interior del cuerpo: deja libres el título, la línea, el número y la flecha del pie.
     private const float BodyLeft = -0.10f;
@@ -53,13 +54,14 @@ public sealed class PilotManualPage : MonoBehaviour
         sheet.name = "Sheet";
         sheet.transform.SetParent(root.transform, false);
         sheet.transform.localPosition = new Vector3(0f, -PilotManual.PageHeight * 0.5f, 0f);
-        sheet.transform.localScale = new Vector3(PilotManual.PageWidth, PilotManual.PageHeight, 0.0012f);
+        sheet.transform.localScale = new Vector3(PilotManual.PageWidth, PilotManual.PageHeight, 0.0008f);
         Renderer sheetRenderer = sheet.GetComponent<Renderer>();
         sheetRenderer.sharedMaterial = paperMaterial;
 
-        // Collider un poco más grueso que el papel para que el rayo del clic no lo atraviese entre hojas.
+        // Collider algo más grueso que el papel, pero menos que la separación entre hojas: el rayo del
+        // clic solo alcanza la hoja abierta.
         var sheetCollider = sheet.GetComponent<BoxCollider>();
-        sheetCollider.size = new Vector3(1f, 1f, 4f);
+        sheetCollider.size = new Vector3(1f, 1f, 2f);
 
         page.Paper = sheetRenderer;
         page.HitCollider = sheetCollider;

@@ -44,6 +44,25 @@ public class PilotManualTurningTests
     }
 
     [Test]
+    public void OnlyTheOpenSheet_IsDrawn()
+    {
+        for (int i = 0; i < PilotManual.PageCount; i++)
+        {
+            Assert.AreEqual(i == 0, manual.PageAt(i).gameObject.activeSelf,
+                "la hoja " + i + " se dibuja de más: los textos se encimarían");
+        }
+
+        manual.TurnForward();
+        manual.Tick(PilotManual.TurnDuration + 0.01f);
+
+        for (int i = 0; i < PilotManual.PageCount; i++)
+        {
+            Assert.AreEqual(i == 1, manual.PageAt(i).gameObject.activeSelf,
+                "tras pasar hoja solo se dibuja la 1 y no la " + i);
+        }
+    }
+
+    [Test]
     public void StartsOnTheCover_AndTheFirstClickPassesTheSheet()
     {
         Assert.AreEqual(0, manual.CurrentPage);
