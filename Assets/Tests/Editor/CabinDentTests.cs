@@ -38,7 +38,7 @@ public class CabinDentTests
         }
     }
 
-    /// <summary>Las 4 paredes de la cabina, como las construye <see cref="CabinTestRig"/>.</summary>
+    /// <summary>Las 4 paredes de la cabina, a la anchura real del habitáculo (<see cref="CabinInteriorInfo.HalfWidth"/>).</summary>
     private void BuildWalls()
     {
         Vector3[] forwards = { seat.transform.forward, seat.transform.right, -seat.transform.forward, -seat.transform.right };
@@ -47,7 +47,7 @@ public class CabinDentTests
             GameObject wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
             wall.name = "TestWall_" + i;
             Object.DestroyImmediate(wall.GetComponent<Collider>());
-            wall.transform.position = seat.transform.position + forwards[i] * 3.5f;
+            wall.transform.position = seat.transform.position + forwards[i] * CabinInteriorInfo.HalfWidth;
             wall.transform.rotation = Quaternion.LookRotation(forwards[i], seat.transform.up);
             wall.transform.localScale = new Vector3(6f, 4f, 0.05f);
             wall.transform.SetParent(seat.transform, true);
@@ -125,7 +125,7 @@ public class CabinDentTests
         Vector3 fromSeat = mark.transform.position - seat.transform.position;
         float toTheRight = Vector3.Dot(fromSeat, seat.transform.right);
 
-        Assert.Greater(toTheRight, 3f, "La abolladura va en la pared derecha del vehículo (GDD 16.6)");
+        Assert.Greater(toTheRight, 1.5f, "La abolladura va en la pared derecha del vehículo (GDD 16.6)");
         Assert.Less(
             Mathf.Abs(Vector3.Dot(fromSeat, seat.transform.forward)), 0.5f,
             "No debe caer en la pared de frente ni en la de atrás");

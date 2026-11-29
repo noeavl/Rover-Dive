@@ -53,7 +53,7 @@ public class CabinDent : MonoBehaviour
     [SerializeField] private float dentHeightMeters = 0.35f;
 
     [Tooltip("Distancia (m) del asiento a la cara interior de la pared, si no se encuentra la pared.")]
-    [SerializeField, Min(0.1f)] private float wallStandoffMeters = 3.475f;
+    [SerializeField, Min(0.1f)] private float wallStandoffMeters = CabinInteriorInfo.RightWallInnerFace;
 
     [Tooltip("Separación (m) del panel respecto de la cara de la pared, para que no parpadeen entre sí.")]
     [SerializeField, Min(0f)] private float zFightOffsetMeters = 0.01f;
