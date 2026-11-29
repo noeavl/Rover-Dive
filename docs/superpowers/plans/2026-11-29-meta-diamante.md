@@ -18,7 +18,7 @@
 - **Nada de texto «Nivel completado»** (P14 borró ese renglón del §17.3): sobre el negro aparecen solo dos botones, «Siguiente nivel» y «Menu».
 - **El nivel 2 no tiene «Siguiente nivel»:** al terminarlo se muestran los créditos (P8), como hoy.
 - **La victoria es un radio de ~20 m** alrededor de la meta; la oscilación del diamante es decorativa y **no** mueve ese radio.
-- **Valores que el GDD no escribe y este plan fija** (ratificados por el PM el 29/11/2026; ver *Decisiones explícitas*): base 8 m, altura 14 m, centro a 10 m sobre el suelo de la meta, giro 10 °/s, oscilación ±1,5 m cada 6 s, halo de 1,6× con pulso de 3 s entre 0,18 y 0,38 de alfa. **El marcador no se atenúa en la vista normal: desaparece mientras la vista está dentro de una pantalla de sensor.**
+- **Valores que el GDD no escribe y este plan fija** (ver *Decisiones explícitas*): la forma, las proporciones y las velocidades salen del ejemplo que el PM entregó el 29/11/2026 (`~/Downloads/diamante_3d_flotante.html`): ecuador en rombo de 8 m, altura 15,5 m, centro a 10 m del suelo, giro 31,5 °/s, oscilación ±1 m cada 4,19 s, halo de 16 × 24,5 m con pulso cada 3,14 s entre 0,33 y 0,57 de alfa. **El marcador no se atenúa en la vista normal: desaparece mientras la vista está dentro de una pantalla de sensor.**
 - **Todo archivo nuevo lleva su `.meta`**; `git status` limpio antes de stagear; **ningún YAML a mano**: escenas y prefabs se tocan con instaladores o con los builders del proyecto.
 - **No se toca Asana**, ni las HUs de otros sprints, ni `SCRUM.md` sin instrucción explícita.
 - **Pruebas en batchmode**, nunca con la GUI de Unity abierta:
@@ -42,7 +42,7 @@ Supuestos del diseño que no se cumplen en el código, y valores que el plan inv
 - **El §17.3 pide verlo «a través de las cuatro paredes».** El proyecto no tiene pila de cámaras URP ni capas reservadas; en vez de añadirlas (una cámara overlay, un layer nuevo y tocar la escena), el diamante usa **un shader propio con `ZTest Always`**: se dibuja sobre las paredes, la escena no cambia y no hay riesgo de romper el `Main Camera`. Sustitución propuesta por el plan; el PM la ratifica.
 - **«La parte superpuesta del diamante debe atenuarse o quedar oculta»** (superposición con pantallas). **Decisión del PM (29/11/2026): no se atenúa en la vista normal; el marcador desaparece mientras la vista está dentro de la pantalla de un sensor o de su minijuego**, y vuelve entero al salir. Se descarta la máscara por píxeles (exigiría stencil en los materiales de las pantallas). Consecuencia asumida: si el diamante se cruza con una pantalla vista de lejos, se dibuja encima; la lectura del instrumento queda garantizada cuando el jugador la usa, porque ahí el marcador ya no está.
 - **El nivel 2 tiene siete celdas de salida en la misma puerta norte** (cols 9–15 de la fila 38, celdas de 12 m). Un único centro con radio 20 m dejaría fuera a las salidas de los extremos; el plan hace **20 m a la celda de salida más cercana**, y coloca el diamante en el centro de la puerta (col 12). El PM ratifica.
-- **Cifras del marcador que el GDD nunca escribió:** base 8 m, altura 14 m, centro a 10 m del suelo, giro 10 °/s, oscilación ±1,5 m cada 6 s, halo de 1,6× con pulso cada 3 s entre 0,18 y 0,38 de alfa. Calibradas para que a 20 m (el radio de llegada) el diamante ocupe ~60 % de la altura de pantalla: intimidante sin estorbar el manejo. El PM ratifica.
+- **Forma y cifras del marcador:** el GDD solo dice «alargado en vertical», «gira», «oscila» y «halo tenue». El PM entregó el 29/11/2026 un ejemplo funcional (`~/Downloads/diamante_3d_flotante.html`) y manda sobre el GDD: **ecuador de cuatro vértices en rombo girado 45°** (no un cuadrado alineado a los ejes), caras blancas planas, aristas negras, halo de sprite y estas cifras — ancho 8 m, alto 15,5 m (proporción 1,94 del ejemplo), centro a 10 m del suelo, giro 31,5 °/s (0,55 rad/s), oscilación ±1 m cada 4,19 s (seno a 1,5 rad/s), halo de 2× el ancho y 1,58× el alto con pulso cada 3,14 s entre 0,33 y 0,57. A 20 m (el radio de llegada) el diamante ocupa ~67 % de la altura de pantalla: intimidante sin estorbar el manejo.
 - **El cierre del nivel 1 deja de avanzar solo** (hoy `FadingOut` → `Loading` de la misión 2 sin intervención). P14 manda dos botones sobre el final interno, así que el flujo espera: nueva fase `LevelCleared`. El test `Scenario2_CompletingMission1…` de `GameFlowTests` se reescribe en Task 5; **no se trata como regresión**.
 - **`GameFlowTests.Scenario6` mide la transición como «señal + fundidos»** y no incluye el tiempo que el jugador tarde en pulsar: se deja igual, con una nota, porque el reloj de la espera es del jugador.
 
@@ -62,21 +62,22 @@ Supuestos del diseño que no se cumplen en el código, y valores que el plan inv
 - Consumes: nada previo (primera tarea de la HU).
 - Produces:
   - `public sealed class GoalBeacon : MonoBehaviour`
-    - `const float DefaultWidth = 8f`, `DefaultHeight = 14f`, `DefaultHoverHeight = 10f`, `DefaultSpinDegreesPerSecond = 10f`, `DefaultBobAmplitude = 1.5f`, `DefaultBobPeriod = 6f`, `DefaultHaloPulsePeriod = 3f`, `DefaultHaloMinAlpha = 0.18f`, `DefaultHaloMaxAlpha = 0.38f`, `DefaultHaloScale = 1.6f`
+    - `const float DefaultWidth = 8f` (ancho del ecuador), `DefaultHeight = 15.5f`, `DefaultHoverHeight = 10f`, `DefaultSpinDegreesPerSecond = 31.5f` (0.55 rad/s del ejemplo), `DefaultBobAmplitude = 1f`, `DefaultBobPeriod = 4.19f` (seno a 1.5 rad/s), `DefaultHaloPulsePeriod = 3.14f` (seno a 2 rad/s), `DefaultHaloMinAlpha = 0.33f`, `DefaultHaloMaxAlpha = 0.57f` (0.45 ± 0.12), `DefaultHaloWidthScale = 2f`, `DefaultHaloHeightScale = 1.58f` (3.4 × 5.2 sobre 1.7 × 3.3), `EdgeWidth = 0.35f`
     - `static GoalBeacon Create(Transform parent, Vector3 anchorWorld, Material face, Material edge, Material halo)`
     - `static GoalBeacon Create(Transform parent, Vector3 anchorWorld)` (materiales transitorios con `Shader.Find("RoverDive/GoalBeacon")` y `("RoverDive/GoalBeaconHalo")`)
     - `void ConfigureMaterials(Material face, Material edge, Material halo)` — serializado; lo usa el builder del nivel
     - `void EnsureBuilt()` — crea mesh, aristas y halo la primera vez (los hijos son de ejecución: el prefab solo guarda el componente y sus materiales)
     - `void Tick(float deltaSeconds)` — gira, oscila y pulsa; acumula en `SpinDegrees` y `BobOffset`
     - `void SetVisibility(float alpha01)` — acota a 0..1 y aplica a caras, aristas y halo
+    - `void FaceViewer(Camera camera)` — orienta el halo hacia la cámara
     - `Vector3 AnchorWorld { get; set; }`, `float SpinDegrees { get; }`, `float BobOffset { get; }`, `Vector3 CenterWorld { get; }`, `float HaloAlpha { get; }`
     - `Mesh FaceMesh { get; }`, `Bounds FaceBounds { get; }` (local), `Bounds WorldBounds { get; }` (AABB de las 8 esquinas ya transformadas), `Renderer FaceRenderer { get; }`
-    - `IReadOnlyList<LineRenderer> Edges { get; }` (12)
-    - `IReadOnlyList<Renderer> HaloRenderers { get; }` (2 quads cruzados)
+    - `IReadOnlyList<LineRenderer> Edges { get; }` (12), `IReadOnlyList<Renderer> HaloRenderers { get; }` (1), `Transform HaloTransform { get; }`
 
 - [ ] **Step 1: Escribe las pruebas que fallan**
 
 ```csharp
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -110,33 +111,44 @@ public class GoalBeaconTests
         GoalBeacon.Create(root.transform, new Vector3(78f, -1.5f, 402f), face, edge, halo);
 
     [Test]
-    public void Beacon_HasEightFacesAndTwelveEdges()
+    public void Beacon_HasEightFacesTwelveEdgesAndOneHalo()
     {
         GoalBeacon beacon = Build();
         Assert.IsNotNull(beacon.FaceMesh, "el diamante trae su propio mesh");
         Assert.AreEqual(24, beacon.FaceMesh.triangles.Length, "8 caras triangulares");
-        Assert.AreEqual(12, beacon.Edges.Count, "4 aristas de la base + 8 inclinadas");
+        Assert.AreEqual(12, beacon.Edges.Count, "4 aristas del ecuador + 8 inclinadas");
         Assert.Less(beacon.Edges[0].startWidth, 0.5f, "aristas finas: contorno, no tubos");
-        Assert.AreEqual(2, beacon.HaloRenderers.Count, "dos quads cruzados: halo desde cualquier pared");
+        Assert.AreEqual(1, beacon.HaloRenderers.Count, "un solo halo, como el ejemplo del PM");
     }
 
     [Test]
-    public void Beacon_IsEightMetersWideAndFourteenTall()
+    public void Beacon_EquatorIsARhombus_NotAnAxisAlignedSquare()
+    {
+        var unique = new HashSet<Vector3>(Build().FaceMesh.vertices);
+        Assert.AreEqual(6, unique.Count, "2 ápices + 4 vértices de ecuador");
+        Assert.IsTrue(unique.Contains(new Vector3(4f, 0f, 0f)), "vértice del ecuador en +X");
+        Assert.IsTrue(unique.Contains(new Vector3(0f, 0f, 4f)), "vértice del ecuador en +Z");
+        Assert.IsFalse(unique.Contains(new Vector3(4f, 0f, 4f)),
+            "el ecuador va girado 45°, como el diamante del ejemplo");
+    }
+
+    [Test]
+    public void Beacon_IsEightMetersWideAndFifteenAndAHalfTall()
     {
         GoalBeacon beacon = Build();
         Assert.AreEqual(8f, beacon.FaceBounds.size.x, 0.01f);
-        Assert.AreEqual(14f, beacon.FaceBounds.size.y, 0.01f, "alargado en vertical");
+        Assert.AreEqual(15.5f, beacon.FaceBounds.size.y, 0.01f, "alargado en vertical (1.94 : 1)");
         Assert.AreEqual(8f, beacon.FaceBounds.size.z, 0.01f);
     }
 
     [Test]
-    public void Beacon_SpinsOnItsVerticalAxis_TenDegreesPerSecond()
+    public void Beacon_SpinsOnItsVerticalAxis_AsInTheReference()
     {
         GoalBeacon beacon = Build();
         beacon.Tick(1f);
-        Assert.AreEqual(10f, beacon.SpinDegrees, 0.01f);
+        Assert.AreEqual(31.5f, beacon.SpinDegrees, 0.01f, "0.55 rad/s del ejemplo");
         beacon.Tick(2f);
-        Assert.AreEqual(30f, beacon.SpinDegrees, 0.01f);
+        Assert.AreEqual(94.5f, beacon.SpinDegrees, 0.01f);
         Assert.AreEqual(0f, beacon.transform.localEulerAngles.x, 0.01f, "gira solo sobre la vertical");
     }
 
@@ -147,13 +159,13 @@ public class GoalBeaconTests
         Vector3 anchor = beacon.AnchorWorld;
 
         beacon.Tick(GoalBeacon.DefaultBobPeriod * 0.25f);
-        Assert.AreEqual(1.5f, beacon.BobOffset, 0.02f, "media oscilación arriba");
-        Assert.AreEqual(anchor.y + 10f + 1.5f, beacon.CenterWorld.y, 0.02f);
+        Assert.AreEqual(1f, beacon.BobOffset, 0.02f, "media oscilación arriba");
+        Assert.AreEqual(anchor.y + 10f + 1f, beacon.CenterWorld.y, 0.02f);
         Assert.AreEqual(anchor.x, beacon.CenterWorld.x, 1e-4f, "no se desplaza por el mapa");
         Assert.AreEqual(anchor.z, beacon.CenterWorld.z, 1e-4f);
 
         beacon.Tick(GoalBeacon.DefaultBobPeriod * 0.5f);
-        Assert.AreEqual(-1.5f, beacon.BobOffset, 0.02f, "media oscilación abajo");
+        Assert.AreEqual(-1f, beacon.BobOffset, 0.02f, "media oscilación abajo");
     }
 
     [Test]
@@ -171,6 +183,16 @@ public class GoalBeaconTests
 
         Assert.AreEqual(GoalBeacon.DefaultHaloMinAlpha, min, 0.01f);
         Assert.AreEqual(GoalBeacon.DefaultHaloMaxAlpha, max, 0.01f);
+    }
+
+    [Test]
+    public void Beacon_HaloIsTallerThanWide_LikeTheReference()
+    {
+        GoalBeacon beacon = Build();
+        Vector3 scale = beacon.HaloTransform.localScale;
+        Assert.AreEqual(8f * 2f, scale.x, 0.01f);
+        Assert.AreEqual(15.5f * 1.58f, scale.y, 0.01f);
+        Assert.Greater(scale.y / scale.x, 1.4f, "proporción alta acompañando la silueta vertical");
     }
 
     [Test]
@@ -212,8 +234,7 @@ public class GoalBeaconTests
         StringAssert.Contains("\"Queue\"=\"Transparent\"",
             System.IO.File.ReadAllText("Assets/Shaders/GoalBeacon.shader"));
     }
-}
-```
+}```
 
 - [ ] **Step 2: Corre las pruebas y verifica que fallan**
 
@@ -260,22 +281,25 @@ Shader "RoverDive/GoalBeacon"
 }
 ```
 
-`Assets/Shaders/GoalBeaconHalo.shader`: el mismo bloque con `_MainTex ("Halo", 2D) = "white" {}` y `Blend SrcAlpha One` (aditivo: el halo suma luz, no tapa).
+`Assets/Shaders/GoalBeaconHalo.shader`: el mismo bloque con `_MainTex ("Halo", 2D) = "white" {}`, UV en `appdata`/`v2f` y `Blend SrcAlpha One` (aditivo: el halo suma luz, no tapa). Devuelve `float4(_Color.rgb, _Color.a * tex.a)`.
 
-- [ ] **Step 4: Implementa `GoalBeacon` con los valores del paso 1**
+- [ ] **Step 4: Implementa `GoalBeacon` con la forma y las cifras del ejemplo del PM**
 
 En `Assets/Scripts/Levels/GoalBeacon.cs`:
 
-- `Awake()`/`Create` construyen: el mesh de 8 triángulos (6 vértices compartidos no sirven para normales planas: se escriben 24 vértices, 24 índices) con la base de 8×8 m a `y = 0` y los ápices en `y = ±7` (altura total 14), más 12 `LineRenderer` (`useWorldSpace = false`, `positionCount = 2`, `startWidth = endWidth = 0.35f`, `_Color` negro) y 2 quads cruzados de halo (plano XY y plano ZY, lado 8 × 1,6 = 12,8 m) con una textura radial generada en código (`Texture2D` de 128², alfa = `smoothstep(1, 0, distancia al centro)`, `wrapMode = Clamp`).
-- **Los hijos se construyen en ejecución** (`Awake` → `EnsureBuilt()`); el prefab solo guarda el componente y los tres materiales. Un mesh creado en el Editor no se serializa al prefab, así que no se intenta: nada de meshes ni texturas como assets, nada de hijos en el prefab.
-- Todo hijo nace en la misma capa que el nivel y **sin colliders**: nada de `GameObject.CreatePrimitive`.
-- `Tick(dt)`: `spinDegrees += 10 * dt`; `bob = 1.5 * sin(2π · tiempo / 6)`; el transform del mesh queda en `(0, 10 + bob, 0)` respecto del ancla; el halo pulsa `0,28 + 0,10 · sin(2π · tiempo / 3)` multiplicado por la visibilidad.
-- `SetVisibility(a)`: guarda `a` acotada y aplica `_Color` (alfa) por `MaterialPropertyBlock` a caras, aristas y halo; **no** toca la posición.
+- **Mesh**: octaedro alargado con **cuatro** vértices de ecuador en rombo — `(+r,0,0)`, `(0,0,+r)`, `(-r,0,0)`, `(0,0,-r)` con `r = 4` — y ápices en `y = ±7,75` (8 caras, 24 vértices sin compartir para normales planas). No es un cuadrado alineado a los ejes: el ejemplo del PM gira 45° el ecuador.
+- **Aristas**: 12 `LineRenderer` (`useWorldSpace = false`, `startWidth = endWidth = 0.35f`, negro) en el espacio local del diamante, para que giren con él.
+- **Halo**: **un solo** quad que mira a la cámara (`LateUpdate` → `FaceViewer(Camera.main)`), escala `8 × 2 = 16` por `15,5 × 1,58 ≈ 24,5`, material aditivo y textura radial generada en código con el gradiente del ejemplo: alfa 0,32 en el centro, 0,12 al 35 % del radio, 0,03 al 70 % y 0 al borde.
+- **Colas de dibujo**: el material de las aristas es una instancia con `renderQueue = Transparent + 1` (siempre encima de las caras) y el del halo otra con `Transparent - 1` (siempre detrás). Los assets del proyecto no se tocan.
+- **Animación** (`Tick`): giro acumulado `31,5 °/s`; oscilación `1 m · sin(2π · t / 4,19 s)`; pulso del halo `lerp(0,33, 0,57)` con `sin(2π · t / 3,14 s)`.
+- **Hijos en ejecución** (`Awake` → `EnsureBuilt()`); el prefab solo guarda el componente y los tres materiales. Un mesh creado en el Editor no se serializa al prefab, así que no se intenta.
+- **Sin colliders**: nada de `GameObject.CreatePrimitive`.
+- **Trampa ya pagada**: un `MaterialPropertyBlock` en un inicializador de campo de MonoBehaviour lanza `UnityException` («CreateImpl is not allowed…») y deja el campo en null. Se crea dentro de `EnsureBuilt`/`ApplyVisuals` (`block ??= new MaterialPropertyBlock()`).
 
 - [ ] **Step 5: Corre las pruebas y verifica que pasan**
 
 Run: `bash ~/.hermes/skills/software-development/unity-acceptance-review/scripts/unity-editmode-tests.sh "$HOME/Rover Dive" "GoalBeaconTests"`
-Expected: PASS (8 pruebas).
+Expected: PASS (10 pruebas).
 
 - [ ] **Step 6: Commit**
 
@@ -418,13 +442,12 @@ public class GoalBeaconVisibilityTests
 
         beacon.AnchorWorld = new Vector3(0f, -10f, 20f);
         Bounds b = beacon.WorldBounds;
-        Vector3 low = cam.WorldToViewportPoint(b.center - b.extents);
-        Vector3 high = cam.WorldToViewportPoint(b.center + b.extents);
+        Vector3 low = cam.WorldToViewportPoint(new Vector3(b.center.x, b.center.y - b.extents.y, b.center.z));
+        Vector3 high = cam.WorldToViewportPoint(new Vector3(b.center.x, b.center.y + b.extents.y, b.center.z));
 
         Assert.Less(Mathf.Abs(high.y - low.y), 0.85f, "a 20 m el diamante no tapa la vista");
     }
-}
-```
+}```
 
 - [ ] **Step 2: Corre las pruebas y verifica que fallan**
 
@@ -529,19 +552,19 @@ public class GoalBeaconPlacementTests
     }
 
     [Test]
-    public void TheBeaconHasNoCollider_InEitherPrefab()
+    public void TheBeaconIsWiredWithTheVisibilityRule_AndHasNoCollider()
     {
         foreach (string path in new[] { Mision1TutorialBuilder.PrefabPath, Mision2PlanoBuilder.PrefabPath })
         {
             LevelDefinition prefab = AssetDatabase.LoadAssetAtPath<LevelDefinition>(path);
             foreach (GoalBeacon beacon in prefab.GetComponentsInChildren<GoalBeacon>(true))
             {
+                Assert.IsNotNull(beacon.GetComponent<GoalBeaconVisibility>(), path + ": falta la prioridad visual");
                 Assert.IsEmpty(beacon.GetComponentsInChildren<Collider>(true), path);
             }
         }
     }
-}
-```
+}```
 
 - [ ] **Step 2: Corre las pruebas y verifica que fallan**
 
@@ -556,15 +579,16 @@ En los dos builders de nivel, un `EnsureMetaMaterials()` que crea los tres `.mat
 
 - [ ] **Step 4: Regenera los dos prefabs**
 
-Con el Editor de Unity cerrado (mantiene el lock):
+Si el Editor de Unity está abierto mantiene el lock del proyecto, así que la regeneración se hace en la **copia** que usa el corredor de pruebas y se traen los assets:
 
 ```bash
-pgrep -fl "Unity.app/Contents/MacOS/Unity"    # esperado: vacío
-"/Applications/Unity/Unity.app/Contents/MacOS/Unity" -batchmode -projectPath "$HOME/Rover Dive" \
-  -executeMethod Mision1TutorialBuilder.BuildPrefab -quit -logFile "$TMPDIR/meta-m1.log"
-"/Applications/Unity/Unity.app/Contents/MacOS/Unity" -batchmode -projectPath "$HOME/Rover Dive" \
-  -executeMethod Mision2PlanoBuilder.BuildPrefab -quit -logFile "$TMPDIR/meta-m2.log"
-git status --short    # esperado: los 2 prefabs, los 3 .mat y los archivos nuevos. Nada más.
+SRC="$HOME/Rover Dive"; DEST="$TMPDIR/unity-test-copy-Rover_Dive"; U=/Applications/Unity/Unity.app/Contents/MacOS/Unity
+rsync -a --exclude '.git' --exclude 'Logs' --exclude 'Temp' --exclude 'mono_crash*' --exclude '.DS_Store' "$SRC/" "$DEST/"
+"$U" -batchmode -projectPath "$DEST" -executeMethod Mision1TutorialBuilder.BuildPrefab -quit -logFile "$TMPDIR/meta-m1.log"
+"$U" -batchmode -projectPath "$DEST" -executeMethod Mision2PlanoBuilder.BuildPrefab -quit -logFile "$TMPDIR/meta-m2.log"
+cp "$DEST/Assets/Resources/Levels/"*.prefab "$SRC/Assets/Resources/Levels/"
+cp "$DEST/Assets/Materials/Level/M_Meta"*.mat "$DEST/Assets/Materials/Level/M_Meta"*.mat.meta "$SRC/Assets/Materials/Level/"
+git -C "$SRC" status --short    # esperado: los 2 prefabs, los 3 .mat y los archivos nuevos. Nada más.
 ```
 
 Si la regeneración movió prefabs o materiales que esta HU no toca, restáuralos (`git checkout -- <ruta>`) antes de stagear: el builder es determinista y un cambio ajeno es ruido de serialización.
@@ -865,7 +889,7 @@ git commit -m "feat(meta): al cruzar la meta el jugador elige siguiente nivel o 
 
 ## Verificación final (antes de dar la HU por cerrada)
 
-- [ ] **La suite completa, contra la base:** corre todo el EditMode y compara los fallos con los de `main` antes de tocar nada (`{fullname for tc in ET.parse(x).iter('test-case') if tc.get('result') != 'Passed'}`). Reporta «N fallos de M en la base, los mismos N aquí», no «la suite tiene N fallos».
+- [ ] **La suite completa, contra la base:** corre todo el EditMode y compara los fallos con los de `main` antes de tocar nada (`{fullname for tc in ET.parse(x).iter('test-case') if tc.get('result') != 'Passed'}`). Reporta «N fallos de M en la base, los mismos N aquí», no «la suite tiene N fallos». **Base conocida (medida el 29/11/2026 sobre `main`): 5 fallos del piloto automático del nivel 1** — `Scenario6_FullRun…`, `Scenario4_TheSameCrossingIsRepeatable`, `Scenario4And6_AutopilotCrosses…`, `Scenario5_TheCrossingIsRepeatable`, `Scenario5And6_AutopilotCrosses…`; el vehículo se queda en (8,20) y no llega a la meta en batchmode. No son de esta HU y no se tocan.
 - [ ] **`git status --short` limpio** después de cada corrida batchmode; restaura el ruido de re-serialización que la HU no toca antes de stagear.
 - [ ] **Prueba de juego de 2 minutos:** entrar a la misión 1, girar las cuatro paredes y localizar el diamante en cada una; acercarse hasta que desaparezca al entrar en una pantalla de sensor; cruzar la meta y ver los dos botones sobre el negro; elegir «Siguiente nivel». Repetir en la misión 2 hasta los créditos.
 - [ ] **Registro pendiente para el PM (no se toca Asana sin orden):** las dos HUs nacen de P14 y no tienen ID ni sprint asignado; si el PM las numera, se anotan su ID, su par de SP y su rama.
