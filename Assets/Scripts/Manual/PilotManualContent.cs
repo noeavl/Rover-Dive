@@ -32,8 +32,7 @@ public static class PilotManualContent
     public static readonly PilotManualPageText[] Pages =
     {
         new PilotManualPageText(CoverTitle,
-            "ROVER DIVE\nCABINA DE OBSERVACIÓN\n\n«No mire afuera.\nMire la pantalla.»\n\n" +
-            "Si encuentra esto, la unidad ya no es mía.\n— R.V., unidad 04.",
+            "- R.V U04",
             true),
 
         new PilotManualPageText("EL ROVER",
