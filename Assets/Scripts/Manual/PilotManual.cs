@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.InputSystem;
 
 /// <summary>
@@ -41,6 +43,20 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
 
     private static readonly Color MetalColor = new Color(0.35f, 0.36f, 0.38f);
 
+    /// <summary>Mezclador del proyecto (vive en `Assets/Scripts/Audio/Resources`).</summary>
+    public const string MixerPath = "RoverAudioMixer";
+
+    /// <summary>Los tres crujidos de papel que se rotan hoja a hoja (recursos, sin tocar la escena).</summary>
+    public static readonly string[] PageTurnClipPaths =
+    {
+        "Audio/Manual/page_turn_1",
+        "Audio/Manual/page_turn_2",
+        "Audio/Manual/page_turn_3",
+    };
+
+    [Tooltip("Volumen del crujido de papel. Por debajo de los avisos y del impacto; por encima del motor.")]
+    [SerializeField, Range(0f, 1f)] private float pageTurnVolume = 0.7f;
+
     private readonly PilotManualPage[] pages = new PilotManualPage[PageCount];
 
     private OutlineHighlighter outline;
@@ -54,6 +70,10 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
     private float turnTo;
     private float turnProgress;
     private int pendingPageAfterTurn = -1;   // >= 0 solo cuando el hojeo cierra el ciclo (portada <-> última)
+
+    private AudioSource pageTurnSource;
+    private AudioClip[] pageTurnClips = Array.Empty<AudioClip>();
+    private int nextPageTurnClip;
 
     /// <summary>Hoja abierta (0 = portada).</summary>
     public int CurrentPage => currentPage;
@@ -70,11 +90,17 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
     /// <summary>Avance de la animación de volteo, de 0 a 1.</summary>
     public float TurnProgress => turnProgress;
 
-    /// <summary>True si hay una hoja siguiente que abrir (la última vuelve a la portada).</summary>
+    /// <summary>True mientras se puede pasar hoja (no hay un volteo en curso).</summary>
     public bool CanTurnForward => !turning;
 
-    /// <summary>True si hay una hoja anterior a la que volver (la portada va a la última).</summary>
-    public bool CanTurnBackward => !turning;
+    /// <summary>Voz del crujido de papel (una sola, para que dos pases seguidos no se encimen).</summary>
+    public AudioSource PageTurnSource => pageTurnSource;
+
+    /// <summary>Cuántas hojas se han pasado con sonido desde que se creó el manual.</summary>
+    public int PageTurnCount { get; private set; }
+
+    /// <summary>Último crujido reproducido (nulo antes del primer pase).</summary>
+    public AudioClip LastPageTurnClip { get; private set; }
 
     public bool IsFocused => isFocused;
     public bool IsHighlighted => isHighlighted;
@@ -152,6 +178,8 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
             return false;
         }
 
+        PlayPageTurn();
+
         if (currentPage == PageCount - 1)
         {
             PilotManualPage cover = pages[0];
@@ -181,44 +209,6 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
     }
 
     /// <summary>
-    /// Vuelve a la hoja anterior. Desde la portada, la tapa se levanta y deja a la vista la última
-    /// hoja: el ciclo de hojeo también cierra por ese lado.
-    /// </summary>
-    public bool TurnBackward()
-    {
-        if (turning)
-        {
-            return false;
-        }
-
-        if (currentPage == 0)
-        {
-            PilotManualPage last = pages[PageCount - 1];
-            last.SetVisible(true);
-            last.SetAngle(0f);
-            turningPage = pages[0];
-            turningPage.SetAngle(0f);
-            turnFrom = 0f;
-            turnTo = 180f;
-            pendingPageAfterTurn = PageCount - 1;
-        }
-        else
-        {
-            PilotManualPage previous = pages[currentPage - 1];
-            previous.SetVisible(true);
-            previous.SetAngle(180f);
-            turningPage = previous;
-            turnFrom = 180f;
-            turnTo = 0f;
-            pendingPageAfterTurn = -1;
-        }
-
-        turnProgress = 0f;
-        turning = true;
-        return true;
-    }
-
-    /// <summary>
     /// Avanza la animación de volteo. La llama <see cref="Update"/> y, en las pruebas, el propio test.
     /// Al terminar asienta la hoja y mueve <see cref="CurrentPage"/>.
     /// </summary>
@@ -238,39 +228,25 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
             return;
         }
 
-        if (turnTo >= 180f)
-        {
-            turningPage.SetVisible(false);
-        }
-        else
-        {
-            turningPage.SetVisible(true);
-            turningPage.SetAngle(0f);
-        }
+        turningPage.SetVisible(false);
 
         if (pendingPageAfterTurn >= 0)
         {
-            // Cierre del ciclo: al caer la tapa queda la portada; al levantarse, la última hoja.
+            // La tapa acaba de caer sobre la pila: el manual queda cerrado en la portada.
             for (int i = 1; i < PageCount; i++)
             {
                 pages[i].SetVisible(false);
                 pages[i].SetAngle(180f);
             }
 
-            if (pendingPageAfterTurn != 0)
-            {
-                pages[pendingPageAfterTurn].SetVisible(true);
-                pages[pendingPageAfterTurn].SetAngle(0f);
-            }
-
-            currentPage = pendingPageAfterTurn;
+            pages[0].SetVisible(true);
+            pages[0].SetAngle(0f);
+            currentPage = 0;
             pendingPageAfterTurn = -1;
         }
         else
         {
-            currentPage = turnTo >= 180f
-                ? Mathf.Min(turningPage.Index + 1, PageCount - 1)
-                : turningPage.Index;
+            currentPage = Mathf.Min(turningPage.Index + 1, PageCount - 1);
         }
 
         turningPage = null;
@@ -312,11 +288,7 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
                 continue;
             }
 
-            if (hit.collider == page.BackArrowCollider)
-            {
-                return TurnBackward();
-            }
-
+            // Toda la hoja es la página: se pasa como se pasa una hoja de papel.
             return TurnForward();
         }
 
@@ -384,6 +356,73 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
 
         outline = gameObject.AddComponent<OutlineHighlighter>();
         outline.Configure(new[] { board, clip, pages[0].Paper });
+
+        BuildPageTurnAudio();
+    }
+
+    /// <summary>
+    /// Crea la voz del crujido de papel y carga los tres clips de <c>Resources</c>. Sin clips el manual
+    /// sigue funcionando en silencio: no se sintetiza nada que tape un fallo de importación.
+    /// </summary>
+    private void BuildPageTurnAudio()
+    {
+        var clips = new List<AudioClip>(PageTurnClipPaths.Length);
+        foreach (string path in PageTurnClipPaths)
+        {
+            AudioClip clip = Resources.Load<AudioClip>(path);
+            if (clip != null)
+            {
+                clips.Add(clip);
+            }
+        }
+
+        pageTurnClips = clips.ToArray();
+        if (pageTurnClips.Length == 0)
+        {
+            return;
+        }
+
+        pageTurnSource = gameObject.AddComponent<AudioSource>();
+        pageTurnSource.playOnAwake = false;
+        pageTurnSource.loop = false;
+        // El manual se tiene en las manos: el papel suena en la cabeza, no en la pared.
+        pageTurnSource.spatialBlend = 0f;
+        pageTurnSource.volume = pageTurnVolume;
+        pageTurnSource.outputAudioMixerGroup = SfxGroup();
+    }
+
+    /// <summary>
+    /// Crujido del pase de hoja. Una sola voz, <c>Stop()</c> antes de <c>Play()</c>: dos pases seguidos
+    /// no se enciman. Los tres clips se rotan para que siete hojas no suenen idénticas.
+    /// </summary>
+    public void PlayPageTurn()
+    {
+        if (pageTurnSource == null || pageTurnClips.Length == 0)
+        {
+            return;
+        }
+
+        AudioClip clip = pageTurnClips[nextPageTurnClip];
+        nextPageTurnClip = (nextPageTurnClip + 1) % pageTurnClips.Length;
+
+        pageTurnSource.Stop();
+        pageTurnSource.clip = clip;
+        pageTurnSource.Play();
+
+        LastPageTurnClip = clip;
+        PageTurnCount++;
+    }
+
+    private static AudioMixerGroup SfxGroup()
+    {
+        AudioMixer mixer = Resources.Load<AudioMixer>(MixerPath);
+        if (mixer == null)
+        {
+            return null;
+        }
+
+        AudioMixerGroup[] groups = mixer.FindMatchingGroups("SFX");
+        return groups != null && groups.Length > 0 ? groups[0] : mixer.outputAudioMixerGroup;
     }
 
     private static Material CreateMetal()

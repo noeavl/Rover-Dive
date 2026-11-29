@@ -733,3 +733,11 @@ Lo que la primera prueba en el juego destapó, y cómo quedó:
   largos (0,032 m), porque es la única vuelta atrás.
 - **Tamaño de letra:** el recuadro del cuerpo es 0,19 × 0,185 m; con quince líneas el glifo queda en
   ~6,4 mm. Para subirlo hay que acortar el texto de cada hoja o agrandar la hoja (decisión del PM).
+- **Sin chevrón: el papel es el control.** El PM rechazó la flecha impresa («le quita esa realidad»). Se
+  quitó el chevrón, su collider y `TurnBackward`; hoyear es un clic sobre la hoja y el ciclo cierra solo
+  en la última. No hay vuelta atrás: para releer se vuelve a empezar.
+- **Crujido de papel al pasar hoja.** Tres clips sintetizados (`Assets/Resources/Audio/Manual/page_turn_1..3.wav`,
+  ruido rosa filtrado en dos siseos, mono 44.1 kHz, ≈ −26 LUFS) que se rotan para que siete hojas no
+  suenen iguales. Una sola voz con `Stop()` antes de `Play()`, `spatialBlend = 0` y el grupo SFX del
+  mezclador (cargado de `Resources`), sin tocar la escena. `PilotManual` expone `PageTurnCount` y
+  `LastPageTurnClip` para que las pruebas midan la rotación sin depender del audio real.

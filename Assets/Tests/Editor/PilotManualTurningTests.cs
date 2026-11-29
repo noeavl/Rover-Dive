@@ -1,11 +1,13 @@
 // Assets/Tests/Editor/PilotManualTurningTests.cs
+using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
 /// <summary>
 /// HU «El manual del piloto» — Task 3: hojear. La hoja gira sobre su lomo con una animación corta; un
-/// clic en el papel avanza, uno en la flecha ◀ vuelve. No se salta una hoja a medio girar ni se puede
-/// pasar de la última, y un clic que no da en el papel (la barra de salida) no hace nada.
+/// clic sobre el papel la pasa. En la última, la tapa cae sobre la pila y el manual vuelve a la portada,
+/// así que se puede leer una y otra vez sin quedarse atorado. Cada pase lleva su crujido de papel.
 /// </summary>
 public class PilotManualTurningTests
 {
@@ -42,16 +44,14 @@ public class PilotManualTurningTests
     }
 
     [Test]
-    public void StartsOnTheCover_AndTheArrowOpensTheLastSheet()
+    public void StartsOnTheCover_AndTheFirstClickPassesTheSheet()
     {
         Assert.AreEqual(0, manual.CurrentPage);
-        Assert.IsTrue(manual.CanTurnBackward);
-        Assert.IsTrue(manual.TurnBackward());
+        Assert.AreEqual(0f, manual.PageAt(0).Angle, 1e-3f);
 
+        Assert.IsTrue(manual.TurnForward());
         manual.Tick(PilotManual.TurnDuration + 0.01f);
-        Assert.AreEqual(PilotManual.PageCount - 1, manual.CurrentPage, "el ciclo también cierra por delante");
-        Assert.IsTrue(manual.PageAt(PilotManual.PageCount - 1).gameObject.activeSelf);
-        Assert.AreEqual(0f, manual.PageAt(PilotManual.PageCount - 1).Angle, 1e-3f);
+        Assert.AreEqual(1, manual.CurrentPage);
     }
 
     [Test]
@@ -83,18 +83,6 @@ public class PilotManualTurningTests
     }
 
     [Test]
-    public void TurnBackward_ReturnsTheSheetToTheFront()
-    {
-        Turn(2);
-        Assert.IsTrue(manual.TurnBackward());
-        manual.Tick(PilotManual.TurnDuration + 0.01f);
-
-        Assert.AreEqual(1, manual.CurrentPage);
-        Assert.IsTrue(manual.PageAt(1).gameObject.activeSelf);
-        Assert.AreEqual(0f, manual.PageAt(1).Angle, 1e-3f);
-    }
-
-    [Test]
     public void TheLastSheet_TurnsBackToTheCover_AndCanBeLeafedAgain()
     {
         Turn(PilotManual.PageCount - 1);
@@ -116,7 +104,7 @@ public class PilotManualTurningTests
     }
 
     [Test]
-    public void ClickingTheSheet_Advances_ClickingTheArrow_GoesBack()
+    public void ClickingTheSheet_Advances()
     {
         var look = cameraGO.GetComponent<CabinCameraLook>();
         var cam = cameraGO.GetComponent<Camera>();
@@ -129,13 +117,7 @@ public class PilotManualTurningTests
             "clic sobre la hoja");
         manual.Tick(PilotManual.TurnDuration + 0.01f);
         Assert.AreEqual(1, manual.CurrentPage);
-
-        Vector3 arrow = manual.CurrentPageView.BackArrowCollider.bounds.center;
-        Assert.IsTrue(
-            manual.ClickAtRay(new Ray(cam.transform.position, (arrow - cam.transform.position).normalized)),
-            "clic sobre la flecha");
-        manual.Tick(PilotManual.TurnDuration + 0.01f);
-        Assert.AreEqual(0, manual.CurrentPage);
+        Assert.AreEqual(1, manual.PageTurnCount, "el pase suena");
     }
 
     [Test]
@@ -149,10 +131,40 @@ public class PilotManualTurningTests
         Vector3 below = manual.transform.position + Vector3.down * 0.35f;
         Assert.IsFalse(manual.ClickAtRay(new Ray(cam.transform.position, (below - cam.transform.position).normalized)));
         Assert.AreEqual(0, manual.CurrentPage);
+        Assert.AreEqual(0, manual.PageTurnCount, "un clic que no pasa hoja no suena");
 
         look.ExitScreenFocus();
         Assert.IsFalse(
             manual.ClickAtRay(new Ray(cam.transform.position, (manual.transform.position - cam.transform.position).normalized)),
             "con el manual cerrado ningún clic pasa hoja");
+        Assert.AreEqual(0, manual.PageTurnCount);
+    }
+
+    [Test]
+    public void EveryTurnPlaysAPageTurnSound_AndTheClipsRotate()
+    {
+        var played = new List<AudioClip>();
+        for (int i = 0; i < PilotManual.PageCount; i++)
+        {
+            Assert.IsTrue(manual.TurnForward());
+            manual.Tick(PilotManual.TurnDuration + 0.01f);
+
+            Assert.AreEqual(i + 1, manual.PageTurnCount, "un crujido por hoja pasada");
+            Assert.IsNotNull(manual.LastPageTurnClip, "sin clip no hay sonido de papel");
+            played.Add(manual.LastPageTurnClip);
+        }
+
+        Assert.AreEqual(3, played.Distinct().Count(), "los tres crujidos se rotan: siete hojas no suenan iguales");
+        Assert.IsFalse(manual.PageTurnSource.loop, "es un golpe, no una cama");
+    }
+
+    [Test]
+    public void ThePageTurnSource_SitsOnTheSfxMixerGroup()
+    {
+        Assert.IsNotNull(manual.PageTurnSource, "sin voz no hay sonido");
+        Assert.IsNotNull(
+            manual.PageTurnSource.outputAudioMixerGroup,
+            "una fuente sin grupo se salta el mezclador y el volumen maestro no la controla");
+        Assert.AreEqual("SFX", manual.PageTurnSource.outputAudioMixerGroup.name);
     }
 }

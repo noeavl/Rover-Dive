@@ -30,7 +30,6 @@ public sealed class PilotManualPage : MonoBehaviour
     public TextMesh TitleText { get; private set; }
     public Renderer Paper { get; private set; }
     public Collider HitCollider { get; private set; }
-    public Collider BackArrowCollider { get; private set; }
     public float Angle { get; private set; }
 
     /// <summary>Altura real del glifo del cuerpo, en metros (no el <c>characterSize</c> de TextMesh).</summary>
@@ -102,8 +101,6 @@ public sealed class PilotManualPage : MonoBehaviour
             0.0048f, TextAlignment.Center, TextAnchor.LowerCenter, Ink);
         number.text = (index + 1) + " / " + pageCount;
 
-        page.CreateBackArrow();
-
         page.FitText();
         return page;
     }
@@ -157,42 +154,6 @@ public sealed class PilotManualPage : MonoBehaviour
     public void SetVisible(bool visible)
     {
         gameObject.SetActive(visible);
-    }
-
-    private void CreateBackArrow()
-    {
-        var arrow = new GameObject("Arrow_Back");
-        arrow.transform.SetParent(content.transform, false);
-        arrow.transform.localPosition = new Vector3(BodyLeft, -(PilotManual.PageHeight - 0.028f), 0f);
-
-        var arrowCollider = arrow.AddComponent<BoxCollider>();
-        arrowCollider.size = new Vector3(0.08f, 0.05f, 0.008f);
-        arrowCollider.center = new Vector3(0.04f, 0f, 0f);
-        BackArrowCollider = arrowCollider;
-
-        // Chevron «<» con dos trazos inclinados, como las marcas ✓/X de las pantallas: la fuente
-        // interna no garantiza el glifo ◀ y un hueco no se vería. Zona amplia: es la única vuelta atrás.
-        CreateStroke(arrow.transform, "Stroke_Upper", new Vector3(0.026f, 0.009f, TextDepth), 0.032f, 35f);
-        CreateStroke(arrow.transform, "Stroke_Lower", new Vector3(0.026f, -0.009f, TextDepth), 0.032f, -35f);
-    }
-
-    private static void CreateStroke(Transform parent, string name, Vector3 localPosition, float length, float angle)
-    {
-        GameObject stroke = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        stroke.name = name;
-        RemoveCollider(stroke);
-        stroke.transform.SetParent(parent, false);
-        stroke.transform.localPosition = localPosition;
-        stroke.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
-        stroke.transform.localScale = new Vector3(length, 0.0035f, 0.001f);
-
-        var material = new Material(Shader.Find("Universal Render Pipeline/Lit"))
-        {
-            name = "M_Manual_Ink"
-        };
-        material.SetColor("_BaseColor", TitleInk);
-        material.SetFloat("_Smoothness", 0.05f);
-        stroke.GetComponent<Renderer>().sharedMaterial = material;
     }
 
     private static void CreateRule(Transform parent, Vector3 localPosition)

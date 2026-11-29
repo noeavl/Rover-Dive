@@ -165,6 +165,9 @@ Medidos con `loudnorm`. "Resultante" = LUFS del clip + 20·log10(volumen del Ins
 | `Assets/Audio/SFX/chair_squeak_2_effect.wav` | −26.0 | −4.61 | 0.45 | SFX | −35.9 LUFS |
 | `Assets/Audio/SFX/chair_squeak_3_effect.wav` | −26.0 | −4.65 | 0.45 | SFX | −35.9 LUFS |
 | `Assets/Resources/Music/menu_soundtrack.wav` | −19.7 | −1.62 | 0.30 | Master | −33.2 LUFS |
+| `Assets/Resources/Audio/Manual/page_turn_1.wav` | −26.0 | −8.57 | 0.70 | SFX | −29.1 LUFS |
+| `Assets/Resources/Audio/Manual/page_turn_2.wav` | −26.0 | −9.66 | 0.70 | SFX | −29.1 LUFS |
+| `Assets/Resources/Audio/Manual/page_turn_3.wav` | −26.0 | −9.14 | 0.70 | SFX | −29.1 LUFS |
 | `Assets/Audio/Music/warning_1_loop.wav` | −24.0 | −7.3 | 0.65 | SFX | −30.7 LUFS |
 | `Assets/Audio/Music/warning_3_loop.wav` | −24.0 | −6.5 | 0.65 | SFX | −30.7 LUFS |
 
