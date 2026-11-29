@@ -17,9 +17,10 @@ public readonly struct PilotManualPageText
 }
 
 /// <summary>
-/// Las siete hojas del manual, en la voz del piloto anterior. Describen los cuatro sensores del
-/// GDD 16.8.3 sin repetir sus porcentajes ni umbrales: el tutorial sigue enseñando a usarlos
-/// probando. Texto fijo, aprobado con el plan de la HU del 29/11/2026.
+/// Las dos hojas del manual: la portada y la hoja de instrucciones, escritas como las dejó el piloto
+/// anterior (R.V., unidad 04). El texto es el que fijó el PM el 29/11/2026, sencillo y sin cifras del
+/// GDD; se apretó la redacción lo justo para que quepa en una sola hoja legible. El sensor derecho no
+/// existe todavía y la hoja lo dice.
 /// </summary>
 public static class PilotManualContent
 {
@@ -29,49 +30,20 @@ public static class PilotManualContent
     {
         new PilotManualPageText(CoverTitle,
             "ROVER DIVE\nCABINA DE OBSERVACIÓN\n\n«No mire afuera.\nMire la pantalla.»\n\n" +
-            "Edición para unidades sumergidas.\nPropiedad de la compañía.\nNo retirar.",
+            "Si encuentra esto, la unidad ya no es mía.\n— R.V., unidad 04.",
             true),
 
-        new PilotManualPageText("ANTES DE OPERAR",
-            "Esta cabina no tiene ventanas. Lo que hay fuera solo existe cuando un sensor lo alumbra. " +
-            "Cada barrido gasta energía y enciende una luz hacia fuera: algo puede notarla. " +
-            "Los sensores no ven, miden. Lo que no miden no aparece en la pantalla, y lo que no aparece puede matarle. " +
-            "Compruebe el suelo antes de avanzar y el techo antes de seguir. No es lo mismo.",
-            false),
-
-        new PilotManualPageText("SENSOR FRONTAL",
-            "Dos líneas rectas, una por oruga, hasta donde aguante la pulsación. Mantenga el botón: la distancia sube sola; " +
-            "suelte cuando tenga bastante. Palomita: camino libre. Cruz: algo lo corta. " +
-            "No detecta huecos ni desniveles; un suelo que no ve no existe. " +
-            "Si una línea se corta y la otra no, rodee por el lado limpio.",
-            false),
-
-        new PilotManualPageText("SENSOR IZQUIERDO",
-            "Barre el suelo del costado y un tramo corto hacia atrás; nada del frente. " +
-            "Una el patrón de tres puntos verdes. Si falla, el patrón cambia solo. " +
-            "Devuelve una única línea: el borde del terreno firme. De este lado se puede pisar; del otro, no. " +
-            "Mírelo antes de girar o de retroceder pegado a un borde.",
-            false),
-
-        new PilotManualPageText("SENSOR DERECHO",
-            "?\n? ? ?\nk'tharr vun nak. ssrenn thul vekh.\nzzh'krrr vaan vaan vaan vaan\n" +
-            "¿qué? ¿qué? ¿qué mira el que mira?\nl'naa thul thul khaa\nvn vn vn vn vn vn vn\n" +
-            "xv'laa — no hay dibujo —\n¿ ? ¿ ? ¿ ? ¿ ?\n" +
-            "esta hoja está en blanco por dentro\ny esta tinta no es tinta.",
-            false),
-
-        new PilotManualPageText("SENSOR TRASERO",
-            "El abanico más largo y más ancho: suelo y presencia, todo detrás. " +
-            "Pulse las casillas en orden: uno, dos, tres. " +
-            "Traza el borde del terreno firme y, si algo vivo entra en el abanico, un punto azul lo delata. " +
-            "Actualiza en tiempo real mientras dura. Si el punto azul crece, no siga mirando: acelere.",
-            false),
-
-        new PilotManualPageText("NOTAS DEL PILOTO ANTERIOR",
-            "La compañía dice que el marcador azul es un fallo del sensor. No lo es. " +
-            "Si aparece dos veces en el mismo barrido, ya está cerca. " +
-            "La reversa se lo lleva encima; úsela solo si el suelo de atrás está confirmado. " +
-            "No apague el motor para esconderse: el oxígeno no espera.\n— R.V., unidad 04.",
+        new PilotManualPageText("EL ROVER",
+            "Frente: mantén pulsado para escanear más lejos. Una cruz es un obstáculo.\n" +
+            "Izquierda: une los tres puntos verdes; la línea marca el suelo firme.\n" +
+            "Derecha: no funcional.\n" +
+            "Atrás: pulsa 1, 2, 3. La línea marca el borde. El punto azul no es terreno: es peligro.\n" +
+            "Marchas: 1, 2 o 3 para avanzar; la otra palanca elige la dirección. N no mueve. R retrocede.\n" +
+            "Energía: gira la manivela al revés para recargar. Sin carga no hay motor ni pantallas.\n" +
+            "Oxígeno: baja la palanca al tope. No se repone.\n" +
+            "Aviso: los escaneos y las marchas altas atraen cosas; la reversa, más.\n" +
+            "Objetivo: diamante.\n" +
+            "— R.V.",
             false),
     };
 }

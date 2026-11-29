@@ -16,7 +16,8 @@ using UnityEngine.InputSystem;
 [DisallowMultipleComponent]
 public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
 {
-    public const int PageCount = 7;
+    /// <summary>Hojas del manual: las que fija <see cref="PilotManualContent"/> (hoy dos).</summary>
+    public static int PageCount => PilotManualContent.Pages.Length;
     public const float PageWidth = 0.24f;
     public const float PageHeight = 0.30f;
 
@@ -30,8 +31,8 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
     public const float FocusTransition = 0.25f;
     public const float TurnDuration = 0.28f;
     public const float TiltDegrees = 10f;
-    public const int MaxCharsPerLine = 26;
-    public const int MaxLinesPerPage = 18;
+    public const int MaxCharsPerLine = 40;
+    public const int MaxLinesPerPage = 24;
 
     /// <summary>
     /// TextMesh escala el texto por <c>characterSize × fontSize / 16</c>; con una fuente grande el

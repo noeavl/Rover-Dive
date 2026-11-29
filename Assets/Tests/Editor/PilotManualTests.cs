@@ -172,7 +172,7 @@ public class PilotManualTests
     [Test]
     public void Wrapping_RespectsTheLineWidth_AndNeverBreaksWords()
     {
-        string body = PilotManualContent.Pages[2].Body;
+        string body = PilotManualContent.Pages[1].Body;
         string[] lines = ManualText.Wrap(body, PilotManual.MaxCharsPerLine);
 
         Assert.LessOrEqual(lines.Length, PilotManual.MaxLinesPerPage);

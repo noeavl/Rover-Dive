@@ -173,7 +173,8 @@ public class PilotManualTurningTests
             played.Add(manual.LastPageTurnClip);
         }
 
-        Assert.AreEqual(3, played.Distinct().Count(), "los tres crujidos se rotan: siete hojas no suenan iguales");
+        Assert.AreEqual(Mathf.Min(3, PilotManual.PageCount), played.Distinct().Count(),
+            "los crujidos se rotan: dos hojas seguidas no suenan iguales");
         Assert.IsFalse(manual.PageTurnSource.loop, "es un golpe, no una cama");
     }
 

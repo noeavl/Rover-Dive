@@ -19,9 +19,9 @@ public sealed class PilotManualPage : MonoBehaviour
 
     // Recuadro interior del cuerpo: deja libres el título, la línea, el número y la flecha del pie.
     private const float BodyLeft = -0.10f;
-    private const float BodyTop = -0.058f;
-    private const float BodyMaxWidth = 0.19f;
-    private const float BodyMaxHeight = 0.185f;
+    private const float BodyTop = -0.052f;
+    private const float BodyMaxWidth = 0.195f;
+    private const float BodyMaxHeight = 0.225f;
 
     private GameObject content;
 
