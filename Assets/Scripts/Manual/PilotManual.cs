@@ -53,6 +53,7 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
     private float turnFrom;
     private float turnTo;
     private float turnProgress;
+    private int pendingPageAfterTurn = -1;   // >= 0 solo cuando el hojeo cierra el ciclo (portada <-> última)
 
     /// <summary>Hoja abierta (0 = portada).</summary>
     public int CurrentPage => currentPage;
@@ -69,11 +70,11 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
     /// <summary>Avance de la animación de volteo, de 0 a 1.</summary>
     public float TurnProgress => turnProgress;
 
-    /// <summary>True si hay una hoja siguiente que abrir.</summary>
-    public bool CanTurnForward => !turning && currentPage < PageCount - 1;
+    /// <summary>True si hay una hoja siguiente que abrir (la última vuelve a la portada).</summary>
+    public bool CanTurnForward => !turning;
 
-    /// <summary>True si hay una hoja anterior a la que volver.</summary>
-    public bool CanTurnBackward => !turning && currentPage > 0;
+    /// <summary>True si hay una hoja anterior a la que volver (la portada va a la última).</summary>
+    public bool CanTurnBackward => !turning;
 
     public bool IsFocused => isFocused;
     public bool IsHighlighted => isHighlighted;
@@ -140,38 +141,78 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
         isFocused = false;
     }
 
-    /// <summary>Avanza una hoja. False si ya está en la última o si hay un volteo en curso.</summary>
+    /// <summary>
+    /// Avanza una hoja. En la última, la tapa cae sobre la pila y el manual vuelve a la portada, de
+    /// modo que se puede hojear otra vez sin quedarse atorado al final.
+    /// </summary>
     public bool TurnForward()
     {
-        if (!CanTurnForward)
+        if (turning)
         {
             return false;
         }
 
-        turningPage = CurrentPageView;
-        turningPage.SetAngle(0f);
-        turnFrom = 0f;
-        turnTo = 180f;
+        if (currentPage == PageCount - 1)
+        {
+            PilotManualPage cover = pages[0];
+            cover.SetVisible(true);
+            cover.SetAngle(180f);
+            turningPage = cover;
+            turnFrom = 180f;
+            turnTo = 0f;
+            pendingPageAfterTurn = 0;
+        }
+        else
+        {
+            int next = currentPage + 1;
+            pages[next].SetVisible(true);
+            pages[next].SetAngle(0f);
+
+            turningPage = CurrentPageView;
+            turningPage.SetAngle(0f);
+            turnFrom = 0f;
+            turnTo = 180f;
+            pendingPageAfterTurn = -1;
+        }
+
         turnProgress = 0f;
         turning = true;
         return true;
     }
 
-    /// <summary>Vuelve a la hoja anterior. False si ya está en la portada o si hay un volteo en curso.</summary>
+    /// <summary>
+    /// Vuelve a la hoja anterior. Desde la portada, la tapa se levanta y deja a la vista la última
+    /// hoja: el ciclo de hojeo también cierra por ese lado.
+    /// </summary>
     public bool TurnBackward()
     {
-        if (!CanTurnBackward)
+        if (turning)
         {
             return false;
         }
 
-        PilotManualPage previous = pages[currentPage - 1];
-        previous.SetVisible(true);
-        previous.SetAngle(180f);
+        if (currentPage == 0)
+        {
+            PilotManualPage last = pages[PageCount - 1];
+            last.SetVisible(true);
+            last.SetAngle(0f);
+            turningPage = pages[0];
+            turningPage.SetAngle(0f);
+            turnFrom = 0f;
+            turnTo = 180f;
+            pendingPageAfterTurn = PageCount - 1;
+        }
+        else
+        {
+            PilotManualPage previous = pages[currentPage - 1];
+            previous.SetVisible(true);
+            previous.SetAngle(180f);
+            turningPage = previous;
+            turnFrom = 180f;
+            turnTo = 0f;
+            pendingPageAfterTurn = -1;
+        }
 
-        turningPage = previous;
-        turnFrom = 180f;
-        turnTo = 0f;
         turnProgress = 0f;
         turning = true;
         return true;
@@ -199,15 +240,37 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
 
         if (turnTo >= 180f)
         {
-            int finished = turningPage.Index;
             turningPage.SetVisible(false);
-            currentPage = Mathf.Min(finished + 1, PageCount - 1);
         }
         else
         {
-            currentPage = turningPage.Index;
             turningPage.SetVisible(true);
             turningPage.SetAngle(0f);
+        }
+
+        if (pendingPageAfterTurn >= 0)
+        {
+            // Cierre del ciclo: al caer la tapa queda la portada; al levantarse, la última hoja.
+            for (int i = 1; i < PageCount; i++)
+            {
+                pages[i].SetVisible(false);
+                pages[i].SetAngle(180f);
+            }
+
+            if (pendingPageAfterTurn != 0)
+            {
+                pages[pendingPageAfterTurn].SetVisible(true);
+                pages[pendingPageAfterTurn].SetAngle(0f);
+            }
+
+            currentPage = pendingPageAfterTurn;
+            pendingPageAfterTurn = -1;
+        }
+        else
+        {
+            currentPage = turnTo >= 180f
+                ? Mathf.Min(turningPage.Index + 1, PageCount - 1)
+                : turningPage.Index;
         }
 
         turningPage = null;

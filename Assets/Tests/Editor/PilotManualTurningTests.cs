@@ -42,12 +42,16 @@ public class PilotManualTurningTests
     }
 
     [Test]
-    public void StartsOnTheCover_AndCannotGoBack()
+    public void StartsOnTheCover_AndTheArrowOpensTheLastSheet()
     {
         Assert.AreEqual(0, manual.CurrentPage);
-        Assert.IsFalse(manual.CanTurnBackward);
-        Assert.IsFalse(manual.TurnBackward());
-        Assert.AreEqual(0f, manual.PageAt(0).Angle, 1e-3f);
+        Assert.IsTrue(manual.CanTurnBackward);
+        Assert.IsTrue(manual.TurnBackward());
+
+        manual.Tick(PilotManual.TurnDuration + 0.01f);
+        Assert.AreEqual(PilotManual.PageCount - 1, manual.CurrentPage, "el ciclo también cierra por delante");
+        Assert.IsTrue(manual.PageAt(PilotManual.PageCount - 1).gameObject.activeSelf);
+        Assert.AreEqual(0f, manual.PageAt(PilotManual.PageCount - 1).Angle, 1e-3f);
     }
 
     [Test]
@@ -91,12 +95,24 @@ public class PilotManualTurningTests
     }
 
     [Test]
-    public void TheLastSheet_CannotTurnForward()
+    public void TheLastSheet_TurnsBackToTheCover_AndCanBeLeafedAgain()
     {
         Turn(PilotManual.PageCount - 1);
         Assert.AreEqual(PilotManual.PageCount - 1, manual.CurrentPage);
-        Assert.IsFalse(manual.CanTurnForward);
-        Assert.IsFalse(manual.TurnForward());
+
+        Assert.IsTrue(manual.CanTurnForward);
+        Assert.IsTrue(manual.TurnForward(), "en la última hoja, el clic vuelve a la portada");
+        manual.Tick(PilotManual.TurnDuration + 0.01f);
+
+        Assert.AreEqual(0, manual.CurrentPage);
+        Assert.IsTrue(manual.PageAt(0).gameObject.activeSelf);
+        Assert.AreEqual(0f, manual.PageAt(0).Angle, 1e-3f);
+        Assert.IsFalse(manual.PageAt(PilotManual.PageCount - 1).gameObject.activeSelf);
+
+        // Y se sigue hojeando desde el principio, sin quedarse atorado.
+        Assert.IsTrue(manual.TurnForward());
+        manual.Tick(PilotManual.TurnDuration + 0.01f);
+        Assert.AreEqual(1, manual.CurrentPage);
     }
 
     [Test]

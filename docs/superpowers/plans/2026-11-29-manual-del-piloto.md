@@ -43,7 +43,7 @@ Supuestos que no están escritos en el GDD y valores que este plan fija. Ninguno
 - **La hoja se cuelga debajo de la pantalla del Sensor Derecho, a 2.72 m del asiento.** La pared de pruebas está a 3.5 m y la retícula alcanza 3 m; la pantalla del sensor ocupa el centro de la pared (2.2 m, y = +0.35) y los cubos de prueba de la pared derecha están en z = ±0.8. El único hueco limpio y alcanzable es debajo de la pantalla, centrado en z = 0, con el tablero sobre un brazo que llega a la pared. El manual queda **rehundido 0.52 m** respecto de la pantalla: se lee de frente sin que el bisel lo tape.
 - **Se reutiliza el foco de cámara con un contrato nuevo (`ICabinFocusTarget`).** Hoy `CabinCameraLook` solo conoce `SensorScreen`; se generaliza sin cambiar el comportamiento de las pantallas ni su API pública (`EnterScreenFocus(SensorScreen)`, `FocusedScreen`, `HoveredScreen` se conservan). Se descarta duplicar la lógica de acercamiento y se descarta una segunda cámara.
 - **El manual se lee con el vehículo apagado.** `ICabinFocusTarget` gana `WorksWithoutPower`; las pantallas devuelven `false` y el manual `true`. `CancelUnpoweredInteraction` deja de cerrar el foco cuando el objetivo es papel.
-- **Se pasa hoja con clic, no con arrastre.** El §16.8.4 reserva el clic + arrastre para los mandos; los minijuegos ya usan clics simples sobre casillas y figuras. Un clic sobre la hoja avanza; un clic sobre la flecha ◀ vuelve. La animación es de 0.28 s y el lomo está arriba (la hoja gira sobre su borde superior, como un bloc de pared).
+- **Se pasa hoja con clic, no con arrastre.** El §16.8.4 reserva el clic + arrastre para los mandos; los minijuegos ya usan clics simples sobre casillas y figuras. Un clic sobre la hoja avanza; un clic sobre el chevrón del pie vuelve. La animación es de 0.28 s y el lomo está arriba (la hoja gira sobre su borde superior, como un bloc de pared). **El hojeo es en bucle:** en la última hoja el clic hace caer la tapa sobre la pila y vuelve a la portada, y desde la portada el chevrón levanta la tapa y abre la última; así el manual nunca se queda atorado.
 - **Siete hojas, texto fijo.** Portada + «Antes de operar» + un sensor por hoja + «Notas del piloto anterior». El texto exacto lo fija este plan (abajo, Task 2) para que el implementador lo copie, no lo invente.
 - **Papel generado por código, herrajes modelados.** No hay textura de papel ni fuente «vieja» en el proyecto; la textura (manchas, borde oscurecido, grano) se genera con `System.Random(1977)` y el metal de la pinza y el brazo se hace con `Universal Render Pipeline/Lit` (metálico 0.8, suavidad 0.55). No se agregan assets nuevos ni se meten prefabs en `Resources`.
 - **La letra se mide en metros, no en `characterSize`.** Medido con una sonda en este proyecto: `TextMesh` escala el texto por `characterSize × fontSize / 16`, así que un `characterSize` de 0.013 da un glifo de casi 6 cm. El plan usa `fontSize = 72` (glifo nítido) y `characterSize = glifo × 16 / 72`; el glifo por defecto es de **7 mm** con mínimo legible de **4,8 mm**, y el ajuste automático reduce la letra solo si el bloque no cabe (nunca por debajo del mínimo).
@@ -712,3 +712,24 @@ git add Assets/Scripts/Manual/PilotManual.cs Assets/Scripts/Manual/PilotManualPa
         Assets/Tests/Editor/PilotManualTurningTests.cs Assets/Tests/Editor/PilotManualTurningTests.cs.meta
 git commit -m "feat(cabina): se puede hojear el manual del piloto con clic y flecha"
 ```
+---
+
+## Notas de ejecución (correcciones tras la primera pasada en Play)
+
+Lo que la primera prueba en el juego destapó, y cómo quedó:
+
+- **El texto salió espejado.** El `TextMesh` de este proyecto se lee desde su −Z (las etiquetas de las
+  pantallas de sensor ya giran 180° por eso). El contenido de cada hoja vive ahora en un grupo girado
+  180° en Y, con el texto a `z = −0.0012` para caer delante del papel. Lo fija
+  `PilotManualTests.BodyText_IsTurnedToBeReadFromTheSeat`.
+- **La hoja se veía casi negra** con la cabina a oscuras. El material del papel lleva una emisión
+  tenue `(0.26, 0.23, 0.18)` que no borra la textura.
+- **El manual se quedaba atorado en la última hoja.** El hojeo es ahora circular: de la última, el clic
+  hace caer la tapa sobre la pila y vuelve a la portada; de la portada, el chevrón levanta la tapa y
+  abre la última. `CanTurnForward` y `CanTurnBackward` son `!turning`, y las pruebas
+  `TheLastSheet_TurnsBackToTheCover_AndCanBeLeafedAgain` y
+  `StartsOnTheCover_AndTheArrowOpensTheLastSheet` fijan el ciclo.
+- **El chevrón era una zona de 5,5 × 3,4 cm y se perdía.** Ahora es de 8 × 5 cm con los trazos más
+  largos (0,032 m), porque es la única vuelta atrás.
+- **Tamaño de letra:** el recuadro del cuerpo es 0,19 × 0,185 m; con quince líneas el glifo queda en
+  ~6,4 mm. Para subirlo hay que acortar el texto de cada hoja o agrandar la hoja (decisión del PM).

@@ -18,9 +18,9 @@ public sealed class PilotManualPage : MonoBehaviour
 
     // Recuadro interior del cuerpo: deja libres el título, la línea, el número y la flecha del pie.
     private const float BodyLeft = -0.10f;
-    private const float BodyTop = -0.062f;
+    private const float BodyTop = -0.058f;
     private const float BodyMaxWidth = 0.19f;
-    private const float BodyMaxHeight = 0.19f;
+    private const float BodyMaxHeight = 0.185f;
 
     private GameObject content;
 
@@ -163,17 +163,17 @@ public sealed class PilotManualPage : MonoBehaviour
     {
         var arrow = new GameObject("Arrow_Back");
         arrow.transform.SetParent(content.transform, false);
-        arrow.transform.localPosition = new Vector3(BodyLeft, -(PilotManual.PageHeight - 0.024f), 0f);
+        arrow.transform.localPosition = new Vector3(BodyLeft, -(PilotManual.PageHeight - 0.028f), 0f);
 
         var arrowCollider = arrow.AddComponent<BoxCollider>();
-        arrowCollider.size = new Vector3(0.055f, 0.034f, 0.008f);
-        arrowCollider.center = new Vector3(0.0275f, 0f, 0f);
+        arrowCollider.size = new Vector3(0.08f, 0.05f, 0.008f);
+        arrowCollider.center = new Vector3(0.04f, 0f, 0f);
         BackArrowCollider = arrowCollider;
 
         // Chevron «<» con dos trazos inclinados, como las marcas ✓/X de las pantallas: la fuente
-        // interna no garantiza el glifo ◀ y un hueco no se vería.
-        CreateStroke(arrow.transform, "Stroke_Upper", new Vector3(0.020f, 0.006f, TextDepth), 0.024f, 35f);
-        CreateStroke(arrow.transform, "Stroke_Lower", new Vector3(0.020f, -0.006f, TextDepth), 0.024f, -35f);
+        // interna no garantiza el glifo ◀ y un hueco no se vería. Zona amplia: es la única vuelta atrás.
+        CreateStroke(arrow.transform, "Stroke_Upper", new Vector3(0.026f, 0.009f, TextDepth), 0.032f, 35f);
+        CreateStroke(arrow.transform, "Stroke_Lower", new Vector3(0.026f, -0.009f, TextDepth), 0.032f, -35f);
     }
 
     private static void CreateStroke(Transform parent, string name, Vector3 localPosition, float length, float angle)
