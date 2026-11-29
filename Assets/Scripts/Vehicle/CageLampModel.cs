@@ -85,8 +85,8 @@ public static class CageLampModel
         spot.spotAngle = 120f;
         spot.innerSpotAngle = 70f;
         spot.color = new Color(0.74f, 0.62f, 0.26f); // amarillo apagado, tenue
-        spot.intensity = 3f;
-        spot.range = 9f;
+        spot.intensity = 3.5f;
+        spot.range = 10f;
         spot.shadows = LightShadows.None;
         spotGO.AddComponent<FlickeringLight>(); // parpadeo ocasional (S5-20)
 
@@ -96,8 +96,8 @@ public static class CageLampModel
         Light fill = fillGO.AddComponent<Light>();
         fill.type = LightType.Point;
         fill.color = new Color(0.70f, 0.58f, 0.24f);
-        fill.intensity = 0.5f;
-        fill.range = 5f;
+        fill.intensity = 1.3f;
+        fill.range = 7f;
         fill.shadows = LightShadows.None;
         fillGO.AddComponent<FlickeringLight>(); // parpadeo ocasional (S5-20)
 
