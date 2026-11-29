@@ -54,10 +54,10 @@ public static class PilotManualContent
             false),
 
         new PilotManualPageText("SENSOR DERECHO",
-            "Mira alto y lejos: solo lo que está a la altura del techo. Ordene las seis figuras de abajo arriba: " +
-            "cuadrados a la izquierda, triángulos a la derecha. Un error cambia el orden. " +
-            "Una onda sale al frente y se detiene en lo que golpea: esa silueta es lo que le arrancará la antena. " +
-            "Lo que pasa por debajo no aparece; combine este barrido con el frontal.",
+            "?\n? ? ?\nk'tharr vun nak. ssrenn thul vekh.\nzzh'krrr vaan vaan vaan vaan\n" +
+            "¿qué? ¿qué? ¿qué mira el que mira?\nl'naa thul thul khaa\nvn vn vn vn vn vn vn\n" +
+            "xv'laa — no hay dibujo —\n¿ ? ¿ ? ¿ ? ¿ ?\n" +
+            "esta hoja está en blanco por dentro\ny esta tinta no es tinta.",
             false),
 
         new PilotManualPageText("SENSOR TRASERO",

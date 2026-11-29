@@ -128,6 +128,15 @@ public class PilotManualTests
     }
 
     [Test]
+    public void ThePaper_IsDrawnWithoutDependingOnTheCabinLight()
+    {
+        Material paper = manual.PageAt(0).Paper.sharedMaterial;
+        Assert.AreEqual("Universal Render Pipeline/Unlit", paper.shader.name,
+            "con el shader Lit la hoja se veía como una mancha negra en la cabina a oscuras");
+        Assert.IsNotNull(paper.GetTexture("_BaseMap"), "el papel lleva su textura de hoja vieja");
+    }
+
+    [Test]
     public void EveryPage_HasTitleAndBody_AndFitsInsideTheSheet()
     {
         Assert.AreEqual(PilotManual.PageCount, manual.Pages.Length);

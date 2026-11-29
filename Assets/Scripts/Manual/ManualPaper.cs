@@ -96,33 +96,28 @@ public static class ManualPaper
         return texture;
     }
 
-    /// <summary>Material de papel: URP/Lit sin brillo ni metal, con la textura como color base.</summary>
+    /// <summary>
+    /// Material de papel: URP/Unlit con la textura como color base.
+    /// <para>
+    /// Unlit a propósito: la cabina está casi a oscuras y con el shader Lit la hoja se dibujaba como una
+    /// mancha negra (y su emisión no se aplicaba en este setup). Sin iluminación, el papel se ve con su
+    /// propio color —beige, grano, manchas y borde— y la tinta oscura contrasta.
+    /// </para>
+    /// </summary>
     public static Material CreateMaterial(Texture2D texture)
     {
-        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
         var material = new Material(shader)
         {
             name = "M_Paper_Aged_Manual"
         };
+
         if (texture != null)
         {
             material.SetTexture("_BaseMap", texture);
         }
 
-        material.SetColor("_BaseColor", Color.white);
-        material.SetFloat("_Smoothness", 0.08f);
-        material.SetFloat("_Metallic", 0f);
-
-        // La cabina está casi a oscuras: sin emisión el papel se lee como una mancha negra y el texto
-        // queda flotando en el aire. La emisión usa la propia textura como mapa, así el grano, las
-        // manchas y el borde oscurecido se ven; con un color plano la hoja sería un rectángulo liso.
-        if (texture != null)
-        {
-            material.SetTexture("_EmissionMap", texture);
-        }
-
-        material.EnableKeyword("_EMISSION");
-        material.SetColor("_EmissionColor", new Color(0.75f, 0.72f, 0.62f));
+        material.SetColor("_BaseColor", new Color(0.92f, 0.90f, 0.84f));
         return material;
     }
 }

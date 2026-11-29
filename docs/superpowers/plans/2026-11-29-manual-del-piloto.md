@@ -47,8 +47,8 @@ Supuestos que no están escritos en el GDD y valores que este plan fija. Ninguno
 - **Siete hojas, texto fijo.** Portada + «Antes de operar» + un sensor por hoja + «Notas del piloto anterior». El texto exacto lo fija este plan (abajo, Task 2) para que el implementador lo copie, no lo invente.
 - **Papel generado por código, herrajes modelados.** No hay textura de papel ni fuente «vieja» en el proyecto; la textura (manchas, borde oscurecido, grano) se genera con `System.Random(1977)` y el metal de la pinza y el brazo se hace con `Universal Render Pipeline/Lit` (metálico 0.8, suavidad 0.55). No se agregan assets nuevos ni se meten prefabs en `Resources`.
 - **La letra se mide en metros, no en `characterSize`.** Medido con una sonda en este proyecto: `TextMesh` escala el texto por `characterSize × fontSize / 16`, así que un `characterSize` de 0.013 da un glifo de casi 6 cm. El plan usa `fontSize = 72` (glifo nítido) y `characterSize = glifo × 16 / 72`; el glifo por defecto es de **7 mm** con mínimo legible de **4,8 mm**, y el ajuste automático reduce la letra solo si el bloque no cabe (nunca por debajo del mínimo).
-- **El `TextMesh` de este proyecto se lee desde su −Z.** Las etiquetas de las pantallas de sensor giran 180° en Y justo por eso; la primera versión del manual salió espejada en Play. El contenido de cada hoja vive en un grupo girado 180° en Y (y el texto se coloca a `z = −0.0012` para caer delante del papel); lo fija la prueba `BodyText_IsTurnedToBeReadFromTheSeat`. El papel lleva emisión **con su propia textura como mapa** (`_EmissionMap` + `_EmissionColor` 0.75/0.72/0.62) porque la cabina está casi a oscuras: con un color plano la hoja sería un rectángulo liso, y sin emisión se veía como una mancha negra con el texto flotando en el aire.
-- **La pantalla del Sensor Derecho sigue provisional («SIN SEÑAL»).** El manual la documenta según el GDD; su minijuego real llegará en su propia HU y este plan no lo adelanta.
+- **El `TextMesh` de este proyecto se lee desde su −Z.** Las etiquetas de las pantallas de sensor giran 180° en Y justo por eso; la primera versión del manual salió espejada en Play. El contenido de cada hoja vive en un grupo girado 180° en Y (y el texto se coloca a `z = −0.0012` para caer delante del papel); lo fija la prueba `BodyText_IsTurnedToBeReadFromTheSeat`. El papel se dibuja con **URP/Unlit** y su textura como color base: con el shader Lit la hoja se veía como una mancha negra en la cabina a oscuras.
+- **La hoja del Sensor Derecho es ilegible a propósito.** El sensor no está construido (su pantalla sigue en «SIN SEÑAL») y el PM pidió que esa página no describa nada: lleva un signo de interrogación y texto sin sentido, con pinta de haberlo escrito otra cosa. Las otras tres hojas sí explican su sensor.
 - **Sin sonido de hoja:** va en su HU de audio aparte (SCRUM: el audio no se mezcla con features).
 
 ---
@@ -747,3 +747,8 @@ Lo que la primera prueba en el juego destapó, y cómo quedó:
   **0.6 mm** (cabe en el hueco), y **solo se dibuja la hoja abierta**: las demás se activan una justo
   antes del giro y se apagan al terminar. Lo fijan `OnlyTheOpenSheet_IsDrawn` y la medición de
   `EveryPage_HasTitleAndBody_AndFitsInsideTheSheet` (que enciende cada hoja para medirla).
+- **El papel no se veía como papel.** Con el shader Lit la hoja se dibujaba casi negra y el texto parecía
+  flotar; su emisión tampoco se aplicaba en este setup (se probó `_EMISSION` + `_EmissionMap` sin
+  efecto visible en Play). El papel pasó a **URP/Unlit** con su textura como color base: se ve el beige,
+  el grano, las manchas y el borde oscurecido sin depender de la luz de la cabina, y la tinta quedó casi
+  negra. Lo fija `ThePaper_IsDrawnWithoutDependingOnTheCabinLight`.
