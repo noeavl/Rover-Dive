@@ -38,6 +38,70 @@ public static class CabinInteriorBuilder
 
     private const float CornerPostSize = 0.30f;
 
+    // Grosor de las tiras de desgaste (óxido, tornillos y roces). Se usan como cajas finas apoyadas en
+    // la cara interior de cada paño, separadas SurfaceClearance para no competir en profundidad.
+    private const float WearThickness = 0.02f;
+
+    /// <summary>
+    /// Cara interior de un paño de pared: centro a y = 0, eje horizontal <see cref="Right"/> y normal
+    /// <see cref="Normal"/> apuntando hacia el asiento. <see cref="HalfLength"/> es el semiancho útil
+    /// del paño (los paneles llegan a ±1.79 m; se dejan 4 cm para no invadir los postes de esquina).
+    /// </summary>
+    private struct WallSurface
+    {
+        public string Name;
+        public Vector3 Center;
+        public Vector3 Right;
+        public Vector3 Normal;
+        public float HalfLength;
+
+        public Vector3 Point(float u, float y, float offset) =>
+            Center + Right * u + Vector3.up * y + Normal * offset;
+
+        /// <summary>Orientación de una caja cuya cara +Z mira hacia la pared (grosor según la normal).</summary>
+        public Quaternion Facing => Quaternion.LookRotation(-Normal, Vector3.up);
+
+        /// <summary>Orientación de un disco (KitDisc) con su grosor según la normal del paño.</summary>
+        public Quaternion DiscFacing =>
+            Mathf.Abs(Normal.z) > 0.5f ? Quaternion.Euler(90f, 0f, 0f) : Quaternion.Euler(0f, 0f, 90f);
+    }
+
+    private static readonly WallSurface[] CabinWalls =
+    {
+        new WallSurface
+        {
+            Name = "Frente",
+            Center = new Vector3(0f, 0f, CabinInteriorInfo.FrontZ),
+            Right = Vector3.right,
+            Normal = Vector3.back,
+            HalfLength = 1.75f,
+        },
+        new WallSurface
+        {
+            Name = "Atras",
+            Center = new Vector3(0f, 0f, CabinInteriorInfo.RearZ),
+            Right = Vector3.right,
+            Normal = Vector3.forward,
+            HalfLength = 1.75f,
+        },
+        new WallSurface
+        {
+            Name = "Derecha",
+            Center = new Vector3(CabinInteriorInfo.HalfWidth, 0f, 0f),
+            Right = Vector3.forward,
+            Normal = Vector3.left,
+            HalfLength = 1.75f,
+        },
+        new WallSurface
+        {
+            Name = "Izquierda",
+            Center = new Vector3(-CabinInteriorInfo.HalfWidth, 0f, 0f),
+            Right = Vector3.forward,
+            Normal = Vector3.right,
+            HalfLength = 1.75f,
+        },
+    };
+
     [MenuItem("Tools/Rover-Dive/Generate Cabin Interior Prefab")]
     public static GameObject BuildCabinPrefab()
     {
@@ -216,6 +280,100 @@ public static class CabinInteriorBuilder
         EnergyTankBuilder.Piece(trim, "Zocalo_Atras", BracketPrefab,
             new Vector3(0f, y, CabinInteriorInfo.RearZ + 0.03f), Quaternion.identity, size,
             CabinInteriorMaterials.Trim);
+
+        BuildJoints(trim);
+        BuildBolts(trim);
+    }
+
+    /// <summary>
+    /// Óxido localizado en las juntas de los paneles (vertical central y horizontal a y = 0) y en las
+    /// esquinas de cada paño. Son tiras finas apoyadas a <see cref="CabinInteriorMaterials.SurfaceClearance"/>
+    /// de la pared, sin collider: no bloquean la vista ni el apuntado.
+    /// </summary>
+    private static void BuildJoints(Transform trim)
+    {
+        Transform joints = EnergyTankBuilder.Group(trim, "Joints", Vector3.zero, Quaternion.identity);
+
+        foreach (WallSurface wall in CabinWalls)
+        {
+            // Junta vertical central: tres manchas altas/bajas y una pequeña entre el soporte de la
+            // pantalla (hasta y = 0.55) y el marco de roce (desde y = 0.755).
+            float[] jointY = { -1.35f, -0.45f, 0.65f, 1.45f };
+            for (int i = 0; i < jointY.Length; i++)
+            {
+                float height = i == 2 ? 0.16f : 0.38f;
+                AddWearStrip(joints, wall, $"Oxido_Vertical_{wall.Name}_{i}", 0f, jointY[i], 0.07f, height,
+                    CabinInteriorMaterials.Rust);
+            }
+
+            // Junta horizontal (y = 0): tres manchas a lo largo del paño.
+            for (int i = 0; i < 3; i++)
+            {
+                float u = -1.2f + i * 1.2f;
+                AddWearStrip(joints, wall, $"Oxido_Horizontal_{wall.Name}_{i}", u, 0f, 0.5f, 0.055f,
+                    CabinInteriorMaterials.Rust);
+            }
+
+            // Esquinas: óxido vertical en ambos extremos del paño.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    float y = -1.2f + i * 1.2f;
+                    AddWearStrip(joints, wall, $"Oxido_Esquina_{wall.Name}_{side}_{i}",
+                        side * (wall.HalfLength - 0.17f), y, 0.06f, 0.30f, CabinInteriorMaterials.Rust);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Tornillos y remaches oxidados en las juntas y esquinas. Usan el disco del kit (KitDisc) con el
+    /// grosor orientado según la normal del paño; tampoco llevan collider.
+    /// </summary>
+    private static void BuildBolts(Transform trim)
+    {
+        Transform bolts = EnergyTankBuilder.Group(trim, "Bolts", Vector3.zero, Quaternion.identity);
+
+        foreach (WallSurface wall in CabinWalls)
+        {
+            // Se evita la franja del soporte de la pantalla (y = 0.15..0.55); el perno de y = 0.70
+            // queda entre el soporte y el marco de roce, por encima del bisel.
+            float[] boltY = { -1.6f, -0.55f, 0.70f, 1.55f };
+            for (int i = 0; i < boltY.Length; i++)
+            {
+                AddBolt(bolts, wall, $"Perno_Vertical_{wall.Name}_{i}", 0f, boltY[i]);
+            }
+
+            for (int i = 0; i < 4; i++)
+            {
+                float u = -1.4f + i * (2.8f / 3f);
+                AddBolt(bolts, wall, $"Perno_Horizontal_{wall.Name}_{i}", u, 0f);
+            }
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                AddBolt(bolts, wall, $"Perno_Esquina_{wall.Name}_{side}",
+                    side * (wall.HalfLength - 0.20f), 1.55f);
+            }
+        }
+    }
+
+    private static void AddWearStrip(Transform parent, WallSurface wall, string name, float u, float y,
+        float width, float height, Material material)
+    {
+        float offset = CabinInteriorMaterials.SurfaceClearance + WearThickness * 0.5f;
+        EnergyTankBuilder.Piece(parent, name, BracketPrefab, wall.Point(u, y, offset), wall.Facing,
+            new Vector3(width, height, WearThickness), material);
+    }
+
+    private static void AddBolt(Transform parent, WallSurface wall, string name, float u, float y)
+    {
+        const float diameter = 0.06f;
+        // Los pernos van 1 cm por delante del óxido para que su cara no quede coplanar con la mancha.
+        float offset = CabinInteriorMaterials.SurfaceClearance + WearThickness * 0.5f + 0.01f;
+        EnergyTankBuilder.Piece(parent, name, EnergyTankBuilder.KitDisc, wall.Point(u, y, offset),
+            wall.DiscFacing, new Vector3(diameter, WearThickness, diameter), CabinInteriorMaterials.Rust);
     }
 
     private static void BuildMounts(Transform mounts)
@@ -286,15 +444,150 @@ public static class CabinInteriorBuilder
 
     private static void BuildDecor(Transform decor)
     {
-        // Tramos de tubería a lo largo del techo: decoración sin collider (tarea posterior los detalla).
+        BuildPipes(decor);
+        BuildScuffs(decor);
+    }
+
+    /// <summary>
+    /// Tuberías y cables altos: dos tramos longitudinales en el techo, dos cables transversales por
+    /// delante y por detrás del foco, y bajantes en las cuatro esquinas altas. Todo sin collider y
+    /// fuera del barrido del foco colgante (eje en x = 0, z = 0.9).
+    /// </summary>
+    private static void BuildPipes(Transform decor)
+    {
+        Transform pipes = EnergyTankBuilder.Group(decor, "Pipes", Vector3.zero, Quaternion.identity);
+
         Vector3 pipeSize = new Vector3(0.12f, CabinInteriorInfo.FrontZ - CabinInteriorInfo.RearZ, 0.12f);
         Quaternion alongZ = Quaternion.Euler(90f, 0f, 0f);
-        EnergyTankBuilder.Piece(decor, "Tuberia_Techo_Izquierda", PipePrefab,
+        EnergyTankBuilder.Piece(pipes, "Tuberia_Techo_Izquierda", PipePrefab,
             new Vector3(-CabinInteriorInfo.HalfWidth + 0.18f, CabinInteriorInfo.CeilingY - 0.18f, 0f),
             alongZ, pipeSize, CabinInteriorMaterials.Pipe);
-        EnergyTankBuilder.Piece(decor, "Tuberia_Techo_Derecha", PipePrefab,
+        EnergyTankBuilder.Piece(pipes, "Tuberia_Techo_Derecha", PipePrefab,
             new Vector3(CabinInteriorInfo.HalfWidth - 0.18f, CabinInteriorInfo.CeilingY - 0.18f, 0f),
             alongZ, pipeSize, CabinInteriorMaterials.Pipe);
+
+        // Cables transversales pegados al techo, por delante y por detrás del barrido del foco.
+        Quaternion alongX = Quaternion.Euler(0f, 0f, 90f);
+        Vector3 cableSize = new Vector3(0.05f, 3.2f, 0.05f);
+        EnergyTankBuilder.Piece(pipes, "Cable_Techo_Frente", PipePrefab,
+            new Vector3(0f, CabinInteriorInfo.CeilingY - 0.07f, 1.90f), alongX, cableSize,
+            CabinInteriorMaterials.Pipe);
+        EnergyTankBuilder.Piece(pipes, "Cable_Techo_Atras", PipePrefab,
+            new Vector3(0f, CabinInteriorInfo.CeilingY - 0.07f, -1.90f), alongX, cableSize,
+            CabinInteriorMaterials.Pipe);
+
+        // Bajantes en las cuatro esquinas altas, apartados de los postes y de las pantallas.
+        Vector3 dropSize = new Vector3(0.06f, 1.0f, 0.06f);
+        for (int sx = -1; sx <= 1; sx += 2)
+        {
+            for (int sz = -1; sz <= 1; sz += 2)
+            {
+                string name = $"Tuberia_Esquina_{(sz > 0 ? "Frente" : "Atras")}_{(sx > 0 ? "Der" : "Izq")}";
+                EnergyTankBuilder.Piece(pipes, name, PipePrefab,
+                    new Vector3(sx * 1.55f, 1.45f, sz * 1.78f), Quaternion.identity, dropSize,
+                    CabinInteriorMaterials.Pipe);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Pintura saltada y roces: tiras finas <c>M_Cabin_Scuff</c> en los cantos de los paños, un marco
+    /// por fuera del bisel de cada consola y marcas alrededor de la manivela y la palanca de vaivén.
+    /// Ninguna tapa pantallas, empuñaduras, rótulos ni el resaltado de los mandos.
+    /// </summary>
+    private static void BuildScuffs(Transform decor)
+    {
+        Transform scuffs = EnergyTankBuilder.Group(decor, "Scuffs", Vector3.zero, Quaternion.identity);
+
+        // Pintura saltada en los cantos superiores e inferiores de cada paño.
+        foreach (WallSurface wall in CabinWalls)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                float u = -1.2f + i * 1.2f;
+                AddWearStrip(scuffs, wall, $"Pintura_Saltada_Superior_{wall.Name}_{i}", u, 1.82f, 0.45f,
+                    0.035f, CabinInteriorMaterials.Scuff);
+                AddWearStrip(scuffs, wall, $"Pintura_Saltada_Inferior_{wall.Name}_{i}", u, -1.82f, 0.45f,
+                    0.035f, CabinInteriorMaterials.Scuff);
+            }
+        }
+
+        // Roce alrededor de las cuatro consolas de sensor.
+        foreach (WallSurface wall in CabinWalls)
+        {
+            AddScreenScuffs(scuffs, wall);
+        }
+
+        // Roce alrededor de la manivela y de la palanca de vaivén de la pared trasera.
+        AddCrankScuffs(scuffs);
+        AddSeesawScuffs(scuffs);
+    }
+
+    private static void AddScreenScuffs(Transform parent, WallSurface wall)
+    {
+        float y = ProvisionalSensorScreens.ScreenHeight;
+
+        // Marco por fuera del bisel (0.49 × 0.315 m): no cubre display, etiquetas ni el panel del minijuego.
+        AddWearStrip(parent, wall, $"Roces_Consola_{wall.Name}_Izq", -0.58f, y, 0.05f, 0.80f,
+            CabinInteriorMaterials.Scuff);
+        AddWearStrip(parent, wall, $"Roces_Consola_{wall.Name}_Der", 0.58f, y, 0.05f, 0.80f,
+            CabinInteriorMaterials.Scuff);
+        AddWearStrip(parent, wall, $"Roces_Consola_{wall.Name}_Arriba", 0f, y + 0.43f, 1.21f, 0.05f,
+            CabinInteriorMaterials.Scuff);
+        AddWearStrip(parent, wall, $"Roces_Consola_{wall.Name}_Abajo", 0f, y - 0.43f, 1.21f, 0.05f,
+            CabinInteriorMaterials.Scuff);
+    }
+
+    private static void AddCrankScuffs(Transform parent)
+    {
+        WallSurface rear = CabinWalls[1];
+        float x = Pared3Layout.CrankSeatOffset.x;
+        float y = Pared3Layout.CrankSeatOffset.y;
+
+        // Arcos de roce en la mitad superior del aro (la placa posterior tapa la inferior).
+        for (int i = 0; i < 5; i++)
+        {
+            float angle = 15f + i * 40f;
+            float rad = angle * Mathf.Deg2Rad;
+            float u = x + Mathf.Cos(rad) * 0.36f;
+            float py = y + Mathf.Sin(rad) * 0.36f;
+            AddScuffArc(parent, rear, $"Roces_Manivela_{i}", u, py, angle);
+        }
+
+        // Cantos libres de la placa posterior y del aro.
+        AddWearStrip(parent, rear, "Roces_Manivela_Arriba", x, y + 0.55f, 0.55f, 0.045f,
+            CabinInteriorMaterials.Scuff);
+        AddWearStrip(parent, rear, "Roces_Manivela_Abajo", x, y - 0.53f, 0.55f, 0.045f,
+            CabinInteriorMaterials.Scuff);
+        AddWearStrip(parent, rear, "Roces_Manivela_Derecha", x + 0.50f, y, 0.045f, 0.50f,
+            CabinInteriorMaterials.Scuff);
+    }
+
+    private static void AddSeesawScuffs(Transform parent)
+    {
+        WallSurface rear = CabinWalls[1];
+        float x = Pared3Layout.SeesawSeatOffset.x;
+        float y = Pared3Layout.SeesawSeatOffset.y;
+
+        // A los lados de la placa de la ranura y por encima/debajo del recorrido (±0.13 m). Se separan
+        // 0.30 m del centro para no cruzar la junta horizontal (x = 1.2 ± 0.25) ni el óxido de esquina.
+        AddWearStrip(parent, rear, "Roces_Palanca_Izq", x - 0.30f, y, 0.05f, 0.60f,
+            CabinInteriorMaterials.Scuff);
+        AddWearStrip(parent, rear, "Roces_Palanca_Der", x + 0.30f, y, 0.05f, 0.60f,
+            CabinInteriorMaterials.Scuff);
+        AddWearStrip(parent, rear, "Roces_Palanca_Arriba", x, y + 0.35f, 0.49f, 0.05f,
+            CabinInteriorMaterials.Scuff);
+        AddWearStrip(parent, rear, "Roces_Palanca_Abajo", x, y - 0.35f, 0.49f, 0.05f,
+            CabinInteriorMaterials.Scuff);
+    }
+
+    private static void AddScuffArc(Transform parent, WallSurface wall, string name, float u, float y,
+        float angle)
+    {
+        float offset = CabinInteriorMaterials.SurfaceClearance + WearThickness * 0.5f;
+        Quaternion rotation = wall.Facing * Quaternion.Euler(0f, 0f, angle + 90f);
+        EnergyTankBuilder.Piece(parent, name, BracketPrefab, wall.Point(u, y, offset), rotation,
+            new Vector3(0.12f, 0.045f, WearThickness), CabinInteriorMaterials.Scuff);
     }
 
     private static void AddBoxCollider(Transform target, Vector3 size)

@@ -17,6 +17,12 @@ public static class CabinInteriorMaterials
     /// <summary>Carpeta donde se guardan los siete materiales de la cabina.</summary>
     public const string MaterialsDirectory = "Assets/Materials/Cabin";
 
+    /// <summary>
+    /// Separación mínima (m) entre la decoración/desgaste y la cara de un panel. Evita el z-fighting
+    /// entre piezas coplanares sin que el desgaste parezca flotar.
+    /// </summary>
+    public const float SurfaceClearance = 0.02f;
+
     private const string MetalTexturePath = "Assets/Materials/EnergyTank/T_Tank_T_Metal003_2K_Color_LowRes.png";
     private const string PlasticTexturePath = "Assets/Materials/EnergyTank/T_Tank_T_Plastic006_2K_Color_LowRes.png";
 
