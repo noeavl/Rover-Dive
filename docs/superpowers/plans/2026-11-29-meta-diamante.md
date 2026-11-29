@@ -4,7 +4,7 @@
 
 **Goal:** Que la meta de cada nivel sea el diamante 3D del GDD §17.3 —blanco, con aristas negras, girando y oscilando, visible a través de las cuatro paredes y sin tapar los instrumentos— y que la llegada se dispare a 20 m, cerrando el nivel con los botones «Siguiente nivel» y «Menu» sobre el fundido.
 
-**Architecture:** El diamante es un objeto 3D del propio nivel, dibujado con un shader propio `ZTest Always` que lo deja por encima de las paredes sin segunda cámara ni capas nuevas; su animación (giro, oscilación, pulso del halo) y su atenuación por superposición con las pantallas se resuelven en código y se prueban en EditMode. La victoria pasa de «entrar en la celda de salida» a «estar a 20 m en horizontal de cualquier celda de meta», y el flujo gana una fase que espera al jugador tras el fundido en vez de cargar el nivel siguiente solo. El cierre interno (motor apagándose + negro) no cambia.
+**Architecture:** El diamante es un objeto 3D del propio nivel, dibujado con un shader propio `ZTest Always` que lo deja por encima de las paredes sin segunda cámara ni capas nuevas; su animación (giro, oscilación, pulso del halo) y su desaparición dentro de las pantallas de sensor se resuelven en código y se prueban en EditMode. La victoria pasa de «entrar en la celda de salida» a «estar a 20 m en horizontal de cualquier celda de meta», y el flujo gana una fase que espera al jugador tras el fundido en vez de cargar el nivel siguiente solo. El cierre interno (motor apagándose + negro) no cambia.
 
 **Tech Stack:** Unity 6000.0.83f1, URP, C#, ShaderLab (CGPROGRAM/UnityCG, como `OutlineOnly.shader`), NUnit EditMode, `LevelGeometryBuilder` + prefabs de `Resources/Levels`.
 
@@ -18,7 +18,7 @@
 - **Nada de texto «Nivel completado»** (P14 borró ese renglón del §17.3): sobre el negro aparecen solo dos botones, «Siguiente nivel» y «Menu».
 - **El nivel 2 no tiene «Siguiente nivel»:** al terminarlo se muestran los créditos (P8), como hoy.
 - **La victoria es un radio de ~20 m** alrededor de la meta; la oscilación del diamante es decorativa y **no** mueve ese radio.
-- **Valores que el GDD no escribe y este plan fija** (los ratifica el PM; ver *Decisiones explícitas*): base 8 m, altura 14 m, centro a 10 m sobre el suelo de la meta, giro 10 °/s, oscilación ±1,5 m cada 6 s, halo de 1,6× con pulso de 3 s entre 0,18 y 0,38 de alfa, atenuación proporcional a la fracción de superposición.
+- **Valores que el GDD no escribe y este plan fija** (ratificados por el PM el 29/11/2026; ver *Decisiones explícitas*): base 8 m, altura 14 m, centro a 10 m sobre el suelo de la meta, giro 10 °/s, oscilación ±1,5 m cada 6 s, halo de 1,6× con pulso de 3 s entre 0,18 y 0,38 de alfa. **El marcador no se atenúa en la vista normal: desaparece mientras la vista está dentro de una pantalla de sensor.**
 - **Todo archivo nuevo lleva su `.meta`**; `git status` limpio antes de stagear; **ningún YAML a mano**: escenas y prefabs se tocan con instaladores o con los builders del proyecto.
 - **No se toca Asana**, ni las HUs de otros sprints, ni `SCRUM.md` sin instrucción explícita.
 - **Pruebas en batchmode**, nunca con la GUI de Unity abierta:
@@ -29,7 +29,7 @@
 Cinco clases de entrada/fallo que el diseño implica y que ninguna prueba cubre hoy; cada una se ancla a la tarea que posee el código.
 
 1. **El diamante queda a la espalda o fuera del frustum** (el jugador gira 90° y la meta queda detrás, o mira al suelo): no se dibuja, la proyección no devuelve NaN y el juego no lanza excepción. → Task 2.
-2. **La proyección del diamante cae sobre la pantalla de un sensor** (o sobre su consola): la información del dispositivo tiene prioridad visual, el marcador se atenúa o desaparece, y nunca se desplaza a otro punto de la pantalla. → Task 2.
+2. **La vista entra y sale de la pantalla de un sensor** (el jugador abre el minijuego y vuelve a la cabina): el marcador desaparece mientras el instrumento está delante y vuelve a verse completo al salir, sin quedar oculto para siempre ni desplazarse a otro punto de la pantalla. → Task 2.
 3. **El jugador está a 19,9 m, 20,0 m o 20,1 m**, o 30 m por debajo/encima de la meta en altura: solo decide la distancia **horizontal**, y 20,0 m exactos cuentan como llegada. → Task 4.
 4. **El diamante oscila ±1,5 m** (y su centro no está en el suelo): la llegada no puede depender del instante de la oscilación ni de la altura del marcador. → Task 4.
 5. **Tras el fundido del nivel 1 el jugador no pulsa nada**: la partida no avanza sola ni se queda congelada para siempre; y en el nivel 2 nunca aparece «Siguiente nivel». → Task 5.
@@ -40,7 +40,7 @@ Supuestos del diseño que no se cumplen en el código, y valores que el plan inv
 
 - **El §17.3 habla de un diamante; hoy la meta es una caja trigger invisible** (`LevelGoal`, ≈12 m por celda). Se conserva la caja para el sondeo, los tests de recorrido y `IsInsideAnyGoal`; **el diamante se añade** encima, en el centro de las celdas de salida. No se borra nada.
 - **El §17.3 pide verlo «a través de las cuatro paredes».** El proyecto no tiene pila de cámaras URP ni capas reservadas; en vez de añadirlas (una cámara overlay, un layer nuevo y tocar la escena), el diamante usa **un shader propio con `ZTest Always`**: se dibuja sobre las paredes, la escena no cambia y no hay riesgo de romper el `Main Camera`. Sustitución propuesta por el plan; el PM la ratifica.
-- **«La parte superpuesta del diamante debe atenuarse o quedar oculta»** (superposición con pantallas). El plan implementa **atenuación del marcador entero proporcional a la fracción tapada** (0 cuando una pantalla lo cubre del todo). Una máscara por píxeles exigiría stencil en los materiales de las pantallas; se descarta por costo. El PM ratifica si acepta la aproximación o pide la máscara por partes (+1 SP).
+- **«La parte superpuesta del diamante debe atenuarse o quedar oculta»** (superposición con pantallas). **Decisión del PM (29/11/2026): no se atenúa en la vista normal; el marcador desaparece mientras la vista está dentro de la pantalla de un sensor o de su minijuego**, y vuelve entero al salir. Se descarta la máscara por píxeles (exigiría stencil en los materiales de las pantallas). Consecuencia asumida: si el diamante se cruza con una pantalla vista de lejos, se dibuja encima; la lectura del instrumento queda garantizada cuando el jugador la usa, porque ahí el marcador ya no está.
 - **El nivel 2 tiene siete celdas de salida en la misma puerta norte** (cols 9–15 de la fila 38, celdas de 12 m). Un único centro con radio 20 m dejaría fuera a las salidas de los extremos; el plan hace **20 m a la celda de salida más cercana**, y coloca el diamante en el centro de la puerta (col 12). El PM ratifica.
 - **Cifras del marcador que el GDD nunca escribió:** base 8 m, altura 14 m, centro a 10 m del suelo, giro 10 °/s, oscilación ±1,5 m cada 6 s, halo de 1,6× con pulso cada 3 s entre 0,18 y 0,38 de alfa. Calibradas para que a 20 m (el radio de llegada) el diamante ocupe ~60 % de la altura de pantalla: intimidante sin estorbar el manejo. El PM ratifica.
 - **El cierre del nivel 1 deja de avanzar solo** (hoy `FadingOut` → `Loading` de la misión 2 sin intervención). P14 manda dos botones sobre el final interno, así que el flujo espera: nueva fase `LevelCleared`. El test `Scenario2_CompletingMission1…` de `GameFlowTests` se reescribe en Task 5; **no se trata como regresión**.
@@ -289,26 +289,23 @@ git commit -m "feat(meta): el diamante gira, oscila y brilla como brújula de la
 
 ---
 
-### Task 2: Prioridad visual — el diamante no tapa los instrumentos
+### Task 2: Prioridad visual — el diamante desaparece dentro de una pantalla
 
 **Files:**
-- Create: `Assets/Scripts/Levels/GoalBeaconOcclusion.cs` (+ `.meta`)
 - Create: `Assets/Scripts/Levels/GoalBeaconVisibility.cs` (+ `.meta`)
 - Create: `Assets/Tests/Editor/GoalBeaconVisibilityTests.cs` (+ `.meta`)
 
 **Interfaces:**
-- Consumes: `GoalBeacon.FaceRenderer` y `GoalBeacon.SetVisibility(float)` de Task 1.
+- Consumes: `GoalBeacon.SetVisibility(float)` y `GoalBeacon.WorldBounds` de Task 1.
 - Produces:
-  - `public static class GoalBeaconOcclusion`
-    - `const int GridResolution = 64`
-    - `static float Coverage(Rect beaconRect, IEnumerable<Rect> priorityRects)` — fracción 0..1 del área del diamante tapada por la unión de los rectángulos (muestreo en rejilla)
-    - `static Rect ViewportRect(Camera camera, Bounds worldBounds, out bool inFront)` — rect en coordenadas de viewport 0..1
   - `public sealed class GoalBeaconVisibility : MonoBehaviour`
-    - `static GoalBeaconVisibility Attach(GoalBeacon beacon)`
-    - `void Configure(Camera camera, GoalBeacon beacon)` (cámara nula = `Camera.main`; beacon nulo = `GetComponent<GoalBeacon>()`)
-    - `void SetPriorityRenderers(IEnumerable<Renderer> renderers)`
+    - `static GoalBeaconVisibility Attach(GoalBeacon beacon)` (reusa el componente si el GameObject ya lo tiene)
+    - `void Configure(GoalBeacon beacon)` (nulo = `GetComponent<GoalBeacon>()`)
+    - `Func<bool> ViewIsFocused { get; set; }` — por defecto: alguna `CabinCameraLook` de la escena con `IsAtScreen` en true
     - `void Refresh()`
-    - `float Visibility { get; }`, `bool IsOnScreen { get; }`
+    - `float Visibility { get; }`, `bool HiddenByFocus { get; }`
+
+Decisión del PM (29/11/2026): **no se atenúa en la vista normal**. Mientras la vista está dentro de la pantalla de un sensor o de su minijuego, el marcador desaparece; fuera de ella, se ve completo. Sin máscaras por píxeles.
 
 - [ ] **Step 1: Escribe las pruebas que fallan**
 
@@ -316,132 +313,115 @@ git commit -m "feat(meta): el diamante gira, oscila y brilla como brújula de la
 using NUnit.Framework;
 using UnityEngine;
 
-/// <summary>HU A — El diamante nunca tapa la información de los sensores (GDD 17.3, P14).</summary>
+/// <summary>HU A — El diamante no compite con la información de un sensor abierto (GDD 17.3, P14).</summary>
 public class GoalBeaconVisibilityTests
 {
     private GameObject root;
-    private Camera cam;
     private GoalBeacon beacon;
 
     [SetUp]
     public void SetUp()
     {
         root = new GameObject("Visibility_Test");
-        var camGO = new GameObject("Cam_Test");
-        camGO.transform.SetParent(root.transform, false);
-        cam = camGO.AddComponent<Camera>();
-        camGO.transform.SetPositionAndRotation(new Vector3(0f, 5f, 0f), Quaternion.identity);
-        cam.fieldOfView = 60f;
         beacon = GoalBeacon.Create(root.transform, new Vector3(0f, -10f, 60f));
     }
 
     [TearDown]
-    public void TearDown()
-    {
-        Object.DestroyImmediate(root);
-    }
+    public void TearDown() => Object.DestroyImmediate(root);
 
-    [Test]
-    public void Coverage_OfDisjointRects_IsZero()
+    private GoalBeaconVisibility AttachWithFocus(bool focused)
     {
-        Assert.AreEqual(0f, GoalBeaconOcclusion.Coverage(
-            new Rect(0f, 0f, 100f, 100f), new[] { new Rect(200f, 200f, 50f, 50f) }), 1e-4f);
-    }
-
-    [Test]
-    public void Coverage_OfHalfOverlap_IsHalf()
-    {
-        Assert.AreEqual(0.5f, GoalBeaconOcclusion.Coverage(
-            new Rect(0f, 0f, 100f, 100f), new[] { new Rect(50f, 0f, 50f, 100f) }), 0.02f);
-    }
-
-    [Test]
-    public void Coverage_CountsTheUnion_NotTheSum()
-    {
-        Assert.AreEqual(1f, GoalBeaconOcclusion.Coverage(
-            new Rect(0f, 0f, 100f, 100f),
-            new[] { new Rect(0f, 0f, 50f, 100f), new Rect(50f, 0f, 50f, 100f) }), 0.02f);
-    }
-
-    [Test]
-    public void ProjectedRect_OfAGoalAhead_IsInFrontAndAboveTheCentre()
-    {
-        Rect rect = GoalBeaconOcclusion.ViewportRect(cam, beacon.WorldBounds, out bool inFront);
-        Assert.IsTrue(inFront);
-        Assert.AreEqual(0.5f, rect.center.x, 0.02f);
-        Assert.Greater(rect.center.y, 0.5f, "el diamante flota por encima del horizonte");
-        Assert.Less(rect.xMin, rect.xMax);
-        Assert.Less(rect.yMin, rect.yMax);
-    }
-
-    [Test]
-    public void TheDiamondGrowsWithProximity_ButDoesNotSwallowTheView()
-    {
-        beacon.AnchorWorld = new Vector3(0f, -10f, 200f);
-        Rect far = GoalBeaconOcclusion.ViewportRect(cam, beacon.WorldBounds, out _);
-        beacon.AnchorWorld = new Vector3(0f, -10f, 40f);
-        Rect near = GoalBeaconOcclusion.ViewportRect(cam, beacon.WorldBounds, out _);
-        beacon.AnchorWorld = new Vector3(0f, -10f, 20f);
-        Rect atGoal = GoalBeaconOcclusion.ViewportRect(cam, beacon.WorldBounds, out _);
-
-        Assert.Greater(near.height, far.height * 3f, "crece al acercarse");
-        Assert.Less(atGoal.height, 0.85f, "a la distancia de llegada todavía deja ver la cabina");
-    }
-
-    [Test]
-    public void Visibility_IsOne_WhenNothingOverlaps()
-    {
-        GameObject panel = CreatePanel(new Vector3(40f, 10f, 20f), new Vector3(10f, 10f, 0.2f));
         GoalBeaconVisibility vis = GoalBeaconVisibility.Attach(beacon);
-        vis.Configure(cam, beacon);
-        vis.SetPriorityRenderers(new[] { panel.GetComponent<Renderer>() });
+        vis.Configure(beacon);
+        vis.ViewIsFocused = () => focused;
+        return vis;
+    }
+
+    [Test]
+    public void Visibility_IsOne_WhileThePlayerLooksAroundTheCabin()
+    {
+        GoalBeaconVisibility vis = AttachWithFocus(false);
         vis.Refresh();
 
-        Assert.AreEqual(1f, vis.Visibility, 0.02f);
-        Assert.IsTrue(vis.IsOnScreen);
+        Assert.AreEqual(1f, vis.Visibility, 1e-3f, "la brújula se ve completa en la vista normal");
+        Assert.IsFalse(vis.HiddenByFocus);
     }
 
     [Test]
-    public void Visibility_IsZero_WhenAScreenCoversTheBeacon()
+    public void Visibility_IsZero_WhileTheViewIsInsideAScreen()
     {
-        GameObject panel = CreatePanel(new Vector3(0f, 10f, 30f), new Vector3(30f, 30f, 0.2f));
-        GoalBeaconVisibility vis = GoalBeaconVisibility.Attach(beacon);
-        vis.Configure(cam, beacon);
-        vis.SetPriorityRenderers(new[] { panel.GetComponent<Renderer>() });
+        GoalBeaconVisibility vis = AttachWithFocus(true);
         vis.Refresh();
 
-        Assert.Less(vis.Visibility, 0.05f, "la pantalla manda: el marcador no se ve encima");
+        Assert.AreEqual(0f, vis.Visibility, 1e-3f, "el instrumento manda: nada encima");
+        Assert.IsTrue(vis.HiddenByFocus);
     }
 
     [Test]
-    public void Visibility_IsOne_AndNotOnScreen_WhenTheBeaconIsBehindTheViewer()
+    public void Visibility_ComesBack_WhenTheViewLeavesTheScreen()
     {
-        beacon.AnchorWorld = new Vector3(0f, -10f, -60f);
+        bool focused = true;
         GoalBeaconVisibility vis = GoalBeaconVisibility.Attach(beacon);
-        vis.Configure(cam, beacon);
+        vis.Configure(beacon);
+        vis.ViewIsFocused = () => focused;
         vis.Refresh();
+        Assert.AreEqual(0f, vis.Visibility, 1e-3f);
 
-        Assert.AreEqual(1f, vis.Visibility, 0.02f);
-        Assert.IsFalse(vis.IsOnScreen, "a la espalda no se dibuja nada");
+        focused = false;
+        vis.Refresh();
+        Assert.AreEqual(1f, vis.Visibility, 1e-3f, "al salir, la brújula vuelve");
     }
 
     [Test]
-    public void Refresh_WithoutCamera_DoesNotThrow()
+    public void TheDefaultFocusProbe_FollowsTheCabinCameraLook()
     {
+        var camGO = new GameObject("Cam_Test");
+        camGO.transform.SetParent(root.transform, false);
+        camGO.AddComponent<Camera>();
+        CabinCameraLook look = camGO.AddComponent<CabinCameraLook>();
+
+        var screenGO = new GameObject("Pantalla_Test");
+        screenGO.transform.SetParent(root.transform, false);
+        screenGO.transform.localPosition = new Vector3(0f, 1f, 2f);
+        SensorScreen screen = screenGO.AddComponent<SensorScreen>();
+
         GoalBeaconVisibility vis = GoalBeaconVisibility.Attach(beacon);
-        vis.Configure(null, beacon);
+        vis.Configure(beacon);
+        vis.Refresh();
+        Assert.AreEqual(1f, vis.Visibility, 1e-3f, "sin pantalla abierta no se esconde");
+
+        Assert.IsTrue(look.EnterScreenFocus(screen));
+        vis.Refresh();
+        Assert.AreEqual(0f, vis.Visibility, 1e-3f, "con la vista en la pantalla se esconde");
+    }
+
+    [Test]
+    public void Refresh_WithoutBeacon_DoesNotThrow()
+    {
+        var go = new GameObject("Sin_Beacon");
+        GoalBeaconVisibility vis = go.AddComponent<GoalBeaconVisibility>();
+        vis.Configure(null);
         Assert.DoesNotThrow(vis.Refresh);
-        Assert.AreEqual(1f, vis.Visibility, 0.02f);
+        Assert.AreEqual(1f, vis.Visibility, 1e-3f);
+        Object.DestroyImmediate(go);
     }
 
-    private GameObject CreatePanel(Vector3 position, Vector3 size)
+    [Test]
+    public void AtTheArrivalRadius_TheDiamondFillsLessThanEightyFivePercentOfTheView()
     {
-        GameObject panel = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        panel.transform.SetParent(root.transform, false);
-        panel.transform.localPosition = position;
-        panel.transform.localScale = size;
-        Object.DestroyImmediate(panel.GetComponent<Collider>());
-        return panel;
+        // Calibración del tamaño: a 20 m (el radio de llegada) todavía se ve la cabina.
+        var camGO = new GameObject("Cam_Test");
+        camGO.transform.SetParent(root.transform, false);
+        Camera cam = camGO.AddComponent<Camera>();
+        cam.fieldOfView = 60f;
+        cam.transform.SetPositionAndRotation(new Vector3(0f, 5f, 0f), Quaternion.identity);
+
+        beacon.AnchorWorld = new Vector3(0f, -10f, 20f);
+        Bounds b = beacon.WorldBounds;
+        Vector3 low = cam.WorldToViewportPoint(b.center - b.extents);
+        Vector3 high = cam.WorldToViewportPoint(b.center + b.extents);
+
+        Assert.Less(Mathf.Abs(high.y - low.y), 0.85f, "a 20 m el diamante no tapa la vista");
     }
 }
 ```
@@ -449,30 +429,23 @@ public class GoalBeaconVisibilityTests
 - [ ] **Step 2: Corre las pruebas y verifica que fallan**
 
 Run: `bash ~/.hermes/skills/software-development/unity-acceptance-review/scripts/unity-editmode-tests.sh "$HOME/Rover Dive" "GoalBeaconVisibilityTests"`
-Expected: FAIL de compilación — faltan `GoalBeaconOcclusion` y `GoalBeaconVisibility`.
+Expected: FAIL de compilación — falta `GoalBeaconVisibility`.
 
-- [ ] **Step 3: Implementa la cobertura y la proyección**
+- [ ] **Step 3: Implementa el componente**
 
-`GoalBeaconOcclusion.Coverage`: rejilla de 64×64 puntos de muestra dentro de `beaconRect`; cuenta los que caen dentro de **cualquiera** de los rectángulos prioritarios y divide entre 4096. Si `beaconRect` no tiene área, devuelve 0.
+`GoalBeaconVisibility.Attach`: crea el componente en `beacon.gameObject` si no está. `ViewIsFocused`, por defecto: `FindObjectsByType<CabinCameraLook>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)` y `true` si alguna tiene `IsAtScreen`. `Refresh()`: sin beacon → `Visibility = 1`, `HiddenByFocus = false`; con foco → `0` y `true`; si no → `1` y `false`; en todos los casos aplica `beacon.SetVisibility(Visibility)`. `LateUpdate()` llama `Refresh()`. No se toca `Time.timeScale`: la cámara ya está suspendida por el propio `CabinCameraLook`.
 
-`GoalBeaconOcclusion.ViewportRect`: proyecta los 8 vértices de `worldBounds` con `Camera.WorldToViewportPoint`; si algún vértice tiene `z <= 0` o la proyección no es finita → `inFront = false` y rect vacío; si no, devuelve el AABB de las proyecciones recortado a 0..1. Nunca devuelve NaN ni infinitos.
-
-- [ ] **Step 4: Implementa `GoalBeaconVisibility`**
-
-`Refresh()`: cámara y beacon nulos → `Visibility = 1`, `IsOnScreen = false`. Beacon detrás → igual. Si no, `Visibility = 1 - Coverage(rectDelDiamante, rectsDeLasPantallas)` y `IsOnScreen = true`; aplica `beacon.SetVisibility(Visibility)`. El rect del diamante sale de `beacon.WorldBounds`, no de `renderer.bounds` (que en EditMode puede venir desfasado). Si no se fijaron renderers prioritarios, `Start()` recoge los de todas las `SensorScreen` de la escena. `Attach` reusa el componente si el GameObject ya lo tiene. `LateUpdate()` llama `Refresh()`.
-
-- [ ] **Step 5: Corre las pruebas y verifica que pasan**
+- [ ] **Step 4: Corre las pruebas y verifica que pasan**
 
 Run: `bash ~/.hermes/skills/software-development/unity-acceptance-review/scripts/unity-editmode-tests.sh "$HOME/Rover Dive" "GoalBeaconVisibilityTests"`
-Expected: PASS (8 pruebas).
+Expected: PASS (6 pruebas).
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 5: Commit**
 
 ```bash
-git add Assets/Scripts/Levels/GoalBeaconOcclusion.cs Assets/Scripts/Levels/GoalBeaconOcclusion.cs.meta \
-        Assets/Scripts/Levels/GoalBeaconVisibility.cs Assets/Scripts/Levels/GoalBeaconVisibility.cs.meta \
+git add Assets/Scripts/Levels/GoalBeaconVisibility.cs Assets/Scripts/Levels/GoalBeaconVisibility.cs.meta \
         Assets/Tests/Editor/GoalBeaconVisibilityTests.cs Assets/Tests/Editor/GoalBeaconVisibilityTests.cs.meta
-git commit -m "feat(meta): el diamante se aparta cuando una pantalla de sensor ocupa su lugar"
+git commit -m "feat(meta): el diamante se aparta mientras el jugador opera un sensor"
 ```
 
 ---
@@ -577,7 +550,7 @@ Expected: FAIL — `Assert.AreEqual(1, beacons.Length)` recibe 0 en ambos nivele
 
 - [ ] **Step 3: Añade el diamante al builder**
 
-En `LevelGeometryBuilder`: `BeaconAnchor` promedia `layout.CellCenter(exit).x/.z` de `layout.Exits()` y toma `Mathf.Max(FloorHeight(exit))` como altura; `BuildBeacon` crea un `GameObject` llamado `Meta_Diamante` bajo el nodo `Metas`, le pone el `GoalBeacon` con `ConfigureMaterials(face, edge, halo)` y le añade `GoalBeaconVisibility` (sin renderers prioritarios: los sensores los resuelve el juego en `Start` buscando `SensorScreen` en la escena). **No** llama a `GoalBeacon.Create`: el prefab no lleva hijos, los construye el componente en `Awake`. `Build` llama a `BuildBeacon` después de `BuildGoals`.
+En `LevelGeometryBuilder`: `BeaconAnchor` promedia `layout.CellCenter(exit).x/.z` de `layout.Exits()` y toma `Mathf.Max(FloorHeight(exit))` como altura; `BuildBeacon` crea un `GameObject` llamado `Meta_Diamante` bajo el nodo `Metas`, le pone el `GoalBeacon` con `ConfigureMaterials(face, edge, halo)` y le añade `GoalBeaconVisibility` (sin configuración: el foco lo resuelve el componente con las `CabinCameraLook` de la escena). **No** llama a `GoalBeacon.Create`: el prefab no lleva hijos, los construye el componente en `Awake`. `Build` llama a `BuildBeacon` después de `BuildGoals`.
 
 En los dos builders de nivel, un `EnsureMetaMaterials()` que crea los tres `.mat` con `new Material(Shader.Find(...))` y `AssetDatabase.CreateAsset` si no existen (idempotente, como `EnsureRockMaterial`), y los pasa a `BuildBeacon`.
 
