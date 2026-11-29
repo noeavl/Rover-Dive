@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 /// <summary>
 /// Solo para pruebas (igual que <see cref="CabinTestRig"/>): crea una pantalla de sensor provisional
@@ -64,7 +65,11 @@ public static class ProvisionalSensorScreens
     private static readonly Color MonsterColor = new Color(0.2f, 0.55f, 1f);
     private static readonly Color FillColor = new Color(0.2f, 0.9f, 0.5f, 0.35f);
     private static readonly Color SectorColor = new Color(1f, 0.55f, 0.1f);
-    private static readonly Color ArrowColor = new Color(0.9f, 1f, 0.3f);
+
+    // Área que el sensor puede escanear: el mismo verde de siempre (S3-06 / S3-08), solo que translúcido.
+    // La opacidad es el alfa de ScanAreaColor: bajarlo la apaga sin tocar el tono ni la emisión.
+    private static readonly Color ScanAreaColor = new Color(0.18f, 0.5f, 0.28f, 0.35f);
+    private static readonly Color ScanAreaEmission = new Color(0.1f, 0.32f, 0.18f);
 
     // Panel del Sensor Trasero (S3-08): tres casillas centradas y el mapa debajo.
     // Escala reducida para que el abanico trasero (125 m) quepa completo en el área inferior del display
@@ -77,9 +82,6 @@ public static class ProvisionalSensorScreens
     private const float RearCellDepth = 0.012f;
     private const float RearCellGap = 0.04f;
     private const float RearCellY = 0.02f;
-
-    /// <summary>Altura (m) de la flecha del frente sobre el centro del icono del vehículo en el mapa.</summary>
-    private const float FrontArrowOffsetY = 0.024f;
 
     /// <summary>
     /// Crea las cuatro pantallas como hijas rígidas de <paramref name="seat"/>, mirando hacia el asiento.
@@ -255,6 +257,8 @@ public static class ProvisionalSensorScreens
 
         var map = new GameObject("TerrainMap");
         map.transform.SetParent(panel, false);
+        MeshFilter scanArea = CreateScanArea(map.transform);
+
         CreatePart(map.transform, "VehicleIcon", new Vector3(LeftMapVehiclePosition.x, LeftMapVehiclePosition.y, -0.002f),
             new Vector3(0.018f, 0.026f, 0.002f), VehicleIconColor, emission: VehicleIconColor * 0.5f);
 
@@ -281,8 +285,6 @@ public static class ProvisionalSensorScreens
             sector[i].gameObject.SetActive(false);
         }
 
-        Transform frontArrow = BuildFrontArrow(map.transform, LeftMapVehiclePosition);
-
         LeftSensorScreenView view = root.gameObject.AddComponent<LeftSensorScreenView>();
         view.Configure(
             minigame,
@@ -298,14 +300,14 @@ public static class ProvisionalSensorScreens
             LeftMapScale,
             fill,
             sector,
-            frontArrow);
+            scanArea);
     }
 
     /// <summary>
     /// Panel del Sensor Trasero (S3-08): fila de tres casillas numeradas con collider (el clic del
     /// minijuego las localiza por raycast) y, debajo, el mapa con el icono del vehículo, la capa
-    /// topográfica del abanico de cobertura (puntos), una única línea de terreno firme y el marcador
-    /// azul del monstruo. Sin leyenda: el borde se lee en el relleno y el contorno, no en un texto.
+    /// topográfica del abanico de cobertura (puntos) y el marcador azul del monstruo. Sin leyenda ni
+    /// línea amarilla: la orilla se lee en el relleno del terreno transitable, igual que en el Izquierdo.
     /// </summary>
     private static void BuildRearPanel(Transform root, SensorScreen screen, RearSensorMinigame minigame, float depth)
     {
@@ -345,6 +347,8 @@ public static class ProvisionalSensorScreens
 
         var map = new GameObject("TerrainMap");
         map.transform.SetParent(panel, false);
+        MeshFilter scanArea = CreateScanArea(map.transform);
+
         CreatePart(map.transform, "VehicleIcon", new Vector3(RearMapVehiclePosition.x, RearMapVehiclePosition.y, -0.002f),
             new Vector3(0.018f, 0.026f, 0.002f), VehicleIconColor, emission: VehicleIconColor * 0.5f);
 
@@ -371,8 +375,6 @@ public static class ProvisionalSensorScreens
             sector[i].gameObject.SetActive(false);
         }
 
-        Transform frontArrow = BuildFrontArrow(map.transform, RearMapVehiclePosition);
-
         Transform monsterMarker = CreateDisc(
             map.transform,
             "MonsterMarker",
@@ -395,7 +397,7 @@ public static class ProvisionalSensorScreens
             RearMapScale,
             fill,
             sector,
-            frontArrow);
+            scanArea);
     }
 
     /// <summary>
@@ -449,29 +451,44 @@ public static class ProvisionalSensorScreens
     }
 
     /// <summary>
-    /// Marca del frente del rover en el mapa: una flecha (mástil y punta en «V») apoyada en el morro del
-    /// icono del vehículo. Es el único indicador de dirección del mapa: no lleva ningún rótulo, la
-    /// dirección se lee de la propia flecha.
+    /// Crea la malla del área que el sensor puede escanear (la mancha verde del mapa). El material va
+    /// translúcido (alfa del color base), sin escribir profundidad y por las dos caras, así que el
+    /// sentido de los triángulos no decide si el área se ve; el dibujo del abanico lo rehace la vista
+    /// en cada escaneo.
     /// </summary>
-    private static Transform BuildFrontArrow(Transform map, Vector2 vehiclePosition)
+    private static MeshFilter CreateScanArea(Transform map)
     {
-        var arrow = new GameObject("FrontArrow");
-        arrow.transform.SetParent(map, false);
-        arrow.transform.localPosition = new Vector3(vehiclePosition.x, vehiclePosition.y + FrontArrowOffsetY, -0.004f);
+        var area = new GameObject("ScanArea");
+        area.transform.SetParent(map, false);
+        area.transform.localPosition = Vector3.zero;
+        area.transform.localRotation = Quaternion.identity;
 
-        CreatePart(arrow.transform, "Shaft", new Vector3(0f, 0.001f, 0f),
-            new Vector3(0.007f, 0.026f, 0.002f), ArrowColor, emission: ArrowColor);
+        var filter = area.AddComponent<MeshFilter>();
+        filter.sharedMesh = new Mesh { name = "ScanAreaMesh" };
 
-        Renderer leftHead = CreatePart(arrow.transform, "HeadLeft", new Vector3(-0.005f, 0.0135f, 0f),
-            new Vector3(0.0045f, 0.013f, 0.002f), ArrowColor, emission: ArrowColor);
-        leftHead.transform.localRotation = Quaternion.Euler(0f, 0f, 38f);
+        var renderer = area.AddComponent<MeshRenderer>();
+        Material material = renderer.sharedMaterial != null
+            ? new Material(renderer.sharedMaterial)
+            : new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        material.name = "M_SensorScreen_ScanArea_Provisional";
+        material.SetColor("_BaseColor", ScanAreaColor);
+        material.SetColor("_Color", ScanAreaColor);
+        material.EnableKeyword("_EMISSION");
+        material.SetColor("_EmissionColor", ScanAreaEmission);
+        material.SetFloat("_Cull", (float)CullMode.Off);
+        // Modo transparente de URP: alfa normal, sin escribir profundidad y dibujado después de lo opaco.
+        material.SetFloat("_Surface", 1f);
+        material.SetFloat("_Blend", 0f);
+        material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+        material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+        material.SetFloat("_ZWrite", 0f);
+        material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        material.DisableKeyword("_ALPHATEST_ON");
+        material.renderQueue = (int)RenderQueue.Transparent;
+        renderer.sharedMaterial = material;
 
-        Renderer rightHead = CreatePart(arrow.transform, "HeadRight", new Vector3(0.005f, 0.0135f, 0f),
-            new Vector3(0.0045f, 0.013f, 0.002f), ArrowColor, emission: ArrowColor);
-        rightHead.transform.localRotation = Quaternion.Euler(0f, 0f, -38f);
-
-        arrow.SetActive(false);
-        return arrow.transform;
+        filter.gameObject.SetActive(false);
+        return filter;
     }
 
     private static GameObject[] CreateDots(Transform panel, string side, float x)

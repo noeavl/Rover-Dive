@@ -406,7 +406,7 @@ public class LeftSensorMinigameTests
     }
 
     [Test]
-    public void Screen_LeftMap_WritesNoText()
+    public void Screen_LeftMap_MarksTheVehicleAndWritesNoText()
     {
         AddFlatGround();
         leftScreen.BeginFocus();
@@ -414,8 +414,8 @@ public class LeftSensorMinigameTests
         view.Refresh();
 
         Assert.IsTrue(view.IsMapVisible);
-        Assert.IsTrue(view.IsFrontArrowVisible, "El frente lo dice la flecha del mapa");
-        // El mapa no escribe ningún rótulo: la dirección del frente se entiende por la flecha sola.
+        // La única marca del mapa es el icono del vehículo: ni rótulos ni flechas de por medio.
+        Assert.IsNotNull(view.MapRoot.transform.Find("VehicleIcon"), "El mapa marca el vehículo con su icono");
         foreach (TextMesh text in view.MapRoot.GetComponentsInChildren<TextMesh>(true))
         {
             Assert.Fail("El mapa del sensor no debe llevar texto: " + text.gameObject.name + " («" + text.text + "»)");
@@ -662,7 +662,7 @@ public class LeftSensorMinigameTests
     }
 
     [Test]
-    public void Screen_DrawsFillForTransitableGround_AndSectorOutline_AndFrontArrow()
+    public void Screen_DrawsFillForTransitableGround_AndSectorOutline()
     {
         AddLeftCliff(); // suelo firme hasta x=-10 m; resto firme
         leftScreen.BeginFocus();
@@ -672,7 +672,6 @@ public class LeftSensorMinigameTests
         Assert.IsTrue(view.IsMapVisible);
         Assert.Greater(view.VisibleFillSegmentCount, 0, "El terreno transitable se rellena");
         Assert.IsTrue(view.IsSectorOutlineVisible, "El sector escaneado lleva contorno");
-        Assert.IsTrue(view.IsFrontArrowVisible, "La flecha del frente es visible");
     }
 
     [Test]
@@ -682,14 +681,15 @@ public class LeftSensorMinigameTests
         leftScreen.BeginFocus();
         SolveWithPointer();
         view.Refresh();
-        Assert.IsTrue(view.IsFrontArrowVisible);
+        Assert.IsTrue(view.IsSectorOutlineVisible);
+        Assert.IsTrue(view.IsScanAreaVisible);
 
         sensors.TickSensors(5f);
         view.Refresh();
         Assert.IsFalse(view.IsMapVisible);
         Assert.AreEqual(0, view.VisibleFillSegmentCount);
         Assert.IsFalse(view.IsSectorOutlineVisible);
-        Assert.IsFalse(view.IsFrontArrowVisible);
+        Assert.IsFalse(view.IsScanAreaVisible);
     }
 
     [Test]
@@ -703,46 +703,43 @@ public class LeftSensorMinigameTests
         Assert.IsTrue(view.IsMapVisible);
         Assert.AreEqual(0, view.VisibleFillSegmentCount);
         Assert.IsFalse(view.IsSectorOutlineVisible);
-        Assert.IsFalse(view.IsFrontArrowVisible);
+        Assert.IsFalse(view.IsScanAreaVisible, "Sin escáner no hay área que pintar");
     }
 
     [Test]
-    public void FrontArrowAndSector_RefreshOnEachScanUpdate()
+    public void SectorOutline_RefreshOnEachScanUpdate()
     {
         AddLeftCliff();
         leftScreen.BeginFocus();
         SolveWithPointer();
         view.Refresh();
-        Assert.IsTrue(view.IsFrontArrowVisible);
         Assert.IsTrue(view.IsSectorOutlineVisible);
         int scansBefore = view.TerrainScanCount;
 
         // Actualización informativa (S3-07): el escaneo sigue activo y redibuja.
         sensors.TickSensors(1.4f);
         view.Refresh();
-        Assert.IsTrue(view.IsFrontArrowVisible, "La flecha sigue tras actualizar");
-        Assert.IsTrue(view.IsSectorOutlineVisible);
+        Assert.IsTrue(view.IsSectorOutlineVisible, "El contorno del sector sigue tras actualizar");
         Assert.Greater(view.TerrainScanCount, scansBefore, "Se re-sondeó en la actualización");
     }
 
     [Test]
-    public void FrontArrowAndSector_RestoredAfterMidScanFocusSwitch()
+    public void SectorOutline_RestoredAfterMidScanFocusSwitch()
     {
         AddLeftCliff();
         leftScreen.BeginFocus();
         SolveWithPointer();
         view.Refresh();
-        Assert.IsTrue(view.IsFrontArrowVisible);
         Assert.IsTrue(view.IsSectorOutlineVisible);
 
         // Salir y volver a enfocar mientras el escaneo sigue activo (cambio de sensor).
         leftScreen.EndFocus();
         view.Refresh();
-        Assert.IsFalse(view.IsFrontArrowVisible);
+        Assert.IsFalse(view.IsMapVisible, "Sin foco el mapa se apaga");
         leftScreen.BeginFocus();
         view.Refresh();
 
-        Assert.IsTrue(view.IsFrontArrowVisible, "La flecha se restaura al volver al sensor");
+        Assert.IsTrue(view.IsMapVisible, "El mapa se restaura al volver al sensor");
         Assert.IsTrue(view.IsSectorOutlineVisible, "El contorno de sector se restaura");
         Assert.Greater(view.VisibleFillSegmentCount, 0, "El relleno se restaura");
     }
@@ -798,6 +795,36 @@ public class LeftSensorMinigameTests
     }
 
     [Test]
+    public void Screen_LeftMap_PaintsTheScanAreaForTheWholeFan()
+    {
+        AddFlatGround(); // sin borde: el área pintada llega al alcance lateral completo (50 m)
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsScanAreaVisible, "El área que se puede escanear va pintada en el mapa");
+        Assert.AreEqual(view.CurrentScan.SampleCount, view.CoverageAreaSampleCount, "El área cubre todas las muestras");
+        // La malla existe y lleva un vértice por borde y muestra (interior y exterior).
+        MeshFilter area = view.MapRoot.transform.Find("ScanArea").GetComponent<MeshFilter>();
+        Assert.IsNotNull(area, "La malla del área cuelga del mapa");
+        Assert.AreEqual(view.CurrentScan.SampleCount * 2, area.sharedMesh.vertexCount,
+            "Dos vértices por muestra: borde interior y borde exterior");
+        Assert.IsNotNull(area.GetComponent<Renderer>().sharedMaterial, "El área lleva su propio material");
+        // Tinte translúcido: no debe volver a ser un bloque verde opaco sobre la pantalla.
+        Material areaMaterial = area.GetComponent<Renderer>().sharedMaterial;
+        Assert.Less(areaMaterial.GetColor("_BaseColor").a, 1f, "El área del escaneo va translúcida");
+        Assert.AreEqual(1f, areaMaterial.GetFloat("_Surface"), "El material queda en modo transparente de URP");
+        Assert.AreEqual((int)UnityEngine.Rendering.RenderQueue.Transparent, areaMaterial.renderQueue,
+            "Se dibuja después de lo opaco");
+        Assert.AreEqual(scanner.LateralRange, view.CoverageAreaMaxRadius, 0.01f,
+            "El área llega al alcance lateral completo");
+        Assert.AreEqual(scanner.InnerRadius, view.CoverageAreaMinRadius, 0.01f,
+            "El área arranca en la carrocería, no en el centro del vehículo");
+        // 300° de abanico: el recorte frontal en «V» de 60° queda sin pintar.
+        Assert.AreEqual(300f, view.CoverageAreaAngularSpan, 0.5f, "El área deja fuera el frente que no se escanea");
+    }
+
+    [Test]
     public void Screen_LeftMapArea_CoversTheFanAndStaysClearOfTheGrid()
     {
         AddFlatGround();
@@ -839,13 +866,12 @@ public class LeftSensorMinigameTests
     }
 
     [Test]
-    public void Screen_LeftSensor_ShowsFrontArrowAndLeftSector()
+    public void Screen_LeftSensor_ShowsTheActiveSector()
     {
         AddLeftCliff();
         leftScreen.BeginFocus();
         SolveWithPointer();
         view.Refresh();
-        Assert.IsTrue(view.IsFrontArrowVisible, "La flecha Frente es visible");
         Assert.IsTrue(view.IsActiveSectorVisible, "El sector izquierdo se resalta");
         // El sector del Izquierdo cubre laterales y parte trasera (x<0 y z<0 en el mapa).
         Assert.IsTrue(view.IsActiveSectorOnLeftSide(), "El sector incluye el lado izquierdo");

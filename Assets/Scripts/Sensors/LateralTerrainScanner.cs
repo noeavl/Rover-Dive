@@ -231,6 +231,9 @@ public class LateralTerrainScanner : MonoBehaviour
     /// <summary>Alcance trasero (m).</summary>
     public float RearRange => rearRange;
 
+    /// <summary>Distancia (m) desde el centro del vehículo a partir de la cual se sondea (borde interior del abanico).</summary>
+    public float InnerRadius => innerRadius;
+
     /// <summary>Mitad del recorte frontal (grados).</summary>
     public float FrontExclusionHalfAngle => frontExclusionHalfAngle;
 

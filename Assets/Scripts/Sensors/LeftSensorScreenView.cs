@@ -37,8 +37,8 @@ public class LeftSensorScreenView : MonoBehaviour
     [SerializeField] private Transform[] fillBars;
     [Tooltip("Segmentos del contorno del sector escaneado (borde del abanico).")]
     [SerializeField] private Transform[] sectorOutline;
-    [Tooltip("Flecha que señala el frente del rover en el mapa.")]
-    [SerializeField] private Transform frontArrow;
+    [Tooltip("Malla del área que el sensor puede escanear (la mancha verde del mapa).")]
+    [SerializeField] private MeshFilter scanArea;
 
     /// <summary>Margen (m) que se deja alrededor del abanico dentro del área del mapa.</summary>
     public const float MapClipMargin = 0.005f;
@@ -48,6 +48,9 @@ public class LeftSensorScreenView : MonoBehaviour
 
     /// <summary>Alcance trasero (m) del GDD 16.8.3, mientras la escena no tenga escáner.</summary>
     private const float DefaultRearRange = 16f;
+
+    /// <summary>Radio interior (m) del GDD 16.8.3 (borde interior del abanico), mientras no haya escáner.</summary>
+    private const float DefaultInnerRadius = 2.2f;
 
     [Header("Colores (emisión)")]
     [SerializeField, ColorUsage(false, true)] private Color idlePointEmission = new Color(0.12f, 0.12f, 0.14f);
@@ -86,6 +89,21 @@ public class LeftSensorScreenView : MonoBehaviour
 
     /// <summary>Raíz de lo dibujado en el mapa (para las pruebas: en ella no debe quedar ningún texto).</summary>
     public GameObject MapRoot => mapRoot;
+
+    /// <summary>True mientras el área que el sensor puede escanear (verde) se ve pintada en el mapa.</summary>
+    public bool IsScanAreaVisible => IsMapVisible && scanArea != null && scanArea.gameObject.activeSelf;
+
+    /// <summary>Muestras sondeadas con las que se pintó el área del escaneo.</summary>
+    public int CoverageAreaSampleCount { get; private set; }
+
+    /// <summary>Alcance máximo (m de terreno) pintado en el área del escaneo: el borde exterior del abanico.</summary>
+    public float CoverageAreaMaxRadius { get; private set; }
+
+    /// <summary>Alcance mínimo (m de terreno) pintado: el borde interior, pegado a la carrocería.</summary>
+    public float CoverageAreaMinRadius { get; private set; }
+
+    /// <summary>Amplitud angular (grados) del área pintada: el abanico menos el recorte frontal en «V».</summary>
+    public float CoverageAreaAngularSpan { get; private set; }
 
     /// <summary>Leyenda del mapa.</summary>
 
@@ -138,7 +156,7 @@ public class LeftSensorScreenView : MonoBehaviour
         float scale,
         Transform[] fill = null,
         Transform[] sector = null,
-        Transform arrow = null)
+        MeshFilter area = null)
     {
         minigame = target;
         screen = sensorScreen;
@@ -153,7 +171,7 @@ public class LeftSensorScreenView : MonoBehaviour
         mapScale = scale;
         fillBars = fill;
         sectorOutline = sector;
-        frontArrow = arrow;
+        scanArea = area;
         Refresh();
     }
 
@@ -179,9 +197,6 @@ public class LeftSensorScreenView : MonoBehaviour
         }
         return false;
     }
-
-    /// <summary>True mientras la flecha del frente del rover está visible en el mapa.</summary>
-    public bool IsFrontArrowVisible => frontArrow != null && frontArrow.gameObject.activeSelf;
 
     /// <summary>
     /// Área del mapa (espacio local del panel) a la que se recorta el dibujo: el abanico completo que
@@ -271,9 +286,9 @@ public class LeftSensorScreenView : MonoBehaviour
         if (liveStrokeBar != null) liveStrokeBar.gameObject.SetActive(false);
         SetActive(fillBars, false);
         SetActive(sectorOutline, false);
-        if (frontArrow != null) frontArrow.gameObject.SetActive(false);
+        SetScanAreaVisible(false);
         // Al perder el foco se olvida el último escaneo dibujado: al volver con el escaneo aún
-        // activo (cambio de sensor) el mapa debe redibujarse completo (relleno, sector y flecha).
+        // activo (cambio de sensor) el mapa debe redibujarse completo (relleno y sector).
         shownScanId = -1;
         shownUpdateCount = -1;
         shownSegmentCount = 0;
@@ -388,7 +403,7 @@ public class LeftSensorScreenView : MonoBehaviour
             blinkRemaining = 0f;
             SetActive(fillBars, false);
             SetActive(sectorOutline, false);
-            if (frontArrow != null) frontArrow.gameObject.SetActive(false);
+            SetScanAreaVisible(false);
             return;
         }
 
@@ -460,8 +475,8 @@ public class LeftSensorScreenView : MonoBehaviour
             }
         }
 
-        // El Sensor Izquierdo ya no dibuja el contorno amarillo (reservado al Trasero): rellena el
-        // terreno transitable y delimita la orilla con el relleno, sin línea amarilla.
+        // Ninguno de los dos mapas dibuja ya el contorno amarillo: el Izquierdo rellena el terreno
+        // transitable y delimita la orilla con el relleno, sin línea amarilla.
         shownSegmentCount = 0;
         if (contourBars != null)
         {
@@ -474,9 +489,60 @@ public class LeftSensorScreenView : MonoBehaviour
             }
         }
 
+        DrawScanArea(scan);
         DrawFill(scan, samples);
         DrawSectorOutline(scan, samples);
-        DrawFrontArrow(scan);
+    }
+
+    /// <summary>
+    /// Pinta el área que el sensor puede escanear: el abanico completo de la cobertura, desde el borde
+    /// interior (carrocería) hasta el alcance de cada muestra sondeada. Va por debajo de los rayos, que
+    /// siguen marcando el terreno transitable.
+    /// </summary>
+    private void DrawScanArea(TerrainEdgeScan scan)
+    {
+        if (scanArea == null)
+        {
+            return;
+        }
+
+        if (scan == null)
+        {
+            SetScanAreaVisible(false);
+            return;
+        }
+
+        LateralTerrainScanner currentScanner = Scanner;
+        float inner = currentScanner != null ? currentScanner.InnerRadius : DefaultInnerRadius;
+        SensorMapScanArea.Stats stats = SensorMapScanArea.Build(
+            scanArea.sharedMesh,
+            scan,
+            mapVehiclePosition,
+            mapScale,
+            inner,
+            MapClipBounds);
+
+        CoverageAreaSampleCount = stats.SampleCount;
+        CoverageAreaMaxRadius = stats.MaxRadius;
+        CoverageAreaMinRadius = stats.MinRadius;
+        CoverageAreaAngularSpan = stats.AngularSpan;
+        SetScanAreaVisible(true);
+    }
+
+    private void SetScanAreaVisible(bool visible)
+    {
+        if (scanArea != null)
+        {
+            scanArea.gameObject.SetActive(visible);
+        }
+
+        if (!visible)
+        {
+            CoverageAreaSampleCount = 0;
+            CoverageAreaMaxRadius = 0f;
+            CoverageAreaMinRadius = 0f;
+            CoverageAreaAngularSpan = 0f;
+        }
     }
 
     /// <summary>
@@ -526,15 +592,6 @@ public class LeftSensorScreenView : MonoBehaviour
             {
                 PlaceBarClipped(sectorOutline[i], MapPoint(scan.GetCoveragePoint(i)), MapPoint(scan.GetCoveragePoint(i + 1)), bounds);
             }
-        }
-    }
-
-    /// <summary>Enciende la flecha que señala el frente del rover (arriba en el mapa relativo).</summary>
-    private void DrawFrontArrow(TerrainEdgeScan scan)
-    {
-        if (frontArrow != null)
-        {
-            frontArrow.gameObject.SetActive(scan != null);
         }
     }
 

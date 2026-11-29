@@ -273,15 +273,15 @@ public class SensorScreen : MonoBehaviour, ICabinFocusTarget
         sensorType == SensorType.Izquierdo;
 
     /// <summary>
-    /// Radar del sensor topográfico (S5-16, GDD 12): suena cuando el jugador resuelve el patrón de
-    /// puntos de la pantalla lateral. Solo el Sensor Izquierdo lo tiene; el frontal, el trasero y la
-    /// interferencia llevan su propio sonido en otras HUs, así que una pantalla de otro tipo se queda
-    /// callada. En la cabina sin <see cref="CabinAudioController"/> (tests, escena de pruebas) no hace
-    /// nada: el minijuego sigue funcionando igual.
+    /// Radar del sensor topográfico (S5-16, GDD 12): suena cuando el jugador resuelve el minijuego de la
+    /// pantalla que explora el terreno. Lo tienen el Sensor Izquierdo y el Trasero, que comparten este
+    /// sonido; el frontal y la interferencia llevan su propio sonido en otras HUs, así que una pantalla
+    /// de otro tipo se queda callada. En la cabina sin <see cref="CabinAudioController"/> (tests, escena
+    /// de pruebas) no hace nada: el minijuego sigue funcionando igual.
     /// </summary>
     private void PlayRadarConfirmation()
     {
-        if (sensorType != SensorType.Izquierdo)
+        if (!HasRadarConfirmationSound)
         {
             return;
         }
@@ -292,6 +292,15 @@ public class SensorScreen : MonoBehaviour, ICabinFocusTarget
             audio.PlayRadar();
         }
     }
+
+    /// <summary>
+    /// True si esta pantalla lleva el radar de confirmación: el Sensor Izquierdo (topográfico lateral) y
+    /// el Trasero, que comparten el mismo sonido al resolver su minijuego. Las demás pantallas tienen su
+    /// propio sonido en otras HUs.
+    /// </summary>
+    private bool HasRadarConfirmationSound =>
+        sensorType == SensorType.Izquierdo ||
+        sensorType == SensorType.Trasero;
 
     /// <summary>
     /// La vista sale de la pantalla: un intento sin resolver se abandona y no inicia escaneo

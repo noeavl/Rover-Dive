@@ -155,6 +155,29 @@ public class RadarSoundTests
     }
 
     [Test]
+    public void SolvingTheRearSequence_PlaysTheSameRadarSound()
+    {
+        var root = new GameObject("RadarTests_Root");
+        var audio = NewAudioController(root);
+        AssignClip(audio, LoadDesignClip());
+        SensorScreen rear = NewScreen(root, SensorType.Trasero);
+        var minigame = rear.gameObject.AddComponent<RearSensorMinigame>();
+
+        rear.BeginFocus();                        // el jugador mira la pantalla
+        minigame.Begin();                         // sin sensor en escena la pantalla no lo abre sola
+        SelectNumber(minigame, 1);
+        SelectNumber(minigame, 2);
+        SelectNumber(minigame, 3);                // resuelve
+
+        AudioSource voice = RadarVoice(audio);
+        Assert.IsNotNull(voice, "resolver la secuencia del Trasero debe prender el mismo radar que el Izquierdo");
+        Assert.AreEqual(LoadDesignClip(), voice.clip, "es el mismo clip del diseño que usa el sensor lateral");
+        Assert.IsFalse(voice.loop, "es una confirmación, nunca un bucle");
+
+        Object.DestroyImmediate(root);
+    }
+
+    [Test]
     public void SolvingTheFrontPattern_StaysSilent()
     {
         var root = new GameObject("RadarTests_Root");
@@ -167,7 +190,7 @@ public class RadarSoundTests
         minigame.Begin();
         minigame.Solve();
 
-        Assert.IsNull(RadarVoice(audio), "el radar es del sensor topográfico, no del frontal");
+        Assert.IsNull(RadarVoice(audio), "el radar es de las pantallas que exploran el terreno, no del frontal");
 
         Object.DestroyImmediate(root);
     }
@@ -303,6 +326,19 @@ public class RadarSoundTests
     }
 
     // ── Utilidades ─────────────────────────────────────────────────────────
+
+    /// <summary>Pulsa la casilla del Trasero que lleva el número pedido (el acomodo es aleatorio).</summary>
+    private static void SelectNumber(RearSensorMinigame minigame, int number)
+    {
+        for (int i = 0; i < minigame.Cells.Count; i++)
+        {
+            if (minigame.Cells[i] == number)
+            {
+                minigame.SelectCell(i);
+                return;
+            }
+        }
+    }
 
     private static AudioClip LoadDesignClip() =>
         AssetDatabase.LoadAssetAtPath<AudioClip>(RadarSoundInstaller.ClipPath);

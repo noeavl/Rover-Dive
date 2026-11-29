@@ -42,6 +42,9 @@ public class RearTerrainScanner : MonoBehaviour
     /// <summary>Mitad del abanico trasero (grados a cada lado del eje trasero).</summary>
     public float CoverageHalfAngle => coverageHalfAngle;
 
+    /// <summary>Distancia (m) desde el centro del vehículo a partir de la cual se sondea (borde interior del abanico).</summary>
+    public float InnerRadius => innerRadius;
+
     /// <summary>Desnivel (m) que cuenta como barranco: el umbral compartido con el terreno (S4-05).</summary>
     public float DropThreshold => TerrainRulesLoader.Current.cliffDropThreshold;
 

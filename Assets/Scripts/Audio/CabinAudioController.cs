@@ -126,7 +126,7 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     private readonly UiCueQueue uiCues = new UiCueQueue();
 
     [Header("Sensor topográfico (S5-16)")]
-    [Tooltip("Radar que confirma que el patrón de puntos del sensor lateral quedó resuelto (GDD 12).")]
+    [Tooltip("Radar que confirma que el minijuego del sensor lateral o del Trasero quedó resuelto (GDD 12).")]
     [SerializeField] private AudioClip radarClip;
     [Tooltip("Fuente del radar. Vacía: se crea una al arrancar, para no tener que tocar la escena.")]
     [SerializeField] private AudioSource radarSource;
@@ -784,10 +784,11 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     public float RadarVolume => radarVolume;
 
     /// <summary>
-    /// Radar del sensor topográfico (S5-16, GDD 12): suena al resolver el patrón de puntos. Va en su
-    /// propia fuente y no por <see cref="PlaySFX"/>: un <c>PlayOneShot</c> de la fuente compartida mezcla
-    /// voces y no se puede cortar, así que dos resoluciones seguidas solaparían dos radares de 5 s. Con
-    /// fuente propia, la segunda reinicia la primera. Es un one-shot: nunca en bucle (Regla 1).
+    /// Radar del sensor topográfico (S5-16, GDD 12): suena al resolver el minijuego del sensor lateral o
+    /// del Trasero. Va en su propia fuente y no por <see cref="PlaySFX"/>: un <c>PlayOneShot</c> de la
+    /// fuente compartida mezcla voces y no se puede cortar, así que dos resoluciones seguidas solaparían
+    /// dos radares de 5 s. Con fuente propia, la segunda reinicia la primera. Es un one-shot: nunca en
+    /// bucle (Regla 1).
     /// </summary>
     public void PlayRadar()
     {
