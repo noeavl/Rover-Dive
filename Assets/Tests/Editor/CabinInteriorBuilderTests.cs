@@ -5,7 +5,8 @@ using Object = UnityEngine.Object;
 
 /// <summary>
 /// S6-07: el builder ensambla una cabina cerrada (cuatro paredes, piso, techo y postes de esquina) con
-/// colliders sólidos solo en la estructura, de modo que ningún rayo desde el asiento escape del habitáculo.
+/// colliders solo en la estructura: paredes, techo y postes sólidos; piso trigger para no empujar el
+/// vehículo contra el terreno. Así ningún rayo desde el asiento escapa del habitáculo.
 /// </summary>
 public class CabinInteriorBuilderTests
 {
@@ -90,6 +91,22 @@ public class CabinInteriorBuilderTests
             Assert.AreEqual(CabinInteriorInfo.CeilingY - CabinInteriorInfo.FloorY, box.size.y, 1e-4f,
                 $"{wall} debe medir 4.0 m de alto para no dejar rendija.");
         }
+    }
+
+    [Test]
+    public void BuildHierarchy_FloorColliderIsTriggerAndStructureStaysSolid()
+    {
+        cabin = CabinInteriorBuilder.BuildHierarchy();
+
+        BoxCollider floor = cabin.transform.Find("Structure/Piso_Cabina").GetComponent<BoxCollider>();
+        BoxCollider ceiling = cabin.transform.Find("Structure/Techo_Cabina").GetComponent<BoxCollider>();
+        BoxCollider wall = cabin.transform.Find("Structure/Pared_Frente").GetComponent<BoxCollider>();
+
+        Assert.IsNotNull(floor, "El piso debe conservar su collider para cerrar la envolvente.");
+        Assert.IsTrue(floor.isTrigger,
+            "El piso interior queda bajo el terreno: debe ser trigger para no empujar el vehículo al iniciar.");
+        Assert.IsFalse(ceiling.isTrigger, "El techo debe ser sólido.");
+        Assert.IsFalse(wall.isTrigger, "Las paredes deben ser sólidas.");
     }
 
     [Test]
