@@ -24,6 +24,13 @@ public enum GameFlowPhase
     /// </summary>
     Defeated,
 
+    /// <summary>
+    /// Nivel completado y fundido a negro: la pantalla de cierre espera a que el jugador elija «Siguiente
+    /// nivel» o «Menu» (GDD 17.3, P14). El flujo no avanza solo; en el último nivel no existe esta fase
+    /// (van los créditos).
+    /// </summary>
+    LevelCleared,
+
     /// <summary>Fundido a negro antes de cargar el siguiente intento o el final.</summary>
     FadingOut,
 
@@ -41,8 +48,9 @@ public enum GameFlowPhase
 /// Flujo de niveles (S4-08): misión 1 → misión 2 → final, en orden fijo y sin elecciones.
 /// <list type="bullet">
 /// <item><b>Meta:</b> el nivel queda completado al instante. La señal es toda interna: se apaga el motor,
-/// suena la cabina y la pantalla funde a negro. Tras la misión 1 empieza la misión 2; tras la 2 la partida
-/// termina en negro (decisión de PM: sin título, sin pantalla de cierre y sin créditos).</item>
+/// suena la cabina y la pantalla funde a negro. Tras la misión 1, sobre ese negro aparecen «Siguiente
+/// nivel» y «Menu» y el flujo espera al jugador; tras la 2 la partida termina en negro con los créditos
+/// (decisión de PM: sin título, sin pantalla de cierre de juego y sin créditos fuera de P8).</item>
 /// <item><b>Derrota:</b> cuando el vehículo queda destruido (<see cref="VehicleTerrainGuard"/>) —por caída
 /// o aplastado por el monstruo— se deja terminar la percepción del accidente y aparece la pantalla de
 /// Game Over con la causa (<see cref="DefeatCause"/>), desde donde el jugador elige Reintentar o Menu
@@ -129,6 +137,12 @@ public class GameFlow : MonoBehaviour
     /// <see cref="GameOverMenuHost"/>; inyectable para probar la derrota sin escenas ni GUI.
     /// </summary>
     public Action<VehicleDestructionCause> ShowGameOver { get; set; } = GameOverMenuHost.Show;
+
+    /// <summary>
+    /// Muestra el cierre del nivel con «Siguiente nivel» y «Menu» (GDD 17.3, P14). Por defecto, la de
+    /// <see cref="LevelCompleteMenuHost"/>; inyectable para probar el cierre sin escenas ni GUI.
+    /// </summary>
+    public Action<int> ShowLevelComplete { get; set; } = LevelCompleteMenuHost.Show;
 
     /// <summary>Cierra el juego (entrada Salir del menú). Por defecto, <see cref="Application.Quit()"/> fuera del Editor.</summary>
     public Action QuitGame { get; set; } = DefaultQuit;
@@ -298,6 +312,26 @@ public class GameFlow : MonoBehaviour
         LoadMission?.Invoke(mission);
     }
 
+    /// <summary>
+    /// «Siguiente nivel» del cierre de nivel (GDD 17.3, P14): carga la misión que toca y vuelve del negro.
+    /// Solo se acepta desde <see cref="GameFlowPhase.LevelCleared"/>; en cualquier otra fase devuelve false
+    /// para que un clic de más no cargue dos veces.
+    /// </summary>
+    public bool ContinueToNextMission()
+    {
+        if (Phase != GameFlowPhase.LevelCleared || targetMission == NoMission)
+        {
+            return false;
+        }
+
+        int mission = targetMission;
+        Phase = GameFlowPhase.Loading;
+        timer = 0f;
+        Unbind();
+        LoadMission?.Invoke(mission);
+        return true;
+    }
+
     /// <summary>Avanza el flujo <paramref name="deltaTime"/> segundos (tiempo real, sin escala).</summary>
     public void Tick(float deltaTime)
     {
@@ -336,10 +370,9 @@ public class GameFlow : MonoBehaviour
                     }
                     else
                     {
-                        Phase = GameFlowPhase.Loading;
+                        Phase = GameFlowPhase.LevelCleared;
                         timer = 0f;
-                        Unbind();
-                        LoadMission?.Invoke(targetMission);
+                        ShowLevelComplete?.Invoke(CurrentMission);
                     }
                 }
 
