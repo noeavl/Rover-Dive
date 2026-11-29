@@ -17,6 +17,13 @@ public static class CabinInteriorInfo
     /// <summary>Altura local del piso interior respecto al asiento (se conserva la cota actual).</summary>
     public const float FloorY = -2f;
 
+    /// <summary>
+    /// Cara superior local del piso visible. El asiento está a y=1 m y el terreno del mapa termina en
+    /// y=0, así que este piso queda 2 cm por encima del terreno (mundo ~0.02) y lo tapa. El piso
+    /// estructural <see cref="FloorY"/> queda debajo como bajo piso.
+    /// </summary>
+    public const float VisibleFloorY = -0.98f;
+
     /// <summary>Altura local del techo interior respecto al asiento (4 m piso-techo).</summary>
     public const float CeilingY = 2f;
 

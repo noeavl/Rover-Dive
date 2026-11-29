@@ -106,6 +106,31 @@ public class CabinInteriorBuilderTests
     }
 
     [Test]
+    public void BuildHierarchy_VisibleFloorHidesTerrain()
+    {
+        cabin = CabinInteriorBuilder.BuildHierarchy();
+        Vector3 arena = new Vector3(-1700f, 0f, -1700f);
+        cabin.transform.position = arena + Vector3.up * 1.0f; // asiento a y=1
+
+        GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        ground.name = "Terrain_Test";
+        ground.transform.position = arena + Vector3.down * 0.5f;
+        ground.transform.localScale = new Vector3(10f, 1f, 10f);
+        try
+        {
+            Physics.SyncTransforms();
+            Assert.IsTrue(Physics.Raycast(cabin.transform.position, Vector3.down, out RaycastHit hit, 10f),
+                "El rayo debe golpear el piso visible.");
+            Assert.AreEqual("Piso_Visible", hit.collider.transform.name,
+                "El piso visible debe tapar el terreno exterior.");
+        }
+        finally
+        {
+            Object.DestroyImmediate(ground);
+        }
+    }
+
+    [Test]
     public void BuildHierarchy_LocksTheFloorCeilingAndWallHeightContract()
     {
         cabin = CabinInteriorBuilder.BuildHierarchy();

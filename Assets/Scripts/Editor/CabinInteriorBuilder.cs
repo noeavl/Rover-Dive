@@ -272,6 +272,15 @@ public static class CabinInteriorBuilder
         // raycasts, pero no aporta colisión física.
         AddBoxCollider(floor, slabSize);
 
+        // Piso visible: tapa el terreno exterior. Su cara superior queda 2 cm sobre el mundo (local
+        // VisibleFloorY = -0.98 con el asiento a y=1). Es trigger, como el resto de la estructura.
+        Transform visibleFloor = EnergyTankBuilder.Group(structure, "Piso_Visible",
+            new Vector3(0f, CabinInteriorInfo.VisibleFloorY - 0.02f, 0f), Quaternion.identity);
+        Vector3 visibleSize = new Vector3(halfWidth * 2f, 0.04f, halfDepth * 2f);
+        EnergyTankBuilder.Piece(visibleFloor, "Slab", FloorPrefab, Vector3.zero, Quaternion.identity,
+            visibleSize, CabinInteriorMaterials.Floor);
+        AddBoxCollider(visibleFloor, visibleSize);
+
         Transform ceiling = EnergyTankBuilder.Group(structure, "Techo_Cabina",
             new Vector3(0f, CabinInteriorInfo.CeilingY + CabinInteriorInfo.WallThickness * 0.5f, 0f), Quaternion.identity);
         EnergyTankBuilder.Piece(ceiling, "Slab", CeilingPrefab, Vector3.zero, Quaternion.identity, slabSize,
@@ -308,7 +317,7 @@ public static class CabinInteriorBuilder
     private static void BuildTrim(Transform trim)
     {
         // Cercos bajos y altos: molduras que enmarcan el habitáculo sin estorbar el paso.
-        float y = CabinInteriorInfo.FloorY + 0.06f;
+        float y = CabinInteriorInfo.VisibleFloorY + 0.06f;
         Vector3 size = new Vector3(CabinInteriorInfo.HalfWidth * 2f, 0.12f, 0.06f);
         EnergyTankBuilder.Piece(trim, "Zocalo_Frente", BracketPrefab,
             new Vector3(0f, y, CabinInteriorInfo.FrontZ - 0.03f), Quaternion.identity, size,
