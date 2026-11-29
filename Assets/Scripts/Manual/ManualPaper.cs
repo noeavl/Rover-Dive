@@ -12,14 +12,9 @@ public static class ManualPaper
 
     private static readonly Color BaseColor = new Color(0.80f, 0.75f, 0.60f);
     private static readonly Color StainColor = new Color(0.62f, 0.48f, 0.30f);
-    private static readonly Color BloodColor = new Color(0.40f, 0.05f, 0.04f);
 
     /// <summary>Genera la textura del papel. Misma semilla, misma hoja.</summary>
-    /// <param name="withHandprint">
-    /// Estampa una huella de mano sangrienta en la esquina inferior derecha (fuera del texto): la hoja
-    /// de instrucciones queda «tocada» por el piloto anterior.
-    /// </param>
-    public static Texture2D CreateTexture(int seed, bool withHandprint = false)
+    public static Texture2D CreateTexture(int seed)
     {
         var random = new System.Random(seed);
         var pixels = new Color32[TextureWidth * TextureHeight];
@@ -90,11 +85,6 @@ public static class ManualPaper
             }
         }
 
-        if (withHandprint)
-        {
-            PaintBloodyHandprint(pixels);
-        }
-
         var texture = new Texture2D(TextureWidth, TextureHeight, TextureFormat.RGBA32, false)
         {
             name = "T_Paper_Aged_Manual",
@@ -104,68 +94,6 @@ public static class ManualPaper
         texture.SetPixels32(pixels);
         texture.Apply(false, false);
         return texture;
-    }
-
-    /// <summary>
-    /// Huella de mano sangrienta pequeña, apoyada en la esquina inferior derecha y cortada por el borde
-    /// del papel: queda por debajo de la última línea de texto (v ≤ 0.19 de la hoja). Son cápsulas con
-    /// borde suave —palma, cuatro dedos, pulgar y un arrastre—, no una imagen importada.
-    /// </summary>
-    private static void PaintBloodyHandprint(Color32[] pixels)
-    {
-        var strokes = new (float x0, float y0, float x1, float y1, float radius, float strength)[]
-        {
-            (216f, 8f, 228f, 30f, 15f, 0.60f),    // palma
-            (218f, 30f, 206f, 52f, 4.8f, 0.55f),  // dedos
-            (225f, 31f, 219f, 54f, 4.4f, 0.55f),
-            (232f, 30f, 232f, 52f, 4.0f, 0.55f),
-            (238f, 28f, 244f, 48f, 3.6f, 0.50f),
-            (211f, 18f, 197f, 32f, 5.0f, 0.50f),  // pulgar
-            (222f, 2f, 246f, 8f, 8f, 0.20f),      // arrastre de la mano
-        };
-
-        foreach ((float x0, float y0, float x1, float y1, float radius, float strength) stroke in strokes)
-        {
-            int minX = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(stroke.x0, stroke.x1) - stroke.radius - 2f));
-            int maxX = Mathf.Min(TextureWidth - 1, Mathf.CeilToInt(Mathf.Max(stroke.x0, stroke.x1) + stroke.radius + 2f));
-            int minY = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(stroke.y0, stroke.y1) - stroke.radius - 2f));
-            int maxY = Mathf.Min(TextureHeight - 1, Mathf.CeilToInt(Mathf.Max(stroke.y0, stroke.y1) + stroke.radius + 2f));
-
-            for (int y = minY; y <= maxY; y++)
-            {
-                for (int x = minX; x <= maxX; x++)
-                {
-                    float distance = DistanceToSegment(x + 0.5f, y + 0.5f, stroke.x0, stroke.y0, stroke.x1, stroke.y1);
-                    float coverage = Mathf.Clamp01((stroke.radius + 1.5f - distance) / 3f);
-                    if (coverage <= 0f)
-                    {
-                        continue;
-                    }
-
-                    float blend = coverage * stroke.strength;
-                    int index = y * TextureWidth + x;
-                    Color pixel = pixels[index];
-                    pixels[index] = new Color(
-                        Mathf.Lerp(pixel.r, BloodColor.r, blend),
-                        Mathf.Lerp(pixel.g, BloodColor.g, blend),
-                        Mathf.Lerp(pixel.b, BloodColor.b, blend),
-                        1f);
-                }
-            }
-        }
-    }
-
-    private static float DistanceToSegment(float px, float py, float ax, float ay, float bx, float by)
-    {
-        float dx = bx - ax;
-        float dy = by - ay;
-        float lengthSquared = dx * dx + dy * dy;
-        float t = lengthSquared > 0f
-            ? Mathf.Clamp01(((px - ax) * dx + (py - ay) * dy) / lengthSquared)
-            : 0f;
-        float cx = ax + t * dx;
-        float cy = ay + t * dy;
-        return Mathf.Sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
     }
 
     /// <summary>

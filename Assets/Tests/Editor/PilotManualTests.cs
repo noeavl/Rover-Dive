@@ -137,37 +137,18 @@ public class PilotManualTests
     }
 
     [Test]
-    public void TheInstructionSheet_HasABloodyHandprintInTheCorner_WithoutTouchingTheText()
+    public void TheInstructionSheet_HasAHandprintInTheCorner_ThatDoesNotCoverTheText()
     {
-        var stained = manual.PageAt(PilotManualContent.HandprintPageIndex).Paper.sharedMaterial
-            .GetTexture("_BaseMap") as Texture2D;
-        var clean = manual.PageAt(0).Paper.sharedMaterial.GetTexture("_BaseMap") as Texture2D;
+        PilotManualPage sheet = manual.PageAt(PilotManualContent.HandprintPageIndex);
 
-        Assert.IsNotNull(stained);
-        Assert.IsNotNull(clean);
-        Assert.IsTrue(HasBlood(stained, 180, ManualPaper.TextureWidth - 1, 0, 60),
-            "falta la mancha de sangre en la esquina inferior derecha");
-        Assert.IsFalse(HasBlood(stained, 0, ManualPaper.TextureWidth - 1, 64, ManualPaper.TextureHeight - 1),
-            "la mancha no puede meterse en la zona del texto");
-        Assert.IsFalse(HasBlood(clean, 0, ManualPaper.TextureWidth - 1, 0, ManualPaper.TextureHeight - 1),
-            "la portada va limpia");
-    }
+        Assert.IsNull(manual.PageAt(0).Handprint, "la portada va limpia");
+        Assert.IsNotNull(sheet.Handprint, "falta la mancha de la mano en la hoja de instrucciones");
+        Assert.IsNotNull(sheet.Handprint.sharedMaterial.mainTexture, "la mancha usa la imagen de la mano");
 
-    private static bool HasBlood(Texture2D texture, int minX, int maxX, int minY, int maxY)
-    {
-        for (int x = minX; x <= maxX; x += 2)
-        {
-            for (int y = minY; y <= maxY; y += 2)
-            {
-                Color pixel = texture.GetPixel(x, y);
-                if (pixel.r > 0.25f && pixel.r > pixel.g * 1.8f && pixel.r > pixel.b * 1.8f)
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        Renderer text = sheet.BodyText.GetComponent<Renderer>();
+        Assert.IsFalse(sheet.Handprint.bounds.Intersects(text.bounds),
+            "la mancha tiene que caer fuera del cuerpo de texto: huella=" + sheet.Handprint.bounds +
+            " texto=" + text.bounds);
     }
 
     [Test]

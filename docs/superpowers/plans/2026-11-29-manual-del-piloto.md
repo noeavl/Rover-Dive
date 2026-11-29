@@ -757,8 +757,11 @@ Lo que la primera prueba en el juego destapó, y cómo quedó:
   apretó lo justo (sin perder ningún dato) para que quepa legible en una sola hoja: `MaxCharsPerLine = 40`,
   cuerpo de 0.195 × 0.225 m, glifo resultante ≈ 5.9 mm. `PilotManual.PageCount` ya no es constante:
   sale de `PilotManualContent.Pages.Length`.
-- **Misterio en la hoja (29/11/2026, PM).** La hoja de instrucciones lleva una huella de mano sangrienta
-  pequeña en la esquina inferior derecha, dibujada en la propia textura con cápsulas de borde suave y
-  cortada por el borde del papel: queda por debajo de la última línea (`v ≤ 0.19`), así que no tapa el
-  texto. La portada va limpia. La última línea de la hoja es «Evita el contacto si encuentras algo.» y la
-  firma queda solo en la portada. Lo fijan `TheInstructionSheet_HasABloodyHandprintInTheCorner_WithoutTouchingTheText`.
+- **Misterio en la hoja (29/11/2026, PM).** La hoja de instrucciones lleva la mancha de una mano
+  sangrienta en la esquina inferior derecha. No se modela ni se dibuja a mano: es una **foto real
+  recortada** (`Assets/Resources/Manual/handprint.png`, con alfa) puesta como calcomanía —un cuadro
+  delante del papel— en `PilotManualPage.CreateHandprint`. Queda fuera del cuerpo de texto: lo fija
+  `TheInstructionSheet_HasAHandprintInTheCorner_ThatDoesNotCoverTheText`, que compara las cajas del papel
+  y de la mancha. La portada va limpia. La última línea de la hoja es «Evita el contacto si encuentras
+  algo.» y la firma queda solo en la portada. Crédito y licencia del original en `docs/credits-assets.md`
+  (Wikimedia, CC BY-SA 3.0).

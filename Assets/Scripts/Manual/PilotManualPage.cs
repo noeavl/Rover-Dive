@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 /// <summary>
 /// Una hoja del manual del piloto: papel envejecido, título, cuerpo ajustado y número de página; en
@@ -25,11 +26,22 @@ public sealed class PilotManualPage : MonoBehaviour
 
     private GameObject content;
 
+    // La huella es una calcomanía: un cuadro con la imagen (PNG con alfa) delante del papel. Va en la
+    // esquina inferior derecha, por debajo del cuerpo de texto —las líneas de la hoja son cortas y
+    // terminan antes— y asomando por el borde del papel, como estampada de prisa.
+    private const string HandprintResource = "Manual/handprint";
+    private const float HandprintWidth = 0.036f;
+    private const float HandprintHeight = 0.0579f;
+    private const float HandprintCenterX = 0.100f;
+    private const float HandprintCenterY = -0.268f;
+    private const float HandprintDepth = -0.0007f;
+
     public int Index { get; private set; }
     public PilotManualPageText Data { get; private set; }
     public TextMesh BodyText { get; private set; }
     public TextMesh TitleText { get; private set; }
     public Renderer Paper { get; private set; }
+    public Renderer Handprint { get; private set; }
     public Collider HitCollider { get; private set; }
     public float Angle { get; private set; }
 
@@ -103,8 +115,65 @@ public sealed class PilotManualPage : MonoBehaviour
             0.0048f, TextAlignment.Center, TextAnchor.LowerCenter, Ink);
         number.text = (index + 1) + " / " + pageCount;
 
+        if (index == PilotManualContent.HandprintPageIndex)
+        {
+            page.Handprint = CreateHandprint(page.content.transform);
+        }
+
         page.FitText();
         return page;
+    }
+
+    /// <summary>
+    /// La mancha de una mano sangrienta en la esquina de la hoja: la foto recortada de
+    /// <c>Resources/Manual/handprint</c>, dibujada en un cuadro que asoma por el borde del papel.
+    /// Devuelve <c>null</c> si la imagen no está (el manual se construye igual, sin la mancha).
+    /// </summary>
+    private static Renderer CreateHandprint(Transform parent)
+    {
+        var print = Resources.Load<Texture2D>(HandprintResource);
+        if (print == null)
+        {
+            return null;
+        }
+
+        GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        quad.name = "Handprint";
+        quad.transform.SetParent(parent, false);
+        quad.transform.localPosition = new Vector3(HandprintCenterX, HandprintCenterY, HandprintDepth);
+        quad.transform.localScale = new Vector3(HandprintWidth, HandprintHeight, 1f);
+
+        // Sin collider: el clic tiene que llegar al papel, que es el único control del manual.
+        Collider collider = quad.GetComponent<Collider>();
+        if (collider != null)
+        {
+            if (Application.isPlaying)
+            {
+                Destroy(collider);
+            }
+            else
+            {
+                DestroyImmediate(collider);
+            }
+        }
+
+        var renderer = quad.GetComponent<MeshRenderer>();
+        renderer.sharedMaterial = CreateHandprintMaterial(print);
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+        return renderer;
+    }
+
+    /// <summary>
+    /// Material de la huella: sprites sin iluminación (respeta el alfa del PNG) con la sangre
+    /// apagada —la foto es rojo brillante y sobre papel viejo se ve como tinta seca.
+    /// </summary>
+    private static Material CreateHandprintMaterial(Texture2D print)
+    {
+        var material = new Material(Shader.Find("Sprites/Default"));
+        material.mainTexture = print;
+        material.color = new Color(0.58f, 0.44f, 0.42f, 0.92f);
+        return material;
     }
 
     /// <summary>Reduce la letra del cuerpo hasta que el bloque cabe en el recuadro interior de la hoja.</summary>
