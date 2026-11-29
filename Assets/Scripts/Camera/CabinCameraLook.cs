@@ -71,9 +71,10 @@ public class CabinCameraLook : MonoBehaviour
     private CabinInteractable hovered;
     private CabinInteractable dragged;
 
-    // Modo pantalla de sensor (S3-03).
-    private SensorScreen hoveredScreen;
-    private SensorScreen focusedScreen;
+    // Modo instrumento (S3-03): la cámara solo sigue la transición/pose del instrumento; la retícula,
+    // la inspección local, el giro entre paredes, el hover y el drag quedan suspendidos.
+    private ICabinFocusTarget hoveredTarget;
+    private ICabinFocusTarget focusedTarget;
     private ScreenFocusPhase focusPhase;
     private float focusProgress;       // 0..1 de la transición en curso.
     private float focusDuration;
@@ -110,26 +111,32 @@ public class CabinCameraLook : MonoBehaviour
         set => noClipActive = value;
     }
 
-    /// <summary>Fase actual del modo pantalla de sensor.</summary>
+    /// <summary>Fase actual del modo instrumento.</summary>
     public ScreenFocusPhase FocusPhase => focusPhase;
 
-    /// <summary>True mientras la vista se acerca, está o se aleja de una pantalla de sensor.</summary>
+    /// <summary>True mientras la vista se acerca, está o se aleja de un instrumento de la cabina.</summary>
     public bool IsAtScreen => focusPhase != ScreenFocusPhase.None;
 
     /// <summary>True mientras la navegación entre paredes, la inspección local y el hover están suspendidos.</summary>
     public bool IsNavigationSuspended => IsAtScreen;
 
-    /// <summary>True mientras el cursor del sistema está liberado para operar el minijuego.</summary>
+    /// <summary>True mientras el cursor del sistema está liberado para operar el minijuego o el manual.</summary>
     public bool IsCursorReleased => focusPhase == ScreenFocusPhase.Entering || focusPhase == ScreenFocusPhase.Focused;
 
     /// <summary>True mientras el botón inferior de salida está visible.</summary>
     public bool IsExitButtonVisible => IsCursorReleased;
 
-    /// <summary>Pantalla de sensor a la que está acercada (o se acerca/aleja) la vista.</summary>
-    public SensorScreen FocusedScreen => focusedScreen;
+    /// <summary>Instrumento al que está acercada (o se acerca/aleja) la vista.</summary>
+    public ICabinFocusTarget FocusedTarget => focusedTarget;
 
-    /// <summary>Pantalla de sensor resaltada por la retícula.</summary>
-    public SensorScreen HoveredScreen => hoveredScreen;
+    /// <summary>Pantalla de sensor a la que está acercada la vista, o null si es otro instrumento.</summary>
+    public SensorScreen FocusedScreen => focusedTarget as SensorScreen;
+
+    /// <summary>Instrumento resaltado por la retícula.</summary>
+    public ICabinFocusTarget HoveredTarget => hoveredTarget;
+
+    /// <summary>Pantalla de sensor resaltada por la retícula, o null si es otro instrumento.</summary>
+    public SensorScreen HoveredScreen => hoveredTarget as SensorScreen;
 
     /// <summary>Interactuable resaltado por la retícula.</summary>
     public CabinInteractable HoveredInteractable => hovered;
@@ -240,16 +247,16 @@ public class CabinCameraLook : MonoBehaviour
         }
 
         // Solo se inicia un drag sobre el objeto resaltado por la retícula; todo se suspende hasta soltar.
-        // Un clic sobre una pantalla de sensor resaltada acerca la vista a ella (S3-03).
+        // Un clic sobre un instrumento resaltado (pantalla de sensor o manual) acerca la vista a él (S3-03).
         if (dragged == null && mouse.leftButton.wasPressedThisFrame)
         {
             if (hovered != null)
             {
                 BeginDrag(hovered);
             }
-            else if (hoveredScreen != null)
+            else if (hoveredTarget != null)
             {
-                EnterScreenFocus(hoveredScreen);
+                EnterFocus(hoveredTarget);
                 return;
             }
         }
@@ -353,9 +360,9 @@ public class CabinCameraLook : MonoBehaviour
 
         Ray ray = cam.ScreenPointToRay(cursor);
         CabinInteractable target = null;
-        SensorScreen screenTarget = null;
+        ICabinFocusTarget instrumentTarget = null;
         if (Physics.Raycast(ray, out RaycastHit hit, maxInteractDistance))
-            ResolvePointerTarget(hit.collider, manualActionsOnly, out target, out screenTarget);
+            ResolvePointerTarget(hit.collider, manualActionsOnly, out target, out instrumentTarget);
 
         if (target != hovered)
         {
@@ -368,28 +375,40 @@ public class CabinCameraLook : MonoBehaviour
                 hovered.SetHighlighted(true);
         }
 
-        SetHoveredScreen(screenTarget);
+        SetHoveredTarget(instrumentTarget);
     }
 
     /// <summary>
     /// Objeto bajo la retícula a partir del collider alcanzado por el raycast: un interactuable
-    /// (palancas, manivela...) tiene prioridad; si no lo hay, una pantalla de sensor.
+    /// (palancas, manivela...) tiene prioridad; si no lo hay, el instrumento al que apunta
+    /// (pantalla de sensor o manual del piloto).
     /// </summary>
     public static void ResolvePointerTarget(Collider hitCollider, out CabinInteractable interactable, out SensorScreen screen)
     {
-        ResolvePointerTarget(hitCollider, false, out interactable, out screen);
+        ResolvePointerTarget(hitCollider, false, out interactable, out ICabinFocusTarget target);
+        screen = target as SensorScreen;
     }
 
     /// <summary>
     /// Igual que la sobrecarga de tres argumentos, pero con el filtro del apagado por energía 0 (S4-02):
     /// cuando <paramref name="manualActionsOnly"/> es true, solo se resuelve un interactuable que sea
-    /// acción manual y nunca una pantalla de sensor, de modo que marchas, dirección y pantallas ni
-    /// siquiera se resaltan bajo la mira.
+    /// acción manual y un instrumento que funcione sin energía (el papel), de modo que marchas,
+    /// dirección y pantallas ni siquiera se resaltan bajo la mira.
     /// </summary>
     public static void ResolvePointerTarget(Collider hitCollider, bool manualActionsOnly, out CabinInteractable interactable, out SensorScreen screen)
     {
+        ResolvePointerTarget(hitCollider, manualActionsOnly, out interactable, out ICabinFocusTarget target);
+        screen = target as SensorScreen;
+    }
+
+    /// <summary>
+    /// Resuelve el instrumento (<see cref="ICabinFocusTarget"/>) que hay bajo el collider. Un
+    /// interactuable arrastrable sigue teniendo prioridad: si lo hay, el instrumento queda nulo.
+    /// </summary>
+    public static void ResolvePointerTarget(Collider hitCollider, bool manualActionsOnly, out CabinInteractable interactable, out ICabinFocusTarget target)
+    {
         interactable = null;
-        screen = null;
+        target = null;
         if (hitCollider == null)
             return;
 
@@ -400,12 +419,17 @@ public class CabinCameraLook : MonoBehaviour
             if (interactable != null && !interactable.WorksWithoutPower)
                 interactable = null;
 
-            // Con el vehículo apagado las pantallas están muertas: no se resaltan ni se abren.
+            if (interactable == null)
+            {
+                ICabinFocusTarget paper = hitCollider.GetComponentInParent<ICabinFocusTarget>();
+                target = paper != null && paper.WorksWithoutPower ? paper : null;
+            }
+
             return;
         }
 
         if (interactable == null)
-            screen = hitCollider.GetComponentInParent<SensorScreen>();
+            target = hitCollider.GetComponentInParent<ICabinFocusTarget>();
     }
 
     /// <summary>
@@ -438,24 +462,25 @@ public class CabinCameraLook : MonoBehaviour
             hovered = null;
         }
 
-        SetHoveredScreen(null);
+        SetHoveredTarget(null);
 
-        if (IsAtScreen)
+        // El papel (manual del piloto) sigue abierto con la cabina apagada; las pantallas de sensor, no.
+        if (IsAtScreen && (focusedTarget == null || !focusedTarget.WorksWithoutPower))
             ExitScreenFocus();
     }
 
-    private void SetHoveredScreen(SensorScreen screen)
+    private void SetHoveredTarget(ICabinFocusTarget instrument)
     {
-        if (screen == hoveredScreen)
+        if (instrument == hoveredTarget)
             return;
 
-        if (hoveredScreen != null)
-            hoveredScreen.SetHighlighted(false);
+        if (hoveredTarget != null)
+            hoveredTarget.SetHighlighted(false);
 
-        hoveredScreen = screen;
+        hoveredTarget = instrument;
 
-        if (hoveredScreen != null)
-            hoveredScreen.SetHighlighted(true);
+        if (hoveredTarget != null)
+            hoveredTarget.SetHighlighted(true);
     }
 
     /// <summary>
@@ -478,13 +503,17 @@ public class CabinCameraLook : MonoBehaviour
     }
 
     /// <summary>
-    /// Acerca la vista a <paramref name="screen"/> (Escenario 2): inicia la transición suavizada,
-    /// libera el cursor para el minijuego y suspende la navegación entre paredes (Escenario 3).
-    /// Retorna false si ya se está en una pantalla, si hay un drag en curso o si la pantalla es nula.
+    /// Acerca la vista a un instrumento de la cabina (Escenario 2): inicia la transición suavizada,
+    /// libera el cursor y suspende la navegación entre paredes (Escenario 3). Retorna false si ya se
+    /// está en un instrumento, si hay un drag en curso, si el instrumento es nulo o si la cabina está
+    /// apagada y el instrumento necesita energía.
     /// </summary>
-    public bool EnterScreenFocus(SensorScreen screen)
+    public bool EnterFocus(ICabinFocusTarget instrument)
     {
-        if (screen == null || IsAtScreen || dragged != null || manualActionsOnly)
+        if (instrument == null || IsAtScreen || dragged != null)
+            return false;
+
+        if (manualActionsOnly && !instrument.WorksWithoutPower)
             return false;
 
         EnsureCamera();
@@ -496,22 +525,25 @@ public class CabinCameraLook : MonoBehaviour
             hovered = null;
         }
 
-        SetHoveredScreen(null);
+        SetHoveredTarget(null);
         edgeTimer = 0f;
         edgeDirection = 0;
 
-        focusedScreen = screen;
+        focusedTarget = instrument;
         focusPhase = ScreenFocusPhase.Entering;
         focusProgress = 0f;
-        focusDuration = Mathf.Max(0f, screen.FocusTransitionDuration);
+        focusDuration = Mathf.Max(0f, instrument.FocusTransitionDuration);
         transitionFromPosition = transform.localPosition;
         transitionFromRotation = transform.localRotation;
 
-        screen.BeginFocus();
+        instrument.BeginFocus();
         UnlockCursor();
         AdvanceScreenFocus(0f);
         return true;
     }
+
+    /// <summary>Acerca la vista a la pantalla de un sensor (API de S3-03, se conserva).</summary>
+    public bool EnterScreenFocus(SensorScreen screen) => EnterFocus(screen);
 
     /// <summary>
     /// Botón inferior de salida (Escenario 4): la vista vuelve suavemente a la pared activa, la mira
@@ -523,8 +555,8 @@ public class CabinCameraLook : MonoBehaviour
         if (focusPhase != ScreenFocusPhase.Entering && focusPhase != ScreenFocusPhase.Focused)
             return false;
 
-        if (focusedScreen != null)
-            focusedScreen.EndFocus();
+        if (focusedTarget != null)
+            focusedTarget.EndFocus();
 
         focusPhase = ScreenFocusPhase.Exiting;
         focusProgress = 0f;
@@ -553,7 +585,7 @@ public class CabinCameraLook : MonoBehaviour
         if (!IsAtScreen)
             return;
 
-        if (focusedScreen == null && focusPhase != ScreenFocusPhase.Exiting)
+        if (focusedTarget == null && focusPhase != ScreenFocusPhase.Exiting)
         {
             // La pantalla desapareció: volver a la pared.
             focusPhase = ScreenFocusPhase.Exiting;
@@ -586,7 +618,7 @@ public class CabinCameraLook : MonoBehaviour
         Vector3 targetPosition;
         Quaternion targetRotation;
 
-        if (focusPhase == ScreenFocusPhase.Exiting || focusedScreen == null)
+        if (focusPhase == ScreenFocusPhase.Exiting || focusedTarget == null)
         {
             targetPosition = homeLocalPosition;
             targetRotation = WallLocalRotation();
@@ -594,10 +626,10 @@ public class CabinCameraLook : MonoBehaviour
         else
         {
             Transform parent = transform.parent;
-            targetPosition = parent != null ? parent.InverseTransformPoint(focusedScreen.FocusPosition) : focusedScreen.FocusPosition;
+            targetPosition = parent != null ? parent.InverseTransformPoint(focusedTarget.FocusPosition) : focusedTarget.FocusPosition;
             targetRotation = parent != null
-                ? Quaternion.Inverse(parent.rotation) * focusedScreen.FocusRotation
-                : focusedScreen.FocusRotation;
+                ? Quaternion.Inverse(parent.rotation) * focusedTarget.FocusRotation
+                : focusedTarget.FocusRotation;
         }
 
         transform.localPosition = Vector3.Lerp(transitionFromPosition, targetPosition, t);
@@ -607,7 +639,7 @@ public class CabinCameraLook : MonoBehaviour
     private void CompleteScreenExit()
     {
         focusPhase = ScreenFocusPhase.None;
-        focusedScreen = null;
+        focusedTarget = null;
         focusProgress = 0f;
         transform.localPosition = homeLocalPosition;
         transform.localRotation = WallLocalRotation();
