@@ -126,6 +126,7 @@ public static class LevelSession
         {
             level.PlaceAtStart(vehicle);
             EnsureVehicleAttraction(vehicle);
+            LevelGoalWatcher.Attach(level, vehicle);
             MonsterSpawner.Spawn(level);
             Debug.Log($"[LevelSession] {level.DisplayName} instalado.");
             Installed?.Invoke(level);
