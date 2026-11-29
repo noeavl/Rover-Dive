@@ -194,6 +194,7 @@ GameObject:
   - component: {fileID: 330585544}
   - component: {fileID: 330585547}
   - component: {fileID: 330585548}
+  - component: {fileID: 330585549}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -342,6 +343,23 @@ MonoBehaviour:
   turnCooldown: 0.5
   showGuides: 1
   maxInteractDistance: 3
+--- !u!114 &330585549
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 330585543}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8e6b161ac71b488fa7a8c87d34153a4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  look: {fileID: 0}
+  startDegreesPerSecond: 8
+  releaseDegreesPerSecond: 3
+  rearmSeconds: 0.15
+  stopFadeSeconds: 0.08
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0
@@ -1718,6 +1736,7 @@ GameObject:
   - component: {fileID: 1216299435}
   - component: {fileID: 1216299436}
   - component: {fileID: 1216299437}
+  - component: {fileID: 1216299438}
   m_Layer: 0
   m_Name: AudioManager
   m_TagString: Untagged
@@ -1781,10 +1800,22 @@ MonoBehaviour:
   pitchUno: 0.85
   pitchDos: 1
   pitchTres: 1.35
-  impactClip: {fileID: 0}
+  impactClip: {fileID: 8300000, guid: ff5ea8e99b80c42b083cdab177d016f5, type: 3}
+  impactClip2: {fileID: 8300000, guid: b3f5fd7ef31ca49aabbbf88ad853d529, type: 3}
+  impactSource: {fileID: 0}
   crashClip: {fileID: 0}
-  impactVolume: 0.9
+  impactVolume: 0.8
   crashVolume: 1
+  chainRattleClip1: {fileID: 8300000, guid: 1c924c44b0c9424ba241924f8723bd06, type: 3}
+  chainRattleClip2: {fileID: 8300000, guid: e800a5453a974ddc9986b7431702bec6, type: 3}
+  chainRattleSource: {fileID: 0}
+  chainRattleMinVolume: 0.65
+  chainRattleMaxVolume: 0.75
+  chairSqueakClip1: {fileID: 8300000, guid: e2d4706cf28de46c781b8f24316941ce, type: 3}
+  chairSqueakClip2: {fileID: 8300000, guid: 8831552fc64a247f2bd5ac48d911f04f, type: 3}
+  chairSqueakClip3: {fileID: 8300000, guid: b7944a0dffa7d4c7d94d251e61a00333, type: 3}
+  chairSqueakSource: {fileID: 0}
+  chairSqueakVolume: 0.45
   alarmClip: {fileID: 8300000, guid: d6a7ef902a09f4b1099bccb4b97d5ce6, type: 3}
   breathingClip: {fileID: 8300000, guid: 32afb64b684f140d6af7093b5aeaab5a, type: 3}
   deathClip: {fileID: 8300000, guid: 5c96932f5e7b74d0d93bc394117272e2, type: 3}
@@ -1850,6 +1881,29 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   monster: {fileID: 0}
+--- !u!114 &1216299438
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1216299433}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 41be300b3bd7b43b3b7f149c04aeb69c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  oxygenWarningClip: {fileID: 8300000, guid: e68e796caed8a42eab1331d233a9b0e2, type: 3}
+  monsterWarningClip: {fileID: 8300000, guid: 658cbf4c28fde4746bc841b278de796a, type: 3}
+  musicGroup: {fileID: -414215134709619256, guid: 6cf48cb7942b140068f728e652c44466, type: 2}
+  warningVolume: 0.65
+  fadeInSeconds: 0.8
+  fadeOutSeconds: 1.2
+  monsterCloseTension: 0.6
+  monsterReleaseTension: 0.5
+  energyCriticalPercent: 20
+  oxygen: {fileID: 0}
+  energy: {fileID: 0}
 --- !u!1 &1400000001
 GameObject:
   m_ObjectHideFlags: 0

@@ -22,6 +22,9 @@ public static class Mision1TutorialBuilder
         LevelLayout layout = Mision1TutorialLayout.Create();
         Material ground = AssetDatabase.LoadAssetAtPath<Material>(GroundMaterialPath);
         Material rock = EnsureRockMaterial();
+        Material metaFace = EnsureMetaMaterial(LevelGeometryBuilder.DiamondMaterialPath, "RoverDive/GoalBeacon");
+        Material metaEdge = EnsureMetaMaterial(LevelGeometryBuilder.EdgeMaterialPath, "RoverDive/GoalBeacon");
+        Material metaHalo = EnsureMetaMaterial(LevelGeometryBuilder.HaloMaterialPath, "RoverDive/GoalBeaconHalo");
         AudioClip presence = AssetDatabase.LoadAssetAtPath<AudioClip>(PresenceLoopPath);
         if (presence == null)
         {
@@ -45,7 +48,10 @@ public static class Mision1TutorialBuilder
             hasThreats: true,
             monster: MonsterProfile.Reduced,
             monsterPrefab: monsterPrefab,
-            monsterSpawnLocal: new Vector3(0f, 0f, -20f));
+            monsterSpawnLocal: new Vector3(0f, 0f, -20f),
+            beaconFaceMaterial: metaFace,
+            beaconEdgeMaterial: metaEdge,
+            beaconHaloMaterial: metaHalo);
 
         EnsureFolder(Path.GetDirectoryName(PrefabPath));
         PrefabUtility.SaveAsPrefabAsset(level.gameObject, PrefabPath, out bool success);
@@ -76,6 +82,31 @@ public static class Mision1TutorialBuilder
         material.SetFloat("_Smoothness", 0.1f);
         EnsureFolder(Path.GetDirectoryName(RockMaterialPath));
         AssetDatabase.CreateAsset(material, RockMaterialPath);
+        return material;
+    }
+
+    /// <summary>
+    /// Material del diamante de la meta (caras, aristas o halo) creado sobre el shader del proyecto, una
+    /// sola vez. Es idempotente: si el asset existe, se reusa.
+    /// </summary>
+    internal static Material EnsureMetaMaterial(string path, string shaderName)
+    {
+        Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (material != null)
+        {
+            return material;
+        }
+
+        Shader shader = Shader.Find(shaderName);
+        if (shader == null)
+        {
+            Debug.LogError($"[Niveles] No se encontró el shader '{shaderName}': el diamante de la meta saldrá sin material.");
+            return null;
+        }
+
+        material = new Material(shader) { name = Path.GetFileNameWithoutExtension(path) };
+        EnsureFolder(Path.GetDirectoryName(path));
+        AssetDatabase.CreateAsset(material, path);
         return material;
     }
 

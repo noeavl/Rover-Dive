@@ -1641,52 +1641,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3c999da2bb1894bc2ade889855479e99, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
---- !u!1 &3178459185545874530
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 2342025320244608893}
-  - component: {fileID: 669112607790059016}
-  m_Layer: 0
-  m_Name: LaRoca
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &2342025320244608893
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3178459185545874530}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 126, y: 0, z: 270}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 4301694579815014511}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &669112607790059016
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3178459185545874530}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6e3c36bd87d1f42abbe10637e8530530, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  description: "La Roca: obst\xE1culo \xFAnico con Atracci\xF3n propia (120 m) en
-    medio de la planicie."
 --- !u!1 &3307104463421668604
 GameObject:
   m_ObjectHideFlags: 0
@@ -2378,6 +2332,67 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 41c220572ddba4ff28a750a3b0b7412d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!1 &4978317127920517960
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 280714726705346519}
+  - component: {fileID: 8201503749107956997}
+  - component: {fileID: 8986257973676661450}
+  m_Layer: 0
+  m_Name: Meta_Diamante
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &280714726705346519
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4978317127920517960}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 150, y: 0, z: 462}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7749296919098650062}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8201503749107956997
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4978317127920517960}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea40c2310ce8d4c73bffbe8271c39f2f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  faceMaterial: {fileID: 2100000, guid: 21f3aefd9050d47d79c166c872caadbd, type: 2}
+  edgeMaterial: {fileID: 2100000, guid: a5b2570a1a6b34c31a33bbfec296cc0f, type: 2}
+  haloMaterial: {fileID: 2100000, guid: 9a1d2b1ee309648b68e1f98bcd7136cc, type: 2}
+--- !u!114 &8986257973676661450
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4978317127920517960}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d4e8138f2024cb28146d8882cd3d25f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  beacon: {fileID: 0}
 --- !u!1 &5022269805979854501
 GameObject:
   m_ObjectHideFlags: 0
@@ -3850,7 +3865,7 @@ Transform:
   m_Children:
   - {fileID: 8441755828396311874}
   - {fileID: 447550528690286597}
-  - {fileID: 2342025320244608893}
+  - {fileID: 2023606351056081027}
   - {fileID: 8077060719056770141}
   m_Father: {fileID: 8551979973173049703}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -4290,6 +4305,52 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 41c220572ddba4ff28a750a3b0b7412d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!1 &8136301824666799467
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2023606351056081027}
+  - component: {fileID: 585933986650564705}
+  m_Layer: 0
+  m_Name: LaRoca
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2023606351056081027
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8136301824666799467}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 126, y: 0, z: 270}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4301694579815014511}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &585933986650564705
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8136301824666799467}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e3c36bd87d1f42abbe10637e8530530, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  description: "La Roca: obst\xE1culo \xFAnico con Atracci\xF3n propia (120 m) en
+    medio de la planicie."
 --- !u!1 &8141051176985319943
 GameObject:
   m_ObjectHideFlags: 0
@@ -5151,5 +5212,6 @@ Transform:
   - {fileID: 3469063638575735599}
   - {fileID: 3976476593294651888}
   - {fileID: 1880162895682321217}
+  - {fileID: 280714726705346519}
   m_Father: {fileID: 8551979973173049703}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}

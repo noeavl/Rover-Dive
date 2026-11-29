@@ -186,14 +186,14 @@ public class RearSensorScreenViewTests
 
         Assert.IsFalse(view.IsCellsVisible);
         Assert.IsTrue(view.IsMapVisible);
-        Assert.AreEqual("BORDE DE TERRENO FIRME", view.MapCaption);
+        AssertNoMapCaption(view);
         Assert.AreEqual(1, view.CurrentScan.ContourChainCount, "Una sola línea de contorno");
         Assert.Greater(view.VisibleContourSegmentCount, 0);
         Assert.AreEqual(view.CurrentScan.ContourSegments.Count, view.VisibleContourSegmentCount);
     }
 
     [Test]
-    public void UnconfiguredCoverage_ShowsTheWarning_WithoutALine()
+    public void UnconfiguredCoverage_DrawsNoLine_AndNoWarningText()
     {
         // Los defaults ahora son 125/70 (configurados); para probar el estado sin configurar se
         // resetea explícitamente a 0/0.
@@ -203,13 +203,13 @@ public class RearSensorScreenViewTests
         view.Refresh();
 
         Assert.IsTrue(view.IsMapVisible);
-        Assert.AreEqual("COBERTURA SIN CONFIGURAR", view.MapCaption);
+        AssertNoMapCaption(view);
         Assert.AreEqual(0, view.VisibleContourSegmentCount);
         Assert.AreEqual(0, view.CurrentScan.SampleCount);
     }
 
     [Test]
-    public void Screen_OnFlatGround_SaysThereIsNoEdge()
+    public void Screen_OnFlatGround_DrawsNoEdgeLine_AndNoCaption()
     {
         scanner.ConfigureCoverage(40f, 70f);
         AddFlatGround();
@@ -218,7 +218,7 @@ public class RearSensorScreenViewTests
         view.Refresh();
 
         Assert.IsTrue(view.IsMapVisible);
-        Assert.AreEqual("SIN BORDE EN LA COBERTURA", view.MapCaption);
+        AssertNoMapCaption(view);
         Assert.Greater(view.CurrentScan.SampleCount, 0);
         Assert.AreEqual(0, view.VisibleContourSegmentCount);
     }
@@ -274,7 +274,25 @@ public class RearSensorScreenViewTests
 
         Assert.IsTrue(view.IsMapVisible);
         Assert.Greater(view.VisibleCoverageDotCount, 0);
-        Assert.AreEqual("SIN BORDE EN LA COBERTURA", view.MapCaption);
+        AssertNoMapCaption(view);
+    }
+
+    [Test]
+    public void Screen_RearMap_WritesNoText()
+    {
+        scanner.ConfigureCoverage(62.5f, 45f);
+        AddFlatGround();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.IsTrue(view.IsFrontArrowVisible, "El frente lo dice la flecha del mapa");
+        // El mapa no escribe ningún rótulo: la dirección del frente se entiende por la flecha sola.
+        foreach (TextMesh text in view.MapRoot.GetComponentsInChildren<TextMesh>(true))
+        {
+            Assert.Fail("El mapa del sensor no debe llevar texto: " + text.gameObject.name + " («" + text.text + "»)");
+        }
     }
 
     [Test]
@@ -542,5 +560,18 @@ public class RearSensorScreenViewTests
         sensors.TickSensors(14f);
         view.Refresh();
         Assert.IsFalse(view.IsMonsterMarkerVisible, "Al terminar el escaneo se oculta");
+    }
+
+    /// <summary>
+    /// El mapa ya no escribe el estado del borde en texto: el borde se lee en el relleno y el contorno.
+    /// Se comprueba que no queda ningún rótulo «MapCaption» en la pantalla.
+    /// </summary>
+    private static void AssertNoMapCaption(Component view)
+    {
+        foreach (TextMesh text in view.GetComponentsInChildren<TextMesh>(true))
+        {
+            Assert.AreNotEqual("MapCaption", text.gameObject.name,
+                "la pantalla del sensor no debe llevar el texto de borde de terreno firme");
+        }
     }
 }

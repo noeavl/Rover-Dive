@@ -23,6 +23,18 @@ public static class LevelGeometryBuilder
     public const string AtmosphereName = "Atmosfera";
     public const string LaRocaName = "LaRoca";
 
+    /// <summary>Nombre del diamante de la meta dentro del nodo <see cref="GoalsName"/>.</summary>
+    public const string BeaconName = "Meta_Diamante";
+
+    /// <summary>Material de las caras blancas del diamante.</summary>
+    public const string DiamondMaterialPath = "Assets/Materials/Level/M_MetaDiamante.mat";
+
+    /// <summary>Material de las aristas negras del diamante.</summary>
+    public const string EdgeMaterialPath = "Assets/Materials/Level/M_MetaArista.mat";
+
+    /// <summary>Material del halo del diamante.</summary>
+    public const string HaloMaterialPath = "Assets/Materials/Level/M_MetaHalo.mat";
+
     /// <summary>
     /// Construye el nivel bajo un nuevo GameObject raíz en <paramref name="worldOrigin"/> y devuelve su
     /// <see cref="LevelDefinition"/>.
@@ -39,7 +51,10 @@ public static class LevelGeometryBuilder
         Material laRocaMaterial = null,
         MonsterProfile monster = MonsterProfile.Full,
         GameObject monsterPrefab = null,
-        Vector3 monsterSpawnLocal = default)
+        Vector3 monsterSpawnLocal = default,
+        Material beaconFaceMaterial = null,
+        Material beaconEdgeMaterial = null,
+        Material beaconHaloMaterial = null)
     {
         var root = new GameObject(layout.Id);
         root.transform.position = worldOrigin;
@@ -48,6 +63,12 @@ public static class LevelGeometryBuilder
         BuildRocks(layout, root.transform, rockMaterial, laRocaMaterial != null ? laRocaMaterial : rockMaterial);
         Transform start = BuildStart(layout, root.transform);
         LevelGoal[] goals = BuildGoals(layout, root.transform);
+        Transform goalsRoot = root.transform.Find(GoalsName);
+        if (goalsRoot != null)
+        {
+            BuildBeacon(layout, goalsRoot, beaconFaceMaterial, beaconEdgeMaterial, beaconHaloMaterial);
+        }
+
         BuildLessons(layout, root.transform);
         BuildAtmosphere(root.transform, presenceLoop);
 
@@ -307,6 +328,47 @@ public static class LevelGeometryBuilder
         }
 
         return goals.ToArray();
+    }
+
+    /// <summary>
+    /// Punto de la meta en el suelo: centro horizontal de las celdas de salida y la altura del suelo más
+    /// alto entre ellas. En el tutorial es la única salida; en la planicie, el centro de la puerta norte.
+    /// </summary>
+    public static Vector3 BeaconAnchor(LevelLayout layout)
+    {
+        Vector3 sum = Vector3.zero;
+        float top = float.NegativeInfinity;
+        int count = 0;
+        foreach (Vector2Int exit in layout.Exits())
+        {
+            Vector3 center = layout.CellCenter(exit);
+            sum += new Vector3(center.x, 0f, center.z);
+            top = Mathf.Max(top, layout.FloorHeight(exit));
+            count++;
+        }
+
+        if (count == 0)
+        {
+            return Vector3.zero;
+        }
+
+        return new Vector3(sum.x / count, top, sum.z / count);
+    }
+
+    /// <summary>
+    /// Coloca el diamante de la meta (GDD 17.3) en el centro de las salidas. Solo guarda el componente y
+    /// sus materiales: la geometría la construye <see cref="GoalBeacon"/> en ejecución.
+    /// </summary>
+    private static GoalBeacon BuildBeacon(LevelLayout layout, Transform goalsRoot, Material face, Material edge, Material halo)
+    {
+        var go = new GameObject(BeaconName);
+        go.transform.SetParent(goalsRoot, false);
+        go.transform.localPosition = BeaconAnchor(layout);
+
+        GoalBeacon beacon = go.AddComponent<GoalBeacon>();
+        beacon.ConfigureMaterials(face, edge, halo);
+        go.AddComponent<GoalBeaconVisibility>();
+        return beacon;
     }
 
     private static void BuildLessons(LevelLayout layout, Transform root)

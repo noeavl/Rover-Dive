@@ -158,6 +158,29 @@ public class LevelDefinition : MonoBehaviour
         return false;
     }
 
+    /// <summary>
+    /// Comprobación de llegada por radio (GDD 17.3): si <paramref name="vehiclePosition"/> está a menos de
+    /// <see cref="LevelGoal.VictoryRadius"/> en horizontal de cualquier meta, el nivel queda completado.
+    /// Devuelve true solo la primera vez; después, el nivel ya está completado.
+    /// </summary>
+    public bool CheckGoalReached(Vector3 vehiclePosition)
+    {
+        if (completed)
+        {
+            return false;
+        }
+
+        foreach (LevelGoal goal in goals)
+        {
+            if (goal != null && goal.IsReachedBy(vehiclePosition))
+            {
+                return NotifyGoalReached(goal);
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Registra que el vehículo llegó a <paramref name="goal"/>. Devuelve true la primera vez.</summary>
     public bool NotifyGoalReached(LevelGoal goal)
     {

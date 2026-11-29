@@ -263,27 +263,42 @@ public class EnergyTankBuilderTests
     [Test]
     public void SampleScene_HasTankOnRearWallWiredToVehicleEnergy()
     {
-        Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
-        GameObject vehicle = GameObject.Find("Rover_Vehicle");
-        Assert.IsNotNull(vehicle);
+        string previousScene = SceneManager.GetActiveScene().path;
+        try
+        {
+            Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+            GameObject vehicle = GameObject.Find("Rover_Vehicle");
+            Assert.IsNotNull(vehicle);
 
-        Transform sceneTank = vehicle.transform.Find("EnergyTank");
-        Assert.IsNotNull(sceneTank, "EnergyTank debe ser hijo de Rover_Vehicle.");
+            Transform sceneTank = vehicle.transform.Find("EnergyTank");
+            Assert.IsNotNull(sceneTank, "EnergyTank debe ser hijo de Rover_Vehicle.");
 
-        Transform seat = vehicle.transform.Find("PlayerSeat");
-        Vector3 fromSeat = sceneTank.localPosition - seat.localPosition;
-        Assert.Less(fromSeat.z, -1.5f, "Debe estar en la pared trasera (180°).");
-        Assert.Less(fromSeat.y, -0.5f, "Debe quedar por debajo de la línea de visión.");
-        Assert.LessOrEqual(Mathf.Abs(fromSeat.x), CabinInteriorInfo.HalfWidth,
-            "El eje del tanque debe quedar dentro del ancho de la pared estrecha (±1.8 m).");
-        Assert.LessOrEqual(Mathf.Abs(EnergyTankBuilder.SeatOffset.x - fromSeat.x), 0.01f,
-            "El tanque de la escena debe quedar en el desplazamiento lateral de SeatOffset (S6-07).");
-        Assert.Greater(Vector3.Dot(sceneTank.forward, vehicle.transform.forward), 0.95f, "El dial mira hacia el asiento.");
+            Transform seat = vehicle.transform.Find("PlayerSeat");
+            Vector3 fromSeat = sceneTank.localPosition - seat.localPosition;
+            Assert.Less(fromSeat.z, -1.5f, "Debe estar en la pared trasera (180°).");
+            Assert.Less(fromSeat.y, -0.5f, "Debe quedar por debajo de la línea de visión.");
+            Assert.LessOrEqual(Mathf.Abs(fromSeat.x), CabinInteriorInfo.HalfWidth,
+                "El eje del tanque debe quedar dentro del ancho de la pared estrecha (±1.8 m).");
+            Assert.LessOrEqual(Mathf.Abs(EnergyTankBuilder.SeatOffset.x - fromSeat.x), 0.01f,
+                "El tanque de la escena debe quedar en el desplazamiento lateral de SeatOffset (S6-07).");
+            Assert.Greater(Vector3.Dot(sceneTank.forward, vehicle.transform.forward), 0.95f, "El dial mira hacia el asiento.");
 
-        EnergyGaugeDial dial = sceneTank.GetComponentInChildren<EnergyGaugeDial>(true);
-        Assert.IsNotNull(dial);
-        Assert.AreSame(Object.FindFirstObjectByType<VehicleEnergyController>(), dial.EnergyController,
-            "El dial debe leer la energía del vehículo de la escena.");
-        Assert.IsEmpty(sceneTank.GetComponentsInChildren<Collider>(true));
+            EnergyGaugeDial dial = sceneTank.GetComponentInChildren<EnergyGaugeDial>(true);
+            Assert.IsNotNull(dial);
+            Assert.AreSame(Object.FindFirstObjectByType<VehicleEnergyController>(), dial.EnergyController,
+                "El dial debe leer la energía del vehículo de la escena.");
+            Assert.IsEmpty(sceneTank.GetComponentsInChildren<Collider>(true));
+        }
+        finally
+        {
+            if (!string.IsNullOrEmpty(previousScene))
+            {
+                EditorSceneManager.OpenScene(previousScene, OpenSceneMode.Single);
+            }
+            else
+            {
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            }
+        }
     }
 }

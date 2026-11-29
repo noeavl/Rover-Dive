@@ -5,7 +5,8 @@ using UnityEngine;
 /// Pantalla del Sensor Trasero (S3-08): durante el intento muestra la fila de tres casillas con los
 /// números 1, 2 y 3, sin marcas de selección; al resolverse, las casillas desaparecen y aparece el
 /// mapa con la capa topográfica del abanico de cobertura (puntos morados), una única línea del borde
-/// del terreno firme, el icono del vehículo y la leyenda. Si un <see cref="RearSensorMonster"/> cae
+/// del terreno firme y el icono del vehículo. Sin leyenda: el estado del borde se lee en el relleno y
+/// el contorno, no en un texto. Si un <see cref="RearSensorMonster"/> cae
 /// dentro de la cobertura, se pinta además un marcador azul que sigue su posición cada cuadro. El
 /// terreno se sondea solo al iniciar cada escaneo: las actualizaciones de 40 fps del Sensor Trasero
 /// (<see cref="SensorBase.UpdateCountInCurrentScan"/>) no vuelven a sondear ni redibujan la línea.
@@ -26,7 +27,6 @@ public class RearSensorScreenView : MonoBehaviour
     [SerializeField] private Transform[] contourBars;
     [SerializeField] private Transform monsterMarker;
     [SerializeField] private RearSensorMonster monster;
-    [SerializeField] private TextMesh mapCaption;
     [Tooltip("Posición del vehículo en el mapa (m sobre la pantalla).")]
     [SerializeField] private Vector2 mapVehiclePosition = new Vector2(0f, 0.16f);
     [Tooltip("Metros de pantalla por metro de terreno.")]
@@ -58,6 +58,9 @@ public class RearSensorScreenView : MonoBehaviour
     /// <summary>True mientras se ve el mapa del terreno.</summary>
     public bool IsMapVisible => mapRoot != null && mapRoot.activeSelf;
 
+    /// <summary>Raíz de lo dibujado en el mapa (para las pruebas: en ella no debe quedar ningún texto).</summary>
+    public GameObject MapRoot => mapRoot;
+
     /// <summary>Cantidad de casillas visibles (0 si el grupo está oculto).</summary>
     public int VisibleCellCount => IsCellsVisible ? CountActiveCells() : 0;
 
@@ -71,7 +74,6 @@ public class RearSensorScreenView : MonoBehaviour
     public bool IsMonsterMarkerVisible => IsMapVisible && monsterMarker != null && monsterMarker.gameObject.activeSelf;
 
     /// <summary>Leyenda del mapa.</summary>
-    public string MapCaption => mapCaption != null ? mapCaption.text : string.Empty;
 
     /// <summary>
     /// Monstruo marcado en la pantalla. Si queda vacío, la vista lo resuelve en la escena la primera
@@ -127,7 +129,6 @@ public class RearSensorScreenView : MonoBehaviour
         Transform[] coverage,
         Transform[] contour,
         Transform monsterMarker,
-        TextMesh caption,
         Vector2 vehiclePosition,
         float scale,
         Transform[] fill = null,
@@ -142,7 +143,6 @@ public class RearSensorScreenView : MonoBehaviour
         coverageDots = coverage;
         contourBars = contour;
         this.monsterMarker = monsterMarker;
-        mapCaption = caption;
         mapVehiclePosition = vehiclePosition;
         mapScale = scale;
         fillBars = fill;
@@ -198,7 +198,6 @@ public class RearSensorScreenView : MonoBehaviour
         if (cellsRoot != null) cellsRoot.SetActive(false);
         if (mapRoot != null) mapRoot.SetActive(false);
         if (monsterMarker != null) monsterMarker.gameObject.SetActive(false);
-        if (mapCaption != null) mapCaption.text = string.Empty;
         SetActive(fillBars, false);
         SetActive(sectorOutline, false);
         if (frontArrow != null) frontArrow.gameObject.SetActive(false);
@@ -278,7 +277,7 @@ public class RearSensorScreenView : MonoBehaviour
 
     /// <summary>
     /// Dibuja la capa topográfica del abanico (un punto por dirección sondeada), la única línea del
-    /// terreno firme y la leyenda.
+    /// terreno firme.
     /// </summary>
     private void DrawScan()
     {
@@ -332,11 +331,6 @@ public class RearSensorScreenView : MonoBehaviour
                         MapPoint(contour[i].Value));
                 }
             }
-        }
-
-        if (mapCaption != null)
-        {
-            mapCaption.text = CaptionFor(scan, Scanner);
         }
 
         DrawFill(scan, samples);
@@ -448,21 +442,6 @@ public class RearSensorScreenView : MonoBehaviour
         Vector2 point = MapPoint(new Vector2(local.x, local.z));
         monsterMarker.localPosition = new Vector3(point.x, point.y, monsterMarker.localPosition.z);
         monsterMarker.gameObject.SetActive(true);
-    }
-
-    private static string CaptionFor(TerrainEdgeScan scan, RearTerrainScanner currentScanner)
-    {
-        if (currentScanner == null)
-        {
-            return "SIN ESCÁNER DE TERRENO";
-        }
-
-        if (!currentScanner.IsConfigured)
-        {
-            return "COBERTURA SIN CONFIGURAR";
-        }
-
-        return scan != null && scan.HasEdge ? "BORDE DE TERRENO FIRME" : "SIN BORDE EN LA COBERTURA";
     }
 
     private Vector2 MapPoint(Vector2 terrainPoint)

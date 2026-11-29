@@ -39,11 +39,106 @@ ffmpeg -hide_banner -nostats -i clip.wav \
 
 `input_i` es el LUFS integrado y `input_tp` el true peak.
 
-Para corregir un clip (con `I` = loudness objetivo, `TP` = techo de pico):
+## Si hay que tocar un clip
+
+Un clip **se puede recortar, limpiar y nivelar siempre que haga falta**: lo que no se regraba es el
+contenido. Si el sonido del diseño trae silencio de entrada, cola de sala, estéreo que el juego no usa o
+un nivel que no encaja, se edita el WAV. Lo que se arregla editando el clip **no** se arregla subiendo el
+fader del grupo (regla 1 de más abajo).
+
+Los clips de otras HUs no se tocan: uno mal nivelado es un hallazgo para el PM, no una edición silenciosa.
+
+### Herramientas
+
+| Herramienta | Para qué |
+|---|---|
+| `afinfo` (macOS) | formato real del archivo: canales, frecuencia, bits y duración. Es lo primero que se corre: un WAV puede llegar a 96 kHz estéreo 24-bit sin avisar. |
+| `ffmpeg` (y `ffprobe`) | recortar (`atrim`), pasar a mono y 44.1 kHz, quitar DC (`highpass=f=15`), fundidos (`afade`), normalizar (`loudnorm`, `volume`) y medir (`astats`). |
+| `python3` + `wave` + `numpy` | envolvente para decidir dónde cortar, cerrar lazos con crossfade circular y comprobar DC y saltos de empalme. |
+| Instalador de editor (`Tools > Rover-Dive > Audio`) | dejar el `.wav` como PCM mono 44.1 kHz en Unity y asignarlo en la escena. Nunca a mano en el inspector ni en el YAML. |
+
+`ffmpeg` se instala con `brew install ffmpeg`; `afinfo` viene con macOS y `numpy` con el `python3` del
+sistema en este equipo.
+
+### La receta
+
+1. **Medir el formato.** Sin esto no se sabe qué se está recortando.
 
 ```bash
-ffmpeg -i entrada.wav -af loudnorm=I=-23:TP=-2:LRA=11 -ar 44100 -ac 2 salida.wav
+afinfo clip.wav | grep -E "Data format|estimated duration"
 ```
+
+2. **Medir loudness, pico y DC.**
+
+```bash
+ffmpeg -hide_banner -nostats -i clip.wav -af loudnorm=I=-24:TP=-1.5:print_format=json -f null - 2>&1 \
+  | grep -E 'input_i|input_tp'
+ffmpeg -hide_banner -nostats -i clip.wav -af astats=measure_overall=DC_offset:measure_perchannel=none \
+  -f null - 2>&1 | grep "DC offset"
+```
+
+3. **Decidir el corte con la envolvente, no a ojo.** RMS en ventanas de 20–50 ms: dónde nace el ataque,
+   dónde muere la cola.
+
+```bash
+python3 - clip.wav <<'PY'
+import sys, wave, numpy as np
+w = wave.open(sys.argv[1]); sr, ch, n = w.getframerate(), w.getnchannels(), w.getnframes()
+d = np.frombuffer(w.readframes(n), dtype=np.int16).astype(float) / 32768.0
+d = d.reshape(-1, ch).mean(axis=1); w.close()
+win = int(0.05 * sr); k = len(d) // win
+db = 20 * np.log10(np.maximum(np.sqrt(np.mean(d[:k*win].reshape(k, win) ** 2, axis=1)), 1e-9))
+for i in range(min(k, 40)):
+    print("t=%5.2fs %6.1f dBFS %s" % (i * 0.05, db[i], "#" * int(max(0, (db[i] + 80) / 2))))
+PY
+```
+
+   Criterio: el ataque queda a **0 s** con 30–50 ms de pre-roll (evita que suene a corte), y el final
+   donde la cola cae bajo **−40 dBFS** o se acumula el 99 % de la energía. Un clip que se repite cada
+   0.5 s no puede durar 11 s.
+
+   > El bloque asume **PCM 16-bit** (lo que se entrega al proyecto). Un WAV de 24-bit —como llegan los
+   > del diseño— se decodifica a mano desde `np.uint8` en grupos de 3 bytes, o se convierte antes con
+   > `ffmpeg -i clip.wav -c:a pcm_s16le tmp.wav`.
+
+4. **Recortar, pasar a mono 44.1 kHz y quitar el DC.** Fundido de entrada de 3 ms y de salida de
+   0.15–0.25 s; sin el de salida, cortar en mitad de la señal deja un clic.
+
+```bash
+ffmpeg -y -i entrada.wav \
+  -af "atrim=start=1.45:end=4.20,asetpts=N/SR/TB,highpass=f=15,afade=t=in:st=0:d=0.003,afade=t=out:st=2.55:d=0.20" \
+  -ar 44100 -ac 1 -c:a pcm_s16le Assets/Audio/SFX/salida.wav
+```
+
+5. **Nivelar al objetivo de la banda** (−24 a −25 LUFS para efectos, techo −1.5 dBTP):
+
+   - **Clips cortos** (golpes, avisos, menos de 3 s): ganancia lineal con
+     `volume=<I objetivo − I medido>dB`. `loudnorm` necesita varios bloques de 400 ms y con 2 s de golpe
+     su medición no es estable; la ganancia sí desplaza el LUFS exacto y no toca el carácter.
+   - **Loops largos** (música de 19 s o más): `loudnorm` en dos pasadas con `measured_I`, `measured_TP`,
+     `measured_LRA`, `measured_thresh` y `offset` de la primera (ver la nota de la música de aviso
+     crítico). Si el empalme no cierra, se cierra con un crossfade circular de 60 ms en `numpy` y se
+     verifica que `|primer sample − último sample| < 0.05`.
+
+6. **Verificar y registrar.** Volver a medir con `loudnorm` y `astats`, comprobar duración y pico, añadir
+   la fila a la tabla de los WAV con su resultante en la mezcla y correr las pruebas de audio de la HU.
+
+7. **Importar en Unity con el instalador de la HU**: PCM, `DecompressOnLoad`, 44.1 kHz, `preloadAudioData`
+   y `forceToMono` según el clip. Es idempotente y deja la escena apuntando al clip; el `.meta` resultante
+   se commitea junto con el `.wav`.
+
+### Ejemplo real: los clips de impacto del terreno
+
+Los dos llegaron sin ser golpes de un solo uso —`impact_1_effect.wav` mono 44.1 kHz 24-bit de 11.02 s con
+el ataque en 1.50 s, y `impact_2_effect.wav` estéreo 96 kHz 24-bit de 4.00 s— y salieron así:
+
+| Clip | Entrada | Salida |
+|---|---|---|
+| `impact_1_effect.wav` | 11.02 s, ataque en 1.50 s, ~6 s de cola bajo −50 dBFS | `atrim 1.45→4.20`, **2.750 s**, mono 44.1 kHz, −25.00 LUFS, −6.19 dBTP, DC −0.000011 |
+| `impact_2_effect.wav` | 4.00 s, estéreo 96 kHz, 1.8 s de retumbe final | `atrim 0→2.22` y a mono, **2.220 s**, −25.01 LUFS, −5.88 dBTP, DC 0.000001 |
+
+Ganancia aplicada: −5.76 dB y −1.21 dB (la diferencia entre el LUFS medido tras el recorte y el objetivo
+de −25.0). El detalle de la mezcla está en la nota «Impacto del terreno (S6-06)».
 
 ## Los WAV del proyecto
 
@@ -62,6 +157,19 @@ Medidos con `loudnorm`. "Resultante" = LUFS del clip + 20·log10(volumen del Ins
 | `Assets/Audio/SFX/death_effect.wav` | −25.1 | −3.00 | 1.00 | SFX | −28.1 |
 | `Assets/Audio/SFX/breathing_effect.wav` | −23.0 | −5.4 | 0.70 | SFX | −29.1 LUFS |
 | `Assets/Audio/SFX/alarm_effect.wav` | −21.0 | −11.0 | 0.85 | SFX | −25.4 LUFS |
+| `Assets/Audio/SFX/impact_1_effect.wav` | −25.0 | −6.19 | 0.80 | SFX | −29.9 LUFS |
+| `Assets/Audio/SFX/impact_2_effect.wav` | −25.0 | −5.88 | 0.80 | SFX | −29.9 LUFS |
+| `Assets/Audio/SFX/chain_rattle_1_effect.wav` | −26.0 | −11.46 | 0.65–0.75 | SFX | −32.7 a −31.5 LUFS |
+| `Assets/Audio/SFX/chain_rattle_2_effect.wav` | −26.0 | −9.59 | 0.65–0.75 | SFX | −32.7 a −31.5 LUFS |
+| `Assets/Audio/SFX/chair_squeak_1_effect.wav` | −26.0 | −4.34 | 0.45 | SFX | −35.9 LUFS |
+| `Assets/Audio/SFX/chair_squeak_2_effect.wav` | −26.0 | −4.61 | 0.45 | SFX | −35.9 LUFS |
+| `Assets/Audio/SFX/chair_squeak_3_effect.wav` | −26.0 | −4.65 | 0.45 | SFX | −35.9 LUFS |
+| `Assets/Resources/Music/menu_soundtrack.wav` | −19.7 | −1.62 | 0.30 | Master | −33.2 LUFS |
+| `Assets/Resources/Audio/Manual/page_turn_1.wav` | −26.0 | −8.57 | 0.70 | SFX | −29.1 LUFS |
+| `Assets/Resources/Audio/Manual/page_turn_2.wav` | −26.0 | −9.66 | 0.70 | SFX | −29.1 LUFS |
+| `Assets/Resources/Audio/Manual/page_turn_3.wav` | −26.0 | −9.14 | 0.70 | SFX | −29.1 LUFS |
+| `Assets/Audio/Music/warning_1_loop.wav` | −24.0 | −7.3 | 0.65 | SFX | −30.7 LUFS |
+| `Assets/Audio/Music/warning_3_loop.wav` | −24.0 | −6.5 | 0.65 | SFX | −30.7 LUFS |
 
 ### Cómo leer esta tabla
 
@@ -70,12 +178,56 @@ Medidos con `loudnorm`. "Resultante" = LUFS del clip + 20·log10(volumen del Ins
   para que la acción siempre se oiga sin tapar el ambiente.
 - **Avisos críticos** (alarma de oxígeno, muerte) van por encima de todo: son volumen 0.85 y 1.0 en la
   fuente, con su propio punto en la cadena.
+- **La música de menú** (S6-01) es la cama más baja del juego a propósito: **−33 LUFS**, sin ningún otro
+  sonido compitiendo en la pantalla de arranque. Un efecto de interfaz a 0.70 (≈ −29 LUFS) queda unos
+  6 dB por encima, así que elegir, confirmar o borrar siempre se oye sobre la música.
 
-Ningún sonido satura: el clip más caliente queda en −7.08 dBTP y el techo del proyecto es −1 dBTP.
+Ningún sonido satura: el clip más caliente queda en −7.08 dBTP y el techo del proyecto es −1 dBTP. La
+música del menú entra a −1.62 dBTP, dentro del techo.
+
+### La música del menú (S6-01)
+
+`Assets/Resources/Music/menu_soundtrack.wav` — clip del diseño (GDD § 12, «Menu Soundtrack»), estéreo
+PCM 44.1 kHz, 2:04.5, **−19.72 LUFS / −1.62 dBTP**. Vive en `Resources` porque la pantalla de arranque se
+crea en runtime y no puede recibir el clip por serialización.
+
+- **Loop sin costura:** el clip termina en silencio (últimos 100 ms a −38 dB RMS) y el salto entre el
+  último y el primer sample es ~−32 dBFS, inaudible. Por eso se importa en **PCM** y no en Vorbis: el
+  codificador de Vorbis mete un hueco de decenas de milisegundos en cada vuelta.
+- **Corte al entrar:** se corta en seco antes de descongelar el `AudioListener`, para no mezclarse con el
+  ambiente del nivel (Regla 2 de la HU).
+- **Congelado:** va con `ignoreListenerPause = true`; el menú pausa el `AudioListener` y sin eso la
+  música quedaría muda.
+- **Primera entrada:** el menú abre en `BeforeSceneLoad`, cuando la escena —y su `AudioListener`— todavía
+  no existen. Una voz que arranca en ese instante queda «sonando» sin nadie que la renderice; por eso el
+  arranque no se da por cumplido hasta que hay un oyente y la voz se reinicia una sola vez cuando aparece.
+  Antes de este ajuste el tema solo se oía al volver al menú desde la partida.
+
+## Música del aviso crítico (S6-02)
+
+Dos clips del diseño (GDD § 12, «Warning Music»), estéreo PCM 44.1 kHz, normalizados en dos pasadas a
+−24.0 LUFS: `warning_1_loop.wav` (127.97 s, −7.3 dBTP) para el estado crítico de oxígeno o energía, y
+`warning_3_loop.wav` (19.14 s, −6.5 dBTP) para el monstruo muy cerca. El GDD lista tres avisos, pero
+«Warning 2» y «Warning 3» comparten enlace: existen dos audios distintos.
+
+- **Empalme:** `warning_1` termina en silencio (últimos 100 ms a −55 dBFS) y empalma sin retoque;
+  `warning_3` cortaba en mitad del contenido con un salto de 0.0346 (el mayor del archivo), así que se
+  cerró con un crossfade circular de 60 ms y el salto pasó a ser un paso normal de muestra.
+- **DC:** el MP3 del diseño traía −0.037 y el WAV +0.019; un `highpass=f=15` los dejó en 0.000012.
+- **Balance:** `warningVolume = 0.65` (ambiente 0.45 < motor 0.60 < **0.65** < efectos 0.70 < alarma 0.85)
+  → −30.7 LUFS: 8.2 dB sobre el ambiente calmado (−38.9), 3.2 dB sobre el ambiente tenso (−33.9),
+  1.6 dB bajo la respiración crítica (−29.1) y 5.3 dB bajo la alarma (−25.4).
+- **Calibración en el Inspector de `CriticalWarningMusic`:** `fadeInSeconds 0.8`, `fadeOutSeconds 1.2`,
+  `monsterCloseTension 0.60` y `monsterReleaseTension 0.50` (histéresis sobre la tensión del ambiente,
+  ≈ 6 m con el radio de 15 m), `energyCriticalPercent 20` (provisional: el GDD no define estado crítico
+  de energía, solo 0 como corte total).
 
 ## Grupos del mixer
 
-`Assets/Scripts/Audio/RoverAudioMixer.mixer`
+`Assets/Scripts/Audio/Resources/RoverAudioMixer.mixer`
+
+Es la misma mesa de siempre, movida a `Resources` para que una fuente creada en runtime (la música del
+menú) pueda engancharse al master. El GUID no cambió: las referencias de `SampleScene` siguen válidas.
 
 | Grupo | fileID | Ganancia | Qué va ahí |
 |---|---|---|---|
@@ -148,6 +300,82 @@ En el mismo momento se cableó el golpe de muerte del diseño: `Assets/Audio/SFX
 (mono 44.1 kHz, 6.44 s, −25.1 LUFS) es ahora `deathClip` en la escena, suena en una voz propia con
 `ignoreListenerPause = true` (el menú de fin de partida pausa el `AudioListener` en el mismo frame y en la
 fuente compartida de SFX el golpe quedaba mudo) y se corta la alarma antes de dispararlo.
+
+## Impacto del terreno (S6-06)
+
+`Assets/Audio/SFX/impact_1_effect.wav` y `impact_2_effect.wav` — los dos clips del diseño (GDD § 12,
+«Impact 1 Effect» / «Impact 2 Effect»), mono PCM 44.1 kHz, **2.750 s** y **2.220 s**, −25.0 LUFS.
+
+- **Recorte:** el Impact 1 llegó como mono 44.1 kHz 24-bit de 11.02 s con el ataque en 1.50 s (1.45 s de
+  retumbe antes) y ~6 s de cola por debajo de −50 dBFS; se recorta desde 1.45 s a 4.20 s. El Impact 2
+  llegó estéreo 96 kHz de 4.00 s con 1.8 s de retumbe final inaudible; se recorta a 2.22 s y se pasa a
+  mono. Los dos llevan fundido de salida de 0.20 s y `highpass=f=15` para el DC. Reproducir el archivo
+  entero haría llegar el golpe **1.45 s tarde** y ocuparía segundos de un sonido que se repite cada 0.5 s.
+- **Alternancia:** `PlayImpact()` alterna Impact 1 / Impact 2 choque a choque (`impactPlayed % 2`),
+  siempre empezando por el primero, en una voz propia (`impactSource`) con `Stop()` + `Play()`:
+  `loop = false` y nunca dos voces encimadas. Con un solo clip asignado suena ese en cada choque.
+- **Balance:** `impactVolume = 0.80` → **−29.9 LUFS**: 9.0 dB sobre el ambiente y el motor (−38.9 y
+  −38.9), 4.0 dB sobre el ambiente tenso (−33.9), 0.8 dB bajo la respiración crítica (−29.1), 1.8 dB bajo
+  la muerte (−28.1) y 4.5 dB bajo la alarma (−25.4). La escalera de faders queda 0.45 ambiente <
+  0.60 motor < 0.70 interfaz/respiración < **0.80 impacto** < 0.85 alarma < 1.00 muerte.
+- **Sin provisional:** si los clips faltan no suena nada. `TerrainAudioPlaceholders` sigue vivo porque su
+  `Crash` sirve al estruendo de la caída y su `Impact` al chasquido del balancín y al golpe del monstruo
+  como último recurso; ninguno está en el alcance de esta HU.
+
+## Cadena del foco colgante (S6-03)
+
+`Assets/Audio/SFX/chain_rattle_1_effect.wav` y `chain_rattle_2_effect.wav` — del clip del diseño (GDD § 12,
+«Chain Rattle Effect»). El archivo entregado dura **18.482 s** (estéreo 96 kHz 24-bit, −24.57 LUFS) y
+contiene **cinco tintineos** separados por silencio: 0.25–1.30, 3.29–4.22, 7.00–8.67, 10.36–14.34 y
+16.26–18.13. Reproducirlo entero pondría un tintineo de 18 s con cuatro silencios dentro cada vez que el
+foco se mece, así que se extrajeron **dos** de **0.80 s**: 7.00→7.78 (el de ataque más fuerte: −32.2 dBFS
+en los primeros 50 ms, 74 % de su energía en el primer 30 %) y 16.23→17.03.
+
+- **Recorte:** `atrim` a 0.80 s, `asetpts=N/SR/TB`, `highpass=f=15` para el DC, fundido de entrada de 5 ms
+  y de salida de 200 ms (st=0.60). Primer y último sample a 0, sin clic de empalme.
+- **Nivel:** ganancia lineal a **−26.0 LUFS** (medido: −25.98 y −26.02), TP **−11.46** y **−9.59 dBTP**,
+  DC 0.000000. Mono PCM 44.1 kHz.
+- **Disparo:** no es un temporizador ni una cama. `HangingLampRattle` lee el ángulo del foco, calcula su
+  *excursión* (media rápida de 0.06 s menos media lenta de 0.45 s) y dispara cuando supera **9°**, con
+  pico-sostén de 0.2 s y cadencia máxima de **un tintineo cada 0.8 s**. Medido sobre el rig de pruebas:
+  0 tintineos en 10 s de crucero a 5 m/s, 0 con el foco asentado en pendiente, y 1–4 por frenada, giro,
+  aceleración o entrada en pendiente.
+- **Balance:** volumen **0.65–0.75** según la intensidad → **−32.7 a −31.5 LUFS**: 6.2–7.4 dB sobre el
+  motor (−38.9) y el ambiente calmado (−38.9), 1.2–2.4 dB sobre el ambiente tenso (−33.9), y por debajo
+  de la respiración crítica (−29.1), el impacto (−29.9) y la alarma (−25.4). El recorrido de volumen es
+  corto a propósito (1.2 dB): la intensidad se nota sobre todo en **cuántas veces** tintinea. En el fader
+  empata con la estática de interferencia (0.75): el GDD no ordena esos dos efectos entre sí, y los dos
+  quedan por debajo de la alarma (0.85).
+- **Alternancia:** los dos clips se alternan tintineo a tintineo en una sola voz (`chainRattleSource`),
+  `loop = false` siempre. Sin clips del diseño no suena nada: no se sintetiza un sustituto.
+
+## Chirrido del sillón (S6-04)
+
+`Assets/Audio/SFX/chair_squeak_1_effect.wav`, `chair_squeak_2_effect.wav` y `chair_squeak_3_effect.wav`
+— tres variaciones del clip del diseño (GDD § 12, «Old Chair Squeaks Effect»), mono PCM 44.1 kHz,
+**0.40 s**, **0.56 s** y **0.49 s**, las tres a **−26.0 LUFS**.
+
+- **Recorte:** el archivo del diseño llegó como un montaje de **6.92 s** (mono 44.1 kHz, −27.0 LUFS, pico
+  −0.71 dBFS) con tres chirridos separados por silencio (0–0.29, 0.60–2.25, 3.81–6.13). Reproducirlo
+  entero pondría siete segundos de sonido con dos silencios dentro por cada giro, así que se recortan tres
+  trozos de dentro del propio montaje, cada uno en un valle natural del nivel:
+  `0.60→1.00` (ataque pleno, TP **−4.34 dBTP**, DC 0.000003), `1.27→1.83` (más sostenido, TP **−4.61**,
+  DC −0.000002) y `5.54→6.03` (más alto y entrecortado, TP **−4.65**, DC −0.000007). Fundidos de 5 ms y
+  10–20 ms y `highpass=f=15`; primer y último sample a 0.
+- **El Moaning Chair no entra.** El GDD lista dos sonidos de sillón, pero el PM descartó el segundo al
+  oírlo. La variedad sale de las **tres variaciones del mismo montaje**, no de un segundo archivo.
+- **Rotación:** `PlayChairSqueak()` rota las tres en una sola voz (`chairSqueakSource`,
+  `loop = false`), 1 → 2 → 3 → 1, así que dos giros seguidos nunca suenan igual y el orden es el mismo en
+  cada partida. Sin clips no suena nada: no se sintetiza un sustituto.
+- **Disparo:** `ChairSqueakAudio` lee el yaw del sillón en `CabinCameraLook.ViewYaw` (propiedad de solo
+  lectura, `baseYaw + localOffset.x`) y dispara por su **velocidad angular**: arranque **8 °/s**,
+  liberación **3 °/s**, rearme **0.15 s**, fundido de corte **0.08 s**. Medido sobre el amortiguado real de
+  la cámara a 60 fps: roce de 1° en 0.3 s → **3.3 °/s** (silencio), barrido de 18° en 0.3 s → **60 °/s**,
+  giro de 90° entre paredes → **550 °/s**. Un chirrido por episodio de giro; el rearme se cuenta desde que
+  la vista se detiene, no desde que el clip termina.
+- **Balance:** volumen **0.45** → **−35.9 LUFS**: 3.0 dB sobre el motor (−38.9) por ser un transitorio
+  corto, y en el fader empata con el ambiente (0.45) y queda por debajo de la cabina (0.55), el motor
+  (0.60), la cadena (0.65), la interfaz (0.70), el impacto (0.80), la alarma (0.85) y la muerte (1.00).
 
 ## Pendiente para la mezcla final
 

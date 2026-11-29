@@ -205,7 +205,7 @@ public class OxygenBreathingAudioTests
         AssignClip(audio, LoadDesignClip());
 
         // El grupo SFX real: sin él la aserción sería null == null y no probaría nada.
-        var mixer = AssetDatabase.LoadAssetAtPath<AudioMixer>("Assets/Scripts/Audio/RoverAudioMixer.mixer");
+        var mixer = AssetDatabase.LoadAssetAtPath<AudioMixer>("Assets/Scripts/Audio/Resources/RoverAudioMixer.mixer");
         Assert.IsNotNull(mixer, "falta el mixer del proyecto");
         AudioMixerGroup[] groups = mixer.FindMatchingGroups("SFX");
         Assert.Greater(groups.Length, 0, "el mixer debe tener un grupo SFX");

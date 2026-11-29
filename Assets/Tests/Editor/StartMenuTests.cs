@@ -41,6 +41,13 @@ public class StartMenuTests
     }
 
     [Test]
+    public void TheLevelScreenNamesTheMissions_WithoutSubtitles()
+    {
+        Assert.AreEqual("Misión 1", StartMenu.MissionTitle(1));
+        Assert.AreEqual("Misión 2", StartMenu.MissionTitle(2));
+    }
+
+    [Test]
     public void Scenario3_NewGame_AsksFirst_AndOnlyErasesWhenConfirmed()
     {
         progress.RecordLevelCompleted(1);
@@ -114,6 +121,26 @@ public class StartMenuTests
         Assert.AreEqual(StartMenuScreen.Options, menu.Screen);
         menu.Back();
         Assert.AreEqual(StartMenuScreen.Main, menu.Screen);
+    }
+
+    [Test]
+    public void Credits_ListEveryAuthorOfTheGame()
+    {
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "ROVER DIVE",
+                "",
+                "Juan Alfredo Gómez González",
+                "Tobías Gabriel Rodríguez Lujan",
+                "Aaron Alejandro Martinez Solis",
+                "Noé Abel Vargas López",
+                "Jonathan Iram Talavera Pardo",
+                "",
+                "Universidad Tecnológica de Torreón",
+                "Integradora II"
+            },
+            StartMenu.CreditsLines);
     }
 
     [Test]

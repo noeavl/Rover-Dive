@@ -41,4 +41,35 @@ public class CabinInteriorScreenAccessTests
             Object.DestroyImmediate(seat);
         }
     }
+
+    [Test]
+    public void PilotManual_IsInsideRightWallAndUnobstructed()
+    {
+        GameObject seat = new GameObject("PlayerSeat_S6-07_Manual");
+        seat.transform.position = Arena;
+        GameObject cabin = CabinInteriorBuilder.BuildHierarchy();
+        cabin.transform.SetParent(seat.transform, false);
+        try
+        {
+            PilotManual manual = PilotManual.Create(seat.transform);
+            Assert.IsNotNull(manual);
+            Vector3 local = seat.transform.InverseTransformPoint(manual.transform.position);
+            Assert.Less(local.x, CabinInteriorInfo.RightWallInnerFace,
+                "El manual debe quedar por dentro de la pared derecha de la cabina.");
+            Assert.Less(local.magnitude, 3f, "El manual debe quedar al alcance de la retícula.");
+
+            Physics.SyncTransforms();
+            Vector3 eye = seat.transform.position;
+            Vector3 target = manual.transform.position;
+            Assert.IsTrue(Physics.Raycast(eye, (target - eye).normalized, out RaycastHit hit, 3f),
+                "El raycast desde el asiento debe alcanzar el manual.");
+            Assert.IsNotNull(hit.collider.GetComponentInParent<PilotManual>(),
+                "Nada de la cabina debe ocluir el manual desde el asiento.");
+        }
+        finally
+        {
+            Object.DestroyImmediate(cabin);
+            Object.DestroyImmediate(seat);
+        }
+    }
 }

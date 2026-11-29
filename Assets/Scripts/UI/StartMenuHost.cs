@@ -13,10 +13,14 @@ public class StartMenuHost : MonoBehaviour
 
     private StartMenu menu;
     private bool open;
+    private StartMenuMusic music;
 
     public bool IsOpen => open;
 
     public StartMenu Menu => menu;
+
+    /// <summary>La música de la pantalla (S6-01). Se crea la primera vez que se pide.</summary>
+    public StartMenuMusic Music => music != null ? music : (music = gameObject.AddComponent<StartMenuMusic>());
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
@@ -74,6 +78,7 @@ public class StartMenuHost : MonoBehaviour
         if (Instance == this)
         {
             Instance = null;
+            if (music != null) music.Cut();
             Freeze(false);
         }
     }
@@ -86,10 +91,16 @@ public class StartMenuHost : MonoBehaviour
         open = true;
         flow.Fader.Alpha = 0f; // el menú trae su propio fondo negro
         Freeze(true);
+        Music.Play();          // la música del menú suena con el juego congelado (GDD § 12)
     }
 
-    private void StartMission(int mission)
+    /// <summary>
+    /// Entra a la misión elegida: corta la música del menú, descongela el juego y carga el nivel. El corte va
+    /// antes de <see cref="Freeze"/> para que no se mezcle con el ambiente del nivel (Regla 2 de S6-01).
+    /// </summary>
+    public void StartMission(int mission)
     {
+        Music.Cut();
         open = false;
         Freeze(false);
         GameFlow.EnsureExists().LoadMission?.Invoke(mission);
@@ -194,14 +205,22 @@ public class StartMenuHost : MonoBehaviour
                 break;
 
             case StartMenuScreen.Credits:
-                float cy = h * 0.1f;
+                // La lista crece con el equipo: el alto de renglón se calcula sobre el espacio disponible
+                // para que «Volver» siga entrando en pantalla con cualquier resolución y cualquier plantilla.
+                float creditTop = h * 0.08f;
+                float creditBottom = h * 0.86f;
+                float creditRows = StartMenu.CreditsLines.Length + 2f;   // + renglón y medio del botón
+                float creditRow = Mathf.Min(rowH, (creditBottom - creditTop) / creditRows);
+                int creditFont = Mathf.Max(10, Mathf.RoundToInt(creditRow / 1.6f));
+                float cy = creditTop;
                 foreach (string line in StartMenu.CreditsLines)
                 {
-                    MenuGui.Label(new Rect(x, cy, colW, rowH), line, line == StartMenu.Title ? MenuGui.FontSize(0.065f) : font);
-                    cy += rowH;
+                    int size = line == StartMenu.Title ? Mathf.RoundToInt(creditFont * 1.4f) : creditFont;
+                    MenuGui.Label(new Rect(x, cy, colW, creditRow), line, size);
+                    cy += creditRow;
                 }
 
-                if (MenuGui.Button(new Rect(x, cy + rowH, colW, rowH), "Volver", font))
+                if (MenuGui.Button(new Rect(x, cy + creditRow * 0.5f, colW, creditRow), "Volver", creditFont))
                 {
                     menu.Back();
                 }

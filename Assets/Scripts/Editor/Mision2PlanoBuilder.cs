@@ -40,7 +40,10 @@ public static class Mision2PlanoBuilder
             laRocaMaterial: laRoca,
             monster: MonsterProfile.Full,
             monsterPrefab: monsterPrefab,
-            monsterSpawnLocal: new Vector3(0f, 0f, -40f));
+            monsterSpawnLocal: new Vector3(0f, 0f, -40f),
+            beaconFaceMaterial: Mision1TutorialBuilder.EnsureMetaMaterial(LevelGeometryBuilder.DiamondMaterialPath, "RoverDive/GoalBeacon"),
+            beaconEdgeMaterial: Mision1TutorialBuilder.EnsureMetaMaterial(LevelGeometryBuilder.EdgeMaterialPath, "RoverDive/GoalBeacon"),
+            beaconHaloMaterial: Mision1TutorialBuilder.EnsureMetaMaterial(LevelGeometryBuilder.HaloMaterialPath, "RoverDive/GoalBeaconHalo"));
 
         AddNaturalAttractionPoints(level);
 

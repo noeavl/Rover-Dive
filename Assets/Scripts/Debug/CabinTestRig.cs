@@ -68,8 +68,9 @@ public static class CabinTestRig
         {
             // Cabina definitiva instalada (S6-07): el modelo cerrado ya aporta paredes, piso, techo y
             // montajes, así que no se monta la estructura de pruebas ni sus interactuables. Se conservan
-            // las pantallas de sensor provisionales (S3-03) y el foco colgante (S2-04) con el anclaje actual.
+            // las pantallas de sensor provisionales (S3-03), el manual del piloto y el foco colgante (S2-04).
             ProvisionalSensorScreens.Build(seat, seat.GetComponentInParent<VehicleSensorController>());
+            PilotManual.Create(seat);
 
             Rigidbody cabinBody = seat.GetComponentInParent<Rigidbody>();
             if (cabinBody != null)
@@ -145,6 +146,9 @@ public static class CabinTestRig
 
         // Pantallas provisionales de los sensores (S3-03), una por pared según el GDD 16.8.4.
         ProvisionalSensorScreens.Build(seat, seat.GetComponentInParent<VehicleSensorController>());
+
+        // Manual del piloto (HU del 29/11/2026): papel viejo en la pared derecha, debajo del Sensor Derecho.
+        PilotManual.Create(seat);
 
         // Piso interior para evitar la sensación de vacío o caída al mirar hacia abajo en la cabina.
         GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);

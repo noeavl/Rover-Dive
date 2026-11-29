@@ -115,3 +115,10 @@ InitTestScene*.unity*
 
 # Plan execution workspace (ledger, briefs, review packages)
 /.superpowers/sdd/
+
+# macOS
+.DS_Store
+
+# Resultados de las pruebas locales (Unity Test Framework)
+/test-results.xml
+/[Tt]est-[Rr]esults*.xml

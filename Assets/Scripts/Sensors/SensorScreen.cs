@@ -11,9 +11,16 @@ using UnityEngine;
 /// El GameObject necesita un Collider para que el raycast de la retícula lo detecte.
 /// </summary>
 [DisallowMultipleComponent]
-public class SensorScreen : MonoBehaviour
+public class SensorScreen : MonoBehaviour, ICabinFocusTarget
 {
     private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+
+    /// <summary>
+    /// Una pantalla de sensor necesita energía; el manual de papel no (HU del manual del piloto).
+    /// Con el vehículo apagado por energía 0 la retícula no la resalta y <see cref="CabinCameraLook"/>
+    /// no deja abrirla.
+    /// </summary>
+    public bool WorksWithoutPower => false;
 
     /// <summary>Texto que muestra la pantalla con el vehículo apagado por energía 0 (S4-02).</summary>
     public const string OffStateText = "SIN ENERGÍA";

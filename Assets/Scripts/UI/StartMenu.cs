@@ -44,9 +44,12 @@ public class StartMenu
         "",
         "Juan Alfredo Gómez González",
         "Tobías Gabriel Rodríguez Lujan",
+        "Aaron Alejandro Martinez Solis",
+        "Noé Abel Vargas López",
+        "Jonathan Iram Talavera Pardo",
         "",
-        "Universidad Tecnológica de Tijuana",
-        "Creación de Videojuegos"
+        "Universidad Tecnológica de Torreón",
+        "Integradora II"
     };
 
     private readonly GameProgress progress;
@@ -75,9 +78,10 @@ public class StartMenu
         }
     }
 
+    /// <summary>Nombre con el que la pantalla de niveles lista la misión: solo el número, sin subtítulo.</summary>
     public static string MissionTitle(int mission)
     {
-        return mission == GameFlow.FinalMission ? "Misión 2 — Planicie" : "Misión " + mission + " — Tutorial";
+        return "Misión " + mission;
     }
 
     /// <summary>Niveles que ofrece "Cargar": solo los desbloqueados (la misión 2 exige haber pasado la 1).</summary>

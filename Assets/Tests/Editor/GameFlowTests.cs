@@ -126,9 +126,11 @@ public class GameFlowTests
     // ---------------------------------------------------------------- Escenario 2 — Tutorial → nivel 2
 
     [Test]
-    public void Scenario2_CompletingMission1_FadesToBlack_AndStartsMission2()
+    public void Scenario2_CompletingMission1_FadesToBlack_AndWaitsForThePlayer()
     {
         StartMission(1);
+        var completedScreens = new List<int>();
+        flow.ShowLevelComplete = m => completedScreens.Add(m);
         level.NotifyGoalReached(level.Goals[0]);
 
         Advance(flow.VictorySignalSeconds - 0.1f);
@@ -139,8 +141,22 @@ public class GameFlowTests
 
         Advance(flow.FadeOutSeconds + 0.1f);
         Assert.AreEqual(1f, flow.Fader.Alpha, 1e-4f, "Negro total");
-        CollectionAssert.AreEqual(new[] { 2 }, loads, "Carga la misión 2");
+        Assert.AreEqual(GameFlowPhase.LevelCleared, flow.Phase, "El cierre espera al jugador");
+        CollectionAssert.AreEqual(new[] { 1 }, completedScreens, "Los dos botones, una sola vez");
+        CollectionAssert.IsEmpty(loads, "Nada se carga hasta que el jugador elija");
+    }
+
+    [Test]
+    public void Scenario2_NextLevel_LoadsMission2_OnlyWhenThePlayerAsks()
+    {
+        StartMission(1);
+        level.NotifyGoalReached(level.Goals[0]);
+        Advance(flow.VictorySignalSeconds + flow.FadeOutSeconds + 0.2f);
+
+        Assert.IsTrue(flow.ContinueToNextMission());
+        CollectionAssert.AreEqual(new[] { 2 }, loads);
         Assert.AreEqual(GameFlowPhase.Loading, flow.Phase);
+        Assert.IsFalse(flow.ContinueToNextMission(), "ya se eligió: no carga dos veces");
     }
 
     [Test]
@@ -149,6 +165,7 @@ public class GameFlowTests
         StartMission(1);
         level.NotifyGoalReached(level.Goals[0]);
         Advance(flow.VictorySignalSeconds + flow.FadeOutSeconds + 0.2f);
+        flow.ContinueToNextMission();
 
         // La escena recargada instala la misión 2 y su vehículo nuevo.
         Object.DestroyImmediate(level.gameObject);
@@ -171,11 +188,16 @@ public class GameFlowTests
         StartMission(2);
         bool finished = false;
         int credits = 0;
+        var completedScreens = new List<int>();
+        flow.ShowLevelComplete = m => completedScreens.Add(m);
         flow.ShowCredits = () => credits++;
         flow.GameFinished += () => finished = true;
 
         level.NotifyGoalReached(level.Goals[0]);
         Advance(flow.VictorySignalSeconds + flow.FadeOutSeconds + 0.2f);
+
+        CollectionAssert.IsEmpty(completedScreens,
+            "En el último nivel no hay «Siguiente nivel»: van los créditos");
 
         Assert.AreEqual(GameFlowPhase.Finished, flow.Phase);
         Assert.IsTrue(finished);
