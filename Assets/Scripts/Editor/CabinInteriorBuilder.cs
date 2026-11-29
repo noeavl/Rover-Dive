@@ -11,9 +11,11 @@ using UnityEngine.SceneManagement;
 /// <para>
 /// La cabina es un habitáculo cerrado de 3.6 × 4.2 × 4.0 m (ancho × fondo × alto) con el piso a
 /// <see cref="CabinInteriorInfo.FloorY"/> y el techo a <see cref="CabinInteriorInfo.CeilingY"/>. Solo la
-/// estructura lleva <see cref="BoxCollider"/>: paredes, techo y postes de esquina son sólidos; el piso es
-/// trigger para que no empuje el vehículo contra el terreno al iniciar (la cámara lo ve, pero la física
-/// no lo usa como suelo). La decoración y los soportes no bloquean la vista ni el apuntado.
+/// estructura lleva <see cref="BoxCollider"/>, y todos son trigger: la parte baja de la cabina queda por
+/// debajo del terreno (el asiento está a y = 1 m y el piso interior a -1 m del mundo), así que un collider
+/// sólido empujaría el vehículo al resolver la penetración con el suelo del mapa. Como trigger, la cabina
+/// sigue cerrando la envolvente para los raycasts de la retícula, pero no aporta colisión física. La
+/// decoración y los soportes no llevan collider.
 /// </para>
 /// </summary>
 public static class CabinInteriorBuilder
@@ -263,11 +265,12 @@ public static class CabinInteriorBuilder
             new Vector3(0f, CabinInteriorInfo.FloorY - CabinInteriorInfo.WallThickness * 0.5f, 0f), Quaternion.identity);
         EnergyTankBuilder.Piece(floor, "Slab", FloorPrefab, Vector3.zero, Quaternion.identity, slabSize,
             CabinInteriorMaterials.Floor);
-        // Trigger: el piso interior queda por debajo del terreno (FloorY = -2 m relativo al asiento, que
-        // está a y = 1 m). Un collider sólido ahí empuja el vehículo al resolver la penetración con el
-        // suelo del mapa y puede lanzarlo por encima del umbral de caída. Como trigger sigue cerrando la
-        // envolvente para los raycasts, pero no aporta colisión física.
-        AddBoxCollider(floor, slabSize, true);
+        // Trigger: toda la estructura es visual/oclusiva, no física. La parte baja de la cabina queda
+        // por debajo del terreno (FloorY = -2 m relativo al asiento, que está a y = 1 m). Un collider
+        // sólido ahí empuja el vehículo al resolver la penetración con el suelo del mapa y puede
+        // lanzarlo por encima del umbral de caída. Como trigger sigue cerrando la envolvente para los
+        // raycasts, pero no aporta colisión física.
+        AddBoxCollider(floor, slabSize);
 
         Transform ceiling = EnergyTankBuilder.Group(structure, "Techo_Cabina",
             new Vector3(0f, CabinInteriorInfo.CeilingY + CabinInteriorInfo.WallThickness * 0.5f, 0f), Quaternion.identity);
@@ -616,11 +619,12 @@ public static class CabinInteriorBuilder
             new Vector3(0.12f, 0.045f, WearThickness), CabinInteriorMaterials.Scuff);
     }
 
-    private static void AddBoxCollider(Transform target, Vector3 size, bool isTrigger = false)
+    private static void AddBoxCollider(Transform target, Vector3 size)
     {
         BoxCollider box = target.gameObject.AddComponent<BoxCollider>();
         box.size = size;
         box.center = Vector3.zero;
-        box.isTrigger = isTrigger;
+        // Trigger en toda la estructura: la cabina no debe empujar el vehículo contra el terreno.
+        box.isTrigger = true;
     }
 }

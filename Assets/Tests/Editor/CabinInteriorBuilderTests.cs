@@ -5,8 +5,8 @@ using Object = UnityEngine.Object;
 
 /// <summary>
 /// S6-07: el builder ensambla una cabina cerrada (cuatro paredes, piso, techo y postes de esquina) con
-/// colliders solo en la estructura: paredes, techo y postes sólidos; piso trigger para no empujar el
-/// vehículo contra el terreno. Así ningún rayo desde el asiento escapa del habitáculo.
+/// colliders trigger solo en la estructura: la parte baja queda bajo el terreno y no debe empujar el
+/// vehículo. Los triggers siguen cerrando la envolvente para los raycasts de la retícula.
 /// </summary>
 public class CabinInteriorBuilderTests
 {
@@ -94,19 +94,20 @@ public class CabinInteriorBuilderTests
     }
 
     [Test]
-    public void BuildHierarchy_FloorColliderIsTriggerAndStructureStaysSolid()
+    public void BuildHierarchy_StructureCollidersAreTriggersAndDoNotPushTheVehicle()
     {
         cabin = CabinInteriorBuilder.BuildHierarchy();
 
         BoxCollider floor = cabin.transform.Find("Structure/Piso_Cabina").GetComponent<BoxCollider>();
         BoxCollider ceiling = cabin.transform.Find("Structure/Techo_Cabina").GetComponent<BoxCollider>();
         BoxCollider wall = cabin.transform.Find("Structure/Pared_Frente").GetComponent<BoxCollider>();
+        BoxCollider post = cabin.transform.Find("Structure/Corners/Frente_Derecha").GetComponent<BoxCollider>();
 
         Assert.IsNotNull(floor, "El piso debe conservar su collider para cerrar la envolvente.");
-        Assert.IsTrue(floor.isTrigger,
-            "El piso interior queda bajo el terreno: debe ser trigger para no empujar el vehículo al iniciar.");
-        Assert.IsFalse(ceiling.isTrigger, "El techo debe ser sólido.");
-        Assert.IsFalse(wall.isTrigger, "Las paredes deben ser sólidas.");
+        Assert.IsTrue(floor.isTrigger, "El piso interior queda bajo el terreno: no debe empujar el vehículo.");
+        Assert.IsTrue(ceiling.isTrigger, "El techo no debe empujar el vehículo.");
+        Assert.IsTrue(wall.isTrigger, "Las paredes se entierran parcialmente: no deben empujar el vehículo.");
+        Assert.IsTrue(post.isTrigger, "Los postes se entierran parcialmente: no deben empujar el vehículo.");
     }
 
     [Test]
