@@ -128,6 +128,9 @@ public static class CabinTestRig
         // Pantallas provisionales de los sensores (S3-03), una por pared según el GDD 16.8.4.
         ProvisionalSensorScreens.Build(seat, seat.GetComponentInParent<VehicleSensorController>());
 
+        // Manual del piloto (HU del 29/11/2026): papel viejo en la pared derecha, debajo del Sensor Derecho.
+        PilotManual.Create(seat);
+
         // Piso interior para evitar la sensación de vacío o caída al mirar hacia abajo en la cabina.
         GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
         floor.name = "TestCabin_Floor";

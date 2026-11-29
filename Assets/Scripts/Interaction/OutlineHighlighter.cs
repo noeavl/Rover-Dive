@@ -112,4 +112,36 @@ public class OutlineHighlighter : MonoBehaviour
         if (outlineMaterial != null)
             outlineMaterial.SetColor("_OutlineColor", color);
     }
+
+    /// <summary>
+    /// Fija los renderers que se contornean y reconstruye el contorno. Lo usan los objetos creados por
+    /// código (el manual del piloto), que no pueden serializar <c>targetRenderers</c> desde el Inspector.
+    /// </summary>
+    public void Configure(Renderer[] renderers)
+    {
+        if (outlineObjects != null)
+        {
+            foreach (GameObject outlineObject in outlineObjects)
+            {
+                if (outlineObject == null)
+                {
+                    continue;
+                }
+
+                if (Application.isPlaying)
+                {
+                    Destroy(outlineObject);
+                }
+                else
+                {
+                    DestroyImmediate(outlineObject);
+                }
+            }
+        }
+
+        outlineObjects = null;
+        targetRenderers = renderers;
+        isOn = false;
+        BuildOutline();
+    }
 }
