@@ -41,6 +41,13 @@ public class StartMenuTests
     }
 
     [Test]
+    public void TheLevelScreenNamesTheMissions_WithoutSubtitles()
+    {
+        Assert.AreEqual("Misión 1", StartMenu.MissionTitle(1));
+        Assert.AreEqual("Misión 2", StartMenu.MissionTitle(2));
+    }
+
+    [Test]
     public void Scenario3_NewGame_AsksFirst_AndOnlyErasesWhenConfirmed()
     {
         progress.RecordLevelCompleted(1);
