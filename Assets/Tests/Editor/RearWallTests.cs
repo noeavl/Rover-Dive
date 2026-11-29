@@ -360,7 +360,18 @@ public class RearWallTests
                 foreach (Bounds b in resources)
                 {
                     Vector3 v = cam.WorldToViewportPoint(b.center);
-                    if (v.z > 0f && v.x > 0.05f && v.x < 0.95f && v.y > 0.05f && v.y < 0.95f)
+                    if (v.z <= 0f)
+                        continue;
+
+                    // Un recurso cuenta como "a la vista" si su envolvente proyectada se solapa con el
+                    // área visible (0.05..0.95), no solo si su centro cae dentro: la cabina estrecha
+                    // (S6-07) acerca los mandos y su centro puede quedar en el borde con el cuerpo aún
+                    // visible. Se aproxima el rectángulo proyectado con los semiejes X e Y de la envolvente.
+                    Vector3 ex = cam.WorldToViewportPoint(b.center + new Vector3(b.extents.x, 0f, 0f));
+                    Vector3 ey = cam.WorldToViewportPoint(b.center + new Vector3(0f, b.extents.y, 0f));
+                    float rx = Mathf.Abs(ex.x - v.x);
+                    float ry = Mathf.Abs(ey.y - v.y);
+                    if (v.x + rx > 0.05f && v.x - rx < 0.95f && v.y + ry > 0.05f && v.y - ry < 0.95f)
                         visible++;
                 }
                 Assert.GreaterOrEqual(visible, 2, $"Yaw {yaw:0}°, pitch {pitch:0}°: solo {visible} recursos a la vista.");
