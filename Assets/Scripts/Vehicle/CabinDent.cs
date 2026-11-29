@@ -124,7 +124,7 @@ public class CabinDent : MonoBehaviour
 
         foreach (Renderer candidate in GetComponentsInChildren<Renderer>(true))
         {
-            if (!IsWall(candidate.gameObject.name))
+            if (!IsWallInHierarchy(candidate.transform))
             {
                 continue;
             }
@@ -145,6 +145,24 @@ public class CabinDent : MonoBehaviour
     {
         return !string.IsNullOrEmpty(objectName)
             && (objectName.Contains("Wall") || objectName.Contains("Pared"));
+    }
+
+    /// <summary>
+    /// True si <paramref name="candidate"/> o alguno de sus ancestros se llama como una pared. Los
+    /// renderers del modelo cuelgan de grupos <c>Pared_*</c> y el GameObject del renderer se llama
+    /// <c>Mesh</c>, así que hay que mirar la jerarquía y no solo el nombre propio.
+    /// </summary>
+    private static bool IsWallInHierarchy(Transform candidate)
+    {
+        for (Transform current = candidate; current != null; current = current.parent)
+        {
+            if (IsWall(current.name))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Medio grosor de la pared en la dirección <paramref name="axis"/>.</summary>

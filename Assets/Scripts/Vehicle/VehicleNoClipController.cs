@@ -371,12 +371,22 @@ public class VehicleNoClipController : MonoBehaviour
         if (renderer.GetComponentInParent<SensorScreen>() != null)
             return true;
 
-        string name = renderer.gameObject.name;
-        return name.Contains("Wall")
-            || name.Contains("Pared")
-            || name.Contains("Ceiling")
-            || name.Contains("Techo")
-            || name.Contains("Floor")
-            || name.Contains("Piso");
+        // Los renderers de la cabina cuelgan de grupos (Pared_*, Piso_Cabina, Techo_Cabina) y el
+        // GameObject del renderer se llama "Mesh": hay que mirar también los ancestros.
+        for (Transform candidate = renderer.transform; candidate != null; candidate = candidate.parent)
+        {
+            string name = candidate.name;
+            if (name.Contains("Wall")
+                || name.Contains("Pared")
+                || name.Contains("Ceiling")
+                || name.Contains("Techo")
+                || name.Contains("Floor")
+                || name.Contains("Piso"))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
