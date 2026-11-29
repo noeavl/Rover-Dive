@@ -276,6 +276,8 @@ public class EnergyTankBuilderTests
         Assert.Less(fromSeat.y, -0.5f, "Debe quedar por debajo de la línea de visión.");
         Assert.LessOrEqual(Mathf.Abs(fromSeat.x), CabinInteriorInfo.HalfWidth,
             "El eje del tanque debe quedar dentro del ancho de la pared estrecha (±1.8 m).");
+        Assert.LessOrEqual(Mathf.Abs(EnergyTankBuilder.SeatOffset.x - fromSeat.x), 0.01f,
+            "El tanque de la escena debe quedar en el desplazamiento lateral de SeatOffset (S6-07).");
         Assert.Greater(Vector3.Dot(sceneTank.forward, vehicle.transform.forward), 0.95f, "El dial mira hacia el asiento.");
 
         EnergyGaugeDial dial = sceneTank.GetComponentInChildren<EnergyGaugeDial>(true);

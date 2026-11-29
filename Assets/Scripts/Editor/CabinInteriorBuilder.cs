@@ -123,6 +123,27 @@ public static class CabinInteriorBuilder
     }
 
     /// <summary>
+    /// Regenera el prefab de la cabina (para que incluya los soportes de pantalla y el desgaste más
+    /// recientes) y lo instala bajo <c>Rover_Vehicle/PlayerSeat</c> en SampleScene, guardando la escena.
+    /// Es el instalador re-ejecutable que sustituye a la estructura provisional de <see cref="CabinTestRig"/>.
+    /// </summary>
+    [MenuItem("Tools/Rover-Dive/Install Cabin Interior in SampleScene")]
+    public static void InstallInSampleScene()
+    {
+        // El prefab guardado puede estar desactualizado (las pruebas lo regeneran y lo revierten): se
+        // reconstruye siempre antes de instanciar para que la escena reciba la última geometría.
+        BuildCabinPrefab();
+
+        Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        if (InstallInScene(scene) != null)
+        {
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("[CabinInteriorBuilder] Cabina instalada en SampleScene y escena guardada.");
+        }
+    }
+
+    /// <summary>
     /// Instala (o reinstala) la cabina como hija de <c>PlayerSeat</c> en la escena indicada. El modelo
     /// cuelga del asiento con su origen local en (0,0,0), tal como define <see cref="CabinInteriorInfo"/>.
     /// </summary>

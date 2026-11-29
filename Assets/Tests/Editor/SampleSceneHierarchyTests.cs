@@ -1033,6 +1033,31 @@ public class SampleSceneHierarchyTests
     }
 
     /// <summary>
+    /// S6-07: la cabina definitiva (<see cref="CabinInteriorInfo.RootName"/>) cuelga de PlayerSeat y la
+    /// estructura provisional de <see cref="CabinTestRig"/> (TestWall_*, TestCabin_Floor/Ceiling) ya no se
+    /// guarda en la escena. Si falla, se repara con
+    /// <c>Tools/Rover-Dive/Install Cabin Interior in SampleScene</c>.
+    /// </summary>
+    [Test]
+    public void SampleScene_HasInstalledCabinAndNoTestShell()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+
+        var seat = GameObject.Find("PlayerSeat");
+        Assert.IsNotNull(seat, "PlayerSeat debe existir en SampleScene");
+        Assert.IsNotNull(seat.transform.Find(CabinInteriorInfo.RootName),
+            "La cabina definitiva debe colgar de PlayerSeat (S6-07)");
+
+        foreach (Transform child in seat.transform)
+        {
+            Assert.IsFalse(child.name.StartsWith("TestWall_"),
+                $"La escena no debe guardar la pared de pruebas '{child.name}'.");
+        }
+        Assert.IsNull(seat.transform.Find("TestCabin_Floor"), "La escena no debe guardar el piso de pruebas.");
+        Assert.IsNull(seat.transform.Find("TestCabin_Ceiling"), "La escena no debe guardar el techo de pruebas.");
+    }
+
+    /// <summary>
     /// Ejecuta todas las suites de pruebas del proyecto bajo demanda desde el menú de Unity.
     /// No se ejecuta automáticamente en domain reload para no interrumpir el flujo interactivo ni modificar la escena activa.
     /// </summary>
