@@ -382,7 +382,7 @@ public class LeftSensorMinigameTests
         Assert.AreEqual(2, view.VisibleStrokeCount);
         Assert.IsFalse(view.IsLiveStrokeVisible);
         Assert.IsTrue(view.IsMapVisible);
-        Assert.AreEqual("BORDE DE TERRENO FIRME", view.MapCaption);
+        AssertNoMapCaption(view);
         // El Izquierdo ya no dibuja contorno amarillo; rellena el terreno transitable.
         Assert.AreEqual(0, view.VisibleContourSegmentCount);
         Assert.Greater(view.VisibleFillSegmentCount, 0);
@@ -394,14 +394,14 @@ public class LeftSensorMinigameTests
     }
 
     [Test]
-    public void Screen_SaysThereIsNoEdge_OnFlatGround()
+    public void Screen_OnFlatGround_DrawsNoEdgeLine_AndNoCaption()
     {
         AddFlatGround();
         leftScreen.BeginFocus();
         SolveWithPointer();
         view.Refresh();
 
-        Assert.AreEqual("SIN BORDE EN LA COBERTURA", view.MapCaption);
+        AssertNoMapCaption(view);
         Assert.AreEqual(0, view.VisibleContourSegmentCount);
     }
 
@@ -765,5 +765,18 @@ public class LeftSensorMinigameTests
         Assert.IsTrue(view.IsActiveSectorVisible, "El sector izquierdo se resalta");
         // El sector del Izquierdo cubre laterales y parte trasera (x<0 y z<0 en el mapa).
         Assert.IsTrue(view.IsActiveSectorOnLeftSide(), "El sector incluye el lado izquierdo");
+    }
+
+    /// <summary>
+    /// El mapa ya no escribe el estado del borde en texto: el borde se lee en el relleno y el contorno.
+    /// Se comprueba que no queda ningún rótulo «MapCaption» en la pantalla.
+    /// </summary>
+    private static void AssertNoMapCaption(Component view)
+    {
+        foreach (TextMesh text in view.GetComponentsInChildren<TextMesh>(true))
+        {
+            Assert.AreNotEqual("MapCaption", text.gameObject.name,
+                "la pantalla del sensor no debe llevar el texto de borde de terreno firme");
+        }
     }
 }

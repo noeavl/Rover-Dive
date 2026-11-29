@@ -27,7 +27,6 @@ public class LeftSensorScreenView : MonoBehaviour
     [SerializeField] private GameObject mapRoot;
     [SerializeField] private Transform[] coverageDots;
     [SerializeField] private Transform[] contourBars;
-    [SerializeField] private TextMesh mapCaption;
     [Tooltip("Posición del vehículo en el mapa (m sobre la pantalla).")]
     [SerializeField] private Vector2 mapVehiclePosition = new Vector2(0.19f, -0.091f);
     [Tooltip("Metros de pantalla por metro de terreno.")]
@@ -79,7 +78,6 @@ public class LeftSensorScreenView : MonoBehaviour
     public bool IsMapVisible => mapRoot != null && mapRoot.activeSelf;
 
     /// <summary>Leyenda del mapa.</summary>
-    public string MapCaption => mapCaption != null ? mapCaption.text : string.Empty;
 
     /// <summary>Escáner del terreno (se resuelve en el vehículo o en la escena si queda vacío).</summary>
     public LateralTerrainScanner Scanner
@@ -126,7 +124,6 @@ public class LeftSensorScreenView : MonoBehaviour
         GameObject map,
         Transform[] coverage,
         Transform[] contour,
-        TextMesh caption,
         Vector2 vehiclePosition,
         float scale,
         Transform[] fill = null,
@@ -142,7 +139,6 @@ public class LeftSensorScreenView : MonoBehaviour
         mapRoot = map;
         coverageDots = coverage;
         contourBars = contour;
-        mapCaption = caption;
         mapVehiclePosition = vehiclePosition;
         mapScale = scale;
         fillBars = fill;
@@ -206,7 +202,6 @@ public class LeftSensorScreenView : MonoBehaviour
         if (gridRoot != null) gridRoot.SetActive(false);
         if (mapRoot != null) mapRoot.SetActive(false);
         if (liveStrokeBar != null) liveStrokeBar.gameObject.SetActive(false);
-        if (mapCaption != null) mapCaption.text = string.Empty;
         SetActive(fillBars, false);
         SetActive(sectorOutline, false);
         if (frontArrow != null) frontArrow.gameObject.SetActive(false);
@@ -409,13 +404,6 @@ public class LeftSensorScreenView : MonoBehaviour
                     contourBars[i].gameObject.SetActive(false);
                 }
             }
-        }
-
-        if (mapCaption != null)
-        {
-            mapCaption.text = scan == null
-                ? "SIN ESCÁNER DE TERRENO"
-                : scan.HasEdge ? "BORDE DE TERRENO FIRME" : "SIN BORDE EN LA COBERTURA";
         }
 
         DrawFill(scan, samples);

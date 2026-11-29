@@ -375,7 +375,7 @@ public class FrontSensorMinigameTests
 
         HoldFor(2f);
         view.Refresh();
-        Assert.AreEqual("DISTANCIA 76.0 m", view.DistanceLabel);
+        Assert.AreEqual("76.0 m", view.DistanceLabel, "el valor con su unidad habla solo: sin rótulo");
         Assert.AreEqual(4, view.VisibleDotCount(FrontTrack.Left), "Puntos cada 10 m hasta el obstáculo (~50 m)");
         Assert.AreEqual(7, view.VisibleDotCount(FrontTrack.Right), "Puntos cada 10 m hasta 76 m");
         Assert.IsTrue(view.IsBlockedMarkVisible(FrontTrack.Left));
@@ -394,7 +394,7 @@ public class FrontSensorMinigameTests
         minigame.Begin();
         view.Refresh();
 
-        Assert.AreEqual("DISTANCIA 0.0 m", view.DistanceLabel);
+        Assert.AreEqual("0.0 m", view.DistanceLabel, "sin rótulo tampoco al arrancar");
         Assert.AreEqual(0, view.VisibleDotCount(FrontTrack.Left));
         Assert.AreEqual(0, view.VisibleDotCount(FrontTrack.Right));
         Assert.IsFalse(view.IsBlockedMarkVisible(FrontTrack.Left));

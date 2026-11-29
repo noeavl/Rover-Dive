@@ -129,7 +129,8 @@ public class FrontSensorScreenView : MonoBehaviour
         float max = minigame.MaxDistance;
         if (distanceText != null)
         {
-            distanceText.text = "DISTANCIA " + minigame.CurrentDistance.ToString("0.0", CultureInfo.InvariantCulture) + " m";
+            // Sin rótulo: el número con su unidad se lee solo y deja el panel limpio (S3-04).
+            distanceText.text = minigame.CurrentDistance.ToString("0.0", CultureInfo.InvariantCulture) + " m";
         }
 
         DrawTrace(minigame.LeftTrace, leftDots, leftBlockedMark, leftClearMark, max);
