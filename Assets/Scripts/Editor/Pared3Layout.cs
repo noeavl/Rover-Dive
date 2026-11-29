@@ -17,10 +17,10 @@ public static class Pared3Layout
     // Ancho útil de la pared: ±1.8 m (habitáculo estrecho, S6-07). Reparto (x del eje de cada pieza):
     //   tanque de energía  -0.45 (acostado; el modelo se desplaza lo mínimo para caber en ±1.8 m)
     //   manivela           -1.2  (sobre el tanque de energía, a un lado de la pantalla del sensor trasero)
-    //   tanque de oxígeno  +1.3  (de pie sobre el terreno)
+    //   tanque de oxígeno  +1.3  (de pie sobre el terreno, más cerca del asiento que el de energía)
     //   palanca de vaivén  +1.2  (sobre el tanque de oxígeno, el recurso que reinicia)
     public static readonly Vector3 EnergySeatOffset = EnergyTankBuilder.SeatOffset;
-    public static readonly Vector3 OxygenSeatOffset = new Vector3(1.3f, -0.53f, -1.8f);
+    public static readonly Vector3 OxygenSeatOffset = new Vector3(1.3f, -0.53f, -1.7f);
     // La rueda de la manivela sale de la pared sobre su husillo (CrankBuilder.WallOffset) para quedar dentro
     // del alcance de la retícula (3 m): su cara queda a ~2.1 m del asiento.
     public static readonly Vector3 CrankSeatOffset = new Vector3(-1.2f, 0.25f, -1.15f);

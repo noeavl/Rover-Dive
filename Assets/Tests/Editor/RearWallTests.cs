@@ -261,6 +261,56 @@ public class RearWallTests
     }
 
     [Test]
+    public void OxygenDial_IsHitBeforeTheEnergyTank_NoOcclusion()
+    {
+        // El tanque de oxígeno debe quedar por delante (más cerca del asiento) que el de energía, de
+        // modo que su dial nunca quede ocluido por el ancho tanque de energía (3.27 m).
+        GameObject seat = new GameObject("PlayerSeat_S6-07_OxyOcclusion");
+        seat.transform.position = new Vector3(-1700f, 0f, -1700f);
+        GameObject energy = EnergyTankBuilder.BuildTankHierarchy();
+        GameObject oxygen = OxygenTankBuilder.BuildTankHierarchy();
+        try
+        {
+            energy.transform.position = seat.transform.position + Pared3Layout.EnergySeatOffset;
+            oxygen.transform.position = seat.transform.position + Pared3Layout.OxygenSeatOffset;
+
+            // Los tanques son informativos (sin collider); se añaden mallas de colisión temporales para
+            // que el raycast siga la geometría real (un AABB del tanque de energía lo haría ocluir falsamente).
+            AddTempMeshColliders(energy);
+            AddTempMeshColliders(oxygen);
+            Physics.SyncTransforms();
+
+            Transform dial = oxygen.GetComponentInChildren<OxygenGaugeDial>(true).transform;
+            Vector3 eye = seat.transform.position;
+            Vector3 target = dial.position;
+            Assert.IsTrue(Physics.Raycast(eye, (target - eye).normalized, out RaycastHit hit, 3f),
+                "El rayo desde el asiento debe alcanzar el dial del oxígeno.");
+            Assert.IsTrue(IsWithin(hit.collider.transform, oxygen.transform),
+                "El dial del oxígeno no debe quedar ocluido por el tanque de energía.");
+            Assert.IsFalse(IsWithin(hit.collider.transform, energy.transform),
+                "El tanque de energía no debe interponerse delante del oxígeno.");
+        }
+        finally
+        {
+            Object.DestroyImmediate(energy);
+            Object.DestroyImmediate(oxygen);
+            Object.DestroyImmediate(seat);
+        }
+    }
+
+    private static bool IsWithin(Transform target, Transform root) =>
+        target == root || target.IsChildOf(root);
+
+    private static void AddTempMeshColliders(GameObject go)
+    {
+        foreach (MeshFilter filter in go.GetComponentsInChildren<MeshFilter>(true))
+        {
+            var meshCollider = filter.gameObject.AddComponent<MeshCollider>();
+            meshCollider.sharedMesh = filter.sharedMesh;
+        }
+    }
+
+    [Test]
     public void SampleScene_CrankIsWithinReticleReachAndNothingBlocksTheAim()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
