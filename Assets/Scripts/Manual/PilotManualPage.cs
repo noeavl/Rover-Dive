@@ -8,8 +8,8 @@ using UnityEngine;
 /// </summary>
 public sealed class PilotManualPage : MonoBehaviour
 {
-    private static readonly Color Ink = new Color(0.20f, 0.15f, 0.10f);
-    private static readonly Color TitleInk = new Color(0.13f, 0.10f, 0.07f);
+    private static readonly Color Ink = new Color(0.10f, 0.08f, 0.06f);
+    private static readonly Color TitleInk = new Color(0.07f, 0.05f, 0.04f);
 
     // El grupo Content gira 180° en Y: su -Z local cae sobre el +Z de la hoja (la cara que ve el
     // jugador) y, sobre todo, el TextMesh queda legible (en este proyecto se lee desde su -Z, como

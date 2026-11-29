@@ -113,10 +113,16 @@ public static class ManualPaper
         material.SetFloat("_Smoothness", 0.08f);
         material.SetFloat("_Metallic", 0f);
 
-        // La cabina está casi a oscuras: sin un poco de emisión el papel se lee como una mancha negra.
-        // La emisión es tenue y no borra la textura, que sigue aportando grano, manchas y borde.
+        // La cabina está casi a oscuras: sin emisión el papel se lee como una mancha negra y el texto
+        // queda flotando en el aire. La emisión usa la propia textura como mapa, así el grano, las
+        // manchas y el borde oscurecido se ven; con un color plano la hoja sería un rectángulo liso.
+        if (texture != null)
+        {
+            material.SetTexture("_EmissionMap", texture);
+        }
+
         material.EnableKeyword("_EMISSION");
-        material.SetColor("_EmissionColor", new Color(0.26f, 0.23f, 0.18f));
+        material.SetColor("_EmissionColor", new Color(0.75f, 0.72f, 0.62f));
         return material;
     }
 }
