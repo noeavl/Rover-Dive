@@ -30,8 +30,8 @@ public static class CabinInteriorBuilder
     private const string CeilingPrefab = KitDir + "Ceiling/Ceiling4_4.prefab";
     private const string PipePrefab = "Assets/Pipes/Prefabs/PipeMiddleShort.prefab";
 
-    // Cada panel modular se escala a 1.8 × 2.0 m; dos columnas y dos filas cubren la pared de 3.6 × 4.0 m
-    // con un solape de 0.02 m que cierra las juntas.
+    // Cada panel modular se escala a 1.8 × 2.0 m; dos columnas (con 0.02 m de solape) y dos filas
+    // cubren exactamente la pared de 3.6 × 4.0 m sin dejar rendija contra el piso ni el techo.
     private const float PanelWidth = 1.8f;
     private const float PanelHeight = 2.0f;
     private const float PanelOverlap = 0.02f;
@@ -145,7 +145,9 @@ public static class CabinInteriorBuilder
         Transform wall = EnergyTankBuilder.Group(structure, name, localPos, localRot);
 
         float columnOffset = PanelWidth * 0.5f - PanelOverlap * 0.5f;
-        float rowOffset = PanelHeight * 0.5f - PanelOverlap * 0.5f;
+        // Las dos filas se encuentran exactamente en y = 0 y llegan a ±2.0 m: la pared mide 4.0 m
+        // (sin solape vertical que deje una rendija de ~1 cm contra el piso o el techo).
+        float rowOffset = PanelHeight * 0.5f;
         Vector3 panelSize = new Vector3(PanelWidth, PanelHeight, CabinInteriorInfo.WallThickness);
 
         for (int row = 0; row < 2; row++)
@@ -159,8 +161,8 @@ public static class CabinInteriorBuilder
             }
         }
 
-        // Un único collider sólido cubre toda la pared (el solape ya cierra las juntas).
-        AddBoxCollider(wall, new Vector3(PanelWidth * 2f - PanelOverlap, PanelHeight * 2f - PanelOverlap,
+        // Un único collider sólido cubre toda la pared: 4.0 m de alto para cerrar contra piso y techo.
+        AddBoxCollider(wall, new Vector3(PanelWidth * 2f - PanelOverlap, PanelHeight * 2f,
             CabinInteriorInfo.WallThickness));
     }
 

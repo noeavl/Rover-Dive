@@ -73,6 +73,26 @@ public class CabinInteriorBuilderTests
     }
 
     [Test]
+    public void BuildHierarchy_LocksTheFloorCeilingAndWallHeightContract()
+    {
+        cabin = CabinInteriorBuilder.BuildHierarchy();
+
+        BoxCollider floor = cabin.transform.Find("Structure/Piso_Cabina").GetComponent<BoxCollider>();
+        BoxCollider ceiling = cabin.transform.Find("Structure/Techo_Cabina").GetComponent<BoxCollider>();
+        Assert.AreEqual(CabinInteriorInfo.FloorY, floor.transform.localPosition.y + floor.size.y * 0.5f, 1e-4f,
+            "La cara superior del piso debe quedar en FloorY (-2.0).");
+        Assert.AreEqual(CabinInteriorInfo.CeilingY, ceiling.transform.localPosition.y - ceiling.size.y * 0.5f, 1e-4f,
+            "La cara inferior del techo debe quedar en CeilingY (+2.0).");
+
+        foreach (string wall in new[] { "Pared_Frente", "Pared_Derecha", "Pared_Atras", "Pared_Izquierda" })
+        {
+            BoxCollider box = cabin.transform.Find("Structure/" + wall).GetComponent<BoxCollider>();
+            Assert.AreEqual(CabinInteriorInfo.CeilingY - CabinInteriorInfo.FloorY, box.size.y, 1e-4f,
+                $"{wall} debe medir 4.0 m de alto para no dejar rendija.");
+        }
+    }
+
+    [Test]
     public void BuildCabinPrefab_SavesThePrefabAtTheContractPath()
     {
         GameObject prefab = CabinInteriorBuilder.BuildCabinPrefab();
