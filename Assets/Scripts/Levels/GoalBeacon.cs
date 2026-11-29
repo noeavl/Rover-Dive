@@ -72,6 +72,7 @@ public class GoalBeacon : MonoBehaviour
     private Mesh faceMesh;
     private Mesh haloQuad;
     private Texture2D haloTexture;
+    private Material faceInstance;
     private Material edgeInstance;
     private Material haloInstance;
     private Transform diamond;
@@ -209,9 +210,9 @@ public class GoalBeacon : MonoBehaviour
         faceMaterial = face;
         edgeMaterial = edge;
         haloMaterial = halo;
-        if (faceRenderer != null)
+        if (faceInstance != null && faceMaterial != null)
         {
-            faceRenderer.sharedMaterial = faceMaterial;
+            faceInstance.CopyPropertiesFromMaterial(faceMaterial);
         }
 
         if (edgeInstance != null && edgeMaterial != null)
@@ -238,18 +239,25 @@ public class GoalBeacon : MonoBehaviour
         haloQuad = BuildQuadMesh();
         haloTexture = BuildHaloTexture();
 
-        // Aristas y halo llevan material propio con la cola fijada: las aristas siempre se dibujan
-        // encima de las caras y el halo siempre detrás, sin tocar los assets del proyecto.
-        edgeInstance = edgeMaterial != null ? new Material(edgeMaterial) : null;
-        if (edgeInstance != null)
-        {
-            edgeInstance.renderQueue = (int)RenderQueue.Transparent + 1;
-        }
-
+        // Los tres materiales son instancias de ejecución con la cola fijada dentro del tramo
+        // transparente: halo (3000) → caras (3001) → aristas (3002). Orden determinista sin tocar los
+        // assets del proyecto ni caer en el tramo opaco, donde una pared taparía el marcador.
         haloInstance = haloMaterial != null ? new Material(haloMaterial) : null;
         if (haloInstance != null)
         {
-            haloInstance.renderQueue = (int)RenderQueue.Transparent - 1;
+            haloInstance.renderQueue = (int)RenderQueue.Transparent;
+        }
+
+        faceInstance = faceMaterial != null ? new Material(faceMaterial) : null;
+        if (faceInstance != null)
+        {
+            faceInstance.renderQueue = (int)RenderQueue.Transparent + 1;
+        }
+
+        edgeInstance = edgeMaterial != null ? new Material(edgeMaterial) : null;
+        if (edgeInstance != null)
+        {
+            edgeInstance.renderQueue = (int)RenderQueue.Transparent + 2;
         }
 
         var diamondGO = new GameObject(DiamondName);
@@ -258,7 +266,7 @@ public class GoalBeacon : MonoBehaviour
 
         diamondGO.AddComponent<MeshFilter>().sharedMesh = faceMesh;
         faceRenderer = diamondGO.AddComponent<MeshRenderer>();
-        faceRenderer.sharedMaterial = faceMaterial;
+        faceRenderer.sharedMaterial = faceInstance;
         faceRenderer.shadowCastingMode = ShadowCastingMode.Off;
         faceRenderer.receiveShadows = false;
 

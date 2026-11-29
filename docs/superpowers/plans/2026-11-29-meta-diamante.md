@@ -290,7 +290,7 @@ En `Assets/Scripts/Levels/GoalBeacon.cs`:
 - **Mesh**: octaedro alargado con **cuatro** vértices de ecuador en rombo — `(+r,0,0)`, `(0,0,+r)`, `(-r,0,0)`, `(0,0,-r)` con `r = 4` — y ápices en `y = ±7,75` (8 caras, 24 vértices sin compartir para normales planas). No es un cuadrado alineado a los ejes: el ejemplo del PM gira 45° el ecuador.
 - **Aristas**: 12 `LineRenderer` (`useWorldSpace = false`, `startWidth = endWidth = 0.35f`, negro) en el espacio local del diamante, para que giren con él.
 - **Halo**: **un solo** quad que mira a la cámara (`LateUpdate` → `FaceViewer(Camera.main)`), escala `8 × 2 = 16` por `15,5 × 1,58 ≈ 24,5`, material aditivo y textura radial generada en código con el gradiente del ejemplo: alfa 0,32 en el centro, 0,12 al 35 % del radio, 0,03 al 70 % y 0 al borde.
-- **Colas de dibujo**: el material de las aristas es una instancia con `renderQueue = Transparent + 1` (siempre encima de las caras) y el del halo otra con `Transparent - 1` (siempre detrás). Los assets del proyecto no se tocan.
+- **Colas de dibujo**: los tres materiales son instancias de ejecución con la cola dentro del tramo transparente — halo 3000, caras 3001, aristas 3002 — para que el orden sea determinista y nada caiga en el tramo opaco, donde una pared taparía el marcador. Los assets del proyecto no se tocan.
 - **Animación** (`Tick`): giro acumulado `31,5 °/s`; oscilación `1 m · sin(2π · t / 4,19 s)`; pulso del halo `lerp(0,33, 0,57)` con `sin(2π · t / 3,14 s)`.
 - **Hijos en ejecución** (`Awake` → `EnsureBuilt()`); el prefab solo guarda el componente y los tres materiales. Un mesh creado en el Editor no se serializa al prefab, así que no se intenta.
 - **Sin colliders**: nada de `GameObject.CreatePrimitive`.
