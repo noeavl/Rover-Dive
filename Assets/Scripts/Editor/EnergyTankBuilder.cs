@@ -45,11 +45,15 @@ public static class EnergyTankBuilder
     internal const float BodyScale = 1.85f;
     private const float SideSectionLength = 0.30f;
 
-    // Posición provisional respecto a PlayerSeat. La cara interior de la pared trasera de pruebas está a
-    // 3.475 m del asiento; el tanque cuelga de ella por debajo de la línea de visión, sin tocar el piso.
-    // S4-04: se acorta (tramos laterales de 0.30 m) y se corre 1.15 m hacia el lado derecho del observador (-X) para
-    // que la pared completa quede dentro del campo de visión sin deformación de borde; ver Pared3Layout.
-    public static readonly Vector3 SeatOffset = new Vector3(-1.15f, -0.62f, -3.11f);
+    // Posición provisional respecto a PlayerSeat. La cara interior de la pared trasera de la cabina
+    // estrecha (S6-07) está a 2.1 m del asiento (CabinInteriorInfo.RearZ); el tanque cuelga de ella por
+    // debajo de la línea de visión, sin tocar el piso. S4-04: se acorta (tramos laterales de 0.30 m) y se
+    // corre hacia el lado derecho del observador (-X) para que la pared completa quede dentro del campo de
+    // visión sin deformación de borde; ver Pared3Layout.
+    // S6-07: el ancho real del tanque (3.27 m) no cabe centrado en el habitáculo de 3.6 m con el reparto
+    // pedido (-1.15); se ajusta X al mínimo para que su envolvente quede dentro de ±1.8 m (límite de la
+    // pared). El modelo se adapta a los instrumentos, no al revés.
+    public static readonly Vector3 SeatOffset = new Vector3(-0.45f, -0.62f, -1.735f);
 
     /// <summary>Distancia del eje del tanque a la pared (hacia -Z del prefab).</summary>
     public const float WallOffset = 0.365f;

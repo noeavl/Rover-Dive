@@ -119,6 +119,7 @@ public static class CabinInteriorBuilder
         BuildCornerPosts(structure);
         BuildTrim(trim);
         BuildMounts(mounts);
+        BuildScreenMounts(mounts);
         BuildDecor(decor);
 
         return cabin;
@@ -231,6 +232,56 @@ public static class CabinInteriorBuilder
                     Quaternion.identity, new Vector3(0.20f, 0.30f, 0.20f), CabinInteriorMaterials.Rust);
             }
         }
+    }
+
+    /// <summary>
+    /// Soportes de montaje de las cuatro pantallas de sensor (S6-07). Cada soporte es una placa contra
+    /// la pared y un brazo que llega hasta la parte trasera de la pantalla, sin collider: no deben
+    /// bloquear el raycast de la retícula ni la vista del jugador. Se colocan en la misma cota y
+    /// distancia que usa <see cref="ProvisionalSensorScreens"/>.
+    /// </summary>
+    private static void BuildScreenMounts(Transform mounts)
+    {
+        float y = ProvisionalSensorScreens.ScreenHeight;
+        float[] distances = ProvisionalSensorScreens.WallScreenDistances;
+        float wallOffset = CabinInteriorInfo.WallThickness * 0.5f;
+
+        // Orden de pantallas: Frente (+Z), Derecho (+X), Trasero (-Z), Izquierdo (-X).
+        AddScreenMount(mounts, "Frente", new Vector3(0f, y, distances[0]),
+            new Vector3(0f, y, CabinInteriorInfo.FrontZ + wallOffset), Vector3.forward);
+        AddScreenMount(mounts, "Derecho", new Vector3(distances[1], y, 0f),
+            new Vector3(CabinInteriorInfo.HalfWidth + wallOffset, y, 0f), Vector3.right);
+        AddScreenMount(mounts, "Atras", new Vector3(0f, y, -distances[2]),
+            new Vector3(0f, y, CabinInteriorInfo.RearZ - wallOffset), Vector3.back);
+        AddScreenMount(mounts, "Izquierdo", new Vector3(-distances[3], y, 0f),
+            new Vector3(-CabinInteriorInfo.HalfWidth - wallOffset, y, 0f), Vector3.left);
+    }
+
+    /// <summary>
+    /// Crea un soporte de pantalla: una placa contra la pared y un brazo que la une con la parte
+    /// trasera de la pantalla. <paramref name="screenPos"/> es el centro de la pantalla y
+    /// <paramref name="wallPos"/> el punto de la pared; <paramref name="towardSeat"/> apunta del
+    /// asiento hacia la pared.
+    /// </summary>
+    private static void AddScreenMount(Transform mounts, string name, Vector3 screenPos, Vector3 wallPos,
+        Vector3 towardSeat)
+    {
+        Transform mount = EnergyTankBuilder.Group(mounts, "ScreenMount_" + name, Vector3.zero, Quaternion.identity);
+
+        // Placa atornillada a la pared, ligeramente mayor que la pantalla.
+        Vector3 platePos = Vector3.Lerp(screenPos, wallPos, 0.85f);
+        EnergyTankBuilder.Piece(mount, "Plate", BracketPrefab, platePos,
+            Quaternion.LookRotation(-towardSeat, Vector3.up),
+            new Vector3(0.5f, 0.4f, 0.04f), CabinInteriorMaterials.Trim);
+
+        // Brazo que nace en la pared y termina justo detrás del marco de la pantalla (sin asomar por delante).
+        Vector3 armStart = wallPos;
+        Vector3 armEnd = screenPos + towardSeat * 0.06f;
+        Vector3 armCenter = (armStart + armEnd) * 0.5f;
+        float armLength = Vector3.Distance(armStart, armEnd);
+        EnergyTankBuilder.Piece(mount, "Arm", BracketPrefab, armCenter,
+            Quaternion.LookRotation(towardSeat, Vector3.up),
+            new Vector3(0.12f, 0.12f, armLength), CabinInteriorMaterials.Rust);
     }
 
     private static void BuildDecor(Transform decor)
