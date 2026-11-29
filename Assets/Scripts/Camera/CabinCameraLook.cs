@@ -136,6 +136,14 @@ public class CabinCameraLook : MonoBehaviour
     /// <summary>Índice de la pared activa (0 = Frente, 1 = Derecha, 2 = Atrás, 3 = Izquierda).</summary>
     public int CurrentWall => wall;
 
+    /// <summary>
+    /// Yaw actual del sillón en grados: el giro acumulado entre paredes más la inspección local. Es solo
+    /// lectura —no toca el control ni sus límites (S6-04, Regla 4)— y existe para que el sonido del
+    /// sillón siga el giro real de la vista. Se leen los dos campos que ya mueve <see cref="UpdateRotation"/>,
+    /// no la rotación del transform: así la entrada y la salida de una pantalla de sensor no cuentan como giro.
+    /// </summary>
+    public float ViewYaw => baseYaw + localOffset.x;
+
     /// <summary>Posición de la retícula en píxeles de pantalla (origen abajo-izquierda).</summary>
     public Vector2 CursorPosition => cursor;
 

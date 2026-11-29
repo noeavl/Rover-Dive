@@ -76,6 +76,16 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     [Tooltip("Volumen del tintineo con el foco meciéndose con fuerza: por debajo del impacto (0.80) y de la alarma (0.85).")]
     [SerializeField, Range(0f, 1f)] private float chainRattleMaxVolume = 0.75f;
 
+    [Header("Chirrido del sillón (S6-04)")]
+    [Tooltip("Chirridos del sillón (GDD § 12, «Old Chair Squeaks Effect»). Tres recortes del mismo montaje del diseño que se rotan giro a giro.")]
+    [SerializeField] private AudioClip chairSqueakClip1;
+    [SerializeField] private AudioClip chairSqueakClip2;
+    [SerializeField] private AudioClip chairSqueakClip3;
+    [Tooltip("Fuente del chirrido. Vacía: se crea una al arrancar, para no tener que tocar la escena.")]
+    [SerializeField] private AudioSource chairSqueakSource;
+    [Tooltip("Volumen bajo del sillón: por debajo de la cabina (0.55), el motor (0.60) y todos los avisos.")]
+    [SerializeField, Range(0f, 1f)] private float chairSqueakVolume = 0.45f;
+
     [Header("Soporte vital (S4-03)")]
     [Tooltip("Alarma de peligro crítico del oxígeno. Sin clip se usa un provisional sintetizado.")]
     [SerializeField] private AudioClip alarmClip;
@@ -162,6 +172,10 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     private bool levelStarted;
     private int impactPlayed;   // S6-06: cuántos choques van, para alternar Impact 1 / Impact 2
     private int chainRattlePlayed;   // S6-03: cuántos tintineos van, para alternar los dos clips
+    private int chairSqueaksPlayed;   // S6-04: cuántos chirridos van, para rotar las tres variaciones
+    private float chairFadeLeft;      // S6-04: segundos que le quedan al fundido de salida
+    private float chairFadeTotal;     // S6-04: duración total del fundido, para interpolar
+    private float chairFadeFrom;      // S6-04: volumen desde el que arranca el fundido
 
     private void Awake()
     {
@@ -420,6 +434,138 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
         }
 
         SetupSource(chainRattleSource, sfxGroup, false);
+    }
+
+    /// <summary>Volumen del chirrido del sillón (S6-04): el más bajo de la banda de efectos.</summary>
+    public float ChairSqueakVolume => chairSqueakVolume;
+
+    /// <summary>
+    /// Chirrido del sillón al girar la vista (S6-04, GDD § 12). Lo dispara el giro de la cámara, no un
+    /// temporizador (Regla 1), y siempre es un one-shot (<c>loop = false</c>): nunca un bucle. El sillón
+    /// tiene tres variaciones del mismo clip del diseño y rotan giro a giro; la cadencia del disparo —un
+    /// chirrido por episodio de giro— es lo que evita que se encadenen.
+    /// <para>
+    /// Va en su propia voz y no por <see cref="PlaySFX"/>: un <c>PlayOneShot</c> de la fuente compartida
+    /// mezcla voces y no se puede fundir, así que el corte al detenerse la vista
+    /// (<see cref="StopChairSqueak"/>) no podría bajar el volumen sin tocar el resto de los efectos.
+    /// </para>
+    /// <para>
+    /// Sin clips del diseño no suena nada —no se sintetiza un sustituto—, porque un silencio deja visible
+    /// el fallo de importación.
+    /// </para>
+    /// </summary>
+    public void PlayChairSqueak()
+    {
+        EnsureChairSqueakSource();
+        if (chairSqueakSource == null)
+        {
+            return;
+        }
+
+        AudioClip next = NextChairSqueakClip();
+        if (next == null)
+        {
+            return;   // sin clips del diseño no se sintetiza un sustituto
+        }
+
+        // Un giro nuevo manda sobre el fundido de salida en curso: si siguiera vivo, cortaría el
+        // chirrido que se acaba de disparar.
+        chairFadeLeft = 0f;
+
+        chairSqueakSource.Stop();
+        chairSqueakSource.clip = next;
+        chairSqueakSource.loop = false;
+        chairSqueakSource.volume = chairSqueakVolume;
+        chairSqueakSource.Play();
+    }
+
+    /// <summary>
+    /// Corta el chirrido cuando la vista se detiene (Escenario 2). Con <paramref name="fadeSeconds"/> no
+    /// positivo se apaga en seco; con un valor positivo funde y apaga, para que el final del chirrido no
+    /// deje un clic al caer en mitad de la señal.
+    /// </summary>
+    public void StopChairSqueak(float fadeSeconds)
+    {
+        if (chairSqueakSource == null)
+        {
+            return;   // sin voz no hubo chirrido que cortar: no se crea una aquí
+        }
+
+        chairFadeLeft = 0f;
+
+        if (!(fadeSeconds > 0f))
+        {
+            chairSqueakSource.Stop();
+            chairSqueakSource.volume = 0f;
+            return;
+        }
+
+        chairFadeFrom = chairSqueakSource.volume;
+        chairFadeTotal = fadeSeconds;
+        chairFadeLeft = fadeSeconds;
+    }
+
+    /// <summary>
+    /// Avanza el fundido de salida <paramref name="deltaTime"/> segundos. Lo llama <c>Update</c> con
+    /// tiempo no escalado; es público para poder verificarlo en EditMode. Al terminarlo deja el volumen
+    /// en cero, de modo que el chirrido siguiente arranca desde <see cref="ChairSqueakVolume"/> y no desde
+    /// un resto del fundido.
+    /// </summary>
+    public void TickChairFade(float deltaTime)
+    {
+        if (chairFadeLeft <= 0f || chairSqueakSource == null || deltaTime <= 0f)
+        {
+            return;
+        }
+
+        chairFadeLeft -= deltaTime;
+        if (chairFadeLeft <= 0f)
+        {
+            chairSqueakSource.volume = 0f;
+            chairSqueakSource.Stop();
+            chairFadeLeft = 0f;
+            return;
+        }
+
+        chairSqueakSource.volume =
+            Mathf.Lerp(chairFadeFrom, 0f, 1f - chairFadeLeft / Mathf.Max(0.0001f, chairFadeTotal));
+    }
+
+    /// <summary>
+    /// Clip del próximo chirrido (S6-04): rota las tres variaciones del mismo montaje del diseño
+    /// (1 → 2 → 3 → 1), así que dos giros seguidos nunca suenan igual y el orden es el mismo en cada
+    /// partida. Con una o dos asignadas rota solo entre las que existen, en vez de caer al vacío.
+    /// </summary>
+    private AudioClip NextChairSqueakClip()
+    {
+        AudioClip[] variations = { chairSqueakClip1, chairSqueakClip2, chairSqueakClip3 };
+        int start = chairSqueaksPlayed++ % variations.Length;
+
+        for (int i = 0; i < variations.Length; i++)
+        {
+            AudioClip clip = variations[(start + i) % variations.Length];
+            if (clip != null)
+            {
+                return clip;
+            }
+        }
+
+        return null;   // ninguna variación asignada
+    }
+
+    /// <summary>
+    /// Garantiza la fuente del chirrido. Se crea aquí y no en la escena por el mismo motivo que
+    /// <see cref="EnsureImpactSource"/>: añadir AudioSource serializadas al gestor obligaría a editar el
+    /// YAML de SampleScene. Es idempotente.
+    /// </summary>
+    private void EnsureChairSqueakSource()
+    {
+        if (chairSqueakSource == null)
+        {
+            chairSqueakSource = gameObject.AddComponent<AudioSource>();
+        }
+
+        SetupSource(chairSqueakSource, sfxGroup, false);
     }
 
     /// <summary>Efecto de destrucción: el vehículo cae por un barranco (S4-05).</summary>
@@ -998,6 +1144,7 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     private void Update()
     {
         TickUiCues();
+        TickChairFade(Time.unscaledDeltaTime);
         TickAmbientTension(Time.unscaledDeltaTime);
     }
 
