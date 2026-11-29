@@ -39,6 +39,9 @@ public class CabinInteriorVerificationTests
         cabin = CabinInteriorBuilder.BuildHierarchy();
         cabin.transform.SetParent(seat.transform, false);
 
+        Assert.Greater(cabin.GetComponentsInChildren<Collider>().Length, 0,
+            "La cabina debe aportar colisionadores para que la prueba sea significativa.");
+
         Vector3 anchor = seat.transform.TransformPoint(CabinInteriorInfo.LampAnchorLocal);
         float reach = 1.55f * Mathf.Sin(25f * Mathf.Deg2Rad);
         Physics.SyncTransforms();
