@@ -260,27 +260,27 @@ public static class CabinInteriorBuilder
     /// <summary>
     /// Crea un soporte de pantalla: una placa contra la pared y un brazo que la une con la parte
     /// trasera de la pantalla. <paramref name="screenPos"/> es el centro de la pantalla y
-    /// <paramref name="wallPos"/> el punto de la pared; <paramref name="towardSeat"/> apunta del
+    /// <paramref name="wallPos"/> el punto de la pared; <paramref name="towardWall"/> apunta del
     /// asiento hacia la pared.
     /// </summary>
     private static void AddScreenMount(Transform mounts, string name, Vector3 screenPos, Vector3 wallPos,
-        Vector3 towardSeat)
+        Vector3 towardWall)
     {
         Transform mount = EnergyTankBuilder.Group(mounts, "ScreenMount_" + name, Vector3.zero, Quaternion.identity);
 
         // Placa atornillada a la pared, ligeramente mayor que la pantalla.
         Vector3 platePos = Vector3.Lerp(screenPos, wallPos, 0.85f);
         EnergyTankBuilder.Piece(mount, "Plate", BracketPrefab, platePos,
-            Quaternion.LookRotation(-towardSeat, Vector3.up),
+            Quaternion.LookRotation(-towardWall, Vector3.up),
             new Vector3(0.5f, 0.4f, 0.04f), CabinInteriorMaterials.Trim);
 
         // Brazo que nace en la pared y termina justo detrás del marco de la pantalla (sin asomar por delante).
         Vector3 armStart = wallPos;
-        Vector3 armEnd = screenPos + towardSeat * 0.06f;
+        Vector3 armEnd = screenPos + towardWall * 0.06f;
         Vector3 armCenter = (armStart + armEnd) * 0.5f;
         float armLength = Vector3.Distance(armStart, armEnd);
         EnergyTankBuilder.Piece(mount, "Arm", BracketPrefab, armCenter,
-            Quaternion.LookRotation(towardSeat, Vector3.up),
+            Quaternion.LookRotation(towardWall, Vector3.up),
             new Vector3(0.12f, 0.12f, armLength), CabinInteriorMaterials.Rust);
     }
 

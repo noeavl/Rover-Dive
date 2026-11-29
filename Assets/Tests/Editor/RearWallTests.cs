@@ -207,7 +207,7 @@ public class RearWallTests
     // ── Pared completa ──
 
     [Test]
-    public void SampleScene_RearWallFitsTheNarrowWallAndKeepsTheCrankClear()
+    public void RearWallLayout_FitsTheNarrowWallAndKeepsTheCrankClear()
     {
         // La pared trasera se compone con los offsets de Pared3Layout (S6-07). Se construye en una
         // arena lejana para no depender de la escena (que se reinstala en la tarea de instalación) y
