@@ -6,7 +6,8 @@ using UnityEngine.Rendering;
 /// por pared, según el GDD 16.8.4 — Frente 0° → Sensor Frente, Derecha 90° → Sensor Derecho,
 /// Atrás 180° → Sensor Trasero, Izquierda 270° → Sensor Izquierdo. Cada pantalla tiene marco,
 /// display, texto de estado, collider y <see cref="SensorScreen"/>. La del Frente usa su minijuego
-/// real (<see cref="FrontSensorMinigame"/>, S3-04) con su panel de trazado; la del Izquierdo, el
+/// real (<see cref="FrontSensorMinigame"/>, S3-04) con su panel de trazado y, mientras dura el
+/// escaneo, el mapa topográfico del cono frontal (Tarea 4); la del Izquierdo, el
 /// patrón de puntos y el mapa de terreno firme (<see cref="LeftSensorMinigame"/>, S3-06); la del
 /// Trasero, las tres casillas numeradas y el mapa del terreno firme (<see cref="RearSensorMinigame"/>,
 /// S3-08). Solo la pantalla Derecha conserva el <see cref="ProvisionalSensorMinigame"/>. Se reemplaza
@@ -54,6 +55,13 @@ public static class ProvisionalSensorScreens
     private static readonly Color ClearColor = new Color(0.2f, 1f, 0.3f);
     private static readonly Color ButtonColor = new Color(0.55f, 0.36f, 0.05f);
     private static readonly Color VehicleIconColor = new Color(0.5f, 0.5f, 0.55f);
+
+    // Mapa del Sensor Frente (Tarea 4): mientras dura el escaneo ocupa el mismo plano que el trazado.
+    // Escala reducida para que los 50 m del cono frontal quepan completos en el display.
+    private static readonly Vector2 FrontMapVehiclePosition = new Vector2(0f, -0.20f);
+    private const float FrontMapScale = 0.008f;
+    private const int FrontMapPoolSize = 13; // muestras cada 5° en el hueco frontal de ±30°
+    private static readonly Rect FrontMapBounds = new Rect(-0.44f, -0.26f, 0.88f, 0.52f);
 
     // Panel del Sensor Izquierdo (S3-06): mapa a la derecha de la cuadrícula.
     // Escala reducida para que el abanico lateral (50 m) quepa completo en el área derecha del display
@@ -407,7 +415,9 @@ public static class ProvisionalSensorScreens
     /// <summary>
     /// Panel del Sensor Frente (S3-04): indicador de distancia, una línea punteada por oruga
     /// (de abajo = frente del vehículo hacia arriba = distancia máxima), marcas X / ✓ y el botón
-    /// «MANTENER PULSADO».
+    /// «MANTENER PULSADO». Como hermano del trazado se crea el mapa topográfico del cono frontal
+    /// (Tarea 4), que lo sustituye mientras dura el escaneo: área escaneable, relleno del terreno
+    /// transitable y contorno del sector, con el icono del vehículo y sin texto.
     /// </summary>
     private static void BuildFrontPanel(Transform root, FrontSensorMinigame minigame, float depth)
     {
@@ -452,6 +462,46 @@ public static class ProvisionalSensorScreens
             panel.gameObject,
             FrontTraceBottomY,
             FrontTraceTopY);
+
+        // Mapa topográfico del cono frontal (Tarea 4): hermano del trazado, en su misma rotación y
+        // profundidad. Arranca oculto y solo se enciende mientras dura el escaneo del sensor.
+        Transform mapPanel = new GameObject("FrontMap").transform;
+        mapPanel.SetParent(root, false);
+        mapPanel.localPosition = new Vector3(0f, 0f, depth);
+        mapPanel.localRotation = panel.localRotation;
+
+        MeshFilter scanArea = CreateScanArea(mapPanel);
+
+        CreatePart(mapPanel, "VehicleIcon", new Vector3(FrontMapVehiclePosition.x, FrontMapVehiclePosition.y, -0.002f),
+            new Vector3(0.018f, 0.026f, 0.002f), VehicleIconColor, emission: VehicleIconColor * 0.5f);
+
+        var coverage = new Transform[FrontMapPoolSize];
+        var fill = new Transform[FrontMapPoolSize];
+        var sector = new Transform[FrontMapPoolSize];
+        for (int i = 0; i < FrontMapPoolSize; i++)
+        {
+            coverage[i] = CreatePart(mapPanel, "Coverage_" + i, new Vector3(0f, 0f, -0.001f),
+                new Vector3(0.005f, 0.005f, 0.002f), CoverageColor, emission: CoverageColor).transform;
+            coverage[i].gameObject.SetActive(false);
+
+            fill[i] = CreatePart(mapPanel, "Fill_" + i, new Vector3(0f, 0f, -0.0005f),
+                new Vector3(0.006f, 0.004f, 0.001f), FillColor, emission: FillColor * 0.6f).transform;
+            fill[i].gameObject.SetActive(false);
+
+            sector[i] = CreatePart(mapPanel, "Sector_" + i, new Vector3(0f, 0f, -0.0025f),
+                new Vector3(0.01f, 0.006f, 0.002f), SectorColor, emission: SectorColor * 1.5f).transform;
+            sector[i].gameObject.SetActive(false);
+        }
+
+        view.ConfigureMap(
+            mapPanel.gameObject,
+            coverage,
+            fill,
+            sector,
+            scanArea,
+            FrontMapVehiclePosition,
+            FrontMapScale,
+            FrontMapBounds);
     }
 
     /// <summary>
