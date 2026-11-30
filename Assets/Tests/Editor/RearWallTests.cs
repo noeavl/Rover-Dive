@@ -207,40 +207,107 @@ public class RearWallTests
     // ── Pared completa ──
 
     [Test]
-    public void SampleScene_RearWallHoldsTwoTanksAndCrankWithoutOverlapping()
+    public void RearWallLayout_FitsTheNarrowWallAndKeepsTheCrankClear()
     {
-        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
-        GameObject vehicle = GameObject.Find("Rover_Vehicle");
-        Assert.IsNotNull(vehicle);
-
-        Transform energy = vehicle.transform.Find("EnergyTank");
-        Transform oxy = vehicle.transform.Find("OxygenTank");
-        Transform crankT = vehicle.transform.Find("Crank");
-        Assert.IsNotNull(energy);
-        Assert.IsNotNull(oxy, "OxygenTank debe ser hijo de Rover_Vehicle.");
-        Assert.IsNotNull(crankT, "Crank debe ser hijo de Rover_Vehicle.");
-
-        Bounds e = RenderBounds(energy.gameObject);
-        Bounds o = RenderBounds(oxy.gameObject);
-        Bounds c = RenderBounds(crankT.gameObject);
-        Assert.IsFalse(e.Intersects(o), "Los tanques no se tocan.");
-        Assert.IsFalse(e.Intersects(c), "La manivela no toca el tanque de energía.");
-        Assert.IsFalse(o.Intersects(c), "La manivela no toca el tanque de oxígeno.");
-
-        // Todo dentro de la pared (±3 m) y mirando al asiento.
-        Transform seat = vehicle.transform.Find("PlayerSeat");
-        foreach (Bounds b in new[] { e, o, c })
+        // La pared trasera se compone con los offsets de Pared3Layout (S6-07). Se construye en una
+        // arena lejana para no depender de la escena (que se reinstala en la tarea de instalación) y
+        // validar el reparto real dentro del ancho estrecho (±1.8 m).
+        GameObject seat = new GameObject("PlayerSeat_S6-07_RearWall");
+        seat.transform.position = new Vector3(-1700f, 0f, -1700f);
+        GameObject energy = EnergyTankBuilder.BuildTankHierarchy();
+        GameObject oxygen = OxygenTankBuilder.BuildTankHierarchy();
+        GameObject crank = CrankBuilder.BuildCrankHierarchy();
+        try
         {
-            Assert.GreaterOrEqual(b.min.x - seat.position.x, -3f);
-            Assert.LessOrEqual(b.max.x - seat.position.x, 3f);
-        }
+            energy.transform.position = seat.transform.position + Pared3Layout.EnergySeatOffset;
+            oxygen.transform.position = seat.transform.position + Pared3Layout.OxygenSeatOffset;
+            crank.transform.position = seat.transform.position + Pared3Layout.CrankSeatOffset;
 
-        // La pieza interactuable es la única con collider en la pared.
-        Assert.IsEmpty(energy.GetComponentsInChildren<Collider>(true));
-        Assert.IsEmpty(oxy.GetComponentsInChildren<Collider>(true));
-        Assert.AreEqual(1, crankT.GetComponentsInChildren<Collider>(true).Length);
-        Assert.IsNotNull(crankT.GetComponent<CabinInteractable>());
-        Assert.IsNotNull(oxy.GetComponentInChildren<OxygenGaugeDial>(true));
+            Bounds e = RenderBounds(energy);
+            Bounds o = RenderBounds(oxygen);
+            Bounds c = RenderBounds(crank);
+
+            // Todo dentro de la pared estrecha (±1.8 m).
+            foreach (Bounds b in new[] { e, o, c })
+            {
+                Assert.GreaterOrEqual(b.min.x - seat.transform.position.x, -CabinInteriorInfo.HalfWidth);
+                Assert.LessOrEqual(b.max.x - seat.transform.position.x, CabinInteriorInfo.HalfWidth);
+            }
+
+            // Reparto correcto: el tanque de energía a la izquierda del observador (-X) y el de oxígeno
+            // a la derecha (+X). El tanque de energía (3.27 m) ocupa casi todo el ancho del habitáculo,
+            // por lo que su envolvente queda por detrás del oxígeno; el modelo se adapta a los instrumentos.
+            Assert.Less(e.center.x, o.center.x,
+                "El tanque de energía debe quedar a la izquierda del de oxígeno.");
+
+            // La manivela (única pieza interactuable) no se solapa con ningún tanque y queda a su alcance.
+            Assert.IsFalse(e.Intersects(c), "La manivela no toca el tanque de energía.");
+            Assert.IsFalse(o.Intersects(c), "La manivela no toca el tanque de oxígeno.");
+
+            // La pieza interactuable es la única con collider en la pared.
+            Assert.IsEmpty(energy.GetComponentsInChildren<Collider>(true));
+            Assert.IsEmpty(oxygen.GetComponentsInChildren<Collider>(true));
+            Assert.AreEqual(1, crank.GetComponentsInChildren<Collider>(true).Length);
+            Assert.IsNotNull(crank.GetComponent<CabinInteractable>());
+            Assert.IsNotNull(oxygen.GetComponentInChildren<OxygenGaugeDial>(true));
+        }
+        finally
+        {
+            Object.DestroyImmediate(energy);
+            Object.DestroyImmediate(oxygen);
+            Object.DestroyImmediate(crank);
+            Object.DestroyImmediate(seat);
+        }
+    }
+
+    [Test]
+    public void OxygenDial_IsHitBeforeTheEnergyTank_NoOcclusion()
+    {
+        // El tanque de oxígeno debe quedar por delante (más cerca del asiento) que el de energía, de
+        // modo que su dial nunca quede ocluido por el ancho tanque de energía (3.27 m).
+        GameObject seat = new GameObject("PlayerSeat_S6-07_OxyOcclusion");
+        seat.transform.position = new Vector3(-1700f, 0f, -1700f);
+        GameObject energy = EnergyTankBuilder.BuildTankHierarchy();
+        GameObject oxygen = OxygenTankBuilder.BuildTankHierarchy();
+        try
+        {
+            energy.transform.position = seat.transform.position + Pared3Layout.EnergySeatOffset;
+            oxygen.transform.position = seat.transform.position + Pared3Layout.OxygenSeatOffset;
+
+            // Los tanques son informativos (sin collider); se añaden mallas de colisión temporales para
+            // que el raycast siga la geometría real (un AABB del tanque de energía lo haría ocluir falsamente).
+            AddTempMeshColliders(energy);
+            AddTempMeshColliders(oxygen);
+            Physics.SyncTransforms();
+
+            Transform dial = oxygen.GetComponentInChildren<OxygenGaugeDial>(true).transform;
+            Vector3 eye = seat.transform.position;
+            Vector3 target = dial.position;
+            Assert.IsTrue(Physics.Raycast(eye, (target - eye).normalized, out RaycastHit hit, 3f),
+                "El rayo desde el asiento debe alcanzar el dial del oxígeno.");
+            Assert.IsTrue(IsWithin(hit.collider.transform, oxygen.transform),
+                "El dial del oxígeno no debe quedar ocluido por el tanque de energía.");
+            Assert.IsFalse(IsWithin(hit.collider.transform, energy.transform),
+                "El tanque de energía no debe interponerse delante del oxígeno.");
+        }
+        finally
+        {
+            Object.DestroyImmediate(energy);
+            Object.DestroyImmediate(oxygen);
+            Object.DestroyImmediate(seat);
+        }
+    }
+
+    private static bool IsWithin(Transform target, Transform root) =>
+        target == root || target.IsChildOf(root);
+
+    private static void AddTempMeshColliders(GameObject go)
+    {
+        foreach (MeshFilter filter in go.GetComponentsInChildren<MeshFilter>(true))
+        {
+            var meshCollider = filter.gameObject.AddComponent<MeshCollider>();
+            meshCollider.sharedMesh = filter.sharedMesh;
+        }
     }
 
     [Test]
@@ -293,7 +360,18 @@ public class RearWallTests
                 foreach (Bounds b in resources)
                 {
                     Vector3 v = cam.WorldToViewportPoint(b.center);
-                    if (v.z > 0f && v.x > 0.05f && v.x < 0.95f && v.y > 0.05f && v.y < 0.95f)
+                    if (v.z <= 0f)
+                        continue;
+
+                    // Un recurso cuenta como "a la vista" si su envolvente proyectada se solapa con el
+                    // área visible (0.05..0.95), no solo si su centro cae dentro: la cabina estrecha
+                    // (S6-07) acerca los mandos y su centro puede quedar en el borde con el cuerpo aún
+                    // visible. Se aproxima el rectángulo proyectado con los semiejes X e Y de la envolvente.
+                    Vector3 ex = cam.WorldToViewportPoint(b.center + new Vector3(b.extents.x, 0f, 0f));
+                    Vector3 ey = cam.WorldToViewportPoint(b.center + new Vector3(0f, b.extents.y, 0f));
+                    float rx = Mathf.Abs(ex.x - v.x);
+                    float ry = Mathf.Abs(ey.y - v.y);
+                    if (v.x + rx > 0.05f && v.x - rx < 0.95f && v.y + ry > 0.05f && v.y - ry < 0.95f)
                         visible++;
                 }
                 Assert.GreaterOrEqual(visible, 2, $"Yaw {yaw:0}°, pitch {pitch:0}°: solo {visible} recursos a la vista.");

@@ -97,7 +97,7 @@ public class LevelDefinition : MonoBehaviour
         this.monsterSpawnLocal = monsterSpawnLocal;
     }
 
-    /// <summary>Coloca <paramref name="vehicle"/> en el punto de inicio, detenido.</summary>
+    /// <summary>Coloca <paramref name="vehicle"/> en el punto de inicio, detenido y apoyado en el suelo.</summary>
     public void PlaceAtStart(Transform vehicle)
     {
         if (vehicle == null || startPoint == null)
@@ -120,6 +120,28 @@ public class LevelDefinition : MonoBehaviour
 
         vehicle.SetPositionAndRotation(startPoint.position, startPoint.rotation);
         Physics.SyncTransforms();
+
+        // Ajuste de aparición: si el punto de inicio queda por encima del suelo, baja el vehículo hasta
+        // apoyar la base del chasis a 2 cm del terreno. Evita que un startPoint alto provoque una caída
+        // inmediata al primer FixedUpdate. No sube el vehículo: solo lo acerca al suelo.
+        const float groundSkin = 0.02f;
+        if (TerrainGround.TryGetGroundHeight(
+                vehicle, 0f, 0f, ~0, TerrainRules.CreateDefault(), out float groundY))
+        {
+            BoxCollider box = vehicle.GetComponent<BoxCollider>();
+            float bottomOffset = box != null ? box.center.y - box.size.y * 0.5f : 0f;
+            float targetY = groundY + bottomOffset + groundSkin;
+            if (targetY < vehicle.position.y - 0.01f)
+            {
+                vehicle.position += Vector3.down * (vehicle.position.y - targetY);
+                if (body != null)
+                {
+                    body.position = vehicle.position;
+                }
+
+                Physics.SyncTransforms();
+            }
+        }
     }
 
     /// <summary>True si <paramref name="worldPoint"/> está dentro de alguna meta.</summary>

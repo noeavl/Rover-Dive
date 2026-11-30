@@ -45,8 +45,11 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
     public const float MinGlyphHeight = 0.0048f;
     public const float BodyLineSpacing = 1.05f;
 
-    /// <summary>Posición del manual respecto al asiento: pared derecha (x), por debajo de la pantalla (y).</summary>
+    /// <summary>Posición del manual respecto al asiento en la cabina de pruebas: pared derecha (x), por debajo de la pantalla (y).</summary>
     public static readonly Vector3 SeatOffset = new Vector3(2.72f, -0.28f, 0f);
+
+    /// <summary>Posición del manual respecto al asiento cuando está instalada la cabina definitiva (<see cref="CabinInteriorInfo"/>).</summary>
+    public static readonly Vector3 NarrowCabinSeatOffset = new Vector3(1.68f, -0.28f, 0f);
 
     private static readonly Color MetalColor = new Color(0.35f, 0.36f, 0.38f);
 
@@ -141,15 +144,21 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
             return null;
         }
 
+        bool narrowCabin = CabinInteriorInfo.Exists(seat);
+        Vector3 seatOffset = narrowCabin ? NarrowCabinSeatOffset : SeatOffset;
+        float wallClearance = narrowCabin
+            ? CabinInteriorInfo.RightWallInnerFace - NarrowCabinSeatOffset.x
+            : 0.762f;
+
         var root = new GameObject("PilotManual");
         root.transform.SetParent(seat, false);
 
         Vector3 forward = -seat.right;
         Quaternion rotation = Quaternion.LookRotation(forward, seat.up) * Quaternion.Euler(-TiltDegrees, 0f, 0f);
-        root.transform.SetPositionAndRotation(seat.TransformPoint(SeatOffset), rotation);
+        root.transform.SetPositionAndRotation(seat.TransformPoint(seatOffset), rotation);
 
         PilotManual manual = root.AddComponent<PilotManual>();
-        manual.BuildModel();
+        manual.BuildModel(wallClearance);
         return manual;
     }
 
@@ -338,7 +347,7 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
         ClickAt(mouse.position.ReadValue());
     }
 
-    private void BuildModel()
+    private void BuildModel(float wallClearance = 0.762f)
     {
         Material metal = CreateMetal();
         Material paper = ManualPaper.CreateMaterial(ManualPaper.CreateTexture(1977));
@@ -348,10 +357,15 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
 
         // Brazo hasta la pared (el tablero queda rehundido respecto de la pantalla del sensor).
         // El +Z local apunta al asiento, así que el brazo va en -Z, hacia la pared.
-        CreatePart(transform, "Bracket", new Vector3(0f, 0f, -0.381f),
-            new Vector3(0.03f, 0.03f, 0.75f), metal);
-        CreatePart(transform, "WallPlate", new Vector3(0f, 0f, -0.762f),
-            new Vector3(0.10f, 0.10f, 0.02f), metal);
+        const float boardBackZ = -0.016f;
+        const float plateThickness = 0.02f;
+        float plateCenterZ = -Mathf.Max(0.03f, wallClearance - plateThickness * 0.5f);
+        float bracketLength = Mathf.Max(0.01f, boardBackZ - (plateCenterZ + plateThickness * 0.5f));
+        float bracketCenterZ = boardBackZ - bracketLength * 0.5f;
+        CreatePart(transform, "Bracket", new Vector3(0f, 0f, bracketCenterZ),
+            new Vector3(0.03f, 0.03f, bracketLength), metal);
+        CreatePart(transform, "WallPlate", new Vector3(0f, 0f, plateCenterZ),
+            new Vector3(0.10f, 0.10f, plateThickness), metal);
 
         Renderer clip = CreatePart(transform, "Clip", new Vector3(0f, 0.166f, 0.004f),
             new Vector3(0.09f, 0.032f, 0.008f), metal);

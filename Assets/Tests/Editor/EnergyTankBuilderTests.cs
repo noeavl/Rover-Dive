@@ -207,9 +207,23 @@ public class EnergyTankBuilderTests
     [Test]
     public void SeatOffset_PlacesTankAxisExactlyWallOffsetFromTheRearWall()
     {
-        // CabinTestRig: panel trasero centrado a 3.5 m del asiento, de 0.05 m de grosor.
-        const float wallInnerFace = 3.5f - 0.025f;
+        // Cabina estrecha (S6-07): la cara interior de la pared trasera está a 2.1 m del asiento
+        // (CabinInteriorInfo.RearZ); el eje del tanque cuelga a WallOffset de ella.
+        float wallInnerFace = -CabinInteriorInfo.RearZ;
         Assert.AreEqual(wallInnerFace, -EnergyTankBuilder.SeatOffset.z + EnergyTankBuilder.WallOffset, 1e-3f);
+    }
+
+    [Test]
+    public void SeatOffset_KeepsTheTankInsideTheNarrowWall()
+    {
+        // El tanque mide 3.27 m de ancho; el reparto lo desplaza lo mínimo para que su envolvente
+        // quede dentro de los ±1.8 m de la pared estrecha (el modelo se adapta a los instrumentos).
+        // BuildTankHierarchy crea el tanque en el origen, así que sus bounds ya son relativos al eje.
+        Bounds b = RenderBounds(tank);
+        float minX = b.min.x + EnergyTankBuilder.SeatOffset.x;
+        float maxX = b.max.x + EnergyTankBuilder.SeatOffset.x;
+        Assert.GreaterOrEqual(minX, -CabinInteriorInfo.HalfWidth, "El tanque no debe salir por el lado izquierdo.");
+        Assert.LessOrEqual(maxX, CabinInteriorInfo.HalfWidth, "El tanque no debe salir por el lado derecho.");
     }
 
     [Test]
@@ -249,24 +263,42 @@ public class EnergyTankBuilderTests
     [Test]
     public void SampleScene_HasTankOnRearWallWiredToVehicleEnergy()
     {
-        Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
-        GameObject vehicle = GameObject.Find("Rover_Vehicle");
-        Assert.IsNotNull(vehicle);
+        string previousScene = SceneManager.GetActiveScene().path;
+        try
+        {
+            Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+            GameObject vehicle = GameObject.Find("Rover_Vehicle");
+            Assert.IsNotNull(vehicle);
 
-        Transform sceneTank = vehicle.transform.Find("EnergyTank");
-        Assert.IsNotNull(sceneTank, "EnergyTank debe ser hijo de Rover_Vehicle.");
+            Transform sceneTank = vehicle.transform.Find("EnergyTank");
+            Assert.IsNotNull(sceneTank, "EnergyTank debe ser hijo de Rover_Vehicle.");
 
-        Transform seat = vehicle.transform.Find("PlayerSeat");
-        Vector3 fromSeat = sceneTank.localPosition - seat.localPosition;
-        Assert.Less(fromSeat.z, -2.5f, "Debe estar en la pared trasera (180°).");
-        Assert.Less(fromSeat.y, -0.5f, "Debe quedar por debajo de la línea de visión.");
-        Assert.AreEqual(EnergyTankBuilder.SeatOffset.x, fromSeat.x, 0.01f, "En su lugar del reparto de la pared (S4-04).");
-        Assert.Greater(Vector3.Dot(sceneTank.forward, vehicle.transform.forward), 0.95f, "El dial mira hacia el asiento.");
+            Transform seat = vehicle.transform.Find("PlayerSeat");
+            Vector3 fromSeat = sceneTank.localPosition - seat.localPosition;
+            Assert.Less(fromSeat.z, -1.5f, "Debe estar en la pared trasera (180°).");
+            Assert.Less(fromSeat.y, -0.5f, "Debe quedar por debajo de la línea de visión.");
+            Assert.LessOrEqual(Mathf.Abs(fromSeat.x), CabinInteriorInfo.HalfWidth,
+                "El eje del tanque debe quedar dentro del ancho de la pared estrecha (±1.8 m).");
+            Assert.LessOrEqual(Mathf.Abs(EnergyTankBuilder.SeatOffset.x - fromSeat.x), 0.01f,
+                "El tanque de la escena debe quedar en el desplazamiento lateral de SeatOffset (S6-07).");
+            Assert.Greater(Vector3.Dot(sceneTank.forward, vehicle.transform.forward), 0.95f, "El dial mira hacia el asiento.");
 
-        EnergyGaugeDial dial = sceneTank.GetComponentInChildren<EnergyGaugeDial>(true);
-        Assert.IsNotNull(dial);
-        Assert.AreSame(Object.FindFirstObjectByType<VehicleEnergyController>(), dial.EnergyController,
-            "El dial debe leer la energía del vehículo de la escena.");
-        Assert.IsEmpty(sceneTank.GetComponentsInChildren<Collider>(true));
+            EnergyGaugeDial dial = sceneTank.GetComponentInChildren<EnergyGaugeDial>(true);
+            Assert.IsNotNull(dial);
+            Assert.AreSame(Object.FindFirstObjectByType<VehicleEnergyController>(), dial.EnergyController,
+                "El dial debe leer la energía del vehículo de la escena.");
+            Assert.IsEmpty(sceneTank.GetComponentsInChildren<Collider>(true));
+        }
+        finally
+        {
+            if (!string.IsNullOrEmpty(previousScene))
+            {
+                EditorSceneManager.OpenScene(previousScene, OpenSceneMode.Single);
+            }
+            else
+            {
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            }
+        }
     }
 }

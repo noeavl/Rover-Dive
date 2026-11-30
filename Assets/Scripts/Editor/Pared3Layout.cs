@@ -6,29 +6,29 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// Composición de la pared trasera (Pared 3, 180°) de la cabina (S4-04): tanque de energía, tanque de
 /// oxígeno, manivela de recarga y palanca de vaivén conviven sin taparse. Todas las posiciones son
-/// relativas a PlayerSeat (la cara interior de la pared de pruebas está a 3.475 m del asiento, hacia -Z).
+/// relativas a PlayerSeat (la cara interior de la pared trasera de la cabina estrecha está a 2.1 m del
+/// asiento, hacia -Z; ver <see cref="CabinInteriorInfo.RearZ"/>).
 /// </summary>
 public static class Pared3Layout
 {
     private const string ScenePath = "Assets/Scenes/SampleScene.unity";
 
     // Vista desde el asiento mirando la pared trasera, la derecha del observador es -X del vehículo.
-    // Ancho útil de la pared: ±3 m. Reparto (x del eje de cada pieza):
-    // Se mantiene todo dentro de ±2.5 m: más afuera la cámara de la cabina deforma los bordes.
-    //   tanque de energía  -1.15 (acostado, ocupa de -2.49 a +0.78)
+    // Ancho útil de la pared: ±1.8 m (habitáculo estrecho, S6-07). Reparto (x del eje de cada pieza):
+    //   tanque de energía  -0.45 (acostado; el modelo se desplaza lo mínimo para caber en ±1.8 m)
     //   manivela           -1.2  (sobre el tanque de energía, a un lado de la pantalla del sensor trasero)
-    //   tanque de oxígeno  +1.3  (de pie sobre el terreno, ocupa de +1.05 a +1.55)
+    //   tanque de oxígeno  +1.3  (de pie sobre el terreno, más cerca del asiento que el de energía)
     //   palanca de vaivén  +1.2  (sobre el tanque de oxígeno, el recurso que reinicia)
     public static readonly Vector3 EnergySeatOffset = EnergyTankBuilder.SeatOffset;
-    public static readonly Vector3 OxygenSeatOffset = new Vector3(1.3f, -0.53f, -3.175f);
+    public static readonly Vector3 OxygenSeatOffset = new Vector3(1.3f, -0.53f, -1.7f);
     // La rueda de la manivela sale de la pared sobre su husillo (CrankBuilder.WallOffset) para quedar dentro
-    // del alcance de la retícula (3 m): su cara queda a ~2.7 m del asiento.
-    public static readonly Vector3 CrankSeatOffset = new Vector3(-1.2f, 0.25f, -3.475f + CrankBuilder.WallOffset);
+    // del alcance de la retícula (3 m): su cara queda a ~2.1 m del asiento.
+    public static readonly Vector3 CrankSeatOffset = new Vector3(-1.2f, 0.25f, -1.15f);
     // La palanca de vaivén (S4-03) va encima del tanque de oxígeno, el recurso que reinicia, y al otro lado
     // de la pantalla del sensor trasero (centrada en x = 0) para que nada la ocluya desde el asiento.
-    // Sale de la pared sobre su soporte, igual que la manivela: queda a ~2.76 m del asiento, dentro de los
+    // Sale de la pared sobre su soporte, igual que la manivela: queda a ~2.1 m del asiento, dentro de los
     // 3 m que alcanza la retícula.
-    public static readonly Vector3 SeesawSeatOffset = new Vector3(1.2f, 0.25f, -3.475f + SeesawLeverBuilder.WallOffset);
+    public static readonly Vector3 SeesawSeatOffset = new Vector3(1.2f, 0.25f, -1.1f);
 
     [MenuItem("Tools/Rover-Dive/Install Rear Wall (Pared 3) in SampleScene")]
     public static void BuildAndInstallAll()

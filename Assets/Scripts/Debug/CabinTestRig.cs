@@ -7,6 +7,9 @@ using UnityEngine.SceneManagement;
 /// copiando el material del primer CabinInteractable de la escena, y una pantalla de sensor
 /// provisional por pared (S3-03, <see cref="ProvisionalSensorScreens"/>).
 /// Con un nivel instalado (S4-06, S4-07) no crea el monstruo ni los Interesados provisionales.
+/// Cuando la cabina definitiva (S6-07, <see cref="CabinInteriorInfo"/>) está instalada bajo el asiento,
+/// no monta la estructura de pruebas ni sus interactuables: solo conserva las pantallas de sensor y el
+/// foco colgante. <see cref="BuildTestCabin"/> se mantiene intacto para las pruebas de edición.
 /// Todos los elementos se emparentan de forma rígida a PlayerSeat para acompañar el movimiento del vehículo.
 /// Se puede borrar cuando exista el modelo de cabina definitivo.
 /// </summary>
@@ -61,7 +64,23 @@ public static class CabinTestRig
             rend = template.GetComponentInChildren<Renderer>();
         Material interactMat = rend != null ? rend.sharedMaterial : null;
 
-        BuildTestCabin(seat, interactMat);
+        if (CabinInteriorInfo.Exists(seat))
+        {
+            // Cabina definitiva instalada (S6-07): el modelo cerrado ya aporta paredes, piso, techo y
+            // montajes, así que no se monta la estructura de pruebas ni sus interactuables. Se conservan
+            // las pantallas de sensor provisionales (S3-03), el manual del piloto y el foco colgante (S2-04).
+            ProvisionalSensorScreens.Build(seat, seat.GetComponentInParent<VehicleSensorController>());
+            PilotManual.Create(seat);
+
+            Rigidbody cabinBody = seat.GetComponentInParent<Rigidbody>();
+            if (cabinBody != null)
+                HangingLamp.CreatePlaceholder(cabinBody,
+                    seat.TransformPoint(CabinInteriorInfo.LampAnchorLocal), 1.55f);
+        }
+        else
+        {
+            BuildTestCabin(seat, interactMat);
+        }
 
         // Monstruo e Interesados provisionales solo en el suelo de pruebas: el tutorial (S4-06) no admite
         // amenazas y el nivel 2 (S4-07) recibe al monstruo definitivo en S5.

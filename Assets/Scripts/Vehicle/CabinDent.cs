@@ -53,7 +53,7 @@ public class CabinDent : MonoBehaviour
     [SerializeField] private float dentHeightMeters = 0.35f;
 
     [Tooltip("Distancia (m) del asiento a la cara interior de la pared, si no se encuentra la pared.")]
-    [SerializeField, Min(0.1f)] private float wallStandoffMeters = 3.475f;
+    [SerializeField, Min(0.1f)] private float wallStandoffMeters = CabinInteriorInfo.RightWallInnerFace;
 
     [Tooltip("Separación (m) del panel respecto de la cara de la pared, para que no parpadeen entre sí.")]
     [SerializeField, Min(0f)] private float zFightOffsetMeters = 0.01f;
@@ -119,12 +119,18 @@ public class CabinDent : MonoBehaviour
     public Renderer FindRightWall()
     {
         Vector3 right = Flatten(transform.right);
+        Transform boundary = CabinInteriorInfo.Find(transform);
+        if (boundary == null)
+        {
+            boundary = transform;
+        }
+
         Renderer best = null;
         float bestProjection = MinimumWallDistanceMeters;
 
         foreach (Renderer candidate in GetComponentsInChildren<Renderer>(true))
         {
-            if (!IsWall(candidate.gameObject.name))
+            if (!IsWallInHierarchy(candidate.transform, boundary))
             {
                 continue;
             }
@@ -145,6 +151,38 @@ public class CabinDent : MonoBehaviour
     {
         return !string.IsNullOrEmpty(objectName)
             && (objectName.Contains("Wall") || objectName.Contains("Pared"));
+    }
+
+    /// <summary>
+    /// True si <paramref name="candidate"/> o alguno de sus ancestros se llama como una pared, sin pasar de
+    /// <paramref name="boundary"/> (la raíz <c>CabinInterior</c>, o el asiento si no hay cabina). Los
+    /// renderers del modelo cuelgan de grupos <c>Pared_*</c> y el GameObject del renderer se llama
+    /// <c>Mesh</c>, así que hay que mirar la jerarquía y no solo el nombre propio; pero un objeto
+    /// <c>Wall</c>/<c>Pared</c> ajeno a la cabina no debe confundirse con su estructura.
+    /// </summary>
+    private static bool IsWallInHierarchy(Transform candidate, Transform boundary)
+    {
+        // Fuera del subárbol de la cabina no hay estructura que valga: un "Wall"/"Pared" ajeno se
+        // descarta aunque su propio nombre coincida.
+        if (boundary != null && !candidate.IsChildOf(boundary))
+        {
+            return false;
+        }
+
+        for (Transform current = candidate; current != null; current = current.parent)
+        {
+            if (IsWall(current.name))
+            {
+                return true;
+            }
+
+            if (current == boundary)
+            {
+                break;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Medio grosor de la pared en la dirección <paramref name="axis"/>.</summary>

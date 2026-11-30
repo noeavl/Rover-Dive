@@ -33,6 +33,8 @@ public class SensorScreenAccessTests
         }
 
         vehicleGO = new GameObject("Vehicle_S3-03_Test");
+        // Arena lejana: evita que colliders ajenos de la escena interfieran con los raycasts.
+        vehicleGO.transform.position = new Vector3(-1700f, 0f, -1700f);
         sensors = vehicleGO.AddComponent<VehicleSensorController>();
         sensors.Initialize(tempConfigDir);
 
@@ -88,7 +90,7 @@ public class SensorScreenAccessTests
             Vector3 toScreen = screen.transform.position - seat;
 
             Assert.AreEqual(ProvisionalSensorScreens.WallSensors[i], screen.SensorType);
-            Assert.Greater(Vector3.Dot(toScreen, wallDirections[i]), 2f, screen.name + " debe estar en su pared");
+            Assert.Greater(Vector3.Dot(toScreen, wallDirections[i]), 1.5f, screen.name + " debe estar en su pared");
             Assert.Greater(Vector3.Dot(screen.transform.forward, -toScreen.normalized), 0.9f, screen.name + " debe mirar al asiento");
             Assert.Less(toScreen.magnitude, 3f, screen.name + " debe estar al alcance de la retícula (3 m)");
             Assert.IsNotNull(screen.GetComponent<Collider>(), screen.name + " necesita collider");
