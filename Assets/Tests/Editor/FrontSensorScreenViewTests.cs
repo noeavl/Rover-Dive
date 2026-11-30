@@ -8,8 +8,9 @@ using Object = UnityEngine.Object;
 
 /// <summary>
 /// Tarea 4 — Pantalla del Sensor Frente con mapa topográfico: durante el intento se ve el trazado
-/// de huellas y, al resolverse, el escaneo sustituye el trazado por el mapa del cono frontal con su
-/// área pintada, el relleno del terreno transitable y el contorno del sector. El vehículo de prueba
+/// de huellas y, al resolverse, el escaneo añade el mapa del cono frontal junto al trazado resuelto
+/// (Ruling T4-1: la distancia y las marcas X/✓ se quedan a la vista), con su área pintada, el
+/// relleno del terreno transitable y el contorno del sector. El vehículo de prueba
 /// se coloca lejos de cualquier objeto de SampleScene (x = 300 m) y cada prueba construye su propio
 /// suelo, como en <c>RearSensorScreenViewTests</c>.
 /// El minijuego se resuelve siempre en terreno plano y los barrancos se crean después, antes del
@@ -108,15 +109,18 @@ public class FrontSensorScreenViewTests
     }
 
     [Test]
-    public void Solving_HidesTheTrace_AndShowsTheMap()
+    public void Solving_KeepsTheTraceResult_AndShowsTheMap()
     {
+        AddFlatGround();
         frontScreen.BeginFocus();
         minigame.PressButton();
         minigame.Tick(1f);
         minigame.ReleaseButton();
         view.Refresh();
 
-        Assert.IsFalse(view.IsTraceVisible);
+        Assert.IsTrue(view.IsTraceVisible, "El resultado del trazado se queda junto al mapa, como en el Izquierdo");
+        Assert.IsTrue(view.IsClearMarkVisible(FrontTrack.Left), "La palomita del resultado sigue a la vista");
+        Assert.IsTrue(view.IsClearMarkVisible(FrontTrack.Right));
         Assert.IsTrue(view.IsMapVisible);
         Assert.IsNotNull(view.CurrentScan);
         Assert.AreSame(scanner, view.Scanner);

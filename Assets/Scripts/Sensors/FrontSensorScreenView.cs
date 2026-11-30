@@ -6,9 +6,10 @@ using UnityEngine;
 /// punteada por oruga que crece en tiempo real, la marca de resultado de cada línea (X roja al
 /// chocar, palomita verde si recorre todo sin chocar) y el botón que se mantiene pulsado.
 /// Al resolverse el minijuego el sensor inicia su escaneo topográfico (Tarea 4) y, mientras dura,
-/// el trazado de huellas se sustituye por el mapa del cono frontal: el área que el sensor puede
+/// el mapa del cono frontal se suma al trazado resuelto: la distancia y las marcas X/✓ se quedan a
+/// la vista (Ruling T4-1, como en el Izquierdo) y junto a ellas aparecen el área que el sensor puede
 /// escanear, el relleno del terreno transitable y el contorno del sector. Un solo mapa, sin texto:
-/// el terreno se lee en el dibujo y el vehículo en su icono. Fuera del escaneo vuelve el trazado.
+/// el terreno se lee en el dibujo y el vehículo en su icono. Fuera del escaneo vuelve solo el trazado.
 /// Solo lee el estado de <see cref="FrontSensorMinigame"/> y de <see cref="SensorScreen"/>; no tiene
 /// lógica de juego.
 /// </summary>
@@ -294,29 +295,28 @@ public class FrontSensorScreenView : MonoBehaviour
             return;
         }
 
-        // El contenido del trazado se actualiza siempre, aunque durante el escaneo no se vea: el
-        // resultado del minijuego se lee al terminar (S3-05) y sus marcas deben quedar al día.
-        DrawTraceContent();
-
-        SensorBase sensor = Screen != null ? Screen.Sensor : null;
-        if (sensor != null && sensor.IsScanActive)
-        {
-            // El escaneo sustituye el trazado de huellas por el mapa topográfico del cono.
-            if (tracePanel != null && tracePanel.activeSelf)
-            {
-                tracePanel.SetActive(false);
-            }
-
-            DrawMap(sensor);
-            return;
-        }
-
-        // Fuera del escaneo vuelve el trazado del minijuego y el mapa se apaga entero.
+        // El trazado del minijuego se ve siempre que la pantalla tenga energía y foco; durante el
+        // escaneo convive con el mapa (Ruling T4-1). Solo Blank lo apaga.
         if (tracePanel != null && !tracePanel.activeSelf)
         {
             tracePanel.SetActive(true);
         }
 
+        // El contenido del trazado se actualiza siempre: el resultado del minijuego se lee al
+        // terminar el escaneo (S3-05) y sus marcas deben quedar al día.
+        DrawTraceContent();
+
+        SensorBase sensor = Screen != null ? Screen.Sensor : null;
+        if (sensor != null && sensor.IsScanActive)
+        {
+            // El escaneo suma el mapa topográfico al trazado resuelto (Ruling T4-1): la distancia y
+            // las marcas X/✓ se quedan a la vista, como en el Izquierdo. El Frente no dibuja línea
+            // en vivo del puntero, así que no hay nada que ocultar aquí.
+            DrawMap(sensor);
+            return;
+        }
+
+        // Fuera del escaneo el mapa se apaga entero.
         HideMap();
     }
 

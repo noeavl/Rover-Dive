@@ -56,12 +56,17 @@ public static class ProvisionalSensorScreens
     private static readonly Color ButtonColor = new Color(0.55f, 0.36f, 0.05f);
     private static readonly Color VehicleIconColor = new Color(0.5f, 0.5f, 0.55f);
 
-    // Mapa del Sensor Frente (Tarea 4): mientras dura el escaneo ocupa el mismo plano que el trazado.
-    // Escala reducida para que los 50 m del cono frontal quepan completos en el display.
-    private static readonly Vector2 FrontMapVehiclePosition = new Vector2(0f, -0.20f);
-    private const float FrontMapScale = 0.008f;
+    // Mapa del Sensor Frente (Tarea 4): convive con el trazado resuelto (Ruling T4-1), cada uno en su
+    // mitad del display. Escala reducida para que los 50 m del cono frontal quepan completos.
+    private static readonly Vector2 FrontMapVehiclePosition = new Vector2(0f, -0.10f);
+    private const float FrontMapScale = 0.005f;
     private const int FrontMapPoolSize = 13; // muestras cada 5° en el hueco frontal de ±30°
-    private static readonly Rect FrontMapBounds = new Rect(-0.44f, -0.26f, 0.88f, 0.52f);
+    private static readonly Rect FrontMapBounds = new Rect(-0.22f, -0.20f, 0.44f, 0.36f);
+
+    // Reparto horizontal del panel del Frente: el trazado en la mitad izquierda y el mapa en la
+    // derecha, sin solaparse mientras el escaneo los muestra juntos.
+    private const float FrontTracePanelX = -0.20f;
+    private const float FrontMapPanelX = 0.22f;
 
     // Panel del Sensor Izquierdo (S3-06): mapa a la derecha de la cuadrícula.
     // Escala reducida para que el abanico lateral (50 m) quepa completo en el área derecha del display
@@ -416,14 +421,15 @@ public static class ProvisionalSensorScreens
     /// Panel del Sensor Frente (S3-04): indicador de distancia, una línea punteada por oruga
     /// (de abajo = frente del vehículo hacia arriba = distancia máxima), marcas X / ✓ y el botón
     /// «MANTENER PULSADO». Como hermano del trazado se crea el mapa topográfico del cono frontal
-    /// (Tarea 4), que lo sustituye mientras dura el escaneo: área escaneable, relleno del terreno
-    /// transitable y contorno del sector, con el icono del vehículo y sin texto.
+    /// (Tarea 4), que se suma al trazado resuelto mientras dura el escaneo (Ruling T4-1): área
+    /// escaneable, relleno del terreno transitable y contorno del sector, con el icono del vehículo
+    /// y sin texto. El trazado ocupa la mitad izquierda del display y el mapa la derecha.
     /// </summary>
     private static void BuildFrontPanel(Transform root, FrontSensorMinigame minigame, float depth)
     {
         Transform panel = new GameObject("FrontTrace").transform;
         panel.SetParent(root, false);
-        panel.localPosition = new Vector3(0f, 0f, depth);
+        panel.localPosition = new Vector3(FrontTracePanelX, 0f, depth);
         // Girado como el texto: +X = derecha del jugador, -Z = hacia el jugador.
         panel.localRotation = Quaternion.Euler(0f, 180f, 0f);
 
@@ -464,10 +470,11 @@ public static class ProvisionalSensorScreens
             FrontTraceTopY);
 
         // Mapa topográfico del cono frontal (Tarea 4): hermano del trazado, en su misma rotación y
-        // profundidad. Arranca oculto y solo se enciende mientras dura el escaneo del sensor.
+        // profundidad, en la mitad derecha del display. Arranca oculto y solo se enciende mientras
+        // dura el escaneo del sensor.
         Transform mapPanel = new GameObject("FrontMap").transform;
         mapPanel.SetParent(root, false);
-        mapPanel.localPosition = new Vector3(0f, 0f, depth);
+        mapPanel.localPosition = new Vector3(FrontMapPanelX, 0f, depth);
         mapPanel.localRotation = panel.localRotation;
 
         MeshFilter scanArea = CreateScanArea(mapPanel);
