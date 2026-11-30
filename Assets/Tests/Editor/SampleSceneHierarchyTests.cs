@@ -1005,9 +1005,9 @@ public class SampleSceneHierarchyTests
     }
 
     /// <summary>
-    /// Comprueba que Rover_Vehicle en SampleScene tenga el escáner del Sensor Trasero calibrado:
-    /// su alcance es 2.5 veces el alcance lateral del Sensor Izquierdo (25 m) y su semiángulo es 45°,
-    /// de modo que el mapa dibuje el abanico trasero de la referencia.
+    /// Comprueba que Rover_Vehicle en SampleScene tenga el escáner del Sensor Frente montado y el del
+    /// Trasero calibrado con la curva del Izquierdo: 50 m de alcance lateral y 16 m justo atrás, de
+    /// modo que en el borde del abanico de 70° el alcance sea ≈35,13 m.
     /// </summary>
     [Test]
     public void SampleScene_RoverVehicleHasTheCalibratedRearTerrainScanner()
@@ -1017,19 +1017,19 @@ public class SampleSceneHierarchyTests
         var vehicle = GameObject.Find("Rover_Vehicle");
         Assert.IsNotNull(vehicle, "Rover_Vehicle debe existir en SampleScene");
 
-        var scanner = vehicle.GetComponent<RearTerrainScanner>();
-        Assert.IsNotNull(scanner, "Rover_Vehicle necesita el escáner del Sensor Trasero");
+        var front = vehicle.GetComponent<FrontTerrainScanner>();
+        Assert.IsNotNull(front, "Rover_Vehicle necesita el escáner del Sensor Frente");
+        Assert.AreEqual(50f, front.LateralRange, 1e-3f);
+        Assert.AreEqual(30f, front.CoverageHalfAngle, 1e-3f);
 
-        var left = vehicle.GetComponent<LateralTerrainScanner>();
-        Assert.IsNotNull(left, "Rover_Vehicle necesita el escáner del Sensor Izquierdo");
-
-        Assert.AreEqual(50f, left.LateralRange, 1e-3f,
-            "El alcance lateral del Izquierdo es la base de calibración (duplicado)");
-        Assert.AreEqual(2.5f * left.LateralRange, scanner.CoverageRange, 1e-3f,
-            "El Trasero cubre 2.5 veces el alcance del Izquierdo");
-        Assert.AreEqual(125f, scanner.CoverageRange, 1e-3f);
-        Assert.AreEqual(70f, scanner.CoverageHalfAngle, 1e-3f);
-        Assert.IsTrue(scanner.IsConfigured);
+        var rear = vehicle.GetComponent<RearTerrainScanner>();
+        Assert.IsNotNull(rear, "Rover_Vehicle necesita el escáner del Sensor Trasero");
+        Assert.AreEqual(50f, rear.LateralRange, 1e-3f, "El Trasero usa la distancia lateral del Izquierdo");
+        Assert.AreEqual(16f, rear.RearRange, 1e-3f, "Justo atrás, la distancia corta del Izquierdo");
+        Assert.AreEqual(70f, rear.CoverageHalfAngle, 1e-3f);
+        Assert.AreEqual(16f, rear.CoverageRadius(180f), 1e-3f);
+        Assert.AreEqual(35.13f, rear.CoverageRadius(110f), 0.2f, "En el borde del abanico, la curva real");
+        Assert.IsTrue(rear.IsConfigured);
     }
 
     /// <summary>

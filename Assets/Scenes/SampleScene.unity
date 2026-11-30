@@ -1021,6 +1021,7 @@ GameObject:
   - component: {fileID: 783399359}
   - component: {fileID: 783399360}
   - component: {fileID: 783399361}
+  - component: {fileID: 783399368}
   - component: {fileID: 783399362}
   - component: {fileID: 783399363}
   - component: {fileID: 783399364}
@@ -1221,8 +1222,30 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 50148eab8176422fb53de0cffd455a61, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  coverageRange: 125
+  lateralRange: 50
+  rearRange: 16
   coverageHalfAngle: 70
+  innerRadius: 2.2
+  angleStep: 5
+  radialStep: 0.5
+  groundLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+--- !u!114 &783399368
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 783399351}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 51392cb9e738944a2abb1ac0c2c9af15, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  lateralRange: 50
+  rearRange: 16
+  coverageHalfAngle: 30
   innerRadius: 2.2
   angleStep: 5
   radialStep: 0.5

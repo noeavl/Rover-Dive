@@ -367,43 +367,53 @@ public class RearSensorScreenViewTests
 
     // ── Conexión con la pantalla y el resto de la cabina ───────────────────
 
+    /// <summary>
+    /// Con la curva 50/16 y el abanico de 70° el mapa cabe entero en el panel: el área escaneable
+    /// llega a la curva real (≈35,13 m en el borde) y ninguna marca se sale del recorte.
+    /// </summary>
     [Test]
-    public void Solving_WithTwoDisconnectedDrops_StopsTheRaysAtTheEdge_WithoutDrawingALine()
+    public void Screen_RearMap_WithTheLeftCurve_StaysInsideThePanel()
     {
-        scanner.ConfigureCoverage(125f, 70f);
-        // Dos pozos desconectados en el cuadrante trasero (x[-20,-8] y x[8,20], z[-40,-20]).
-        AddGround(-100f, 100f, -20f, 100f);
-        AddGround(-100f, 100f, -100f, -40f);
-        AddGround(-100f, -20f, -40f, -20f);
-        AddGround(-8f, 8f, -40f, -20f);
-        AddGround(20f, 100f, -40f, -20f);
+        scanner.ConfigureCoverage(50f, 16f, 70f);
+        AddFlatGround();
         rearScreen.BeginFocus();
         Solve();
         view.Refresh();
 
-        Assert.IsTrue(view.IsMapVisible);
-        // Sin línea amarilla, como el Izquierdo: la orilla se lee en dónde termina cada rayo.
-        Assert.AreEqual(0, view.VisibleContourSegmentCount, "El Trasero ya no dibuja el contorno amarillo");
+        Assert.IsTrue(view.IsScanAreaVisible);
+        Assert.AreEqual(35.13f, view.CoverageAreaMaxRadius, 0.3f);
+        Assert.AreEqual(140f, view.CoverageAreaAngularSpan, 0.5f);
+        Assert.IsFalse(view.HasBarOutsidePanel(), "Ninguna marca fuera del panel");
+        Assert.IsTrue(view.IsActiveSectorOnRearSide());
+    }
 
-        float longest = 0f;
-        float shortest = float.PositiveInfinity;
+    /// <summary>
+    /// Dos pozos desconectados dentro del abanico nuevo (x[-20,-8] y x[8,20], z[-16,-6]): la costa
+    /// se lee en el relleno de cada rayo y el terreno tiene dos cadenas de contorno.
+    /// </summary>
+    [Test]
+    public void Screen_WithTwoDisconnectedDrops_DrawsBothShoreChains()
+    {
+        // Dos pozos desconectados dentro del abanico nuevo (x[-20,-8] y x[8,20], z[-16,-6]).
+        scanner.ConfigureCoverage(50f, 16f, 70f);
+        AddGround(-100f, 100f, -6f, 100f);
+        AddGround(-100f, 100f, -100f, -16f);
+        AddGround(-100f, -20f, -16f, -6f);
+        AddGround(-8f, 8f, -16f, -6f);
+        AddGround(20f, 100f, -16f, -6f);
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+
+        Assert.AreEqual(2, view.CurrentScan.ContourChainCount, "El terreno tiene dos caídas separadas");
+        Assert.Greater(view.VisibleFillSegmentCount, 0);
         for (int i = 0; i < view.CurrentScan.SampleCount; i++)
         {
-            if (!view.CurrentScan.IsTransitableAt(i))
+            if (view.CurrentScan.IsTransitableAt(i))
             {
-                continue;
+                Assert.AreEqual(view.CurrentScan.GetFillRadius(i), view.VisibleFillRadius(i), 0.01f);
             }
-
-            float drawn = view.VisibleFillRadius(i);
-            Assert.AreEqual(view.CurrentScan.GetFillRadius(i), drawn, 0.01f,
-                "El rayo se queda donde el terreno deja de ser firme");
-            longest = Mathf.Max(longest, drawn);
-            shortest = Mathf.Min(shortest, drawn);
         }
-
-        // Hay pozos detrás: algún rayo se queda corto y ninguno cruza la cobertura completa.
-        Assert.Less(shortest, scanner.CoverageRange, "El rayo se detiene en el borde del pozo");
-        Assert.LessOrEqual(longest, scanner.CoverageRange + 0.05f, "Ningún rayo pasa de la cobertura");
     }
 
     [Test]
@@ -485,7 +495,7 @@ public class RearSensorScreenViewTests
     [Test]
     public void Screen_HidesFillAndIndicators_WhenScanEnds()
     {
-        scanner.ConfigureCoverage(125f, 70f);
+        scanner.ConfigureCoverage(50f, 16f, 70f);
         AddRearCliff();
         rearScreen.BeginFocus();
         Solve();
