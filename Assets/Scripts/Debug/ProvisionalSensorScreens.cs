@@ -55,6 +55,7 @@ public static class ProvisionalSensorScreens
     private const float FrontBoxHeight = 0.055f;
     private const float FrontBoxDepth = 0.012f;
     private const float FrontBoxOffsetX = 0.105f;
+    private const float FrontGlyphSize = 0.03f;
     private const int FrontDotsPerTrack = 20;
     private static readonly Color TraceColor = new Color(0.4f, 0.9f, 1f);
     private static readonly Color BlockedColor = new Color(1f, 0.15f, 0.1f);
@@ -496,8 +497,24 @@ public static class ProvisionalSensorScreens
             new Vector3(FrontBoxWidth, FrontBoxHeight, FrontBoxDepth),
             BoxColor,
             keepCollider: true);
-        CreateBoxLabel(boxesRoot, "BoxLabel_Squares", -FrontBoxOffsetX, "CUADRADOS");
-        CreateBoxLabel(boxesRoot, "BoxLabel_Triangles", FrontBoxOffsetX, "TRIÁNGULOS");
+        // Glifos dentro de cada recuadro: un cuadrado relleno y un triángulo, sin texto (el único texto
+        // de la pantalla es el estado del sensor, S5-20). Van delante de la cara del recuadro y sin
+        // collider, así que el clic sigue entrando al recuadro.
+        CreatePart(
+            boxesRoot,
+            "Glyph_Square",
+            new Vector3(-FrontBoxOffsetX, FrontBoxY, -0.008f),
+            new Vector3(FrontGlyphSize, FrontGlyphSize, 0.002f),
+            LabelColor,
+            emission: LabelColor);
+        var triangleGlyph = new GameObject("Glyph_Triangle");
+        triangleGlyph.transform.SetParent(boxesRoot, false);
+        triangleGlyph.transform.localPosition = new Vector3(FrontBoxOffsetX, FrontBoxY, -0.008f);
+        float glyphSide = FrontGlyphSize * 1.15f;
+        float glyphHalfHeight = glyphSide * 0.866f * 0.5f;
+        CreateStroke(triangleGlyph.transform, "Stroke_Bottom", new Vector3(0f, -glyphHalfHeight, 0f), glyphSide, 0f, LabelColor);
+        CreateStroke(triangleGlyph.transform, "Stroke_Left", new Vector3(-glyphSide * 0.25f, 0f, 0f), glyphSide, 60f, LabelColor);
+        CreateStroke(triangleGlyph.transform, "Stroke_Right", new Vector3(glyphSide * 0.25f, 0f, 0f), glyphSide, -60f, LabelColor);
 
         ShapeBox squaresTarget = minigame.GetBox(ShapeKind.Square);
         squaresTarget.Collider = squareBox.GetComponent<Collider>();
@@ -712,14 +729,6 @@ public static class ProvisionalSensorScreens
         material.SetColor("_EmissionColor", color * 1.5f);
         renderer.sharedMaterial = material;
         return disc.transform;
-    }
-
-    /// <summary>Etiqueta de un recuadro de destino del minijuego del Frente (Cuadrados / Triángulos).</summary>
-    private static TextMesh CreateBoxLabel(Transform parent, string name, float x, string label)
-    {
-        TextMesh text = CreateText(parent, name, new Vector3(x, FrontBoxY, -0.008f), Quaternion.identity, 0.006f);
-        text.text = label;
-        return text;
     }
 
     private static TextMesh CreateText(Transform parent, string name, Vector3 localPosition, Quaternion localRotation, float characterSize)

@@ -128,7 +128,8 @@ public class ShapeClassificationMinigame : MonoBehaviour, ISensorMinigame
     /// Pulsa el recuadro de la forma <paramref name="kind"/>. Devuelve
     /// <see cref="ShapeSelectionOutcome.Ignored"/> si el intento no está activo. Un acierto avanza a
     /// la figura siguiente; el último resuelve con distancia 0. Un recuadro equivocado emite
-    /// <see cref="Failed"/>, reparte un orden nuevo y emite <see cref="Restarted"/>.
+    /// <see cref="Failed"/> y reparte un orden nuevo (S5-20 reserva <see cref="Restarted"/> para el
+    /// final del escaneo del sensor).
     /// </summary>
     public ShapeSelectionOutcome PressBox(ShapeKind kind)
     {
@@ -145,7 +146,8 @@ public class ShapeClassificationMinigame : MonoBehaviour, ISensorMinigame
             CurrentIndex = 0;
             Failed?.Invoke();
             GenerateOrder();
-            Restarted?.Invoke();
+            // No se emite Restarted aquí: suena al terminar el escaneo del sensor (S5-20), como en
+            // los minijuegos del Izquierdo y del Trasero.
             return ShapeSelectionOutcome.Failed;
         }
 

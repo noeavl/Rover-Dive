@@ -165,7 +165,7 @@ public class ShapeClassificationMinigameTests
     // ── Recuadro equivocado ────────────────────────────────────────────────
 
     [Test]
-    public void WrongBox_EmitsFailedAndRestarted_ResetsTheProgress_AndDealsANewOrder()
+    public void WrongBox_EmitsFailed_ResetsTheProgress_AndDealsANewOrder()
     {
         minigame.Begin();
         string previous = OrderKey(minigame.ShapeOrder);
@@ -178,7 +178,7 @@ public class ShapeClassificationMinigameTests
 
         Assert.AreEqual(ShapeSelectionOutcome.Failed, outcome);
         Assert.AreEqual(1, failures);
-        Assert.AreEqual(1, restarts, "Tras el fallo el minijuego vuelve a empezar con otro orden");
+        Assert.AreEqual(0, restarts, "Restarted se reserva para el final del escaneo (S5-20)");
         Assert.AreEqual(0, minigame.CurrentIndex, "El progreso se descarta");
         Assert.IsTrue(minigame.IsActive, "El intento sigue abierto para reintentar");
         Assert.AreNotEqual(previous, OrderKey(minigame.ShapeOrder), "Se reparte un orden nuevo");

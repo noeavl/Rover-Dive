@@ -146,6 +146,20 @@ public class FrontSensorScreenViewTests
     }
 
     [Test]
+    public void Screen_HasNoText_OnlyTheSensorStatusLabel()
+    {
+        frontScreen.BeginFocus();
+        view.Refresh();
+
+        // El único texto permitido en la pantalla es el estado del sensor (S5-20): los recuadros se
+        // rotulan con glifos, no con palabras.
+        foreach (TextMesh text in frontScreen.transform.Find("FrontTrace").GetComponentsInChildren<TextMesh>(true))
+        {
+            Assert.Fail("El panel del minijuego no debe llevar texto: " + text.gameObject.name + " («" + text.text + "»)");
+        }
+    }
+
+    [Test]
     public void Screen_DrawsEachSlotWithTheShapeOfTheOrder_FromTheBottomUp()
     {
         frontScreen.BeginFocus();
