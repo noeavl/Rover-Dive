@@ -123,6 +123,17 @@ public class FrontTerrainScannerTests
     }
 
     [Test]
+    public void ConfigureCoverage_WithZeroRearRange_KeepsTheFrontalCone()
+    {
+        scanner.ConfigureCoverage(50f, 0f, 30f);
+
+        Assert.AreEqual(0f, scanner.RearRange, 1e-3f);
+        Assert.IsTrue(scanner.IsConfigured, "El cono frontal no usa el alcance trasero");
+        TerrainEdgeScan scan = scanner.Scan();
+        Assert.AreEqual(13, scan.SampleCount, "El cono frontal sigue barriendo sus 13 muestras");
+    }
+
+    [Test]
     public void ConfigureCoverage_ClampsRangesAndHalfAngle()
     {
         scanner.ConfigureCoverage(60f, 20f, 120f);

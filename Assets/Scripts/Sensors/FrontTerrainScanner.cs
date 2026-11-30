@@ -69,9 +69,11 @@ public class FrontTerrainScanner : MonoBehaviour
     public float DropThreshold => TerrainRulesLoader.Current.cliffDropThreshold;
 
     /// <summary>
-    /// True si la cobertura tiene alcance delantero, alcance trasero y semiángulo distintos de 0.
+    /// True si la cobertura frontal tiene alcance y semiángulo distintos de 0. El alcance trasero
+    /// no interviene en el cono frontal (ver el anclaje de la elipse), así que un <c>rearRange</c>
+    /// en 0 no descalibra el sensor.
     /// </summary>
-    public bool IsConfigured => lateralRange > 0f && rearRange > 0f && coverageHalfAngle > 0f;
+    public bool IsConfigured => lateralRange > 0f && coverageHalfAngle > 0f;
 
     /// <summary>
     /// Fija la cobertura del sensor con un alcance circular: ambos rangos toman el mismo valor y el
