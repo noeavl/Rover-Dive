@@ -86,19 +86,19 @@ podrá montar cuando se implemente su pantalla.
   `Assets/Tests/Editor/FrontSensorScreenViewTests.cs`,
   `Assets/Tests/Editor/SampleSceneHierarchyTests.cs` (si codifica el paso)
 
-- [ ] **Step 1: Pruebas que fallan.** En `FrontTerrainScannerTests`, cambiar las aserciones de
+- [x] **Step 1: Pruebas que fallan.** En `FrontTerrainScannerTests`, cambiar las aserciones de
   13 muestras a 25 (y el mensaje); añadir que con `angleStep` por defecto el barrido da 25
   muestras de −30° a +30° cada 2.5°. En `RearTerrainScannerTests`, afirmar 57 muestras de 110°
   a 250°. En `FrontSensorScreenViewTests`, `SampleCount`/`VisibleFillSegmentCount` de 13 a 25.
   En la prueba del detector (si existe `FrontTrackDetectorTests`), afirmar el paso de 0.25 m.
-- [ ] **Step 2: Correr y ver el rojo.** Unity sin `-quit`, filtros `FrontTerrainScannerTests`,
+- [x] **Step 2: Correr y ver el rojo.** Unity sin `-quit`, filtros `FrontTerrainScannerTests`,
   `RearTerrainScannerTests`, `FrontSensorScreenViewTests`. Deben fallar por los conteos.
-- [ ] **Step 3: Implementar.** `angleStep = 2.5f` en ambos escáneres (tooltip igual);
+- [x] **Step 3: Implementar.** `angleStep = 2.5f` en ambos escáneres (tooltip igual);
   `radialStep = 0.25f` en `FrontTrackDetector`; `FrontMapPoolSize = 13 → 25` con su comentario;
   en la escena, `angleStep: 5` del Trasero y del Frente → `2.5` (**el del Izquierdo se queda en
   5**).
-- [ ] **Step 4: Verde.** Las tres suites + `LeftSensorMinigameTests` (regresión del Izquierdo).
-- [ ] **Step 5: Commit.** `git commit -m "feat(sensores): doblar la densidad del sondeo del Frente y del Trasero"`.
+- [x] **Step 4: Verde.** Las tres suites + `LeftSensorMinigameTests` (regresión del Izquierdo).
+- [x] **Step 5: Commit.** `git commit -m "feat(sensores): doblar la densidad del sondeo del Frente y del Trasero"`.
 
 **Acceptance:** Frente 25 rayos y Trasero 57; el Izquierdo sigue con 61; el sondeo de oruga
 usa 0.25 m; la escena serializa 2.5 en los dos escáneres nuevos y 5 en el Izquierdo.
@@ -123,33 +123,31 @@ usa 0.25 m; la escena serializa 2.5 en los dos escáneres nuevos y 5 en el Izqui
 - Test: `Assets/Tests/Editor/ShapeClassificationMinigameTests.cs`,
   `Assets/Tests/Editor/FrontSensorScreenViewTests.cs`
 
-- [ ] **Step 1: Pruebas que fallan.** `ShapeClassificationMinigameTests`: Begin genera 6
+- [x] **Step 1: Pruebas que fallan.** `ShapeClassificationMinigameTests`: Begin genera 6
   figuras (mezcla de cuadrados y triángulos, al menos una de cada una); la secuencia correcta
   de abajo hacia arriba resuelve con `Solved` (distancia 0) y `Clicked` por clic; un recuadro
   equivocado emite `Failed` y genera un orden nuevo; `Abort` deja `IsActive` en false.
-- [ ] **Step 2: Rojo.**
-- [ ] **Step 3: Implementar la clase.** `ShapeKind { Square, Triangle }`;
+- [x] **Step 2: Rojo.**
+- [x] **Step 3: Implementar la clase.** `ShapeKind { Square, Triangle }`;
   `shapeOrder[SensorScreen]`; `CurrentIndex`; `Boxes[2]` con collider (Cuadrados izquierda,
   Triángulos derecha); `PressBox(ShapeKind)` → acierto avanza, fallo reinicia con orden nuevo;
   completar → `Solved?.Invoke(0f)`; `Begin`/`Abort` según la interfaz. Sin dependencias del
   Sensor Derecho.
-- [ ] **Step 4: Mover `TrackTrace`** a su archivo, sin cambios de comportamiento, y borrar
+- [x] **Step 4: Mover `TrackTrace`** a su archivo, sin cambios de comportamiento, y borrar
   `FrontSensorMinigame` + sus pruebas.
-- [ ] **Step 5: Pantalla.** En `BuildFrontPanel`: quitar `HoldButton` y el `TextMesh` de
+- [x] **Step 5: Pantalla.** En `BuildFrontPanel`: quitar `HoldButton` y el `TextMesh` de
   distancia; crear la columna de 6 figuras (arriba del icono del vehículo, en el panel del
   trazado) y los dos recuadros; montar `ShapeClassificationMinigame` en la raíz de la pantalla
   y pasarlo a `FrontSensorScreenView`. `FrontSensorScreenView` deja de recibir el texto de
   distancia y dibuja las figuras/marcas.
-- [ ] **Step 6: Verde.** `ShapeClassificationMinigameTests` + `SensorScreenAccessTests`.
-- [ ] **Step 7: Commit.** `git commit -m "feat(sensores): minijuego de clasificación de figuras en la pantalla del Frente"`.
+- [x] **Step 6: Verde.** `ShapeClassificationMinigameTests` + `SensorScreenAccessTests`.
+- [x] **Step 7: Commit.** `git commit -m "feat(sensores): minijuego de clasificación de figuras en la pantalla del Frente"`.
 
 **Acceptance:** la pantalla del Frente muestra 6 figuras y dos recuadros; resolver la
 secuencia llama a `Solved(0)`; un fallo reinicia con orden nuevo; no queda ninguna referencia a
 `FrontSensorMinigame`; `TrackTrace` sigue compilando donde se usa.
 
----
-
-## Task 3: Integración del Frente (trazado a 50 m y escaneo de 3 s)
+### Integración absorbida (Ruling M-1)
 
 **Files:**
 - Modify: `Assets/Scripts/Sensors/FrontSensorScreenView.cs`,
@@ -157,21 +155,21 @@ secuencia llama a `Solved(0)`; un fallo reinicia con orden nuevo; no queda ningu
 - Test: `Assets/Tests/Editor/FrontSensorScreenViewTests.cs`,
   `Assets/Tests/Editor/SensorScreenAccessTests.cs`
 
-- [ ] **Step 1: Pruebas que fallan.** Con suelo plano hasta 60 m y el minijuego resuelto: las
+- [x] **Step 1: Pruebas que fallan.** Con suelo plano hasta 60 m y el minijuego resuelto: las
   dos líneas van a 50 m con ✓; con un obstáculo a 12 m en la oruga izquierda: esa línea mide
   12 m con X y la derecha 50 m con ✓; el escaneo del Frente dura 3 s
   (`FrontSensor.TotalScanDuration`); el trazado ya está resuelto antes del primer `Tick` (no
   crece con el tiempo).
-- [ ] **Step 2: Rojo.**
-- [ ] **Step 3: Implementar.** El trazado se resuelve al recibir `Solved`: distancia =
+- [x] **Step 2: Rojo.**
+- [x] **Step 3: Implementar.** El trazado se resuelve al recibir `Solved`: distancia =
   `FrontTerrainScanner.LateralRange` (50 m por defecto), una consulta por oruga a
   `FrontTrackDetector.TryDetectObstacle`. `FrontSensor.NotifyMinigameCompleted(0f)` deja el
   escaneo en 3 s. Eliminar el estado `IsHolding`/`CurrentDistance` de la vista y sus usos.
-- [ ] **Step 4: Verde.** `FrontSensorScreenViewTests`, `SensorScreenAccessTests` y la regresión
+- [x] **Step 4: Verde.** `FrontSensorScreenViewTests`, `SensorScreenAccessTests` y la regresión
   del `RearSensorScreenViewTests` (28).
-- [ ] **Step 5: Escena.** Revisar que `SampleScene` no conserve campos serializados del
+- [x] **Step 5: Escena.** Revisar que `SampleScene` no conserve campos serializados del
   minijuego retirado; si el builder es procedural, no hay cambio de escena.
-- [ ] **Step 6: Commit.** `git commit -m "feat(sensores): el Frente resuelve el trazado a su alcance al activarse"`.
+- [x] **Step 6: Commit.** `git commit -m "feat(sensores): el Frente resuelve el trazado a su alcance al activarse"`.
 
 **Acceptance:** X a la distancia real del obstáculo, ✓ a 50 m sin obstáculo, escaneo de 3 s,
 sin rastro del botón sostenido.
@@ -185,11 +183,11 @@ sin rastro del botón sostenido.
   `Vehiculo_Sensores.cfg`), `~/Documents/rover-dive/user-stories/s3.md` (anexos S3-04 y S3-05)
 - Modify: la sección de verificación en Play Mode de este plan.
 
-- [ ] Reemplazar en el GDD el minijuego del Frente (botón 38 m/s) por la clasificación de 6
+- [x] Reemplazar en el GDD el minijuego del Frente (botón 38 m/s) por la clasificación de 6
   figuras y dejar el efecto en «trazado completo al activarse, hasta los 50 m del alcance, X en
   el obstáculo / ✓ si está despejado, con 3 s de lectura».
-- [ ] Actualizar la tabla de sensores y los anexos con el mismo texto literal.
-- [ ] Verificación: `rg -n "38.00 m/s|hasta 200|botón de presión continua"` sin coincidencias en
+- [x] Actualizar la tabla de sensores y los anexos con el mismo texto literal.
+- [x] Verificación: `rg -n "38.00 m/s|hasta 200|botón de presión continua"` sin coincidencias en
   las secciones del Frente.
 
 **Acceptance:** GDD y anexos describen el minijuego de figuras y el trazado fijo; el resto de

@@ -1030,6 +1030,22 @@ public class SampleSceneHierarchyTests
         Assert.AreEqual(16f, rear.CoverageRadius(180f), 1e-3f);
         Assert.AreEqual(35.13f, rear.CoverageRadius(110f), 0.2f, "En el borde del abanico, la curva real");
         Assert.IsTrue(rear.IsConfigured);
+
+        var lateral = vehicle.GetComponent<LateralTerrainScanner>();
+        Assert.IsNotNull(lateral, "Rover_Vehicle necesita el escáner del Sensor Izquierdo");
+        var detector = vehicle.GetComponent<FrontTrackDetector>();
+        Assert.IsNotNull(detector, "Rover_Vehicle necesita el detector de orugas del Frente");
+
+        // Los pasos quedan serializados en la escena: 2.5° en los dos escáneres nuevos, 5° en el
+        // Izquierdo (sin cambios) y 0.25 m en el sondeo de oruga del Frente.
+        Assert.AreEqual(2.5f, new SerializedObject(front).FindProperty("angleStep").floatValue, 1e-4f,
+            "El paso angular del Frente debe quedar serializado en 2.5°");
+        Assert.AreEqual(2.5f, new SerializedObject(rear).FindProperty("angleStep").floatValue, 1e-4f,
+            "El paso angular del Trasero debe quedar serializado en 2.5°");
+        Assert.AreEqual(5f, new SerializedObject(lateral).FindProperty("angleStep").floatValue, 1e-4f,
+            "El Izquierdo conserva su paso angular de 5°");
+        Assert.AreEqual(0.25f, new SerializedObject(detector).FindProperty("radialStep").floatValue, 1e-4f,
+            "El sondeo de oruga del Frente debe quedar serializado en 0.25 m");
     }
 
     /// <summary>

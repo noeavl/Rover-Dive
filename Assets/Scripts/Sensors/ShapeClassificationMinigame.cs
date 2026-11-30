@@ -230,8 +230,9 @@ public class ShapeClassificationMinigame : MonoBehaviour, ISensorMinigame
     }
 
     /// <summary>
-    /// Reparte seis figuras con Fisher-Yates, garantiza al menos una de cada forma y no repite el
-    /// orden del intento anterior: cada fallo deja un reparto distinto al que se estaba jugando.
+    /// Reparte seis figuras con una tirada independiente por posición, garantiza al menos una de cada
+    /// forma (si sale una sola clase, cambia una figura al azar) y no repite el orden del intento
+    /// anterior: cada fallo deja un reparto distinto al que se estaba jugando.
     /// </summary>
     private void GenerateOrder()
     {

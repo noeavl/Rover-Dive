@@ -439,8 +439,8 @@ public class FrontSensorScreenView : MonoBehaviour
         SensorBase sensor = Screen != null ? Screen.Sensor : null;
         if (sensor != null && sensor.IsScanActive)
         {
-            // El escaneo suma el mapa topográfico al trazado resuelto (Ruling T4-1): las figuras, la
-            // distancia y las marcas X/✓ se quedan a la vista, como en el Izquierdo.
+            // El escaneo suma el mapa topográfico al trazado resuelto (Ruling T4-1): las figuras y las
+            // marcas X/✓ se quedan a la vista, como en el Izquierdo.
             DrawMap(sensor);
             return;
         }

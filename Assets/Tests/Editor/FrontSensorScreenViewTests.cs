@@ -120,6 +120,35 @@ public class FrontSensorScreenViewTests
         }
     }
 
+    /// <summary>Comprueba que el objeto quede dentro del display, en el plano X/Y de la pantalla.</summary>
+    private void AssertInsideDisplay(Renderer target)
+    {
+        Assert.IsNotNull(target, "El objeto debe tener renderer para medir su posición");
+
+        Transform display = frontScreen.transform.Find("Display");
+        Assert.IsNotNull(display, "La pantalla necesita su display");
+        Vector3 center = display.localPosition;
+        float halfWidth = display.localScale.x * 0.5f;
+        float halfHeight = display.localScale.y * 0.5f;
+
+        Bounds bounds = target.bounds;
+        for (int sx = -1; sx <= 1; sx += 2)
+        {
+            for (int sy = -1; sy <= 1; sy += 2)
+            {
+                for (int sz = -1; sz <= 1; sz += 2)
+                {
+                    Vector3 corner = bounds.center + Vector3.Scale(bounds.extents, new Vector3(sx, sy, sz));
+                    Vector3 local = frontScreen.transform.InverseTransformPoint(corner);
+                    Assert.LessOrEqual(Mathf.Abs(local.x - center.x), halfWidth + 1e-4f,
+                        target.gameObject.name + " se sale del display por la izquierda o la derecha");
+                    Assert.LessOrEqual(Mathf.Abs(local.y - center.y), halfHeight + 1e-4f,
+                        target.gameObject.name + " se sale del display por arriba o abajo");
+                }
+            }
+        }
+    }
+
     // ── La pantalla del minijuego ──────────────────────────────────────────
 
     [Test]
@@ -143,6 +172,26 @@ public class FrontSensorScreenViewTests
 
         Assert.IsNull(frontScreen.transform.Find("FrontTrace/Distance"), "La pantalla ya no tiene indicador de distancia");
         Assert.IsNull(frontScreen.transform.Find("FrontTrace/HoldButton"), "La pantalla ya no tiene el botón sostenido");
+
+        // El panel va girado 180°, como en las pruebas de orugas: -X local queda a la izquierda del
+        // jugador. «Cuadrados» se dibuja ahí, y las figuras y los dos recuadros caben en el display.
+        Transform squareBox = minigame.GetBox(ShapeKind.Square).Transform;
+        Transform triangleBox = minigame.GetBox(ShapeKind.Triangle).Transform;
+        Assert.Less(squareBox.localPosition.x, 0f, "«Cuadrados» queda a la izquierda del jugador");
+        Assert.Greater(triangleBox.localPosition.x, 0f, "«Triángulos» queda a la derecha del jugador");
+
+        AssertInsideDisplay(squareBox.GetComponent<Renderer>());
+        AssertInsideDisplay(triangleBox.GetComponent<Renderer>());
+        for (int slot = 0; slot < ShapeClassificationMinigame.FigureCount; slot++)
+        {
+            string name = (minigame.GetShapeAt(slot) == ShapeKind.Square ? "Figure_Square_" : "Figure_Triangle_") + slot;
+            Transform figure = frontScreen.transform.Find("FrontTrace/" + name);
+            Assert.IsNotNull(figure, name + " debe existir en el panel del trazado");
+            foreach (Renderer renderer in figure.GetComponentsInChildren<Renderer>(true))
+            {
+                AssertInsideDisplay(renderer);
+            }
+        }
     }
 
     [Test]
@@ -151,12 +200,11 @@ public class FrontSensorScreenViewTests
         frontScreen.BeginFocus();
         view.Refresh();
 
-        // El único texto permitido en la pantalla es el estado del sensor (S5-20): los recuadros se
-        // rotulan con glifos, no con palabras.
-        foreach (TextMesh text in frontScreen.transform.Find("FrontTrace").GetComponentsInChildren<TextMesh>(true))
-        {
-            Assert.Fail("El panel del minijuego no debe llevar texto: " + text.gameObject.name + " («" + text.text + "»)");
-        }
+        // El único texto permitido en toda la pantalla es el estado del sensor (S5-20): los recuadros
+        // se rotulan con glifos, no con palabras.
+        TextMesh[] texts = frontScreen.GetComponentsInChildren<TextMesh>(true);
+        Assert.AreEqual(1, texts.Length, "La pantalla solo debe llevar el texto del estado del sensor");
+        Assert.AreEqual("Label", texts[0].gameObject.name, "El único texto es la etiqueta de estado");
     }
 
     [Test]
