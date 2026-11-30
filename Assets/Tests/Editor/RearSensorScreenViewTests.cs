@@ -469,8 +469,8 @@ public class RearSensorScreenViewTests
     [Test]
     public void Screen_RearMap_PaintsTheScanAreaForTheWholeFan()
     {
-        scanner.ConfigureCoverage(125f, 70f);
-        AddFlatGround(); // sin borde: el área pintada llega al alcance completo del abanico trasero
+        scanner.ConfigureCoverage(50f, 16f, 70f);
+        AddFlatGround(); // sin borde: el área pintada llega a la curva real en el borde del abanico
         rearScreen.BeginFocus();
         Solve();
         view.Refresh();
@@ -484,8 +484,8 @@ public class RearSensorScreenViewTests
         // Tinte translúcido: no debe volver a ser un bloque verde opaco sobre la pantalla.
         Assert.Less(area.GetComponent<Renderer>().sharedMaterial.GetColor("_BaseColor").a, 1f,
             "El área del escaneo va translúcida");
-        Assert.AreEqual(scanner.CoverageRange, view.CoverageAreaMaxRadius, 0.01f,
-            "El área llega al alcance completo del abanico trasero");
+        Assert.AreEqual(35.13f, view.CoverageAreaMaxRadius, 0.3f,
+            "El área llega a la curva real en el borde del abanico trasero");
         Assert.AreEqual(scanner.InnerRadius, view.CoverageAreaMinRadius, 0.01f,
             "El área arranca en la carrocería, no en el centro del vehículo");
         Assert.AreEqual(2f * scanner.CoverageHalfAngle, view.CoverageAreaAngularSpan, 0.5f,
@@ -566,7 +566,7 @@ public class RearSensorScreenViewTests
     [Test]
     public void Screen_RearSensor_DoesNotDrawYellowContour()
     {
-        scanner.ConfigureCoverage(125f, 70f);
+        scanner.ConfigureCoverage(50f, 16f, 70f);
         AddRearCliff();
         rearScreen.BeginFocus();
         Solve();
