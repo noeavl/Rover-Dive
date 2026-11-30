@@ -130,7 +130,7 @@ public class FrontTerrainScannerTests
         Assert.AreEqual(0f, scanner.RearRange, 1e-3f);
         Assert.IsTrue(scanner.IsConfigured, "El cono frontal no usa el alcance trasero");
         TerrainEdgeScan scan = scanner.Scan();
-        Assert.AreEqual(13, scan.SampleCount, "El cono frontal sigue barriendo sus 13 muestras");
+        Assert.AreEqual(25, scan.SampleCount, "El cono frontal sigue barriendo sus 25 muestras");
     }
 
     [Test]
@@ -181,17 +181,22 @@ public class FrontTerrainScannerTests
     }
 
     [Test]
-    public void Scan_FrontWindow_SweepsThirteenSamples_FromMinus30To30()
+    public void Scan_FrontWindow_SweepsTwentyFiveSamples_FromMinus30To30()
     {
         TerrainEdgeScan scan = scanner.Scan();
 
-        Assert.AreEqual(13, scan.SampleCount, "La rejilla fía de la ventana frontal");
+        Assert.AreEqual(25, scan.SampleCount, "La rejilla fina de la ventana frontal");
         Assert.AreEqual(-30f, scan.GetAngle(0), 1e-3f, "El barrido empieza en −30°");
-        Assert.AreEqual(30f, scan.GetAngle(12), 1e-3f, "El barrido termina en 30°");
+        Assert.AreEqual(30f, scan.GetAngle(24), 1e-3f, "El barrido termina en 30°");
         for (int i = 0; i < scan.SampleCount; i++)
         {
             Assert.AreEqual(50f, scan.GetCoverageRadius(i), 1e-3f, "Ninguna muestra hereda la elipse");
             Assert.Less(scan.GetAngle(i), 180f, "El frente no toca el ángulo trasero");
+            if (i > 0)
+            {
+                Assert.AreEqual(2.5f, scan.GetAngle(i) - scan.GetAngle(i - 1), 1e-3f,
+                    "El paso angular por defecto es 2.5°");
+            }
         }
     }
 }

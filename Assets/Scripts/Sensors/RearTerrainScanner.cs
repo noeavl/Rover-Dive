@@ -46,7 +46,7 @@ public class RearTerrainScanner : MonoBehaviour
     [SerializeField] private float innerRadius = 2.2f;
 
     [Tooltip("Separación angular (grados) entre direcciones sondeadas.")]
-    [SerializeField] private float angleStep = 5f;
+    [SerializeField] private float angleStep = 2.5f;
 
     [Tooltip("Paso (m) del sondeo a lo largo de cada dirección.")]
     [SerializeField] private float radialStep = 0.5f;
@@ -157,7 +157,7 @@ public class RearTerrainScanner : MonoBehaviour
     /// <summary>
     /// Sondea toda la cobertura trasera y devuelve el borde del terreno firme en cada dirección. Sin
     /// cobertura configurada devuelve un escaneo vacío (no una muestra falsa). Conserva el paso
-    /// angular mínimo de 2° del Trasero.
+    /// angular mínimo de 2° del Trasero (el valor por defecto es 2,5°).
     /// </summary>
     public TerrainEdgeScan Scan()
     {

@@ -60,7 +60,7 @@ public static class ProvisionalSensorScreens
     // mitad del display. Escala reducida para que los 50 m del cono frontal quepan completos.
     private static readonly Vector2 FrontMapVehiclePosition = new Vector2(0f, -0.10f);
     private const float FrontMapScale = 0.005f;
-    private const int FrontMapPoolSize = 13; // muestras cada 5° en el hueco frontal de ±30°
+    private const int FrontMapPoolSize = 25; // muestras cada 2.5° en el hueco frontal de ±30°
     private static readonly Rect FrontMapBounds = new Rect(-0.22f, -0.20f, 0.44f, 0.36f);
 
     // Reparto horizontal del panel del Frente: el trazado en la mitad izquierda y el mapa en la

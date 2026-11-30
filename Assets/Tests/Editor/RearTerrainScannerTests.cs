@@ -256,6 +256,21 @@ public class RearTerrainScannerTests
     }
 
     [Test]
+    public void Scan_RearWindow_SweepsFiftySevenSamples_From110To250()
+    {
+        TerrainEdgeScan scan = scanner.Scan();
+
+        Assert.AreEqual(57, scan.SampleCount, "La rejilla fina de la ventana trasera");
+        Assert.AreEqual(110f, scan.GetAngle(0), 1e-3f, "El barrido empieza en 110°");
+        Assert.AreEqual(250f, scan.GetAngle(56), 1e-3f, "El barrido termina en 250°");
+        for (int i = 1; i < scan.SampleCount; i++)
+        {
+            Assert.AreEqual(2.5f, scan.GetAngle(i) - scan.GetAngle(i - 1), 1e-3f,
+                "El paso angular del Trasero es 2.5°");
+        }
+    }
+
+    [Test]
     public void TwoArgConfigureCoverage_KeepsTheFlatCircle_ForExistingCallers()
     {
         scanner.ConfigureCoverage(40f, 70f);

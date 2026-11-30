@@ -176,7 +176,7 @@ public class FrontSensorScreenViewTests
     public void Screen_OnFlatGround_FillsTheFullFiftyMetreReach()
     {
         // Ata el alcance de 50 m del cono a FrontMapBounds/FrontMapScale: en un plano que cubre
-        // de sobra las 13 muestras, todas se rellenan hasta el alcance completo sin recortarse
+        // de sobra las 25 muestras, todas se rellenan hasta el alcance completo sin recortarse
         // contra el marco del panel (criterio 3 de la revisión final).
         AddFlatGround();
         frontScreen.BeginFocus();
@@ -186,8 +186,8 @@ public class FrontSensorScreenViewTests
         view.Refresh();
 
         Assert.IsNotNull(view.CurrentScan);
-        Assert.AreEqual(13, view.CurrentScan.SampleCount);
-        Assert.AreEqual(13, view.VisibleFillSegmentCount, "Todas las muestras se rellenan");
+        Assert.AreEqual(25, view.CurrentScan.SampleCount);
+        Assert.AreEqual(25, view.VisibleFillSegmentCount, "Todas las muestras se rellenan");
         Assert.IsFalse(view.HasBarOutsidePanel(), "Ninguna marca fuera del panel");
         for (int i = 0; i < view.CurrentScan.SampleCount; i++)
         {

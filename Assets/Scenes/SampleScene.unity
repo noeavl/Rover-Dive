@@ -1188,7 +1188,7 @@ MonoBehaviour:
   groundLayers:
     serializedVersion: 2
     m_Bits: 4294967295
-  radialStep: 0.5
+  radialStep: 0.25
 --- !u!114 &783399360
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1226,7 +1226,7 @@ MonoBehaviour:
   rearRange: 16
   coverageHalfAngle: 70
   innerRadius: 2.2
-  angleStep: 5
+  angleStep: 2.5
   radialStep: 0.5
   groundLayers:
     serializedVersion: 2
@@ -1247,7 +1247,7 @@ MonoBehaviour:
   rearRange: 16
   coverageHalfAngle: 30
   innerRadius: 2.2
-  angleStep: 5
+  angleStep: 2.5
   radialStep: 0.5
   groundLayers:
     serializedVersion: 2

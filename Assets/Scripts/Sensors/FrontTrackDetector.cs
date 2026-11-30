@@ -34,7 +34,7 @@ public class FrontTrackDetector : MonoBehaviour
     [SerializeField] private LayerMask groundLayers = ~0;
 
     [Tooltip("Paso (m) del sondeo del terreno a lo largo de la oruga.")]
-    [SerializeField] private float radialStep = 0.5f;
+    [SerializeField] private float radialStep = 0.25f;
 
     /// <summary>Semiextensiones de la hitbox en espacio local del vehículo.</summary>
     public Vector3 HitboxHalfExtents

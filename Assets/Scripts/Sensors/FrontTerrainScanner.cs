@@ -42,7 +42,7 @@ public class FrontTerrainScanner : MonoBehaviour
     [SerializeField] private float innerRadius = 2.2f;
 
     [Tooltip("Separación angular (grados) entre direcciones sondeadas.")]
-    [SerializeField] private float angleStep = 5f;
+    [SerializeField] private float angleStep = 2.5f;
 
     [Tooltip("Paso (m) del sondeo a lo largo de cada dirección.")]
     [SerializeField] private float radialStep = 0.5f;
