@@ -1,33 +1,43 @@
-using System.Globalization;
 using UnityEngine;
 
 /// <summary>
-/// Efecto en la pantalla del Sensor Frente (S3-04): indicador numérico de distancia, una línea
-/// punteada por oruga que crece en tiempo real, la marca de resultado de cada línea (X roja al
-/// chocar, palomita verde si recorre todo sin chocar) y el botón que se mantiene pulsado.
-/// Al resolverse el minijuego el sensor inicia su escaneo topográfico (Tarea 4) y, mientras dura,
-/// el mapa del cono frontal se suma al trazado resuelto: la distancia y las marcas X/✓ se quedan a
-/// la vista (Ruling T4-1, como en el Izquierdo) y junto a ellas aparecen el área que el sensor puede
-/// escanear, el relleno del terreno transitable y el contorno del sector. Un solo mapa, sin texto:
-/// el terreno se lee en el dibujo y el vehículo en su icono. Fuera del escaneo vuelve solo el trazado.
-/// Solo lee el estado de <see cref="FrontSensorMinigame"/> y de <see cref="SensorScreen"/>; no tiene
-/// lógica de juego.
+/// Efecto en la pantalla del Sensor Frente (S3-04 / Tarea 2): la fila vertical de seis figuras del
+/// minijuego de clasificación, sus recuadros «Cuadrados» y «Triángulos», y el trazado de las dos
+/// orugas que se resuelve al enviar la última figura. Al recibir <see cref="ShapeClassificationMinigame.Solved"/>
+/// la vista consulta el detector una vez por oruga contra el alcance calibrado del
+/// <see cref="FrontTerrainScanner"/> (50 m por defecto): la línea choca en el primer obstáculo (X) o
+/// llega al alcance completo (✓). El escaneo topográfico del cono frontal (Tarea 4) sigue sumándose
+/// al trazado resuelto mientras dura, como en el Izquierdo (Ruling T4-1): un solo mapa, sin texto.
+/// Solo lee el estado de <see cref="ShapeClassificationMinigame"/>, <see cref="FrontTrackDetector"/>
+/// y <see cref="SensorScreen"/>; no tiene lógica de juego.
 /// </summary>
 public class FrontSensorScreenView : MonoBehaviour
 {
     private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
-    [SerializeField] private FrontSensorMinigame minigame;
+    /// <summary>Alcance (m) del trazado cuando la pantalla no tiene escáner calibrado.</summary>
+    public const float DefaultLateralRange = 50f;
+
+    [SerializeField] private ShapeClassificationMinigame minigame;
+
     [Tooltip("Pantalla a la que pertenece la vista. Vacío = se busca en los padres.")]
     [SerializeField] private SensorScreen screen;
-    [SerializeField] private TextMesh distanceText;
+
+    [Tooltip("Cuadros de las seis posiciones de la fila (índice 0 = abajo).")]
+    [SerializeField] private Renderer[] figureSquares;
+
+    [Tooltip("Triángulos de las seis posiciones de la fila (índice 0 = abajo).")]
+    [SerializeField] private Transform[] figureTriangles;
+
     [SerializeField] private GameObject[] leftDots;
     [SerializeField] private GameObject[] rightDots;
     [SerializeField] private GameObject leftBlockedMark;
     [SerializeField] private GameObject leftClearMark;
     [SerializeField] private GameObject rightBlockedMark;
     [SerializeField] private GameObject rightClearMark;
-    [SerializeField] private Renderer buttonRenderer;
+
+    [Tooltip("Detector de obstáculos por oruga (se resuelve en el vehículo o en la escena si queda vacío).")]
+    [SerializeField] private FrontTrackDetector detector;
 
     [Tooltip("Raíz del panel de trazado del Sensor Frente. Se oculta al desenfocar.")]
     [SerializeField] private GameObject tracePanel;
@@ -38,8 +48,9 @@ public class FrontSensorScreenView : MonoBehaviour
     [Tooltip("Altura local del final de las líneas (distancia máxima).")]
     [SerializeField] private float traceTopY = 0.09f;
 
-    [SerializeField, ColorUsage(false, true)] private Color buttonIdleEmission = new Color(0.35f, 0.22f, 0.02f);
-    [SerializeField, ColorUsage(false, true)] private Color buttonHeldEmission = new Color(1.6f, 1.0f, 0.1f);
+    [SerializeField, ColorUsage(false, true)] private Color figureIdleEmission = new Color(0.3f, 0.33f, 0.36f);
+    [SerializeField, ColorUsage(false, true)] private Color figureActiveEmission = new Color(1.5f, 1.3f, 0.4f);
+    [SerializeField, ColorUsage(false, true)] private Color boxIdleEmission = new Color(0.35f, 0.22f, 0.02f);
 
     [Header("Mapa del cono frontal")]
     [Tooltip("Escáner topográfico del cono frontal (se resuelve en el vehículo o en la escena si queda vacío).")]
@@ -64,15 +75,90 @@ public class FrontSensorScreenView : MonoBehaviour
     /// <summary>Radio interior (m) del GDD 16.8.3 (borde interior del cono), mientras no haya escáner.</summary>
     private const float DefaultInnerRadius = 2.2f;
 
+    private readonly TrackTrace leftTrace = new TrackTrace(FrontTrack.Left);
+    private readonly TrackTrace rightTrace = new TrackTrace(FrontTrack.Right);
     private MaterialPropertyBlock block;
     private bool scannerSearchAttempted;
+    private bool detectorSearchAttempted;
     private int shownScanId = -1;
+    private int shownAttempts = -1;
+    private int resolvedAttempt = -1;
+    private bool squareBoxLit;
+    private bool triangleBoxLit;
 
     /// <summary>Minijuego cuyo estado se dibuja.</summary>
-    public FrontSensorMinigame Minigame => minigame;
+    public ShapeClassificationMinigame Minigame => minigame;
 
-    /// <summary>Texto actual del indicador de distancia.</summary>
-    public string DistanceLabel => distanceText != null ? distanceText.text : string.Empty;
+    /// <summary>Trazado resuelto de la oruga izquierda.</summary>
+    public TrackTrace LeftTrace => leftTrace;
+
+    /// <summary>Trazado resuelto de la oruga derecha.</summary>
+    public TrackTrace RightTrace => rightTrace;
+
+    /// <summary>True cuando el trazado de las dos orugas ya está resuelto.</summary>
+    public bool IsTraceResolved =>
+        leftTrace.Result != TrackTraceResult.None || rightTrace.Result != TrackTraceResult.None;
+
+    /// <summary>Alcance (m) del trazado: el del escáner de la pantalla, o 50 m si no hay.</summary>
+    public float LateralRange
+    {
+        get
+        {
+            FrontTerrainScanner currentScanner = Scanner;
+            return currentScanner != null && currentScanner.LateralRange > 0f
+                ? currentScanner.LateralRange
+                : DefaultLateralRange;
+        }
+    }
+
+    /// <summary>Figura activa: posición en la fila (0 = abajo); -1 si el intento no está activo.</summary>
+    public int ActiveFigureSlot => minigame != null && minigame.IsActive ? minigame.CurrentIndex : -1;
+
+    /// <summary>Cuántas figuras quedan por enviar (las ya enviadas se apagan).</summary>
+    public int VisibleFigureCount
+    {
+        get
+        {
+            if (minigame == null)
+            {
+                return 0;
+            }
+
+            int count = 0;
+            for (int slot = 0; slot < ShapeClassificationMinigame.FigureCount; slot++)
+            {
+                if (IsFigureVisible(slot)) count++;
+            }
+
+            return count;
+        }
+    }
+
+    /// <summary>True si la figura de la posición <paramref name="slot"/> (0 = abajo) está a la vista.</summary>
+    public bool IsFigureVisible(int slot)
+    {
+        Renderer square = SquareAt(slot);
+        if (square != null && square.gameObject.activeSelf)
+        {
+            return true;
+        }
+
+        Transform triangle = TriangleAt(slot);
+        return triangle != null && triangle.gameObject.activeSelf;
+    }
+
+    /// <summary>Forma que muestra la figura de la posición <paramref name="slot"/>.</summary>
+    public ShapeKind VisibleShapeAt(int slot)
+    {
+        Renderer square = SquareAt(slot);
+        return square != null && square.gameObject.activeSelf ? ShapeKind.Square : ShapeKind.Triangle;
+    }
+
+    /// <summary>True mientras el recuadro de esa forma está iluminado (intento activo).</summary>
+    public bool IsBoxLit(ShapeKind kind)
+    {
+        return kind == ShapeKind.Square ? squareBoxLit : triangleBoxLit;
+    }
 
     /// <summary>Último escaneo del terreno dibujado (null si no hay escáner).</summary>
     public TerrainEdgeScan CurrentScan { get; private set; }
@@ -194,33 +280,79 @@ public class FrontSensorScreenView : MonoBehaviour
         }
     }
 
-    /// <summary>Conecta las piezas visuales (pantallas creadas por código).</summary>
+    /// <summary>Detector de obstáculos por oruga (se resuelve en el vehículo o en la escena si queda vacío).</summary>
+    public FrontTrackDetector Detector
+    {
+        get
+        {
+            if (detector == null && !detectorSearchAttempted)
+            {
+                detectorSearchAttempted = true;
+                SensorScreen owner = Screen;
+                VehicleSensorController sensors = owner != null ? owner.SensorController : null;
+                if (sensors != null)
+                {
+                    detector = sensors.GetComponentInParent<FrontTrackDetector>();
+                }
+
+                if (detector == null)
+                {
+                    detector = GetComponentInParent<FrontTrackDetector>();
+                }
+
+                if (detector == null)
+                {
+                    detector = FindFirstObjectByType<FrontTrackDetector>();
+                }
+            }
+
+            return detector;
+        }
+        set
+        {
+            detector = value;
+            detectorSearchAttempted = true;
+        }
+    }
+
+    /// <summary>Conecta las piezas visuales (pantallas creadas por código) y el trazado del minijuego.</summary>
     public void Configure(
-        FrontSensorMinigame target,
-        TextMesh distance,
+        ShapeClassificationMinigame target,
+        Renderer[] squares,
+        Transform[] triangles,
         GameObject[] left,
         GameObject[] right,
         GameObject leftBlocked,
         GameObject leftClear,
         GameObject rightBlocked,
         GameObject rightClear,
-        Renderer button,
         GameObject panel,
         float bottomY,
         float topY)
     {
+        if (minigame != null)
+        {
+            minigame.Solved -= HandleSolved;
+        }
+
         minigame = target;
-        distanceText = distance;
+        figureSquares = squares;
+        figureTriangles = triangles;
         leftDots = left;
         rightDots = right;
         leftBlockedMark = leftBlocked;
         leftClearMark = leftClear;
         rightBlockedMark = rightBlocked;
         rightClearMark = rightClear;
-        buttonRenderer = button;
         tracePanel = panel;
         traceBottomY = bottomY;
         traceTopY = topY;
+
+        if (minigame != null)
+        {
+            minigame.Solved += HandleSolved;
+        }
+
         Refresh();
     }
 
@@ -302,22 +434,27 @@ public class FrontSensorScreenView : MonoBehaviour
             tracePanel.SetActive(true);
         }
 
-        // El contenido del trazado se actualiza siempre: el resultado del minijuego se lee al
-        // terminar el escaneo (S3-05) y sus marcas deben quedar al día.
         DrawTraceContent();
 
         SensorBase sensor = Screen != null ? Screen.Sensor : null;
         if (sensor != null && sensor.IsScanActive)
         {
-            // El escaneo suma el mapa topográfico al trazado resuelto (Ruling T4-1): la distancia y
-            // las marcas X/✓ se quedan a la vista, como en el Izquierdo. El Frente no dibuja línea
-            // en vivo del puntero, así que no hay nada que ocultar aquí.
+            // El escaneo suma el mapa topográfico al trazado resuelto (Ruling T4-1): las figuras, la
+            // distancia y las marcas X/✓ se quedan a la vista, como en el Izquierdo.
             DrawMap(sensor);
             return;
         }
 
         // Fuera del escaneo el mapa se apaga entero.
         HideMap();
+    }
+
+    private void OnDestroy()
+    {
+        if (minigame != null)
+        {
+            minigame.Solved -= HandleSolved;
+        }
     }
 
     private void LateUpdate()
@@ -346,7 +483,7 @@ public class FrontSensorScreenView : MonoBehaviour
         }
     }
 
-    /// <summary>Apaga todo lo que dibuja la pantalla, el botón del minijuego y el mapa incluidos.</summary>
+    /// <summary>Apaga todo lo que dibuja la pantalla, las figuras y el mapa incluidos.</summary>
     private void Blank()
     {
         if (tracePanel != null)
@@ -355,8 +492,6 @@ public class FrontSensorScreenView : MonoBehaviour
         if (mapRoot != null)
             mapRoot.SetActive(false);
 
-        if (distanceText != null) distanceText.text = string.Empty;
-
         HideAll(leftDots);
         HideAll(rightDots);
         Hide(leftBlockedMark);
@@ -364,12 +499,13 @@ public class FrontSensorScreenView : MonoBehaviour
         Hide(rightBlockedMark);
         Hide(rightClearMark);
 
-        if (buttonRenderer != null)
+        for (int slot = 0; slot < ShapeClassificationMinigame.FigureCount; slot++)
         {
-            if (block == null) block = new MaterialPropertyBlock();
-            block.SetColor(EmissionColorId, Color.black);
-            buttonRenderer.SetPropertyBlock(block);
+            ApplyFigure(slot, ShapeKind.Square, false, false);
         }
+
+        SetBoxLit(ShapeKind.Square, false);
+        SetBoxLit(ShapeKind.Triangle, false);
 
         SensorMapView.SetActive(fillBars, false);
         SensorMapView.SetActive(sectorOutline, false);
@@ -391,7 +527,11 @@ public class FrontSensorScreenView : MonoBehaviour
         if (target != null && target.activeSelf) target.SetActive(false);
     }
 
-    /// <summary>Dibuja el indicador de distancia, las dos líneas de oruga con sus marcas y el botón.</summary>
+    /// <summary>
+    /// Dibuja las figuras, los dos recuadros y el trazado ya resuelto de las dos orugas. Un intento
+    /// nuevo (o un fallo) reparte orden nuevo y borra el trazado: las marcas solo viven hasta que el
+    /// jugador vuelve a empezar.
+    /// </summary>
     private void DrawTraceContent()
     {
         if (minigame == null)
@@ -399,16 +539,55 @@ public class FrontSensorScreenView : MonoBehaviour
             return;
         }
 
-        float max = minigame.MaxDistance;
-        if (distanceText != null)
+        if (minigame.AttemptsGenerated != shownAttempts)
         {
-            // Sin rótulo: el número con su unidad se lee solo y deja el panel limpio (S3-04).
-            distanceText.text = minigame.CurrentDistance.ToString("0.0", CultureInfo.InvariantCulture) + " m";
+            shownAttempts = minigame.AttemptsGenerated;
+
+            // El trazado solo vive hasta que el jugador empieza un intento nuevo (o falla y el
+            // minijuego reparte otro orden): el reparto recién resuelto se conserva.
+            if (shownAttempts != resolvedAttempt)
+            {
+                leftTrace.Reset();
+                rightTrace.Reset();
+            }
         }
 
-        DrawTrace(minigame.LeftTrace, leftDots, leftBlockedMark, leftClearMark, max);
-        DrawTrace(minigame.RightTrace, rightDots, rightBlockedMark, rightClearMark, max);
-        DrawButton();
+        float range = LateralRange;
+        DrawTrace(leftTrace, leftDots, leftBlockedMark, leftClearMark, range);
+        DrawTrace(rightTrace, rightDots, rightBlockedMark, rightClearMark, range);
+        DrawFigures();
+        DrawBoxes();
+    }
+
+    /// <summary>
+    /// Al resolver el minijuego, una consulta por oruga contra el alcance calibrado del escáner: X en
+    /// la distancia del primer obstáculo o ✓ si la oruga llega despejada al alcance completo.
+    /// </summary>
+    private void HandleSolved(float distance)
+    {
+        resolvedAttempt = minigame != null ? minigame.AttemptsGenerated : -1;
+        ResolveTraces();
+    }
+
+    private void ResolveTraces()
+    {
+        float range = LateralRange;
+        FrontTrackDetector currentDetector = Detector;
+        ResolveTrace(leftTrace, FrontTrack.Left, range, currentDetector);
+        ResolveTrace(rightTrace, FrontTrack.Right, range, currentDetector);
+    }
+
+    private static void ResolveTrace(TrackTrace trace, FrontTrack track, float range, FrontTrackDetector detector)
+    {
+        if (detector != null && detector.TryDetectObstacle(track, range, out float obstacleDistance))
+        {
+            trace.Length = obstacleDistance;
+            trace.Result = TrackTraceResult.Blocked;
+            return;
+        }
+
+        trace.Length = range;
+        trace.Result = TrackTraceResult.Clear;
     }
 
     /// <summary>
@@ -581,23 +760,79 @@ public class FrontSensorScreenView : MonoBehaviour
         mark.transform.localPosition = position;
     }
 
-    private void DrawButton()
+    /// <summary>
+    /// Dibuja la fila vertical: la figura activa se ilumina, las pendientes quedan tenues y las ya
+    /// enviadas se apagan. El índice 0 es la de abajo, la primera que se envía.
+    /// </summary>
+    private void DrawFigures()
     {
-        if (buttonRenderer == null || minigame == null)
+        for (int slot = 0; slot < ShapeClassificationMinigame.FigureCount; slot++)
+        {
+            bool sent = slot < minigame.CurrentIndex;
+            bool active = minigame.IsActive && slot == minigame.CurrentIndex;
+            ApplyFigure(slot, minigame.GetShapeAt(slot), !sent, active);
+        }
+    }
+
+    private void ApplyFigure(int slot, ShapeKind shape, bool visible, bool active)
+    {
+        Renderer square = SquareAt(slot);
+        Transform triangle = TriangleAt(slot);
+        Color emission = active ? figureActiveEmission : figureIdleEmission;
+
+        if (square != null)
+        {
+            square.gameObject.SetActive(visible && shape == ShapeKind.Square);
+            SetEmission(square, emission);
+        }
+
+        if (triangle != null)
+        {
+            triangle.gameObject.SetActive(visible && shape == ShapeKind.Triangle);
+            foreach (Renderer stroke in triangle.GetComponentsInChildren<Renderer>(true))
+            {
+                SetEmission(stroke, emission);
+            }
+        }
+    }
+
+    /// <summary>Ilumina los dos recuadros mientras el intento está activo.</summary>
+    private void DrawBoxes()
+    {
+        bool active = minigame != null && minigame.IsActive;
+        SetBoxLit(ShapeKind.Square, active);
+        SetBoxLit(ShapeKind.Triangle, active);
+    }
+
+    private void SetBoxLit(ShapeKind kind, bool lit)
+    {
+        if (kind == ShapeKind.Square) squareBoxLit = lit;
+        else triangleBoxLit = lit;
+
+        ShapeBox box = minigame != null ? minigame.GetBox(kind) : null;
+        SetEmission(box != null ? box.Renderer : null, lit ? boxIdleEmission : Color.black);
+    }
+
+    private Renderer SquareAt(int slot)
+    {
+        return figureSquares != null && slot >= 0 && slot < figureSquares.Length ? figureSquares[slot] : null;
+    }
+
+    private Transform TriangleAt(int slot)
+    {
+        return figureTriangles != null && slot >= 0 && slot < figureTriangles.Length ? figureTriangles[slot] : null;
+    }
+
+    private void SetEmission(Renderer target, Color color)
+    {
+        if (target == null)
         {
             return;
         }
 
-        if (block == null)
-        {
-            block = new MaterialPropertyBlock();
-        }
-
-        Color emission = minigame.IsHolding
-            ? buttonHeldEmission
-            : minigame.IsActive ? buttonIdleEmission : Color.black;
-        block.SetColor(EmissionColorId, emission);
-        buttonRenderer.SetPropertyBlock(block);
+        if (block == null) block = new MaterialPropertyBlock();
+        block.SetColor(EmissionColorId, color);
+        target.SetPropertyBlock(block);
     }
 
     private float DistanceToY(float distance, float max)

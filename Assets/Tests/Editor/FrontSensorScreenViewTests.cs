@@ -7,28 +7,28 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 /// <summary>
-/// Tarea 4 — Pantalla del Sensor Frente con mapa topográfico: durante el intento se ve el trazado
-/// de huellas y, al resolverse, el escaneo añade el mapa del cono frontal junto al trazado resuelto
-/// (Ruling T4-1: la distancia y las marcas X/✓ se quedan a la vista), con su área pintada, el
-/// relleno del terreno transitable y el contorno del sector. El vehículo de prueba
-/// se coloca lejos de cualquier objeto de SampleScene (x = 300 m) y cada prueba construye su propio
-/// suelo, como en <c>RearSensorScreenViewTests</c>.
-/// El minijuego se resuelve siempre en terreno plano y los barrancos se crean después, antes del
-/// primer <c>Refresh</c> que sondea el mapa: si el barranco existe durante el trazado, el detector
-/// de orugas bloquea la línea y el botón emite <c>Failed</c> en vez de <c>Solved</c> (sin escaneo).
+/// Tarea 2 — Pantalla del Sensor Frente: la fila de seis figuras y los dos recuadros del minijuego
+/// de clasificación, y el trazado que la vista resuelve al recibir <c>Solved</c> contra el alcance
+/// calibrado del escáner (50 m). Durante el escaneo el mapa del cono frontal se suma al trazado
+/// resuelto (Ruling T4-1). El vehículo de prueba se coloca lejos de cualquier objeto de SampleScene
+/// (x = 300 m) y cada prueba construye su propio suelo, como en <c>RearSensorScreenViewTests</c>.
 /// </summary>
 public class FrontSensorScreenViewTests
 {
+    private const float HitTolerance = 0.1f; // la hitbox de la oruga tiene 5 cm de semigrosor
     private static readonly Vector3 VehiclePosition = new Vector3(300f, 0f, 0f);
+    private static readonly Vector3 Rock = new Vector3(1f, 0.8f, 1f);
 
     private string tempConfigDir;
     private GameObject vehicleGO;
     private VehicleSensorController sensors;
     private FrontTerrainScanner scanner;
+    private FrontTrackDetector detector;
     private SensorScreen frontScreen;
-    private FrontSensorMinigame minigame;
+    private ShapeClassificationMinigame minigame;
     private FrontSensorScreenView view;
     private GameObject groundRoot;
+    private GameObject obstaclesRoot;
 
     [SetUp]
     public void SetUp()
@@ -40,15 +40,13 @@ public class FrontSensorScreenViewTests
             SensorConfigLoader.SaveConfig(SensorConfig.CreateDefault(type), tempConfigDir);
         }
 
-        vehicleGO = new GameObject("Vehicle_Tarea4_Screen_Test");
+        vehicleGO = new GameObject("Vehicle_Tarea2_Screen_Test");
         vehicleGO.transform.position = VehiclePosition;
         var body = vehicleGO.AddComponent<BoxCollider>();
         body.size = new Vector3(2.4f, 2f, 3.5f);
         body.center = new Vector3(0f, 1f, 0f);
         scanner = vehicleGO.AddComponent<FrontTerrainScanner>();
-        // El detector de orugas vive en el vehículo (como en FrontSensorMinigameTests): el minijuego
-        // no depende de encontrar uno en la escena.
-        vehicleGO.AddComponent<FrontTrackDetector>();
+        detector = vehicleGO.AddComponent<FrontTrackDetector>();
         sensors = vehicleGO.AddComponent<VehicleSensorController>();
         sensors.Initialize(tempConfigDir);
 
@@ -58,17 +56,20 @@ public class FrontSensorScreenViewTests
 
         SensorScreen[] screens = ProvisionalSensorScreens.Build(seat.transform, sensors);
         frontScreen = screens.First(screen => screen.SensorType == SensorType.Frente);
-        minigame = frontScreen.GetComponent<FrontSensorMinigame>();
+        minigame = frontScreen.GetComponent<ShapeClassificationMinigame>();
         view = frontScreen.GetComponent<FrontSensorScreenView>();
 
-        groundRoot = new GameObject("Ground_Tarea4_Screen_Test");
+        groundRoot = new GameObject("Ground_Tarea2_Screen_Test");
         groundRoot.transform.SetPositionAndRotation(VehiclePosition, Quaternion.identity);
+        obstaclesRoot = new GameObject("Obstacles_Tarea2_Screen_Test");
+        obstaclesRoot.transform.SetPositionAndRotation(VehiclePosition, Quaternion.identity);
         Physics.SyncTransforms();
     }
 
     [TearDown]
     public void TearDown()
     {
+        if (obstaclesRoot != null) Object.DestroyImmediate(obstaclesRoot);
         if (groundRoot != null) Object.DestroyImmediate(groundRoot);
         if (vehicleGO != null) Object.DestroyImmediate(vehicleGO);
         if (Directory.Exists(tempConfigDir)) Directory.Delete(tempConfigDir, true);
@@ -87,6 +88,18 @@ public class FrontSensorScreenViewTests
 
     private void AddFlatGround() => AddGround(-100f, 100f, -100f, 100f);
 
+    /// <summary>Obstáculo cuya cara frontal está a <paramref name="distance"/> m del frente del vehículo.</summary>
+    private void AddObstacleInFront(float x, float distance, Vector3 size)
+    {
+        float front = detector.GetLocalOrigin(FrontTrack.Left).z;
+        GameObject obstacle = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        obstacle.name = "Obstacle_" + obstaclesRoot.transform.childCount;
+        obstacle.transform.SetParent(obstaclesRoot.transform, false);
+        obstacle.transform.localPosition = new Vector3(x, size.y * 0.5f, front + distance + size.z * 0.5f);
+        obstacle.transform.localScale = size;
+        Physics.SyncTransforms();
+    }
+
     /// <summary>Destruye todas las losas de suelo para dejar el terreno a la medida de la prueba.</summary>
     private void ClearGround()
     {
@@ -97,6 +110,186 @@ public class FrontSensorScreenViewTests
 
         Physics.SyncTransforms();
     }
+
+    /// <summary>Envía las seis figuras de abajo hacia arriba por su recuadro correcto.</summary>
+    private void SolveMinigame()
+    {
+        for (int i = 0; i < ShapeClassificationMinigame.FigureCount; i++)
+        {
+            minigame.PressBox(minigame.CurrentShape);
+        }
+    }
+
+    // ── La pantalla del minijuego ──────────────────────────────────────────
+
+    [Test]
+    public void Screen_ShowsSixFiguresAndTwoClickableBoxes_WithoutDistanceText()
+    {
+        frontScreen.BeginFocus();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsTraceVisible);
+        Assert.IsFalse(view.IsMapVisible);
+        Assert.AreEqual(ShapeClassificationMinigame.FigureCount, minigame.ShapeOrder.Count);
+        Assert.AreEqual(ShapeClassificationMinigame.FigureCount, view.VisibleFigureCount);
+        Assert.AreEqual(0, view.ActiveFigureSlot);
+
+        foreach (ShapeBox box in minigame.Boxes)
+        {
+            Assert.IsNotNull(box.Collider, "Cada recuadro necesita collider para el clic");
+            Assert.IsNotNull(box.Transform);
+            Assert.IsTrue(view.IsBoxLit(box.Kind), "Los dos recuadros se iluminan mientras el intento está activo");
+        }
+
+        Assert.IsNull(frontScreen.transform.Find("FrontTrace/Distance"), "La pantalla ya no tiene indicador de distancia");
+        Assert.IsNull(frontScreen.transform.Find("FrontTrace/HoldButton"), "La pantalla ya no tiene el botón sostenido");
+    }
+
+    [Test]
+    public void Screen_DrawsEachSlotWithTheShapeOfTheOrder_FromTheBottomUp()
+    {
+        frontScreen.BeginFocus();
+        view.Refresh();
+
+        float previousY = float.NegativeInfinity;
+        for (int slot = 0; slot < ShapeClassificationMinigame.FigureCount; slot++)
+        {
+            Assert.IsTrue(view.IsFigureVisible(slot), "Todas las figuras arrancan a la vista");
+            Assert.AreEqual(minigame.GetShapeAt(slot), view.VisibleShapeAt(slot), "Posición " + slot);
+
+            string name = (minigame.GetShapeAt(slot) == ShapeKind.Square ? "Figure_Square_" : "Figure_Triangle_") + slot;
+            Transform figure = frontScreen.transform.Find("FrontTrace/" + name);
+            Assert.IsNotNull(figure, name + " debe existir en el panel del trazado");
+            Assert.Greater(figure.localPosition.y, previousY, "La fila se dibuja de abajo hacia arriba");
+            previousY = figure.localPosition.y;
+        }
+    }
+
+    [Test]
+    public void SendingAFigure_HidesItAndLightsTheNextOne()
+    {
+        frontScreen.BeginFocus();
+        minigame.PressBox(minigame.CurrentShape);
+        minigame.PressBox(minigame.CurrentShape);
+        view.Refresh();
+
+        Assert.IsFalse(view.IsFigureVisible(0), "La figura enviada se apaga");
+        Assert.IsFalse(view.IsFigureVisible(1));
+        Assert.AreEqual(4, view.VisibleFigureCount);
+        Assert.AreEqual(2, view.ActiveFigureSlot);
+        Assert.IsTrue(view.IsFigureVisible(2));
+    }
+
+    // ── Trazado resuelto a 50 m ────────────────────────────────────────────
+
+    [Test]
+    public void Solving_ResolvesBothTracksAtTheCalibratedFiftyMetres_WithChecks()
+    {
+        AddFlatGround();
+        frontScreen.BeginFocus();
+
+        SolveMinigame();
+        view.Refresh();
+
+        Assert.AreEqual(50f, scanner.LateralRange, 1e-3f, "Alcance calibrado del Frente");
+        Assert.IsTrue(view.IsTraceResolved);
+        foreach (FrontTrack track in new[] { FrontTrack.Left, FrontTrack.Right })
+        {
+            TrackTrace trace = track == FrontTrack.Left ? view.LeftTrace : view.RightTrace;
+            Assert.AreEqual(TrackTraceResult.Clear, trace.Result);
+            Assert.AreEqual(50f, trace.Length, 1e-3f, "Sin obstáculos la línea llega al alcance completo");
+            Assert.AreEqual(20, view.VisibleDotCount(track), "La línea se dibuja entera");
+            Assert.IsTrue(view.IsClearMarkVisible(track), "Palomita al alcance completo");
+            Assert.IsFalse(view.IsBlockedMarkVisible(track));
+        }
+    }
+
+    [Test]
+    public void Solving_MarksTheCrossAtTheObstacle_AndTheCheckOnTheClearTrack()
+    {
+        AddFlatGround();
+        AddObstacleInFront(-0.95f, 30f, Rock);
+        frontScreen.BeginFocus();
+
+        SolveMinigame();
+        view.Refresh();
+
+        Assert.AreEqual(TrackTraceResult.Blocked, view.LeftTrace.Result);
+        Assert.AreEqual(30f, view.LeftTrace.Length, HitTolerance, "La X se coloca en el primer obstáculo");
+        Assert.IsTrue(view.IsBlockedMarkVisible(FrontTrack.Left));
+        Assert.IsFalse(view.IsClearMarkVisible(FrontTrack.Left));
+
+        Assert.AreEqual(TrackTraceResult.Clear, view.RightTrace.Result);
+        Assert.AreEqual(50f, view.RightTrace.Length, 1e-3f);
+        Assert.IsTrue(view.IsClearMarkVisible(FrontTrack.Right));
+    }
+
+    [Test]
+    public void Solving_QueriesTheDetectorOnlyWithTheCalibratedRange()
+    {
+        AddFlatGround();
+        AddObstacleInFront(-0.95f, 70f, Rock); // más allá del alcance: no se marca
+        frontScreen.BeginFocus();
+
+        SolveMinigame();
+        view.Refresh();
+
+        Assert.AreEqual(TrackTraceResult.Clear, view.LeftTrace.Result, "El alcance calibrado es 50 m, no 200 m");
+        Assert.AreEqual(50f, view.LeftTrace.Length, 1e-3f);
+    }
+
+    [Test]
+    public void WrongBox_KeepsTheScreenUnsolved_AndStartsNoScan()
+    {
+        AddFlatGround();
+        frontScreen.BeginFocus();
+
+        ShapeKind wrong = minigame.CurrentShape == ShapeKind.Square ? ShapeKind.Triangle : ShapeKind.Square;
+        Assert.AreEqual(ShapeSelectionOutcome.Failed, minigame.PressBox(wrong));
+        view.Refresh();
+
+        Assert.IsFalse(view.IsTraceResolved);
+        Assert.IsFalse(((FrontSensor)sensors.GetSensor(SensorType.Frente)).IsScanActive);
+        Assert.AreEqual(0, view.VisibleDotCount(FrontTrack.Left));
+    }
+
+    [Test]
+    public void Solving_StartsTheThreeSecondScanWithDistanceZero()
+    {
+        AddFlatGround();
+        frontScreen.BeginFocus();
+
+        SolveMinigame();
+
+        var front = (FrontSensor)sensors.GetSensor(SensorType.Frente);
+        Assert.IsTrue(front.IsScanActive);
+        Assert.AreEqual(0f, front.LastDistanceRequested, 1e-3f, "El Frente ya no recibe distancia del minijuego");
+        Assert.AreEqual(3f, front.TotalScanDuration, 1e-3f, "Lectura de 3 s (additionalDuration)");
+    }
+
+    [Test]
+    public void ANewAttempt_ClearsTheResolvedTrace_AndRestoresTheSixFigures()
+    {
+        AddFlatGround();
+        frontScreen.BeginFocus();
+        SolveMinigame();
+        view.Refresh();
+        Assert.IsTrue(view.IsTraceResolved);
+
+        sensors.TickSensors(3.1f);
+        frontScreen.EndFocus();
+        frontScreen.BeginFocus();
+        view.Refresh();
+
+        Assert.IsFalse(view.IsTraceResolved);
+        Assert.AreEqual(TrackTraceResult.None, view.LeftTrace.Result);
+        Assert.AreEqual(TrackTraceResult.None, view.RightTrace.Result);
+        Assert.AreEqual(0, view.VisibleDotCount(FrontTrack.Left));
+        Assert.IsFalse(view.IsClearMarkVisible(FrontTrack.Left));
+        Assert.AreEqual(ShapeClassificationMinigame.FigureCount, view.VisibleFigureCount);
+    }
+
+    // ── Mapa del cono frontal (Tarea 4) ────────────────────────────────────
 
     [Test]
     public void Screen_ShowsTheTrace_AndNoMap_DuringTheAttempt()
@@ -113,9 +306,7 @@ public class FrontSensorScreenViewTests
     {
         AddFlatGround();
         frontScreen.BeginFocus();
-        minigame.PressButton();
-        minigame.Tick(1f);
-        minigame.ReleaseButton();
+        SolveMinigame();
         view.Refresh();
 
         Assert.IsTrue(view.IsTraceVisible, "El resultado del trazado se queda junto al mapa, como en el Izquierdo");
@@ -131,9 +322,7 @@ public class FrontSensorScreenViewTests
     {
         AddFlatGround();
         frontScreen.BeginFocus();
-        minigame.PressButton();
-        minigame.Tick(1f);
-        minigame.ReleaseButton();
+        SolveMinigame();
         view.Refresh();
 
         Assert.IsTrue(view.IsScanAreaVisible);
@@ -148,13 +337,11 @@ public class FrontSensorScreenViewTests
     [Test]
     public void Screen_DrawsFillAndSector_ForTheFrontalWedge()
     {
-        // El minijuego se resuelve en terreno plano (el detector de orugas no debe bloquear el trazado)
-        // y el barranco se crea después, antes del primer Refresh que sondea el mapa.
+        // El trazado se resuelve en terreno plano y el barranco se crea después, antes del primer
+        // Refresh que sondea el mapa.
         AddFlatGround();
         frontScreen.BeginFocus();
-        minigame.PressButton();
-        minigame.Tick(1f);
-        minigame.ReleaseButton();
+        SolveMinigame();
         ClearGround();
         AddGround(-100f, 100f, -100f, 10f); // borde a 10 m delante
         view.Refresh();
@@ -175,14 +362,9 @@ public class FrontSensorScreenViewTests
     [Test]
     public void Screen_OnFlatGround_FillsTheFullFiftyMetreReach()
     {
-        // Ata el alcance de 50 m del cono a FrontMapBounds/FrontMapScale: en un plano que cubre
-        // de sobra las 25 muestras, todas se rellenan hasta el alcance completo sin recortarse
-        // contra el marco del panel (criterio 3 de la revisión final).
         AddFlatGround();
         frontScreen.BeginFocus();
-        minigame.PressButton();
-        minigame.Tick(1f);
-        minigame.ReleaseButton();
+        SolveMinigame();
         view.Refresh();
 
         Assert.IsNotNull(view.CurrentScan);
@@ -201,9 +383,7 @@ public class FrontSensorScreenViewTests
     {
         AddFlatGround();
         frontScreen.BeginFocus();
-        minigame.PressButton();
-        minigame.Tick(1f);
-        minigame.ReleaseButton();
+        SolveMinigame();
         view.Refresh();
 
         Assert.IsNotNull(view.MapRoot.transform.Find("VehicleIcon"));
@@ -218,9 +398,7 @@ public class FrontSensorScreenViewTests
     {
         AddFlatGround();
         frontScreen.BeginFocus();
-        minigame.PressButton();
-        minigame.Tick(1f);
-        minigame.ReleaseButton();
+        SolveMinigame();
         view.Refresh();
         Assert.IsTrue(view.IsMapVisible);
 
@@ -237,11 +415,9 @@ public class FrontSensorScreenViewTests
     {
         AddFlatGround();
         frontScreen.BeginFocus();
-        minigame.PressButton();
-        minigame.Tick(1f);
-        minigame.ReleaseButton();
+        SolveMinigame();
         ClearGround();
-        AddGround(-100f, 100f, -100f, 10f); // el borde se crea tras resolver el minijuego
+        AddGround(-100f, 100f, -100f, 10f); // el borde se crea tras resolver el trazado
         view.Refresh();
         Assert.IsTrue(view.IsMapVisible);
 
@@ -260,9 +436,7 @@ public class FrontSensorScreenViewTests
     {
         AddFlatGround();
         frontScreen.BeginFocus();
-        minigame.PressButton();
-        minigame.Tick(1f);
-        minigame.ReleaseButton();
+        SolveMinigame();
         view.Refresh();
 
         Assert.IsTrue(view.IsActiveSectorVisible);
@@ -275,9 +449,7 @@ public class FrontSensorScreenViewTests
         view.Scanner = null;
         AddFlatGround();
         frontScreen.BeginFocus();
-        minigame.PressButton();
-        minigame.Tick(1f);
-        minigame.ReleaseButton();
+        SolveMinigame();
         view.Refresh();
 
         Assert.IsTrue(view.IsMapVisible);

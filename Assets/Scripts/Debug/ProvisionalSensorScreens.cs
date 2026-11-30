@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 /// por pared, según el GDD 16.8.4 — Frente 0° → Sensor Frente, Derecha 90° → Sensor Derecho,
 /// Atrás 180° → Sensor Trasero, Izquierda 270° → Sensor Izquierdo. Cada pantalla tiene marco,
 /// display, texto de estado, collider y <see cref="SensorScreen"/>. La del Frente usa su minijuego
-/// real (<see cref="FrontSensorMinigame"/>, S3-04) con su panel de trazado y, mientras dura el
+/// real (<see cref="ShapeClassificationMinigame"/>) con su panel de trazado y, mientras dura el
 /// escaneo, el mapa topográfico del cono frontal (Tarea 4); la del Izquierdo, el
 /// patrón de puntos y el mapa de terreno firme (<see cref="LeftSensorMinigame"/>, S3-06); la del
 /// Trasero, las tres casillas numeradas y el mapa del terreno firme (<see cref="RearSensorMinigame"/>,
@@ -42,18 +42,25 @@ public static class ProvisionalSensorScreens
     private static readonly Color DisplayColor = new Color(0.02f, 0.1f, 0.07f);
     private static readonly Color LabelColor = new Color(0.55f, 1f, 0.7f);
 
-    // Panel del Sensor Frente (S3-04), en metros sobre la cara de la pantalla.
+    // Panel del Sensor Frente (Tarea 2), en metros sobre la cara de la pantalla.
     private const float FrontLabelY = 0.215f;
-    private const float FrontDistanceY = 0.14f;
     private const float FrontTraceBottomY = -0.16f;
     private const float FrontTraceTopY = 0.09f;
     private const float FrontTrackOffsetX = 0.1f;
-    private const float FrontButtonY = -0.235f;
+    private const float FrontFigureBottomY = -0.135f;
+    private const float FrontFigureStepY = 0.045f;
+    private const float FrontFigureSize = 0.036f;
+    private const float FrontBoxY = -0.235f;
+    private const float FrontBoxWidth = 0.18f;
+    private const float FrontBoxHeight = 0.055f;
+    private const float FrontBoxDepth = 0.012f;
+    private const float FrontBoxOffsetX = 0.105f;
     private const int FrontDotsPerTrack = 20;
     private static readonly Color TraceColor = new Color(0.4f, 0.9f, 1f);
     private static readonly Color BlockedColor = new Color(1f, 0.15f, 0.1f);
     private static readonly Color ClearColor = new Color(0.2f, 1f, 0.3f);
-    private static readonly Color ButtonColor = new Color(0.55f, 0.36f, 0.05f);
+    private static readonly Color FigureColor = new Color(0.85f, 0.8f, 0.6f);
+    private static readonly Color BoxColor = new Color(0.45f, 0.34f, 0.1f);
     private static readonly Color VehicleIconColor = new Color(0.5f, 0.5f, 0.55f);
 
     // Mapa del Sensor Frente (Tarea 4): convive con el trazado resuelto (Ruling T4-1), cada uno en su
@@ -176,12 +183,12 @@ public static class ProvisionalSensorScreens
             Quaternion.Euler(0f, 180f, 0f),
             hasPanel ? 0.0065f : 0.01f);
 
-        FrontSensorMinigame frontMinigame = null;
+        ShapeClassificationMinigame frontMinigame = null;
         LeftSensorMinigame leftMinigame = null;
         RearSensorMinigame rearMinigame = null;
         if (isFront)
         {
-            frontMinigame = root.AddComponent<FrontSensorMinigame>();
+            frontMinigame = root.AddComponent<ShapeClassificationMinigame>();
         }
         else if (isLeft)
         {
@@ -419,22 +426,21 @@ public static class ProvisionalSensorScreens
     }
 
     /// <summary>
-    /// Panel del Sensor Frente (S3-04): indicador de distancia, una línea punteada por oruga
-    /// (de abajo = frente del vehículo hacia arriba = distancia máxima), marcas X / ✓ y el botón
-    /// «MANTENER PULSADO». Como hermano del trazado se crea el mapa topográfico del cono frontal
-    /// (Tarea 4), que se suma al trazado resuelto mientras dura el escaneo (Ruling T4-1): área
-    /// escaneable, relleno del terreno transitable y contorno del sector, con el icono del vehículo
-    /// y sin texto. El trazado ocupa la mitad izquierda del display y el mapa la derecha.
+    /// Panel del Sensor Frente (Tarea 2): fila vertical de seis figuras geométricas y sus dos
+    /// recuadros «Cuadrados» / «Triángulos» en el espacio que dejó el botón sostenido, una línea
+    /// punteada por oruga (de abajo = frente del vehículo hacia arriba = alcance de 50 m) con sus
+    /// marcas X / ✓ y el icono del vehículo. Como hermano del trazado se crea el mapa topográfico del
+    /// cono frontal (Tarea 4), que se suma al trazado resuelto mientras dura el escaneo (Ruling T4-1):
+    /// área escaneable, relleno del terreno transitable y contorno del sector, con el icono del
+    /// vehículo y sin texto. El trazado ocupa la mitad izquierda del display y el mapa la derecha.
     /// </summary>
-    private static void BuildFrontPanel(Transform root, FrontSensorMinigame minigame, float depth)
+    private static void BuildFrontPanel(Transform root, ShapeClassificationMinigame minigame, float depth)
     {
         Transform panel = new GameObject("FrontTrace").transform;
         panel.SetParent(root, false);
         panel.localPosition = new Vector3(FrontTracePanelX, 0f, depth);
         // Girado como el texto: +X = derecha del jugador, -Z = hacia el jugador.
         panel.localRotation = Quaternion.Euler(0f, 180f, 0f);
-
-        TextMesh distance = CreateText(panel, "Distance", new Vector3(0f, FrontDistanceY, -0.002f), Quaternion.identity, 0.006f);
 
         CreatePart(panel, "VehicleIcon", new Vector3(0f, FrontTraceBottomY - 0.025f, -0.001f), new Vector3(0.3f, 0.025f, 0.002f), VehicleIconColor);
 
@@ -445,27 +451,74 @@ public static class ProvisionalSensorScreens
         GameObject rightBlocked = CreateCross(panel, "Right", FrontTrackOffsetX);
         GameObject rightClear = CreateCheck(panel, "Right", FrontTrackOffsetX);
 
-        Renderer button = CreatePart(
-            panel,
-            "HoldButton",
-            new Vector3(0f, FrontButtonY, -0.004f),
-            new Vector3(0.34f, 0.05f, 0.012f),
-            ButtonColor,
+        // Fila vertical de figuras entre las dos líneas, sobre el icono del vehículo: la de abajo
+        // (índice 0) es la primera que se envía. Cada posición muestra un cuadrado o un triángulo.
+        var squares = new Renderer[ShapeClassificationMinigame.FigureCount];
+        var triangles = new Transform[ShapeClassificationMinigame.FigureCount];
+        for (int i = 0; i < squares.Length; i++)
+        {
+            float y = FrontFigureBottomY + i * FrontFigureStepY;
+            squares[i] = CreatePart(
+                panel,
+                "Figure_Square_" + i,
+                new Vector3(0f, y, -0.003f),
+                new Vector3(FrontFigureSize, FrontFigureSize, 0.002f),
+                FigureColor,
+                emission: FigureColor * 0.6f);
+
+            var triangle = new GameObject("Figure_Triangle_" + i);
+            triangle.transform.SetParent(panel, false);
+            triangle.transform.localPosition = new Vector3(0f, y, -0.003f);
+            float side = FrontFigureSize;
+            float halfHeight = side * 0.866f * 0.5f;
+            CreateStroke(triangle.transform, "Stroke_Bottom", new Vector3(0f, -halfHeight, 0f), side, 0f, FigureColor);
+            CreateStroke(triangle.transform, "Stroke_Left", new Vector3(-side * 0.25f, 0f, 0f), side, 60f, FigureColor);
+            CreateStroke(triangle.transform, "Stroke_Right", new Vector3(side * 0.25f, 0f, 0f), side, -60f, FigureColor);
+            triangle.SetActive(false);
+            triangles[i] = triangle.transform;
+        }
+
+        // Recuadros de destino en el espacio que dejó el botón: Cuadrados a la izquierda y
+        // Triángulos a la derecha, cada uno con su collider para el clic del minijuego.
+        var boxesRoot = new GameObject("ShapeBoxes").transform;
+        boxesRoot.SetParent(panel, false);
+        Renderer squareBox = CreatePart(
+            boxesRoot,
+            "Box_Squares",
+            new Vector3(-FrontBoxOffsetX, FrontBoxY, 0f),
+            new Vector3(FrontBoxWidth, FrontBoxHeight, FrontBoxDepth),
+            BoxColor,
             keepCollider: true);
-        // El botón es solo un rectángulo de color, sin texto (S5-20).
-        minigame.HoldButton = button.GetComponent<Collider>();
+        Renderer triangleBox = CreatePart(
+            boxesRoot,
+            "Box_Triangles",
+            new Vector3(FrontBoxOffsetX, FrontBoxY, 0f),
+            new Vector3(FrontBoxWidth, FrontBoxHeight, FrontBoxDepth),
+            BoxColor,
+            keepCollider: true);
+        CreateBoxLabel(boxesRoot, "BoxLabel_Squares", -FrontBoxOffsetX, "CUADRADOS");
+        CreateBoxLabel(boxesRoot, "BoxLabel_Triangles", FrontBoxOffsetX, "TRIÁNGULOS");
+
+        ShapeBox squaresTarget = minigame.GetBox(ShapeKind.Square);
+        squaresTarget.Collider = squareBox.GetComponent<Collider>();
+        squaresTarget.Renderer = squareBox;
+        squaresTarget.Transform = squareBox.transform;
+        ShapeBox trianglesTarget = minigame.GetBox(ShapeKind.Triangle);
+        trianglesTarget.Collider = triangleBox.GetComponent<Collider>();
+        trianglesTarget.Renderer = triangleBox;
+        trianglesTarget.Transform = triangleBox.transform;
 
         FrontSensorScreenView view = root.gameObject.AddComponent<FrontSensorScreenView>();
         view.Configure(
             minigame,
-            distance,
+            squares,
+            triangles,
             leftDots,
             rightDots,
             leftBlocked,
             leftClear,
             rightBlocked,
             rightClear,
-            button,
             panel.gameObject,
             FrontTraceBottomY,
             FrontTraceTopY);
@@ -659,6 +712,14 @@ public static class ProvisionalSensorScreens
         material.SetColor("_EmissionColor", color * 1.5f);
         renderer.sharedMaterial = material;
         return disc.transform;
+    }
+
+    /// <summary>Etiqueta de un recuadro de destino del minijuego del Frente (Cuadrados / Triángulos).</summary>
+    private static TextMesh CreateBoxLabel(Transform parent, string name, float x, string label)
+    {
+        TextMesh text = CreateText(parent, name, new Vector3(x, FrontBoxY, -0.008f), Quaternion.identity, 0.006f);
+        text.text = label;
+        return text;
     }
 
     private static TextMesh CreateText(Transform parent, string name, Vector3 localPosition, Quaternion localRotation, float characterSize)

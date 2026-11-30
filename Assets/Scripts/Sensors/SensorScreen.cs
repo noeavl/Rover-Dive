@@ -368,13 +368,12 @@ public class SensorScreen : MonoBehaviour, ICabinFocusTarget
     private void Update()
     {
         // Detectar fin del escaneo del sensor: emitir reset del minijuego (S5-20).
-        // El Frente ya lo emite en CompleteResultHold; el Izquierdo y Trasero lo emiten aquí.
         SensorBase sensor = Sensor;
         bool isScanning = sensor != null && sensor.IsScanActive;
         if (wasScanning && !isScanning)
         {
             ISensorMinigame current = Minigame;
-            if (current != null && !(current is FrontSensorMinigame))
+            if (current != null)
             {
                 MinigameUiAudio.Sink.PlayUIReset();
             }

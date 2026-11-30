@@ -7,8 +7,8 @@ using Object = UnityEngine.Object;
 /// <summary>
 /// S3-05 — Efectos únicos del Sensor Frente: energía (20 % del Ratio durante 1 s) y Atracción
 /// (2 % de la cantidad actual, redondeada) aplicados una sola vez por activación válida, sin
-/// Reacción ni Área. Cubre además que la permanencia de 3 s y la cancelación no repiten ni
-/// devuelven los efectos ya aplicados.
+/// Reacción ni Área. Cubre además que la lectura de 3 s y el abandono no repiten ni devuelven los
+/// efectos ya aplicados. El minijuego se resuelve con el clasificador de figuras de la Tarea 2.
 /// </summary>
 public class FrontSensorEffectsTests
 {
@@ -17,7 +17,7 @@ public class FrontSensorEffectsTests
     private GameObject vehicleGO;
     private VehicleSensorController sensors;
     private SensorScreen frontScreen;
-    private FrontSensorMinigame minigame;
+    private ShapeClassificationMinigame minigame;
     private SensorEffectsManager manager;
     private FakeEnergySource energy;
     private ProvisionalEnvironmentAttention attention;
@@ -41,8 +41,7 @@ public class FrontSensorEffectsTests
 
         var screenGO = new GameObject("FrontScreen");
         screenGO.transform.SetParent(vehicleGO.transform, false);
-        minigame = screenGO.AddComponent<FrontSensorMinigame>();
-        minigame.HoldButton = screenGO.AddComponent<BoxCollider>();
+        minigame = screenGO.AddComponent<ShapeClassificationMinigame>();
         frontScreen = screenGO.AddComponent<SensorScreen>();
         frontScreen.Configure(SensorType.Frente, sensors, null, null);
 
@@ -64,17 +63,19 @@ public class FrontSensorEffectsTests
         if (Directory.Exists(tempConfigDir)) Directory.Delete(tempConfigDir, true);
     }
 
-    private void Solve(float seconds)
+    /// <summary>Envía las seis figuras por su recuadro correcto: el Frente resuelve con distancia 0.</summary>
+    private void Solve()
     {
-        Assert.IsTrue(minigame.PressButton());
-        minigame.Tick(seconds);
-        minigame.ReleaseButton();
+        for (int i = 0; i < ShapeClassificationMinigame.FigureCount; i++)
+        {
+            minigame.PressBox(minigame.CurrentShape);
+        }
     }
 
     [Test]
     public void ValidFrontActivation_ConsumesTwentyPercentOfTheRatioForOneSecond()
     {
-        Solve(2f);                       // 76 m
+        Solve();
         manager.Tick(1f);
 
         var impact = manager.GetLastImpact(SensorType.Frente);
@@ -86,13 +87,13 @@ public class FrontSensorEffectsTests
     }
 
     [Test]
-    public void FrontEnergyConsumption_IsNotExtendedByTheThreeSecondHold()
+    public void FrontEnergyConsumption_IsNotExtendedByTheThreeSecondScan()
     {
-        Solve(2f);
+        Solve();
         manager.Tick(1f);
         Assert.AreEqual(999.4f, energy.CurrentEnergy, Tolerance);
 
-        minigame.Tick(3.5f);             // expira la lectura
+        sensors.TickSensors(3.1f);       // termina la lectura de 3 s
         manager.Tick(5f);
 
         Assert.AreEqual(999.4f, energy.CurrentEnergy, Tolerance);
@@ -103,7 +104,7 @@ public class FrontSensorEffectsTests
     public void EnergyConsumption_UsesTheCurrentRatio()
     {
         energy.CurrentConsumptionRatio = 6f;
-        Solve(2f);
+        Solve();
         manager.Tick(1f);
 
         Assert.AreEqual(998.8f, energy.CurrentEnergy, Tolerance);  // 6 u/s × 20% × 1 s
@@ -112,15 +113,13 @@ public class FrontSensorEffectsTests
     [Test]
     public void ValidFrontActivation_AddsRoundedTwoPercentOfTheCurrentAttractionOnce()
     {
-        Solve(2f);
+        Solve();
 
         Assert.AreEqual(51, attention.CurrentAttractionAmount);    // 2% de 50 = 1
         Assert.AreEqual(1f, manager.GetLastImpact(SensorType.Frente).AttractionAdded, Tolerance);
         Assert.AreEqual(1, attention.AttractionIncreaseCount);
 
-        minigame.Tick(1f);
-        minigame.Tick(1f);
-        minigame.Tick(1f);
+        sensors.TickSensors(3.1f);
 
         Assert.AreEqual(51, attention.CurrentAttractionAmount, "La lectura no repite Atracción");
         Assert.AreEqual(1, attention.AttractionIncreaseCount);
@@ -129,7 +128,7 @@ public class FrontSensorEffectsTests
     [Test]
     public void FrontActivation_AddsNoReactionNorAreaModifier()
     {
-        Solve(2f);
+        Solve();
 
         Assert.IsEmpty(reaction.ReactionIncreases);
         Assert.AreEqual(0, attention.AreaModificationCount);
@@ -140,14 +139,14 @@ public class FrontSensorEffectsTests
     }
 
     [Test]
-    public void CancellingAfterActivation_DoesNotRefundEnergyNorAttraction()
+    public void LeavingTheScreenAfterActivation_DoesNotRefundEnergyNorAttraction()
     {
-        Solve(2f);
+        Solve();
         manager.Tick(0.5f);
         Assert.AreEqual(999.7f, energy.CurrentEnergy, Tolerance);
         Assert.AreEqual(51, attention.CurrentAttractionAmount);
 
-        Assert.IsTrue(minigame.CancelResult());
+        frontScreen.EndFocus();          // el escaneo sigue su curso
         manager.Tick(0.5f);              // el consumo de 1 s termina igual
 
         Assert.AreEqual(999.4f, energy.CurrentEnergy, Tolerance);
@@ -157,11 +156,11 @@ public class FrontSensorEffectsTests
     }
 
     [Test]
-    public void CancellingBeforeTheMinigameCompletes_AppliesNoEffects()
+    public void AbortingBeforeSolving_AppliesNoEffects()
     {
-        Assert.IsTrue(minigame.PressButton());
-        minigame.Tick(1f);
-        Assert.IsTrue(minigame.CancelResult());
+        minigame.PressBox(minigame.CurrentShape);
+        minigame.PressBox(minigame.CurrentShape);
+        minigame.Abort();
 
         manager.Tick(1f);
         Assert.AreEqual(1000f, energy.CurrentEnergy, Tolerance);
@@ -172,12 +171,12 @@ public class FrontSensorEffectsTests
     [Test]
     public void SecondValidActivation_AppliesTheEffectsAgain()
     {
-        Solve(2f);
+        Solve();
         manager.Tick(1f);
-        minigame.Tick(3.1f);             // expira la lectura
+        sensors.TickSensors(3.1f);       // termina la lectura
         minigame.Begin();                // en runtime lo hace SensorScreen
 
-        Solve(2f);
+        Solve();
         manager.Tick(1f);
 
         Assert.AreEqual(998.8f, energy.CurrentEnergy, Tolerance);
