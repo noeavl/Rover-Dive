@@ -198,12 +198,11 @@ public sealed class TerrainEdgeScan
 /// un desnivel igual o mayor que <see cref="DropThreshold"/> bajo la base del vehículo marca el
 /// borde del terreno firme (refinado por bisección). Qué es firme lo decide <see cref="TerrainGround"/>
 /// (S4-05), el mismo dato que usa el filo físico del mundo. Ignora los colliders del propio
-/// vehículo y los triggers.
+/// vehículo y los triggers. El sondeo sectorial vive en <see cref="TerrainSectorScan"/>, compartido
+/// con los demás sensores topográficos.
 /// </summary>
 public class LateralTerrainScanner : MonoBehaviour
 {
-    private const int RefineIterations = 6;
-
     [Tooltip("Alcance (m) hacia los laterales (distancia media).")]
     [SerializeField] private float lateralRange = 50f;
 
@@ -243,8 +242,7 @@ public class LateralTerrainScanner : MonoBehaviour
     /// <summary>True si la dirección <paramref name="angle"/> (grados desde el frente, horario) está cubierta.</summary>
     public bool IsAngleCovered(float angle)
     {
-        angle = Mathf.Repeat(angle, 360f);
-        return angle >= frontExclusionHalfAngle - 1e-3f && angle <= 360f - frontExclusionHalfAngle + 1e-3f;
+        return TerrainSectorScan.IsAngleCovered(angle, 180f, 180f - frontExclusionHalfAngle);
     }
 
     /// <summary>
@@ -255,38 +253,13 @@ public class LateralTerrainScanner : MonoBehaviour
     /// </summary>
     public float CoverageRadius(float angle)
     {
-        if (!IsAngleCovered(angle))
-        {
-            return 0f;
-        }
-
-        float radians = Mathf.Repeat(angle, 360f) * Mathf.Deg2Rad;
-        float sin = Mathf.Sin(radians);
-        float cos = Mathf.Cos(radians);
-        if (cos >= 0f)
-        {
-            // Hemisferio frontal/lateral: base perfectamente circular.
-            return lateralRange;
-        }
-
-        // Cuadrante trasero: elipse que se acorta hasta la distancia corta.
-        float x = sin / lateralRange;
-        float z = cos / rearRange;
-        return 1f / Mathf.Sqrt(x * x + z * z);
+        return TerrainSectorScan.CoverageRadius(angle, 180f, 180f - frontExclusionHalfAngle, lateralRange, rearRange);
     }
 
     /// <summary>True si el punto (espacio local del vehículo) está dentro de la cobertura del sensor.</summary>
     public bool IsInCoverage(Vector3 localPoint)
     {
-        var flat = new Vector2(localPoint.x, localPoint.z);
-        float distance = flat.magnitude;
-        if (distance < innerRadius)
-        {
-            return false;
-        }
-
-        float angle = Mathf.Atan2(flat.x, flat.y) * Mathf.Rad2Deg;
-        return IsAngleCovered(angle) && distance <= CoverageRadius(angle);
+        return TerrainSectorScan.IsInCoverage(localPoint, innerRadius, 180f, 180f - frontExclusionHalfAngle, lateralRange, rearRange);
     }
 
     /// <summary>
@@ -302,90 +275,16 @@ public class LateralTerrainScanner : MonoBehaviour
     /// <summary>Sondea toda la cobertura y devuelve el borde del terreno firme en cada dirección.</summary>
     public TerrainEdgeScan Scan()
     {
-        float start = frontExclusionHalfAngle;
-        float end = 360f - frontExclusionHalfAngle;
-        float step = Mathf.Max(0.5f, angleStep);
-        int count = Mathf.FloorToInt((end - start) / step + 1e-4f) + 1;
-
-        var angles = new float[count];
-        var coverage = new float[count];
-        var edges = new float[count];
-        var kinds = new TerrainKind[count];
-        for (int i = 0; i < count; i++)
-        {
-            angles[i] = Mathf.Min(end, start + i * step);
-            coverage[i] = CoverageRadius(angles[i]);
-            edges[i] = FindEdge(angles[i], coverage[i]);
-            kinds[i] = ClassifyAt(angles[i], edges[i]);
-        }
-
-        return new TerrainEdgeScan(angles, coverage, edges, innerRadius, kinds);
-    }
-
-    private float FindEdge(float angle, float maxRadius)
-    {
-        if (maxRadius < innerRadius)
-        {
-            return float.NaN;
-        }
-
-        float radians = angle * Mathf.Deg2Rad;
-        var direction = new Vector2(Mathf.Sin(radians), Mathf.Cos(radians));
-        if (!IsFirmDetailed(direction, innerRadius))
-        {
-            return innerRadius;
-        }
-
-        float step = Mathf.Max(0.05f, radialStep);
-        float lastFirm = innerRadius;
-        while (lastFirm < maxRadius)
-        {
-            float next = Mathf.Min(maxRadius, lastFirm + step);
-            if (!IsFirmDetailed(direction, next))
-            {
-                return Refine(direction, lastFirm, next);
-            }
-
-            lastFirm = next;
-        }
-
-        return float.NaN;
-    }
-
-    private TerrainKind ClassifyAt(float angle, float edgeDistance)
-    {
-        if (float.IsNaN(edgeDistance))
-        {
-            return TerrainKind.Firm;
-        }
-        float radians = angle * Mathf.Deg2Rad;
-        var direction = new Vector2(Mathf.Sin(radians), Mathf.Cos(radians));
-        // Clasifica justo más allá del borde (donde el terreno deja de ser firme).
-        float probe = edgeDistance + 0.1f;
-        return TerrainGround.ClassifyDetailed(transform, direction.x * probe, direction.y * probe, groundLayers, null);
-    }
-
-    private bool IsFirmDetailed(Vector2 direction, float radius)
-    {
-        return TerrainGround.ClassifyDetailed(transform, direction.x * radius, direction.y * radius, groundLayers, null) == TerrainKind.Firm;
-    }
-
-    private float Refine(Vector2 direction, float firm, float notFirm)
-    {
-        for (int i = 0; i < RefineIterations; i++)
-        {
-            float middle = (firm + notFirm) * 0.5f;
-            if (IsFirmDetailed(direction, middle))
-            {
-                firm = middle;
-            }
-            else
-            {
-                notFirm = middle;
-            }
-        }
-
-        return (firm + notFirm) * 0.5f;
+        return TerrainSectorScan.Scan(
+            transform,
+            180f,
+            180f - frontExclusionHalfAngle,
+            lateralRange,
+            rearRange,
+            innerRadius,
+            angleStep,
+            radialStep,
+            groundLayers);
     }
 
     private void OnDrawGizmosSelected()
