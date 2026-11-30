@@ -105,7 +105,13 @@ usa 0.25 m; la escena serializa 2.5 en los dos escáneres nuevos y 5 en el Izqui
 
 ---
 
-## Task 2: Minijuego de figuras (clase + pantalla del Frente)
+## Task 2: Minijuego de figuras, pantalla y trazado fijo a 50 m
+
+> **Ruling M-1 (30/11)**: las antiguas Tareas 2 y 3 se ejecutan juntas. Separarlas dejaría un
+> estado intermedio roto (la pantalla sin botón pero el trazado aún pidiendo la distancia del
+> botón). Esta tarea absorbe la integración: al recibir `Solved`, la vista resuelve las dos
+> líneas contra `FrontTerrainScanner.LateralRange` (50 m) y `FrontSensor.NotifyMinigameCompleted(0f)`
+> deja el escaneo en `additionalDuration` (3 s). La documentación pasa a ser la Tarea 3.
 
 **Files:**
 - Create: `Assets/Scripts/Sensors/ShapeClassificationMinigame.cs` (+ `.meta`),
@@ -114,7 +120,8 @@ usa 0.25 m; la escena serializa 2.5 en los dos escáneres nuevos y 5 en el Izqui
   `Assets/Scripts/Sensors/FrontSensorScreenView.cs`
 - Delete: `Assets/Scripts/Sensors/FrontSensorMinigame.cs` (+ `.meta`) y
   `Assets/Tests/Editor/FrontSensorMinigameTests.cs` (+ `.meta`)
-- Test: `Assets/Tests/Editor/ShapeClassificationMinigameTests.cs`
+- Test: `Assets/Tests/Editor/ShapeClassificationMinigameTests.cs`,
+  `Assets/Tests/Editor/FrontSensorScreenViewTests.cs`
 
 - [ ] **Step 1: Pruebas que fallan.** `ShapeClassificationMinigameTests`: Begin genera 6
   figuras (mezcla de cuadrados y triángulos, al menos una de cada una); la secuencia correcta
@@ -171,7 +178,7 @@ sin rastro del botón sostenido.
 
 ---
 
-## Task 4: Documentación
+## Task 3: Documentación
 
 **Files:**
 - Modify: `~/Documents/rover-dive/concept-definition.md` (§16.8.3 punto 2 y la línea de la tabla
