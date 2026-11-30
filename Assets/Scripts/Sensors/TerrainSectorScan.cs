@@ -34,6 +34,14 @@ public static class TerrainSectorScan
     /// (<paramref name="lateralRange"/>) en el hemisferio frontal/lateral y elipse que se acorta
     /// hasta la distancia trasera (<paramref name="rearRange"/>) en el cuadrante trasero; 0 fuera
     /// del sector.
+    /// <para>
+    /// Advertencia: la elipse 50/16 está anclada al eje frontal del vehículo (hemisferio frontal
+    /// circular y cuadrante trasero elíptico según <c>cos(angle)</c>), no al eje del sector.
+    /// <paramref name="centerAngle"/> solo recorta qué direcciones se cubren; no rota la elipse. Un
+    /// sensor centrado en 0° con <paramref name="lateralRange"/> distinto de
+    /// <paramref name="rearRange"/> heredaría la elipse del cuadrante trasero si su ventana llegara
+    /// a direcciones con <c>cos &lt; 0</c>.
+    /// </para>
     /// </summary>
     public static float CoverageRadius(
         float angle,
@@ -89,6 +97,14 @@ public static class TerrainSectorScan
     /// <summary>
     /// Sondea todo el sector y devuelve el borde del terreno firme en cada dirección. El sondeo usa
     /// <paramref name="origin"/> (el transform del escáner) para clasificar el suelo.
+    /// <para>
+    /// Precondición del marco angular: la rejilla va de <c>centerAngle - halfAngle</c> a
+    /// <c>centerAngle + halfAngle</c> sin normalizar, así que un sector que cruza 0° (ventana fuera
+    /// de [0, 360)) produce ángulos negativos (p. ej. −30°). Es intencional: se conserva el orden de
+    /// barrido y tanto la trigonometría (<see cref="Mathf.Sin"/>/<see cref="Mathf.Cos"/> aceptan
+    /// ángulos negativos) como <see cref="Mathf.DeltaAngle"/> de los consumidores lo admiten. Los
+    /// ángulos no se normalizan a [0, 360).
+    /// </para>
     /// </summary>
     public static TerrainEdgeScan Scan(
         Transform origin,
