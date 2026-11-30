@@ -723,15 +723,21 @@ Abrir `SampleScene` en el Editor:
 - Seleccionar el `RearTerrainScanner` existente → `Lateral Range = 50`, `Rear Range = 16`, `Coverage Half Angle = 70`.
 - Guardar la escena.
 
-En `SampleSceneHierarchyTests`, actualizar `SampleScene_RoverVehicleHasTheCalibratedRearTerrainScanner`:
+En `SampleSceneHierarchyTests`, redefinir la invariante de `SampleScene_RoverVehicleHasTheCalibratedRearTerrainScanner` (ya no «el Trasero cubre 2.5 × el lateral»): el Trasero usa la curva del Izquierdo dentro de su abanico.
 ```csharp
 var front = vehicle.GetComponent<FrontTerrainScanner>();
 Assert.IsNotNull(front, "Rover_Vehicle necesita el escáner del Sensor Frente");
 Assert.AreEqual(50f, front.LateralRange, 1e-3f);
 Assert.AreEqual(30f, front.CoverageHalfAngle, 1e-3f);
-Assert.AreEqual(50f, scanner.LateralRange, 1e-3f, "El Trasero usa la distancia del Izquierdo");
-Assert.AreEqual(16f, scanner.RearRange, 1e-3f);
-Assert.AreEqual(70f, scanner.CoverageHalfAngle, 1e-3f);
+
+var rear = vehicle.GetComponent<RearTerrainScanner>();
+Assert.IsNotNull(rear, "Rover_Vehicle necesita el escáner del Sensor Trasero");
+Assert.AreEqual(50f, rear.LateralRange, 1e-3f, "El Trasero usa la distancia lateral del Izquierdo");
+Assert.AreEqual(16f, rear.RearRange, 1e-3f, "Justo atrás, la distancia corta del Izquierdo");
+Assert.AreEqual(70f, rear.CoverageHalfAngle, 1e-3f);
+Assert.AreEqual(16f, rear.CoverageRadius(180f), 1e-3f);
+Assert.AreEqual(35.13f, rear.CoverageRadius(110f), 0.2f, "En el borde del abanico, la curva real");
+Assert.IsTrue(rear.IsConfigured);
 ```
 
 - [ ] **Step 5: Correr las pruebas de escena y de la pantalla**
@@ -761,7 +767,7 @@ git commit -m "feat(sensores): recalibrar el mapa del Trasero y montar el escán
 
 - [ ] **Step 1: Reescribir la cobertura y el efecto del Sensor Frente**
 
-En §16.8.3, apartado 2, sustituir la descripción de cobertura lineal por: el Frente detecta el terreno del cono frontal que el Izquierdo deja sin ver (±30° alrededor del frente), con la misma lectura topográfica del Izquierdo —sondeo del suelo, borde del terreno firme, relleno transitable y una sola cota—, a 50 m de alcance. Conserva su minijuego de botón sostenido (0→200 m a 38 m/s) y sus efectos. El efecto en pantalla: al soltar el botón, el trazado de huellas se oculta y aparece el mapa topográfico del cono frontal durante los 3 s de lectura; luego vuelve el trazado.
+En §16.8.3, apartado 2, sustituir la descripción de cobertura lineal por: el Frente detecta el terreno del cono frontal que el Izquierdo deja sin ver (±30° alrededor del frente), con la misma lectura topográfica del Izquierdo —sondeo del suelo, borde del terreno firme, relleno transitable y una sola cota—, a 50 m de alcance. Conserva su minijuego de botón sostenido (0→200 m a 38 m/s) y sus efectos. El efecto en pantalla: al soltar el botón, el trazado de huellas se queda a la vista con su resultado (líneas punteadas, marcas X/✓ y distancia) junto al mapa topográfico del cono frontal, que aparece durante los 3 s de lectura; después el escaneo termina y el trazado vuelve a su estado de intento.
 
 - [ ] **Step 2: Reescribir la cobertura del Sensor Trasero**
 
