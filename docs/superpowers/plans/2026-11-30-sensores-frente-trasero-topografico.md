@@ -131,7 +131,7 @@ git commit -m "refactor(sensores): extraer el sondeo sectorial del Sensor Izquie
   - `public void ConfigureCoverage(float range, float halfAngle)` — fija `lateralRange = rearRange = Mathf.Max(0, range)` y `coverageHalfAngle = Mathf.Clamp(halfAngle, 0, 90)`.
   - `public void ConfigureCoverage(float lateralRange, float rearRange, float halfAngle)` — clamp de rangos a `[0, ∞)` y semiángulo a `[0, 90]`.
   - `public bool IsAngleCovered(float angle)`, `float CoverageRadius(float angle)`, `bool IsInCoverage(Vector3 localPoint)`, `bool IsFirmGround(float localX, float localZ)`, `TerrainEdgeScan Scan()`.
-  - `IsConfigured` es verdadero solo si `lateralRange > 0 && rearRange > 0 && coverageHalfAngle > 0`.
+  - `IsConfigured` es verdadero solo si `lateralRange > 0 && coverageHalfAngle > 0` (`rearRange` no interviene en el cono frontal: ponerlo a 0 no debe apagar el sensor). — Ruling FR-1 del cierre.
 
 - [ ] **Step 1: Escribir las pruebas que fallan**
 
@@ -792,7 +792,7 @@ Solo si el repositorio de documentación lo permite; `~/Documents/rover-dive` no
 
 ## Verificación en Play Mode
 
-1. Abrir `SampleScene` y Play. Girar al frente, apuntar la pantalla y mantener el botón; soltar: el trazado de huellas desaparece y aparece el mapa del cono frontal; a los 3 s vuelve el trazado.
+1. Abrir `SampleScene` y Play. Girar al frente, apuntar la pantalla y mantener el botón; soltar: el trazado se queda a la vista con su resultado (líneas, X/✓ y distancia) y el mapa del cono frontal aparece a su lado; a los 3 s el escaneo termina y el trazado vuelve a su estado de intento.
 2. Con un barranco delante, la orilla se lee en el relleno del cono; en terreno plano no hay cota y la mancha verde llega a 50 m.
 3. Girar a la izquierda: el mapa del Izquierdo sigue igual (300°, 50 m laterales, 16 m atrás).
 4. Girar atrás, resolver 1-2-3: el abanico trasero se ve más corto justo detrás (16 m) y más amplio a los lados (35 m); el marcador azul del monstruo sigue funcionando.
