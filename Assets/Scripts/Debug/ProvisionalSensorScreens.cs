@@ -445,7 +445,7 @@ public static class ProvisionalSensorScreens
         // en el display. Arranca visible; la vista lo apaga entero durante el escaneo.
         Transform minigamePanel = new GameObject("FrontMinigame").transform;
         minigamePanel.SetParent(root, false);
-        minigamePanel.localPosition = Vector3.zero;
+        minigamePanel.localPosition = new Vector3(0f, 0f, depth);
         minigamePanel.localRotation = Quaternion.Euler(0f, 180f, 0f);
 
         // Fila vertical de figuras centrada en el display, sobre los recuadros: la de abajo (índice 0)

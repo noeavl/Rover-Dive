@@ -164,6 +164,15 @@ public class FrontSensorScreenViewTests
         Assert.AreEqual(0f, map.localPosition.y, 1e-4f, "El mapa va centrado en vertical");
     }
 
+    /// <summary>True si el grupo cuelga por delante de la cara del display (mayor z local, hacia el jugador).</summary>
+    private void AssertInFrontOfDisplay(Transform group)
+    {
+        Transform display = frontScreen.transform.Find("Display");
+        Assert.IsNotNull(display, "La pantalla necesita su display");
+        Assert.Greater(group.localPosition.z, display.localPosition.z,
+            group.name + " debe quedar delante del display (mayor z local), no detrás");
+    }
+
     // ── La pantalla del minijuego ──────────────────────────────────────────
 
     [Test]
@@ -177,6 +186,16 @@ public class FrontSensorScreenViewTests
         Assert.IsFalse(view.IsMapVisible, "El mapa no se ve fuera del escaneo");
         Assert.AreEqual(0f, view.MinigameRoot.transform.localPosition.x, 1e-4f, "El minijuego va centrado en el display");
         Assert.AreEqual(0f, view.MinigameRoot.transform.localPosition.y, 1e-4f);
+
+        // Profundidad: el minijuego cuelga por delante del display, a la misma que el trazado y el mapa.
+        // Sin esto quedaría detrás de la cara del display y la pantalla se vería negra (regresión).
+        AssertInFrontOfDisplay(view.MinigameRoot.transform);
+        AssertInFrontOfDisplay(view.TraceRoot.transform);
+        AssertInFrontOfDisplay(view.MapRoot.transform);
+        Assert.AreEqual(view.TraceRoot.transform.localPosition.z, view.MinigameRoot.transform.localPosition.z, 1e-4f,
+            "El minijuego va a la misma profundidad que el trazado");
+        Assert.AreEqual(view.MapRoot.transform.localPosition.z, view.MinigameRoot.transform.localPosition.z, 1e-4f,
+            "El minijuego va a la misma profundidad que el mapa");
         Assert.AreEqual(ShapeClassificationMinigame.FigureCount, minigame.ShapeOrder.Count);
         Assert.AreEqual(ShapeClassificationMinigame.FigureCount, view.VisibleFigureCount);
         Assert.AreEqual(0, view.ActiveFigureSlot);
