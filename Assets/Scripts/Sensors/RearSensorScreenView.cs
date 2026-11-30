@@ -81,7 +81,7 @@ public class RearSensorScreenView : MonoBehaviour
     public int VisibleCellCount => IsCellsVisible ? CountActiveCells() : 0;
 
     /// <summary>Cantidad de barras del contorno amarillo visibles (ninguna: el Trasero ya no lo dibuja).</summary>
-    public int VisibleContourSegmentCount => IsMapVisible ? CountActive(contourBars) : 0;
+    public int VisibleContourSegmentCount => IsMapVisible ? SensorMapView.CountActive(contourBars) : 0;
 
     /// <summary>
     /// Alcance (m de terreno) que dibuja la barra de relleno de la muestra <paramref name="index"/>:
@@ -90,25 +90,12 @@ public class RearSensorScreenView : MonoBehaviour
     /// </summary>
     public float VisibleFillRadius(int index)
     {
-        if (fillBars == null || index < 0 || index >= fillBars.Length)
-        {
-            return 0f;
-        }
-
-        Transform bar = fillBars[index];
-        if (bar == null || !bar.gameObject.activeSelf)
-        {
-            return 0f;
-        }
-
-        Vector2 origin = MapPoint(Vector2.zero);
-        Vector3 tip = bar.localPosition + bar.localRotation * new Vector3(bar.localScale.x * 0.5f, 0f, 0f);
-        return Vector2.Distance(origin, new Vector2(tip.x, tip.y)) / mapScale;
+        return SensorMapView.VisibleFillRadius(CurrentScan, fillBars, mapVehiclePosition, mapScale, index);
     }
 
 
     /// <summary>Cantidad de puntos del abanico de cobertura visibles (0 si el mapa está oculto).</summary>
-    public int VisibleCoverageDotCount => IsMapVisible ? CountActive(coverageDots) : 0;
+    public int VisibleCoverageDotCount => IsMapVisible ? SensorMapView.CountActive(coverageDots) : 0;
 
     /// <summary>True si el marcador azul del monstruo está visible en el mapa.</summary>
     public bool IsMonsterMarkerVisible => IsMapVisible && monsterMarker != null && monsterMarker.gameObject.activeSelf;
@@ -192,10 +179,10 @@ public class RearSensorScreenView : MonoBehaviour
     }
 
     /// <summary>Cantidad de barras de relleno transitable visibles.</summary>
-    public int VisibleFillSegmentCount => CountActive(fillBars);
+    public int VisibleFillSegmentCount => SensorMapView.CountActive(fillBars);
 
     /// <summary>True si algún segmento del contorno del sector escaneado está visible.</summary>
-    public bool IsSectorOutlineVisible => AnyActive(sectorOutline);
+    public bool IsSectorOutlineVisible => SensorMapView.AnyActive(sectorOutline);
 
     /// <summary>True mientras el sector del sensor activo está resaltado (igual que el contorno del sector).</summary>
     public bool IsActiveSectorVisible => IsSectorOutlineVisible;
@@ -235,8 +222,8 @@ public class RearSensorScreenView : MonoBehaviour
         if (cellsRoot != null) cellsRoot.SetActive(false);
         if (mapRoot != null) mapRoot.SetActive(false);
         if (monsterMarker != null) monsterMarker.gameObject.SetActive(false);
-        SetActive(fillBars, false);
-        SetActive(sectorOutline, false);
+        SensorMapView.SetActive(fillBars, false);
+        SensorMapView.SetActive(sectorOutline, false);
         SetScanAreaVisible(false);
         // Al perder el foco se olvida el último escaneo dibujado: al volver con el escaneo aún
         // activo (cambio de sensor) el mapa debe redibujarse completo (relleno y sector).
@@ -292,8 +279,8 @@ public class RearSensorScreenView : MonoBehaviour
         {
             // Fuera del escaneo no queda nada dibujado: el próximo escaneo vuelve a sondear.
             shownScanId = -1;
-            SetActive(fillBars, false);
-            SetActive(sectorOutline, false);
+            SensorMapView.SetActive(fillBars, false);
+            SensorMapView.SetActive(sectorOutline, false);
             SetScanAreaVisible(false);
             return;
         }
@@ -331,11 +318,15 @@ public class RearSensorScreenView : MonoBehaviour
                 bool active = i < samples;
                 if (active)
                 {
-                    Vector2 p = MapPoint(scan.GetCoveragePoint(i));
+                    Vector2 p = SensorMapView.MapPoint(mapVehiclePosition, mapScale, scan.GetCoveragePoint(i));
                     active = mapBounds.Contains(p);
                     if (active)
                     {
-                        coverageDots[i].localPosition = ToMap(scan.GetCoveragePoint(i), coverageDots[i].localPosition.z);
+                        coverageDots[i].localPosition = SensorMapView.ToMap(
+                            mapVehiclePosition,
+                            mapScale,
+                            scan.GetCoveragePoint(i),
+                            coverageDots[i].localPosition.z);
                     }
                 }
                 coverageDots[i].gameObject.SetActive(active);
@@ -357,8 +348,8 @@ public class RearSensorScreenView : MonoBehaviour
         }
 
         DrawScanArea(scan);
-        DrawFill(scan, samples);
-        DrawSectorOutline(scan, samples);
+        SensorMapView.DrawFill(scan, fillBars, mapVehiclePosition, mapScale, mapBounds);
+        SensorMapView.DrawSectorOutline(scan, sectorOutline, mapVehiclePosition, mapScale, mapBounds);
     }
 
     /// <summary>
@@ -381,8 +372,8 @@ public class RearSensorScreenView : MonoBehaviour
 
         RearTerrainScanner currentScanner = Scanner;
         float inner = currentScanner != null ? currentScanner.InnerRadius : DefaultInnerRadius;
-        SensorMapScanArea.Stats stats = SensorMapScanArea.Build(
-            scanArea.sharedMesh,
+        SensorMapScanArea.Stats stats = SensorMapView.DrawScanArea(
+            scanArea,
             scan,
             mapVehiclePosition,
             mapScale,
@@ -410,60 +401,6 @@ public class RearSensorScreenView : MonoBehaviour
             CoverageAreaMinRadius = 0f;
             CoverageAreaAngularSpan = 0f;
         }
-    }
-
-    /// <summary>
-    /// Rellena con barras el terreno transitable: desde el vehículo hasta el límite firme de cada
-    /// muestra (borde si lo hay, cobertura completa si no). Las muestras no transitables quedan sin
-    /// relleno, distinguiéndose del terreno detectado como no transitable.
-    /// </summary>
-    private void DrawFill(TerrainEdgeScan scan, int samples)
-    {
-        Vector2 origin = MapPoint(Vector2.zero);
-        if (fillBars != null)
-        {
-            for (int i = 0; i < fillBars.Length; i++)
-            {
-                bool active = scan != null && i < samples && scan.IsTransitableAt(i);
-                fillBars[i].gameObject.SetActive(active);
-                if (active)
-                {
-                    float angle = scan.GetAngle(i);
-                    float radius = scan.GetFillRadius(i);
-                    Vector2 edge = Polar(angle, radius);
-                    PlaceBarClipped(fillBars[i], origin, MapPoint(edge));
-                }
-            }
-        }
-    }
-
-    /// <summary>
-    /// Dibuja el contorno del sector escaneado: segmentos entre los puntos consecutivos del borde
-    /// de la cobertura (el abanico), con un color distinto al relleno transitable.
-    /// </summary>
-    private void DrawSectorOutline(TerrainEdgeScan scan, int samples)
-    {
-        if (sectorOutline == null)
-        {
-            return;
-        }
-
-        int segments = samples > 0 ? samples - 1 : 0;
-        for (int i = 0; i < sectorOutline.Length; i++)
-        {
-            bool active = scan != null && i < segments;
-            sectorOutline[i].gameObject.SetActive(active);
-            if (active)
-            {
-                PlaceBarClipped(sectorOutline[i], MapPoint(scan.GetCoveragePoint(i)), MapPoint(scan.GetCoveragePoint(i + 1)));
-            }
-        }
-    }
-
-    private static Vector2 Polar(float angle, float radius)
-    {
-        float radians = angle * Mathf.Deg2Rad;
-        return new Vector2(Mathf.Sin(radians), Mathf.Cos(radians)) * radius;
     }
 
     /// <summary>
@@ -504,101 +441,16 @@ public class RearSensorScreenView : MonoBehaviour
             return;
         }
 
-        Vector2 point = MapPoint(new Vector2(local.x, local.z));
+        Vector2 point = SensorMapView.MapPoint(mapVehiclePosition, mapScale, new Vector2(local.x, local.z));
         monsterMarker.localPosition = new Vector3(point.x, point.y, monsterMarker.localPosition.z);
         monsterMarker.gameObject.SetActive(true);
-    }
-
-    private Vector2 MapPoint(Vector2 terrainPoint)
-    {
-        return mapVehiclePosition + terrainPoint * mapScale;
-    }
-
-    private Vector3 ToMap(Vector2 terrainPoint, float z)
-    {
-        Vector2 point = MapPoint(terrainPoint);
-        return new Vector3(point.x, point.y, z);
-    }
-
-    private static void PlaceBar(Transform bar, Vector2 from, Vector2 to)
-    {
-        Vector2 delta = to - from;
-        Vector2 middle = (from + to) * 0.5f;
-        bar.localPosition = new Vector3(middle.x, middle.y, bar.localPosition.z);
-        bar.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
-        Vector3 scale = bar.localScale;
-        scale.x = Mathf.Max(0.001f, delta.magnitude);
-        bar.localScale = scale;
-    }
-
-    /// <summary>Coloca una barra recortada al rectángulo del mapa. Oculta la barra si no cruza el rect.</summary>
-    private void PlaceBarClipped(Transform bar, Vector2 from, Vector2 to)
-    {
-        if (bar == null)
-        {
-            return;
-        }
-        if (!TryClipToBounds(from, to, out Vector2 clippedFrom, out Vector2 clippedTo))
-        {
-            bar.gameObject.SetActive(false);
-            return;
-        }
-        PlaceBar(bar, clippedFrom, clippedTo);
-    }
-
-    private bool TryClipToBounds(Vector2 from, Vector2 to, out Vector2 clippedFrom, out Vector2 clippedTo)
-    {
-        clippedFrom = from;
-        clippedTo = to;
-        float t0 = 0f, t1 = 1f;
-        Vector2 delta = to - from;
-        if (!ClipAxis(ref t0, ref t1, from.x, delta.x, mapBounds.xMin, mapBounds.xMax)) return false;
-        if (!ClipAxis(ref t0, ref t1, from.y, delta.y, mapBounds.yMin, mapBounds.yMax)) return false;
-        clippedFrom = from + delta * t0;
-        clippedTo = from + delta * t1;
-        return true;
-    }
-
-    private static bool ClipAxis(ref float t0, ref float t1, float p, float d, float min, float max)
-    {
-        if (Mathf.Abs(d) < 1e-6f)
-        {
-            return p >= min && p <= max;
-        }
-        float tA = (min - p) / d;
-        float tB = (max - p) / d;
-        if (tA > tB) { float tmp = tA; tA = tB; tB = tmp; }
-        t0 = Mathf.Max(t0, tA);
-        t1 = Mathf.Min(t1, tB);
-        return t0 <= t1;
     }
 
     /// <summary>True si alguna barra activa tiene extremos fuera del rectángulo del mapa.</summary>
     public bool HasBarOutsidePanel()
     {
-        return HasBarOutside(fillBars) || HasBarOutside(sectorOutline);
-    }
-
-    private bool HasBarOutside(Transform[] bars)
-    {
-        if (bars == null)
-        {
-            return false;
-        }
-        foreach (Transform bar in bars)
-        {
-            if (bar == null || !bar.gameObject.activeSelf)
-            {
-                continue;
-            }
-            Vector3 p = bar.localPosition;
-            if (p.x < mapBounds.xMin || p.x > mapBounds.xMax
-                || p.y < mapBounds.yMin || p.y > mapBounds.yMax)
-            {
-                return true;
-            }
-        }
-        return false;
+        return SensorMapView.HasBarOutside(fillBars, mapBounds)
+            || SensorMapView.HasBarOutside(sectorOutline, mapBounds);
     }
 
     private int CountActiveCells()
@@ -618,58 +470,5 @@ public class RearSensorScreenView : MonoBehaviour
         }
 
         return count;
-    }
-
-    private static int CountActive(Transform[] items)
-    {
-        int count = 0;
-        if (items == null)
-        {
-            return count;
-        }
-
-        foreach (Transform item in items)
-        {
-            if (item != null && item.gameObject.activeSelf)
-            {
-                count++;
-            }
-        }
-
-        return count;
-    }
-
-    private static bool AnyActive(Transform[] items)
-    {
-        if (items == null)
-        {
-            return false;
-        }
-
-        foreach (Transform item in items)
-        {
-            if (item != null && item.gameObject.activeSelf)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static void SetActive(Transform[] items, bool active)
-    {
-        if (items == null)
-        {
-            return;
-        }
-
-        foreach (Transform item in items)
-        {
-            if (item != null)
-            {
-                item.gameObject.SetActive(active);
-            }
-        }
     }
 }
