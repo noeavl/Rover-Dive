@@ -24,6 +24,7 @@
 - **Frente:** cono de ±30° alrededor de 0° (el hueco que deja el Izquierdo), radio 50 m (curva del Izquierdo en el hemisferio frontal), radio interior 2.2 m, paso angular 5°, paso radial 0.5 m. 13 muestras (`-30…30`).
 - **Trasero:** abanico de 110°…250° (180° ± 70°), curva del Izquierdo: `r(180°)=16 m`, `r(110°)=r(250°)=35.13 m`, `r(90°)=r(270°)=0`. 29 muestras cada 5° con la calibración por defecto (el componente conserva su paso mínimo de 2°). Ya no existe el radio plano de 125 m.
 - **Minijuegos intactos:** Frente = botón sostenido + huellas; Trasero = casillas 1-2-3; Izquierdo = patrón de 9 puntos.
+- **Resultado del Frente visible junto al mapa (Ruling T4-1):** como en el Izquierdo, el trazado resuelto (líneas punteadas, marcas X/✓ y distancia) permanece a la vista mientras corre el escaneo, al lado del mapa; no se oculta. El trazado se mueve a la mitad izquierda del panel y el mapa a la derecha.
 - **Una sola cota:** se conserva `TerrainEdgeScan.NearestContourSegments`; el mapa dibuja relleno y no contorno amarillo, como el Izquierdo.
 - **Sin texto en el mapa:** todo se lee en relleno, sector y color; el único rótulo permitido es el estado del sensor (`SensorScreen`).
 - **Compatibilidad de API:** `RearTerrainScanner.ConfigureCoverage(float range, float halfAngle)` sigue existiendo; fija `lateralRange = rearRange = range` (círculo) para no romper las llamadas de S3-08/S4-05 y sus pruebas. La sobrecarga nueva de 3 argumentos configura la curva 50/16.
@@ -349,7 +350,7 @@ git commit -m "refactor(sensores): compartir el dibujo del mapa topográfico ent
   - `public int VisibleFillSegmentCount`, `VisibleCoverageDotCount`, `VisibleContourSegmentCount`
   - `public float VisibleFillRadius(int index)`, `public bool HasBarOutsidePanel()`
   - `public void ConfigureMap(GameObject map, Transform[] coverage, Transform[] fill, Transform[] sector, MeshFilter area, Vector2 vehiclePosition, float scale, Rect bounds)`
-- Produce en `ProvisionalSensorScreens`: `FrontMapVehiclePosition = new Vector2(0f, -0.20f)`, `FrontMapScale = 0.008f`, `FrontMapPoolSize = 13`, `FrontMapBounds = new Rect(-0.44f, -0.26f, 0.88f, 0.52f)`.
+- Produce en `ProvisionalSensorScreens`: `FrontMapVehiclePosition = new Vector2(0f, -0.10f)`, `FrontMapScale = 0.005f`, `FrontMapPoolSize = 13`, `FrontMapBounds = new Rect(-0.22f, -0.20f, 0.44f, 0.36f)`. El panel `FrontMap` se coloca en `localPosition = (0.22, 0, depth)` y el panel `FrontTrace` en `(-0.20, 0, depth)` para que ambos quepan sin solaparse (Ruling T4-1).
 
 - [ ] **Step 1: Escribir las pruebas que fallan**
 
@@ -367,15 +368,18 @@ public void Screen_ShowsTheTrace_AndNoMap_DuringTheAttempt()
 }
 
 [Test]
-public void Solving_HidesTheTrace_AndShowsTheMap()
+public void Solving_KeepsTheTraceResult_AndShowsTheMap()
 {
+    AddFlatGround();
     frontScreen.BeginFocus();
     minigame.PressButton();
     minigame.Tick(1f);
     minigame.ReleaseButton();
     view.Refresh();
 
-    Assert.IsFalse(view.IsTraceVisible);
+    Assert.IsTrue(view.IsTraceVisible, "El resultado del trazado se queda junto al mapa, como en el Izquierdo");
+    Assert.IsTrue(view.IsClearMarkVisible(FrontTrack.Left), "La palomita del resultado sigue a la vista");
+    Assert.IsTrue(view.IsClearMarkVisible(FrontTrack.Right));
     Assert.IsTrue(view.IsMapVisible);
     Assert.IsNotNull(view.CurrentScan);
     Assert.AreSame(scanner, view.Scanner);
@@ -529,12 +533,13 @@ Expected: no compila o falla; no existe `ConfigureMap`/`IsMapVisible`/`Scanner` 
 En `FrontSensorScreenView`:
 - Resolver `Scanner` como las otras vistas (controlador → padres → escena).
 - `ConfigureMap(...)` guarda el panel, los arreglos y el rectángulo; el mapa arranca oculto.
-- `Refresh`: si la pantalla no tiene energía/foco → `Blank` (oculta trazado y mapa); si `screen.Sensor.IsScanActive` → oculta `tracePanel`, sondea una vez por `CurrentScanId` y dibuja el mapa con `SensorMapView`; si no → oculta el mapa y dibuja el trazado como hoy.
+- `Refresh`: si la pantalla no tiene energía/foco → `Blank` (oculta trazado y mapa); si `screen.Sensor.IsScanActive` → mantiene visible el trazado (el resultado X/✓ y la distancia se quedan a la vista, como en el Izquierdo), sondea una vez por `CurrentScanId` y dibuja el mapa con `SensorMapView` (solo se oculta la línea en vivo del puntero); si no → oculta el mapa y dibuja el trazado como hoy.
 - `DrawScan`: puntos de cobertura, relleno, contorno de sector y malla del área; sin contorno amarillo; `SetScanAreaVisible(true)`.
 - Propiedades de prueba espejo de `LeftSensorScreenView`; `IsActiveSectorOnFrontSide()` comprueba `bar.localPosition.y > mapVehiclePosition.y`.
 
 En `ProvisionalSensorScreens.BuildFrontPanel`:
-- Crear un panel `FrontMap` hermano de `FrontTrace`, con la misma rotación y profundidad.
+- Mover el panel `FrontTrace` a `localPosition = (-0.20, 0, depth)` (mitad izquierda).
+- Crear un panel `FrontMap` hermano de `FrontTrace`, con la misma rotación y profundidad, en `localPosition = (0.22, 0, depth)` (mitad derecha).
 - Añadir `VehicleIcon`, `ScanArea` (`CreateScanArea`), 13 puntos de cobertura, 13 barras de relleno y 13 de sector; sin contorno amarillo.
 - Llamar `view.ConfigureMap(map, coverage, fill, sector, scanArea, FrontMapVehiclePosition, FrontMapScale, FrontMapBounds)`; dejar el mapa oculto hasta el escaneo.
 
