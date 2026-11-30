@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Solo para pruebas (igual que <see cref="CabinTestRig"/> y <see cref="ProvisionalFrontObstacles"/>):
+/// Solo para pruebas (igual que <see cref="CabinTestRig"/>):
 /// coloca dos «Interesados» provisionales junto al vehículo para verificar el efecto de Reacción del
 /// Sensor Izquierdo (S3-07):
 /// <list type="bullet">
