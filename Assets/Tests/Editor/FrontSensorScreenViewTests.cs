@@ -8,10 +8,12 @@ using Object = UnityEngine.Object;
 
 /// <summary>
 /// Tarea 2 — Pantalla del Sensor Frente: la fila de seis figuras y los dos recuadros del minijuego
-/// de clasificación, y el trazado que la vista resuelve al recibir <c>Solved</c> contra el alcance
-/// calibrado del escáner (50 m). Durante el escaneo el mapa del cono frontal se suma al trazado
-/// resuelto (Ruling T4-1). El vehículo de prueba se coloca lejos de cualquier objeto de SampleScene
-/// (x = 300 m) y cada prueba construye su propio suelo, como en <c>RearSensorScreenViewTests</c>.
+/// de clasificación, en su grupo propio (<c>FrontMinigame</c>) centrado en el display, lo único
+/// visible mientras el intento está en curso. Al resolver, el minijuego desaparece y el escaneo
+/// muestra solo lo escaneado como pareja centrada: el trazado resuelto (dos orugas contra el alcance
+/// calibrado de 50 m) a la izquierda del centro y el mapa del cono frontal a la derecha (Tarea 4).
+/// El vehículo de prueba se coloca lejos de cualquier objeto de SampleScene (x = 300 m) y cada prueba
+/// construye su propio suelo, como en <c>RearSensorScreenViewTests</c>.
 /// </summary>
 public class FrontSensorScreenViewTests
 {
@@ -149,6 +151,19 @@ public class FrontSensorScreenViewTests
         }
     }
 
+    /// <summary>Comprueba que el trazado y el mapa formen una pareja centrada alrededor de x = 0.</summary>
+    private void AssertScannedPairCentered()
+    {
+        Transform trace = view.TraceRoot.transform;
+        Transform map = view.MapRoot.transform;
+        Assert.Less(trace.localPosition.x, 0f, "El trazado queda a la izquierda del centro");
+        Assert.Greater(map.localPosition.x, 0f, "El mapa queda a la derecha del centro");
+        Assert.AreEqual(0f, trace.localPosition.x + map.localPosition.x, 1e-4f,
+            "Trazado y mapa están repartidos por igual alrededor del centro");
+        Assert.AreEqual(0f, trace.localPosition.y, 1e-4f, "El trazado va centrado en vertical");
+        Assert.AreEqual(0f, map.localPosition.y, 1e-4f, "El mapa va centrado en vertical");
+    }
+
     // ── La pantalla del minijuego ──────────────────────────────────────────
 
     [Test]
@@ -157,8 +172,11 @@ public class FrontSensorScreenViewTests
         frontScreen.BeginFocus();
         view.Refresh();
 
-        Assert.IsTrue(view.IsTraceVisible);
-        Assert.IsFalse(view.IsMapVisible);
+        Assert.IsTrue(view.IsMinigameVisible, "El minijuego se ve mientras el intento está en curso");
+        Assert.IsFalse(view.IsTraceVisible, "El trazado no se ve fuera del escaneo");
+        Assert.IsFalse(view.IsMapVisible, "El mapa no se ve fuera del escaneo");
+        Assert.AreEqual(0f, view.MinigameRoot.transform.localPosition.x, 1e-4f, "El minijuego va centrado en el display");
+        Assert.AreEqual(0f, view.MinigameRoot.transform.localPosition.y, 1e-4f);
         Assert.AreEqual(ShapeClassificationMinigame.FigureCount, minigame.ShapeOrder.Count);
         Assert.AreEqual(ShapeClassificationMinigame.FigureCount, view.VisibleFigureCount);
         Assert.AreEqual(0, view.ActiveFigureSlot);
@@ -170,10 +188,10 @@ public class FrontSensorScreenViewTests
             Assert.IsTrue(view.IsBoxLit(box.Kind), "Los dos recuadros se iluminan mientras el intento está activo");
         }
 
-        Assert.IsNull(frontScreen.transform.Find("FrontTrace/Distance"), "La pantalla ya no tiene indicador de distancia");
-        Assert.IsNull(frontScreen.transform.Find("FrontTrace/HoldButton"), "La pantalla ya no tiene el botón sostenido");
+        Assert.IsNull(frontScreen.transform.Find("FrontMinigame/Distance"), "La pantalla ya no tiene indicador de distancia");
+        Assert.IsNull(frontScreen.transform.Find("FrontMinigame/HoldButton"), "La pantalla ya no tiene el botón sostenido");
 
-        // El panel va girado 180°, como en las pruebas de orugas: -X local queda a la izquierda del
+        // El grupo va girado 180°, como en las pruebas de orugas: -X local queda a la izquierda del
         // jugador. «Cuadrados» se dibuja ahí, y las figuras y los dos recuadros caben en el display.
         Transform squareBox = minigame.GetBox(ShapeKind.Square).Transform;
         Transform triangleBox = minigame.GetBox(ShapeKind.Triangle).Transform;
@@ -185,8 +203,8 @@ public class FrontSensorScreenViewTests
         for (int slot = 0; slot < ShapeClassificationMinigame.FigureCount; slot++)
         {
             string name = (minigame.GetShapeAt(slot) == ShapeKind.Square ? "Figure_Square_" : "Figure_Triangle_") + slot;
-            Transform figure = frontScreen.transform.Find("FrontTrace/" + name);
-            Assert.IsNotNull(figure, name + " debe existir en el panel del trazado");
+            Transform figure = frontScreen.transform.Find("FrontMinigame/" + name);
+            Assert.IsNotNull(figure, name + " debe existir en el grupo del minijuego");
             foreach (Renderer renderer in figure.GetComponentsInChildren<Renderer>(true))
             {
                 AssertInsideDisplay(renderer);
@@ -213,18 +231,27 @@ public class FrontSensorScreenViewTests
         frontScreen.BeginFocus();
         view.Refresh();
 
+        Assert.IsTrue(view.IsMinigameVisible);
         float previousY = float.NegativeInfinity;
+        Transform first = null;
+        Transform last = null;
         for (int slot = 0; slot < ShapeClassificationMinigame.FigureCount; slot++)
         {
             Assert.IsTrue(view.IsFigureVisible(slot), "Todas las figuras arrancan a la vista");
             Assert.AreEqual(minigame.GetShapeAt(slot), view.VisibleShapeAt(slot), "Posición " + slot);
 
             string name = (minigame.GetShapeAt(slot) == ShapeKind.Square ? "Figure_Square_" : "Figure_Triangle_") + slot;
-            Transform figure = frontScreen.transform.Find("FrontTrace/" + name);
-            Assert.IsNotNull(figure, name + " debe existir en el panel del trazado");
+            Transform figure = frontScreen.transform.Find("FrontMinigame/" + name);
+            Assert.IsNotNull(figure, name + " debe existir en el grupo del minijuego");
             Assert.Greater(figure.localPosition.y, previousY, "La fila se dibuja de abajo hacia arriba");
             previousY = figure.localPosition.y;
+            if (first == null) first = figure;
+            last = figure;
         }
+
+        // La fila queda centrada alrededor de y ≈ 0: la primera figura por debajo y la última por encima.
+        Assert.Less(first.localPosition.y, 0f, "La primera figura queda bajo el centro");
+        Assert.Greater(last.localPosition.y, 0f, "La última figura queda sobre el centro");
     }
 
     [Test]
@@ -313,6 +340,9 @@ public class FrontSensorScreenViewTests
         Assert.IsFalse(view.IsTraceResolved);
         Assert.IsFalse(((FrontSensor)sensors.GetSensor(SensorType.Frente)).IsScanActive);
         Assert.AreEqual(0, view.VisibleDotCount(FrontTrack.Left));
+        Assert.IsTrue(view.IsMinigameVisible, "Sin escaneo se ve el minijuego");
+        Assert.IsFalse(view.IsTraceVisible);
+        Assert.IsFalse(view.IsMapVisible);
     }
 
     [Test]
@@ -349,34 +379,42 @@ public class FrontSensorScreenViewTests
         Assert.AreEqual(0, view.VisibleDotCount(FrontTrack.Left));
         Assert.IsFalse(view.IsClearMarkVisible(FrontTrack.Left));
         Assert.AreEqual(ShapeClassificationMinigame.FigureCount, view.VisibleFigureCount);
+        Assert.IsTrue(view.IsMinigameVisible, "Vuelve el minijuego tras el escaneo");
+        Assert.IsFalse(view.IsTraceVisible, "El trazado ya no está resuelto: no se ve");
     }
 
     // ── Mapa del cono frontal (Tarea 4) ────────────────────────────────────
 
     [Test]
-    public void Screen_ShowsTheTrace_AndNoMap_DuringTheAttempt()
+    public void Screen_ShowsOnlyTheMinigame_DuringTheAttempt()
     {
         frontScreen.BeginFocus();
         view.Refresh();
 
-        Assert.IsTrue(view.IsTraceVisible);
-        Assert.IsFalse(view.IsMapVisible);
+        Assert.IsTrue(view.IsMinigameVisible, "Fuera del escaneo solo se ve el minijuego");
+        Assert.IsFalse(view.IsTraceVisible, "El trazado se apaga entero fuera del escaneo");
+        Assert.IsFalse(view.IsMapVisible, "El mapa se apaga entero fuera del escaneo");
+        Assert.AreEqual(0, view.VisibleDotCount(FrontTrack.Left));
+        Assert.AreEqual(0, view.VisibleDotCount(FrontTrack.Right));
     }
 
     [Test]
-    public void Solving_KeepsTheTraceResult_AndShowsTheMap()
+    public void Solving_HidesTheMinigame_AndCentersTheScannedPair()
     {
         AddFlatGround();
         frontScreen.BeginFocus();
         SolveMinigame();
         view.Refresh();
 
-        Assert.IsTrue(view.IsTraceVisible, "El resultado del trazado se queda junto al mapa, como en el Izquierdo");
+        Assert.IsTrue(view.IsTraceVisible, "Durante el escaneo se ve el trazado");
+        Assert.IsTrue(view.IsMapVisible, "Durante el escaneo se ve el mapa");
+        Assert.IsFalse(view.IsMinigameVisible, "El minijuego desaparece durante el escaneo");
+        Assert.AreEqual(0, view.VisibleFigureCount, "Las figuras se apagan con el minijuego");
         Assert.IsTrue(view.IsClearMarkVisible(FrontTrack.Left), "La palomita del resultado sigue a la vista");
         Assert.IsTrue(view.IsClearMarkVisible(FrontTrack.Right));
-        Assert.IsTrue(view.IsMapVisible);
         Assert.IsNotNull(view.CurrentScan);
         Assert.AreSame(scanner, view.Scanner);
+        AssertScannedPairCentered();
     }
 
     [Test]
@@ -463,11 +501,15 @@ public class FrontSensorScreenViewTests
         SolveMinigame();
         view.Refresh();
         Assert.IsTrue(view.IsMapVisible);
+        Assert.IsTrue(view.IsTraceVisible);
+        Assert.IsFalse(view.IsMinigameVisible);
 
         sensors.TickSensors(3.1f);
         view.Refresh();
 
         Assert.IsFalse(view.IsMapVisible);
+        Assert.IsFalse(view.IsTraceVisible, "El trazado también se apaga al terminar el escaneo");
+        Assert.IsTrue(view.IsMinigameVisible, "Vuelve el minijuego al terminar el escaneo");
         Assert.AreEqual(0, view.VisibleFillSegmentCount);
         Assert.IsFalse(view.IsScanAreaVisible);
     }

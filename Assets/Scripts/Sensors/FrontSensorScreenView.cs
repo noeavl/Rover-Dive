@@ -2,14 +2,17 @@ using UnityEngine;
 
 /// <summary>
 /// Efecto en la pantalla del Sensor Frente (S3-04 / Tarea 2): la fila vertical de seis figuras del
-/// minijuego de clasificación, sus recuadros «Cuadrados» y «Triángulos», y el trazado de las dos
-/// orugas que se resuelve al enviar la última figura. Al recibir <see cref="ShapeClassificationMinigame.Solved"/>
-/// la vista consulta el detector una vez por oruga contra el alcance calibrado del
-/// <see cref="FrontTerrainScanner"/> (50 m por defecto): la línea choca en el primer obstáculo (X) o
-/// llega al alcance completo (✓). El escaneo topográfico del cono frontal (Tarea 4) sigue sumándose
-/// al trazado resuelto mientras dura, como en el Izquierdo (Ruling T4-1): un solo mapa, sin texto.
-/// Solo lee el estado de <see cref="ShapeClassificationMinigame"/>, <see cref="FrontTrackDetector"/>
-/// y <see cref="SensorScreen"/>; no tiene lógica de juego.
+/// minijuego de clasificación y sus recuadros «Cuadrados» y «Triángulos» viven en un grupo propio
+/// (<c>FrontMinigame</c>) centrado en el display, lo único visible mientras el intento está en curso.
+/// Al enviar la última figura el minijuego se resuelve y arranca el escaneo: la vista oculta el
+/// minijuego y muestra solo lo escaneado, como pareja centrada — el trazado de las dos orugas a la
+/// izquierda del centro y el mapa topográfico del cono frontal (Tarea 4) a la derecha. El trazado
+/// consulta el detector una vez por oruga contra el alcance calibrado del <see cref="FrontTerrainScanner"/>
+/// (50 m por defecto): la línea choca en el primer obstáculo (X) o llega al alcance completo (✓). Al
+/// terminar el escaneo el trazado y el mapa se apagan y vuelve el minijuego. Sin energía o sin foco
+/// todo queda a oscuras. Sin texto más allá del estado del sensor (S5-20). Solo lee el estado de
+/// <see cref="ShapeClassificationMinigame"/>, <see cref="FrontTrackDetector"/> y <see cref="SensorScreen"/>;
+/// no tiene lógica de juego.
 /// </summary>
 public class FrontSensorScreenView : MonoBehaviour
 {
@@ -39,8 +42,11 @@ public class FrontSensorScreenView : MonoBehaviour
     [Tooltip("Detector de obstáculos por oruga (se resuelve en el vehículo o en la escena si queda vacío).")]
     [SerializeField] private FrontTrackDetector detector;
 
-    [Tooltip("Raíz del panel de trazado del Sensor Frente. Se oculta al desenfocar.")]
+    [Tooltip("Raíz del panel de trazado del Sensor Frente. Se oculta fuera del escaneo.")]
     [SerializeField] private GameObject tracePanel;
+
+    [Tooltip("Raíz del grupo del minijuego (figuras y recuadros). Se ve solo fuera del escaneo.")]
+    [SerializeField] private GameObject minigamePanel;
 
     [Tooltip("Altura local del inicio de las líneas (0 m, frente del vehículo).")]
     [SerializeField] private float traceBottomY = -0.16f;
@@ -166,8 +172,17 @@ public class FrontSensorScreenView : MonoBehaviour
     /// <summary>Veces que se sondeó el terreno: una por cada escaneo distinto del sensor.</summary>
     public int TerrainScanCount { get; private set; }
 
-    /// <summary>True mientras se ve el trazado de huellas del minijuego.</summary>
+    /// <summary>True mientras se ve el trazado de huellas del minijuego (solo durante el escaneo).</summary>
     public bool IsTraceVisible => tracePanel != null && tracePanel.activeSelf;
+
+    /// <summary>True mientras se ve el grupo del minijuego (figuras y recuadros).</summary>
+    public bool IsMinigameVisible => minigamePanel != null && minigamePanel.activeSelf;
+
+    /// <summary>Raíz del grupo del minijuego (para las pruebas: posición y visibilidad).</summary>
+    public GameObject MinigameRoot => minigamePanel;
+
+    /// <summary>Raíz del panel de trazado (para las pruebas: posición y visibilidad).</summary>
+    public GameObject TraceRoot => tracePanel;
 
     /// <summary>True mientras se ve el mapa topográfico del cono frontal.</summary>
     public bool IsMapVisible => mapRoot != null && mapRoot.activeSelf;
@@ -382,6 +397,16 @@ public class FrontSensorScreenView : MonoBehaviour
         Refresh();
     }
 
+    /// <summary>
+    /// Conecta el grupo del minijuego (figuras y recuadros). Es lo único visible mientras el intento
+    /// está en curso: la vista lo apaga entero durante el escaneo.
+    /// </summary>
+    public void ConfigureMinigame(GameObject panel)
+    {
+        minigamePanel = panel;
+        Refresh();
+    }
+
     /// <summary>Cantidad de puntos visibles de la línea de la oruga indicada.</summary>
     public int VisibleDotCount(FrontTrack track)
     {
@@ -427,25 +452,22 @@ public class FrontSensorScreenView : MonoBehaviour
             return;
         }
 
-        // El trazado del minijuego se ve siempre que la pantalla tenga energía y foco; durante el
-        // escaneo convive con el mapa (Ruling T4-1). Solo Blank lo apaga.
-        if (tracePanel != null && !tracePanel.activeSelf)
-        {
-            tracePanel.SetActive(true);
-        }
-
-        DrawTraceContent();
+        SyncAttemptState();
 
         SensorBase sensor = Screen != null ? Screen.Sensor : null;
         if (sensor != null && sensor.IsScanActive)
         {
-            // El escaneo suma el mapa topográfico al trazado resuelto (Ruling T4-1): las figuras y las
-            // marcas X/✓ se quedan a la vista, como en el Izquierdo.
+            // Solo lo escaneado, como pareja centrada: el trazado a la izquierda del centro y el mapa
+            // a la derecha. El minijuego desaparece entero durante el escaneo (S5-20, sin texto).
+            HideMinigame();
+            ShowTrace();
             DrawMap(sensor);
             return;
         }
 
-        // Fuera del escaneo el mapa se apaga entero.
+        // Intento en curso: solo el minijuego; el trazado y el mapa se apagan enteros.
+        ShowMinigame();
+        HideTrace();
         HideMap();
     }
 
@@ -483,11 +505,14 @@ public class FrontSensorScreenView : MonoBehaviour
         }
     }
 
-    /// <summary>Apaga todo lo que dibuja la pantalla, las figuras y el mapa incluidos.</summary>
+    /// <summary>Apaga todo lo que dibuja la pantalla, las figuras, el trazado y el mapa incluidos.</summary>
     private void Blank()
     {
         if (tracePanel != null)
             tracePanel.SetActive(false);
+
+        if (minigamePanel != null)
+            minigamePanel.SetActive(false);
 
         if (mapRoot != null)
             mapRoot.SetActive(false);
@@ -528,11 +553,10 @@ public class FrontSensorScreenView : MonoBehaviour
     }
 
     /// <summary>
-    /// Dibuja las figuras, los dos recuadros y el trazado ya resuelto de las dos orugas. Un intento
-    /// nuevo (o un fallo) reparte orden nuevo y borra el trazado: las marcas solo viven hasta que el
-    /// jugador vuelve a empezar.
+    /// Un intento nuevo (o un fallo) reparte orden nuevo y borra el trazado resuelto: las marcas solo
+    /// viven hasta que el jugador vuelve a empezar. El reparto recién resuelto se conserva.
     /// </summary>
-    private void DrawTraceContent()
+    private void SyncAttemptState()
     {
         if (minigame == null)
         {
@@ -543,20 +567,73 @@ public class FrontSensorScreenView : MonoBehaviour
         {
             shownAttempts = minigame.AttemptsGenerated;
 
-            // El trazado solo vive hasta que el jugador empieza un intento nuevo (o falla y el
-            // minijuego reparte otro orden): el reparto recién resuelto se conserva.
             if (shownAttempts != resolvedAttempt)
             {
                 leftTrace.Reset();
                 rightTrace.Reset();
             }
         }
+    }
+
+    /// <summary>
+    /// Enciende el trazado (solo durante el escaneo) y dibuja las dos líneas ya resueltas de las
+    /// orugas, con sus marcas X / ✓ en la distancia medida.
+    /// </summary>
+    private void ShowTrace()
+    {
+        if (tracePanel != null && !tracePanel.activeSelf)
+        {
+            tracePanel.SetActive(true);
+        }
 
         float range = LateralRange;
         DrawTrace(leftTrace, leftDots, leftBlockedMark, leftClearMark, range);
         DrawTrace(rightTrace, rightDots, rightBlockedMark, rightClearMark, range);
+    }
+
+    /// <summary>Apaga el trazado entero: el panel, sus líneas y sus marcas (fuera del escaneo).</summary>
+    private void HideTrace()
+    {
+        if (tracePanel != null && tracePanel.activeSelf)
+        {
+            tracePanel.SetActive(false);
+        }
+
+        HideAll(leftDots);
+        HideAll(rightDots);
+        Hide(leftBlockedMark);
+        Hide(leftClearMark);
+        Hide(rightBlockedMark);
+        Hide(rightClearMark);
+    }
+
+    /// <summary>Enciende el grupo del minijuego y dibuja figura activa, pendientes y recuadros.</summary>
+    private void ShowMinigame()
+    {
+        if (minigamePanel != null && !minigamePanel.activeSelf)
+        {
+            minigamePanel.SetActive(true);
+        }
+
         DrawFigures();
         DrawBoxes();
+    }
+
+    /// <summary>Apaga el minijuego entero: el grupo, las seis figuras y los dos recuadros.</summary>
+    private void HideMinigame()
+    {
+        if (minigamePanel != null && minigamePanel.activeSelf)
+        {
+            minigamePanel.SetActive(false);
+        }
+
+        for (int slot = 0; slot < ShapeClassificationMinigame.FigureCount; slot++)
+        {
+            ApplyFigure(slot, ShapeKind.Square, false, false);
+        }
+
+        SetBoxLit(ShapeKind.Square, false);
+        SetBoxLit(ShapeKind.Triangle, false);
     }
 
     /// <summary>

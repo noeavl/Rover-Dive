@@ -6,10 +6,11 @@ using UnityEngine.Rendering;
 /// por pared, según el GDD 16.8.4 — Frente 0° → Sensor Frente, Derecha 90° → Sensor Derecho,
 /// Atrás 180° → Sensor Trasero, Izquierda 270° → Sensor Izquierdo. Cada pantalla tiene marco,
 /// display, texto de estado, collider y <see cref="SensorScreen"/>. La del Frente usa su minijuego
-/// real (<see cref="ShapeClassificationMinigame"/>) con su panel de trazado y, mientras dura el
-/// escaneo, el mapa topográfico del cono frontal (Tarea 4); la del Izquierdo, el
-/// patrón de puntos y el mapa de terreno firme (<see cref="LeftSensorMinigame"/>, S3-06); la del
-/// Trasero, las tres casillas numeradas y el mapa del terreno firme (<see cref="RearSensorMinigame"/>,
+/// real (<see cref="ShapeClassificationMinigame"/>) en un grupo propio centrado en el display; al
+/// resolver, el minijuego desaparece y durante el escaneo se muestra solo lo escaneado: el trazado
+/// de las orugas y el mapa topográfico del cono frontal, como pareja centrada (Tarea 4); la del
+/// Izquierdo, el patrón de puntos y el mapa de terreno firme (<see cref="LeftSensorMinigame"/>, S3-06);
+/// la del Trasero, las tres casillas numeradas y el mapa del terreno firme (<see cref="RearSensorMinigame"/>,
 /// S3-08). Solo la pantalla Derecha conserva el <see cref="ProvisionalSensorMinigame"/>. Se reemplaza
 /// cuando exista el modelo de cabina definitivo.
 /// </summary>
@@ -47,10 +48,12 @@ public static class ProvisionalSensorScreens
     private const float FrontTraceBottomY = -0.16f;
     private const float FrontTraceTopY = 0.09f;
     private const float FrontTrackOffsetX = 0.1f;
-    private const float FrontFigureBottomY = -0.135f;
+    // Grupo del minijuego (figuras + recuadros) centrado en el display: la fila y los dos recuadros
+    // quedan alrededor de y ≈ 0.
+    private const float FrontFigureBottomY = -0.085f;
     private const float FrontFigureStepY = 0.045f;
     private const float FrontFigureSize = 0.036f;
-    private const float FrontBoxY = -0.235f;
+    private const float FrontBoxY = -0.15f;
     private const float FrontBoxWidth = 0.18f;
     private const float FrontBoxHeight = 0.055f;
     private const float FrontBoxDepth = 0.012f;
@@ -71,10 +74,10 @@ public static class ProvisionalSensorScreens
     private const int FrontMapPoolSize = 25; // muestras cada 2.5° en el hueco frontal de ±30°
     private static readonly Rect FrontMapBounds = new Rect(-0.22f, -0.20f, 0.44f, 0.36f);
 
-    // Reparto horizontal del panel del Frente: el trazado en la mitad izquierda y el mapa en la
-    // derecha, sin solaparse mientras el escaneo los muestra juntos.
-    private const float FrontTracePanelX = -0.20f;
-    private const float FrontMapPanelX = 0.22f;
+    // Reparto horizontal del panel del Frente durante el escaneo: el trazado y el mapa forman una
+    // pareja centrada (trazado a la izquierda del centro y mapa a la derecha), pegados al centro.
+    private const float FrontTracePanelX = -0.11f;
+    private const float FrontMapPanelX = 0.11f;
 
     // Panel del Sensor Izquierdo (S3-06): mapa a la derecha de la cuadrícula.
     // Escala reducida para que el abanico lateral (50 m) quepa completo en el área derecha del display
@@ -427,40 +430,33 @@ public static class ProvisionalSensorScreens
     }
 
     /// <summary>
-    /// Panel del Sensor Frente (Tarea 2): fila vertical de seis figuras geométricas y sus dos
-    /// recuadros «Cuadrados» / «Triángulos» en el espacio que dejó el botón sostenido, una línea
-    /// punteada por oruga (de abajo = frente del vehículo hacia arriba = alcance de 50 m) con sus
-    /// marcas X / ✓ y el icono del vehículo. Como hermano del trazado se crea el mapa topográfico del
-    /// cono frontal (Tarea 4), que se suma al trazado resuelto mientras dura el escaneo (Ruling T4-1):
-    /// área escaneable, relleno del terreno transitable y contorno del sector, con el icono del
-    /// vehículo y sin texto. El trazado ocupa la mitad izquierda del display y el mapa la derecha.
+    /// Panel del Sensor Frente (Tarea 2): la fila vertical de seis figuras geométricas y sus dos
+    /// recuadros «Cuadrados» / «Triángulos» viven en su propio grupo (<c>FrontMinigame</c>), centrado
+    /// en el display; es lo único que se ve mientras el intento está en curso. El trazado de las dos
+    /// orugas (una línea punteada por oruga, de abajo = frente del vehículo hacia arriba = alcance de
+    /// 50 m, con sus marcas X / ✓ y el icono del vehículo) y el mapa topográfico del cono frontal
+    /// (Tarea 4) forman una pareja centrada que solo se enciende mientras dura el escaneo: el trazado
+    /// a la izquierda del centro y el mapa a la derecha. Sin texto: el único de la pantalla es el
+    /// estado del sensor (S5-20).
     /// </summary>
     private static void BuildFrontPanel(Transform root, ShapeClassificationMinigame minigame, float depth)
     {
-        Transform panel = new GameObject("FrontTrace").transform;
-        panel.SetParent(root, false);
-        panel.localPosition = new Vector3(FrontTracePanelX, 0f, depth);
-        // Girado como el texto: +X = derecha del jugador, -Z = hacia el jugador.
-        panel.localRotation = Quaternion.Euler(0f, 180f, 0f);
+        // Grupo del minijuego: hermano del trazado y del mapa, misma rotación y profundidad, centrado
+        // en el display. Arranca visible; la vista lo apaga entero durante el escaneo.
+        Transform minigamePanel = new GameObject("FrontMinigame").transform;
+        minigamePanel.SetParent(root, false);
+        minigamePanel.localPosition = Vector3.zero;
+        minigamePanel.localRotation = Quaternion.Euler(0f, 180f, 0f);
 
-        CreatePart(panel, "VehicleIcon", new Vector3(0f, FrontTraceBottomY - 0.025f, -0.001f), new Vector3(0.3f, 0.025f, 0.002f), VehicleIconColor);
-
-        GameObject[] leftDots = CreateDots(panel, "Left", -FrontTrackOffsetX);
-        GameObject[] rightDots = CreateDots(panel, "Right", FrontTrackOffsetX);
-        GameObject leftBlocked = CreateCross(panel, "Left", -FrontTrackOffsetX);
-        GameObject leftClear = CreateCheck(panel, "Left", -FrontTrackOffsetX);
-        GameObject rightBlocked = CreateCross(panel, "Right", FrontTrackOffsetX);
-        GameObject rightClear = CreateCheck(panel, "Right", FrontTrackOffsetX);
-
-        // Fila vertical de figuras entre las dos líneas, sobre el icono del vehículo: la de abajo
-        // (índice 0) es la primera que se envía. Cada posición muestra un cuadrado o un triángulo.
+        // Fila vertical de figuras centrada en el display, sobre los recuadros: la de abajo (índice 0)
+        // es la primera que se envía. Cada posición muestra un cuadrado o un triángulo.
         var squares = new Renderer[ShapeClassificationMinigame.FigureCount];
         var triangles = new Transform[ShapeClassificationMinigame.FigureCount];
         for (int i = 0; i < squares.Length; i++)
         {
             float y = FrontFigureBottomY + i * FrontFigureStepY;
             squares[i] = CreatePart(
-                panel,
+                minigamePanel,
                 "Figure_Square_" + i,
                 new Vector3(0f, y, -0.003f),
                 new Vector3(FrontFigureSize, FrontFigureSize, 0.002f),
@@ -468,7 +464,7 @@ public static class ProvisionalSensorScreens
                 emission: FigureColor * 0.6f);
 
             var triangle = new GameObject("Figure_Triangle_" + i);
-            triangle.transform.SetParent(panel, false);
+            triangle.transform.SetParent(minigamePanel, false);
             triangle.transform.localPosition = new Vector3(0f, y, -0.003f);
             float side = FrontFigureSize;
             float halfHeight = side * 0.866f * 0.5f;
@@ -479,10 +475,10 @@ public static class ProvisionalSensorScreens
             triangles[i] = triangle.transform;
         }
 
-        // Recuadros de destino en el espacio que dejó el botón: Cuadrados a la izquierda y
-        // Triángulos a la derecha, cada uno con su collider para el clic del minijuego.
+        // Recuadros de destino debajo de la fila: Cuadrados a la izquierda y Triángulos a la derecha,
+        // cada uno con su collider para el clic del minijuego.
         var boxesRoot = new GameObject("ShapeBoxes").transform;
-        boxesRoot.SetParent(panel, false);
+        boxesRoot.SetParent(minigamePanel, false);
         Renderer squareBox = CreatePart(
             boxesRoot,
             "Box_Squares",
@@ -525,6 +521,23 @@ public static class ProvisionalSensorScreens
         trianglesTarget.Renderer = triangleBox;
         trianglesTarget.Transform = triangleBox.transform;
 
+        // Trazado de las dos orugas: solo las líneas, sus marcas X / ✓ y el icono del vehículo. Se
+        // enciende centrado durante el escaneo, a la izquierda del mapa.
+        Transform panel = new GameObject("FrontTrace").transform;
+        panel.SetParent(root, false);
+        panel.localPosition = new Vector3(FrontTracePanelX, 0f, depth);
+        // Girado como el texto: +X = derecha del jugador, -Z = hacia el jugador.
+        panel.localRotation = Quaternion.Euler(0f, 180f, 0f);
+
+        CreatePart(panel, "VehicleIcon", new Vector3(0f, FrontTraceBottomY - 0.025f, -0.001f), new Vector3(0.3f, 0.025f, 0.002f), VehicleIconColor);
+
+        GameObject[] leftDots = CreateDots(panel, "Left", -FrontTrackOffsetX);
+        GameObject[] rightDots = CreateDots(panel, "Right", FrontTrackOffsetX);
+        GameObject leftBlocked = CreateCross(panel, "Left", -FrontTrackOffsetX);
+        GameObject leftClear = CreateCheck(panel, "Left", -FrontTrackOffsetX);
+        GameObject rightBlocked = CreateCross(panel, "Right", FrontTrackOffsetX);
+        GameObject rightClear = CreateCheck(panel, "Right", FrontTrackOffsetX);
+
         FrontSensorScreenView view = root.gameObject.AddComponent<FrontSensorScreenView>();
         view.Configure(
             minigame,
@@ -541,8 +554,8 @@ public static class ProvisionalSensorScreens
             FrontTraceTopY);
 
         // Mapa topográfico del cono frontal (Tarea 4): hermano del trazado, en su misma rotación y
-        // profundidad, en la mitad derecha del display. Arranca oculto y solo se enciende mientras
-        // dura el escaneo del sensor.
+        // profundidad, a la derecha del centro. Arranca oculto y solo se enciende mientras dura el
+        // escaneo del sensor, junto al trazado.
         Transform mapPanel = new GameObject("FrontMap").transform;
         mapPanel.SetParent(root, false);
         mapPanel.localPosition = new Vector3(FrontMapPanelX, 0f, depth);
@@ -580,6 +593,8 @@ public static class ProvisionalSensorScreens
             FrontMapVehiclePosition,
             FrontMapScale,
             FrontMapBounds);
+
+        view.ConfigureMinigame(minigamePanel.gameObject);
     }
 
     /// <summary>
