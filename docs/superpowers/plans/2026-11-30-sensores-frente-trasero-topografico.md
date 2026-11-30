@@ -82,7 +82,7 @@
 - [ ] **Step 1: Correr la línea base del Izquierdo**
 
 Run:
-`"/Applications/Unity/Unity.app/Contents/MacOS/Unity" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter LeftSensorMinigameTests -testResults Logs/LeftSensorMinigameTests.xml -quit`
+`"/Applications/Unity/Unity.app/Contents/MacOS/Unity" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter LeftSensorMinigameTests -testResults Logs/LeftSensorMinigameTests.xml`
 
 Expected: PASS antes de tocar nada. Repetir con `VehicleTerrainGuardTests`, `TerrainRulesTests` y `Mision2PlanoTests`; todas PASS.
 
@@ -257,7 +257,7 @@ public void Scan_RockInTheCone_IsNotTransitable_AndFlaggedObstacle()
 - [ ] **Step 2: Correr las pruebas y ver que fallan**
 
 Run:
-`"/Applications/Unity/Unity.app/Contents/MacOS/Unity" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter FrontTerrainScannerTests -testResults Logs/FrontTerrainScannerTests.xml -quit`
+`"/Applications/Unity/Unity.app/Contents/MacOS/Unity" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter FrontTerrainScannerTests -testResults Logs/FrontTerrainScannerTests.xml`
 
 Expected: no compila; `FrontTerrainScanner` no existe.
 
@@ -520,7 +520,7 @@ public void Screen_WithoutScanner_ShowsNoFillOrIndicators()
 - [ ] **Step 2: Correr las pruebas y ver que fallan**
 
 Run:
-`"/Applications/Unity/Unity.app/Contents/MacOS/Unity" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter FrontSensorScreenViewTests -testResults Logs/FrontSensorScreenViewTests.xml -quit`
+`"/Applications/Unity/Unity.app/Contents/MacOS/Unity" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter FrontSensorScreenViewTests -testResults Logs/FrontSensorScreenViewTests.xml`
 
 Expected: no compila o falla; no existe `ConfigureMap`/`IsMapVisible`/`Scanner` en la vista del Frente.
 
@@ -616,7 +616,7 @@ Reescribir `Coverage_WiderFanReachesRearCorners_AndDoubledRange` como `Coverage_
 - [ ] **Step 2: Correr las pruebas y ver que fallan**
 
 Run:
-`"/Applications/Unity/Unity.app/Contents/MacOS/Unity" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter RearTerrainScannerTests -testResults Logs/RearTerrainScannerTests.xml -quit`
+`"/Applications/Unity/Unity.app/Contents/MacOS/Unity" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter RearTerrainScannerTests -testResults Logs/RearTerrainScannerTests.xml`
 
 Expected: fallan las de la curva nueva; las de compatibilidad de 2 argumentos deben seguir pasando.
 
@@ -703,7 +703,7 @@ public void Screen_WithTwoDisconnectedDrops_DrawsBothShoreChains()
 - [ ] **Step 2: Correr la prueba y ver que falla**
 
 Run:
-`"/Applications/Unity/Unity.app/Contents/MacOS/Unity" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter RearSensorScreenViewTests -testResults Logs/RearSensorScreenViewTests.xml -quit`
+`"/Applications/Unity/Unity.app/Contents/MacOS/Unity" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter RearSensorScreenViewTests -testResults Logs/RearSensorScreenViewTests.xml`
 
 Expected: falla la prueba nueva (el mapa sigue con la escala de 125 m y el abanico queda diminuto o recortado).
 
