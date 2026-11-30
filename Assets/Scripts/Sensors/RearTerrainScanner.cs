@@ -5,21 +5,38 @@ using UnityEngine;
 /// desde 180° − semiángulo hasta 180° + semiángulo (0° = frente, 90° = derecha, 180° = atrás,
 /// 270° = izquierda). El semiángulo por defecto es 70°, ampliado para detectar objetos cercanos a
 /// las esquinas traseras del rover además de los que están directamente detrás; se limita a 90°
-/// para que la cobertura nunca incluya el frente ni el lateral exacto. Por cada dirección sondea el
-/// suelo hacia abajo, de dentro hacia fuera de la cobertura; el primer punto sin suelo o con un
-/// desnivel igual o mayor que <see cref="DropThreshold"/> bajo la base del vehículo marca el borde
-/// del terreno firme (refinado por bisección). Qué es firme lo decide <see cref="TerrainGround"/>
-/// (S4-05), el mismo dato que usa el filo físico del mundo. Ignora los colliders del propio
-/// vehículo y los triggers. La cobertura queda sin calibrar mientras el alcance o el semiángulo
-/// sean 0: en ese estado no se sondea ni se inventa ninguna línea.
+/// para que la cobertura nunca incluya el frente ni el lateral exacto. La curva de distancias es la
+/// del Sensor Izquierdo: base circular de <see cref="LateralRange"/> (50 m) en el hemisferio
+/// frontal/lateral y elipse que se acorta hasta <see cref="RearRange"/> (16 m) en el cuadrante
+/// trasero, de modo que justo atrás el alcance es la distancia corta y en el borde del abanico
+/// (110°/250°) la lateral. Por cada dirección sondea el suelo hacia abajo, de dentro hacia fuera de
+/// la cobertura; el primer punto sin suelo o con un desnivel igual o mayor que
+/// <see cref="DropThreshold"/> bajo la base del vehículo marca el borde del terreno firme (refinado
+/// por bisección). Qué es firme lo decide <see cref="TerrainGround"/> (S4-05), el mismo dato que usa
+/// el filo físico del mundo. Ignora los colliders del propio vehículo y los triggers. El sondeo
+/// sectorial vive en <see cref="TerrainSectorScan"/>, compartido con los demás sensores
+/// topográficos.
+/// <para>
+/// Anclaje de la elipse 50/16: <see cref="TerrainSectorScan"/> ancla la curva al eje frontal del
+/// vehículo, no al eje del sector; <c>centerAngle</c> solo recorta qué direcciones se cubren. Para
+/// el Trasero (<c>centerAngle = 180°</c>, semiángulo 70°) la ventana [110°, 250°] cae entera en el
+/// cuadrante trasero (<c>cos &lt; 0</c>), así que la curva pedida es exacta: r(180°) = 16 m y
+/// r(110°) = r(250°) ≈ 35.13 m.
+/// </para>
+/// <para>
+/// La cobertura queda sin calibrar mientras cualquiera de los dos alcances o el semiángulo sea 0: en
+/// ese estado no se sondea ni se inventa ninguna línea.
+/// </para>
 /// </summary>
 public class RearTerrainScanner : MonoBehaviour
 {
-    private const int RefineIterations = 6;
     private const float RearAngle = 180f;
 
-    [Tooltip("Alcance (m) del abanico trasero. Sin calibrar mientras sea 0.")]
-    [SerializeField] private float coverageRange = 125f;
+    [Tooltip("Alcance (m) hacia los laterales de la curva compartida. Sin calibrar mientras sea 0.")]
+    [SerializeField] private float lateralRange = 50f;
+
+    [Tooltip("Alcance (m) hacia atrás de la curva compartida (distancia corta). Sin calibrar mientras sea 0.")]
+    [SerializeField] private float rearRange = 16f;
 
     [Tooltip("Mitad del abanico trasero (grados a cada lado del eje trasero). Sin calibrar mientras sea 0.")]
     [SerializeField, Range(0f, 90f)] private float coverageHalfAngle = 70f;
@@ -36,8 +53,14 @@ public class RearTerrainScanner : MonoBehaviour
     [Tooltip("Capas que cuentan como suelo.")]
     [SerializeField] private LayerMask groundLayers = ~0;
 
-    /// <summary>Alcance (m) del abanico trasero.</summary>
-    public float CoverageRange => coverageRange;
+    /// <summary>Alcance lateral (m) de la curva compartida con el Sensor Izquierdo.</summary>
+    public float LateralRange => lateralRange;
+
+    /// <summary>Alcance trasero (m) de la curva compartida con el Sensor Izquierdo (distancia corta).</summary>
+    public float RearRange => rearRange;
+
+    /// <summary>Alcance (m) del abanico trasero: la base lateral de la curva.</summary>
+    public float CoverageRange => lateralRange;
 
     /// <summary>Mitad del abanico trasero (grados a cada lado del eje trasero).</summary>
     public float CoverageHalfAngle => coverageHalfAngle;
@@ -48,17 +71,34 @@ public class RearTerrainScanner : MonoBehaviour
     /// <summary>Desnivel (m) que cuenta como barranco: el umbral compartido con el terreno (S4-05).</summary>
     public float DropThreshold => TerrainRulesLoader.Current.cliffDropThreshold;
 
-    /// <summary>True si la cobertura tiene alcance y semiángulo distintos de 0.</summary>
-    public bool IsConfigured => coverageRange > 0f && coverageHalfAngle > 0f;
+    /// <summary>
+    /// True si la cobertura tiene alcance lateral, alcance trasero y semiángulo distintos de 0 (la
+    /// curva necesita ambos extremos para describirse).
+    /// </summary>
+    public bool IsConfigured => lateralRange > 0f && rearRange > 0f && coverageHalfAngle > 0f;
 
     /// <summary>
-    /// Fija la cobertura del sensor: alcance en [0, ∞) y semiángulo en [0, 90] para que el abanico se
-    /// quede estrictamente detrás del vehículo (cubriendo las esquinas traseras sin incluir el frente
-    /// ni el lateral exacto). El valor real queda pendiente de calibración.
+    /// Fija la cobertura del sensor con un alcance circular: ambos rangos de la curva toman el mismo
+    /// valor y el semiángulo se limita a [0, 90] para que el abanico se quede estrictamente detrás
+    /// del vehículo (cubriendo las esquinas traseras sin incluir el frente ni el lateral exacto).
+    /// Sobrecarga de compatibilidad para los llamadores existentes.
     /// </summary>
     public void ConfigureCoverage(float range, float halfAngle)
     {
-        coverageRange = Mathf.Max(0f, range);
+        float clamped = Mathf.Max(0f, range);
+        lateralRange = clamped;
+        rearRange = clamped;
+        coverageHalfAngle = Mathf.Clamp(halfAngle, 0f, 90f);
+    }
+
+    /// <summary>
+    /// Fija la cobertura del sensor con la curva compartida: alcance lateral y alcance trasero en
+    /// [0, ∞) y semiángulo en [0, 90] para que el abanico se quede estrictamente detrás del vehículo.
+    /// </summary>
+    public void ConfigureCoverage(float lateralRange, float rearRange, float halfAngle)
+    {
+        this.lateralRange = Mathf.Max(0f, lateralRange);
+        this.rearRange = Mathf.Max(0f, rearRange);
         coverageHalfAngle = Mathf.Clamp(halfAngle, 0f, 90f);
     }
 
@@ -68,11 +108,14 @@ public class RearTerrainScanner : MonoBehaviour
     /// </summary>
     public bool IsAngleCovered(float angle)
     {
-        float delta = Mathf.Abs(Mathf.DeltaAngle(Mathf.Repeat(angle, 360f), RearAngle));
-        return delta <= coverageHalfAngle + 1e-3f;
+        return TerrainSectorScan.IsAngleCovered(angle, RearAngle, coverageHalfAngle);
     }
 
-    /// <summary>Alcance (m) de la cobertura en la dirección <paramref name="angle"/>; 0 fuera del abanico.</summary>
+    /// <summary>
+    /// Alcance (m) de la cobertura en la dirección <paramref name="angle"/>: distancia corta
+    /// (<see cref="RearRange"/>) justo atrás y la elipse que crece hacia el borde del abanico; 0 fuera
+    /// del abanico.
+    /// </summary>
     public float CoverageRadius(float angle)
     {
         if (!IsConfigured)
@@ -80,7 +123,7 @@ public class RearTerrainScanner : MonoBehaviour
             return 0f;
         }
 
-        return IsAngleCovered(angle) ? coverageRange : 0f;
+        return TerrainSectorScan.CoverageRadius(angle, RearAngle, coverageHalfAngle, lateralRange, rearRange);
     }
 
     /// <summary>True si el punto (espacio local del vehículo) está dentro de la cobertura trasera.</summary>
@@ -91,15 +134,13 @@ public class RearTerrainScanner : MonoBehaviour
             return false;
         }
 
-        var flat = new Vector2(localPoint.x, localPoint.z);
-        float distance = flat.magnitude;
-        if (distance < innerRadius || distance > coverageRange)
-        {
-            return false;
-        }
-
-        float angle = Mathf.Atan2(flat.x, flat.y) * Mathf.Rad2Deg;
-        return IsAngleCovered(angle);
+        return TerrainSectorScan.IsInCoverage(
+            localPoint,
+            innerRadius,
+            RearAngle,
+            coverageHalfAngle,
+            lateralRange,
+            rearRange);
     }
 
     /// <summary>
@@ -112,7 +153,11 @@ public class RearTerrainScanner : MonoBehaviour
         return TerrainGround.IsFirmGround(transform, localX, localZ, groundLayers);
     }
 
-    /// <summary>Sondea toda la cobertura trasera y devuelve el borde del terreno firme en cada dirección.</summary>
+    /// <summary>
+    /// Sondea toda la cobertura trasera y devuelve el borde del terreno firme en cada dirección. Sin
+    /// cobertura configurada devuelve un escaneo vacío (no una muestra falsa). Conserva el paso
+    /// angular mínimo de 2° del Trasero.
+    /// </summary>
     public TerrainEdgeScan Scan()
     {
         if (!IsConfigured)
@@ -120,89 +165,15 @@ public class RearTerrainScanner : MonoBehaviour
             return new TerrainEdgeScan(new float[0], new float[0], new float[0]);
         }
 
-        float start = RearAngle - coverageHalfAngle;
-        float end = RearAngle + coverageHalfAngle;
-        float step = Mathf.Max(2f, angleStep);
-        int count = Mathf.FloorToInt((end - start) / step + 1e-4f) + 1;
-
-        var angles = new float[count];
-        var coverage = new float[count];
-        var edges = new float[count];
-        var kinds = new TerrainKind[count];
-        for (int i = 0; i < count; i++)
-        {
-            angles[i] = Mathf.Min(end, start + i * step);
-            coverage[i] = CoverageRadius(angles[i]);
-            edges[i] = FindEdge(angles[i], coverage[i]);
-            kinds[i] = ClassifyAt(angles[i], edges[i]);
-        }
-
-        return new TerrainEdgeScan(angles, coverage, edges, innerRadius, kinds);
-    }
-
-    private float FindEdge(float angle, float maxRadius)
-    {
-        if (maxRadius < innerRadius)
-        {
-            return float.NaN;
-        }
-
-        float radians = angle * Mathf.Deg2Rad;
-        var direction = new Vector2(Mathf.Sin(radians), Mathf.Cos(radians));
-        if (!IsFirmDetailed(direction, innerRadius))
-        {
-            return innerRadius;
-        }
-
-        float step = Mathf.Max(0.05f, radialStep);
-        float lastFirm = innerRadius;
-        while (lastFirm < maxRadius)
-        {
-            float next = Mathf.Min(maxRadius, lastFirm + step);
-            if (!IsFirmDetailed(direction, next))
-            {
-                return Refine(direction, lastFirm, next);
-            }
-
-            lastFirm = next;
-        }
-
-        return float.NaN;
-    }
-
-    private TerrainKind ClassifyAt(float angle, float edgeDistance)
-    {
-        if (float.IsNaN(edgeDistance))
-        {
-            return TerrainKind.Firm;
-        }
-        float radians = angle * Mathf.Deg2Rad;
-        var direction = new Vector2(Mathf.Sin(radians), Mathf.Cos(radians));
-        // Clasifica justo más allá del borde (donde el terreno deja de ser firme).
-        float probe = edgeDistance + 0.1f;
-        return TerrainGround.ClassifyDetailed(transform, direction.x * probe, direction.y * probe, groundLayers, null);
-    }
-
-    private bool IsFirmDetailed(Vector2 direction, float radius)
-    {
-        return TerrainGround.ClassifyDetailed(transform, direction.x * radius, direction.y * radius, groundLayers, null) == TerrainKind.Firm;
-    }
-
-    private float Refine(Vector2 direction, float firm, float notFirm)
-    {
-        for (int i = 0; i < RefineIterations; i++)
-        {
-            float middle = (firm + notFirm) * 0.5f;
-            if (IsFirmDetailed(direction, middle))
-            {
-                firm = middle;
-            }
-            else
-            {
-                notFirm = middle;
-            }
-        }
-
-        return (firm + notFirm) * 0.5f;
+        return TerrainSectorScan.Scan(
+            transform,
+            RearAngle,
+            coverageHalfAngle,
+            lateralRange,
+            rearRange,
+            innerRadius,
+            Mathf.Max(2f, angleStep),
+            radialStep,
+            groundLayers);
     }
 }

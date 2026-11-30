@@ -110,7 +110,7 @@ public class RearTerrainScannerTests
     [Test]
     public void UnconfiguredCoverage_ReturnsAnEmptyScan()
     {
-        // Los defaults ahora son 125/70 (configurados); para probar el estado sin configurar se
+        // Los defaults ahora son 50/16/70 (configurados); para probar el estado sin configurar se
         // resetea explícitamente a 0/0.
         scanner.ConfigureCoverage(0f, 0f);
         Assert.IsFalse(scanner.IsConfigured);
@@ -197,15 +197,15 @@ public class RearTerrainScannerTests
     }
 
     [Test]
-    public void Coverage_WiderFanReachesRearCorners_AndDoubledRange()
+    public void Coverage_ReachesRearCorners_WithTheLeftCurve()
     {
-        // Defaults del componente: alcance duplicado y abanico ampliado (la escena depende de ellos).
-        Assert.AreEqual(125f, scanner.CoverageRange, 1e-3f, "Alcance por defecto duplicado");
+        // Defaults del componente: curva de distancias del Izquierdo (50/16) con abanico ampliado de
+        // ±70° (la escena depende de ellos).
+        Assert.AreEqual(50f, scanner.LateralRange, 1e-3f, "Alcance lateral por defecto (curva del Izquierdo)");
+        Assert.AreEqual(16f, scanner.RearRange, 1e-3f, "Alcance trasero por defecto (curva del Izquierdo)");
         Assert.AreEqual(70f, scanner.CoverageHalfAngle, 1e-3f, "Semiángulo por defecto ampliado");
         Assert.IsTrue(scanner.IsConfigured);
 
-        scanner.ConfigureCoverage(125f, 70f);
-        Assert.IsTrue(scanner.IsConfigured);
         // Esquinas traseras (≈135° y 225° absolutos, 45° del eje trasero) dentro del abanico.
         Assert.IsTrue(scanner.IsAngleCovered(135f), "45° del eje trasero: esquina trasera");
         Assert.IsTrue(scanner.IsAngleCovered(225f), "45° del eje trasero: otra esquina");
@@ -218,10 +218,50 @@ public class RearTerrainScannerTests
         Assert.IsFalse(scanner.IsAngleCovered(0f), "Frente");
         Assert.IsFalse(scanner.IsAngleCovered(90f), "Lateral derecho exacto");
         Assert.IsFalse(scanner.IsAngleCovered(270f), "Lateral izquierdo exacto");
-        // Alcance duplicado.
-        Assert.AreEqual(125f, scanner.CoverageRadius(180f), 1e-3f);
-        Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, -120f)), "Atrás a 120 m (antes 62.5)");
-        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -130f)), "Más allá de 125 m");
+        // Curva del Izquierdo: justo atrás manda la distancia corta; en el borde del abanico, la lateral.
+        Assert.AreEqual(16f, scanner.CoverageRadius(180f), 1e-3f);
+        Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, -15f)), "Atrás a 15 m");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -17f)), "Atrás más allá de 16 m");
+        Assert.IsTrue(scanner.IsInCoverage(PointAt(110f, 30f)), "110° a 30 m");
+        Assert.IsFalse(scanner.IsInCoverage(PointAt(110f, 40f)), "110° más allá de 35 m");
+    }
+
+    [Test]
+    public void Defaults_UseTheLeftCoverageCurve()
+    {
+        Assert.AreEqual(50f, scanner.LateralRange, 1e-3f);
+        Assert.AreEqual(16f, scanner.RearRange, 1e-3f);
+        Assert.AreEqual(70f, scanner.CoverageHalfAngle, 1e-3f);
+        Assert.IsTrue(scanner.IsConfigured);
+
+        Assert.AreEqual(16f, scanner.CoverageRadius(180f), 1e-3f, "Justo atrás, la distancia corta");
+        Assert.AreEqual(35.13f, scanner.CoverageRadius(110f), 0.2f, "Borde del abanico");
+        Assert.AreEqual(35.13f, scanner.CoverageRadius(250f), 0.2f);
+        Assert.AreEqual(0f, scanner.CoverageRadius(90f), 1e-3f);
+        Assert.AreEqual(0f, scanner.CoverageRadius(0f), 1e-3f);
+
+        Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, -15f)));
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -17f)), "Atrás más allá de 16 m");
+        Assert.IsTrue(scanner.IsInCoverage(PointAt(110f, 30f)), "110° a 30 m");
+        Assert.IsFalse(scanner.IsInCoverage(PointAt(110f, 40f)), "110° más allá de 35 m");
+    }
+
+    [Test]
+    public void TwoArgConfigureCoverage_KeepsTheFlatCircle_ForExistingCallers()
+    {
+        scanner.ConfigureCoverage(40f, 70f);
+
+        Assert.AreEqual(40f, scanner.CoverageRadius(180f), 1e-3f);
+        Assert.AreEqual(40f, scanner.CoverageRadius(110f), 1e-3f);
+    }
+
+    [Test]
+    public void ThreeArgConfigureCoverage_AppliesTheLeftCurve()
+    {
+        scanner.ConfigureCoverage(50f, 16f, 70f);
+
+        Assert.AreEqual(16f, scanner.CoverageRadius(180f), 1e-3f);
+        Assert.Greater(scanner.CoverageRadius(110f), 16f);
     }
 
     /// <summary>Losa de suelo plano (coordenadas locales del vehículo) en todo el plano.</summary>
