@@ -8,9 +8,10 @@ using UnityEngine;
 /// para que la cobertura nunca incluya el frente ni el lateral exacto. La curva de distancias es la
 /// del Sensor Izquierdo: base circular de <see cref="LateralRange"/> (50 m) en el hemisferio
 /// frontal/lateral y elipse que se acorta hasta <see cref="RearRange"/> (16 m) en el cuadrante
-/// trasero, de modo que justo atrás el alcance es la distancia corta y en el borde del abanico
-/// (110°/250°) la lateral. Por cada dirección sondea el suelo hacia abajo, de dentro hacia fuera de
-/// la cobertura; el primer punto sin suelo o con un desnivel igual o mayor que
+/// trasero, de modo que justo atrás el alcance es la distancia corta y en el borde del abanico el
+/// alcance es ≈0,70 × el lateral (35.13 m con 50/16). Por cada dirección sondea el suelo hacia
+/// abajo, de dentro hacia fuera de la cobertura; el primer punto sin suelo o con un desnivel igual o
+/// mayor que
 /// <see cref="DropThreshold"/> bajo la base del vehículo marca el borde del terreno firme (refinado
 /// por bisección). Qué es firme lo decide <see cref="TerrainGround"/> (S4-05), el mismo dato que usa
 /// el filo físico del mundo. Ignora los colliders del propio vehículo y los triggers. El sondeo
@@ -32,7 +33,7 @@ public class RearTerrainScanner : MonoBehaviour
 {
     private const float RearAngle = 180f;
 
-    [Tooltip("Alcance (m) hacia los laterales de la curva compartida. Sin calibrar mientras sea 0.")]
+    [Tooltip("Alcance (m) de la base de la curva compartida (el borde del abanico no lo alcanza: ≈0,70 × este valor). Sin calibrar mientras sea 0.")]
     [SerializeField] private float lateralRange = 50f;
 
     [Tooltip("Alcance (m) hacia atrás de la curva compartida (distancia corta). Sin calibrar mientras sea 0.")]
