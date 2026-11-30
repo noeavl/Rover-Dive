@@ -70,6 +70,7 @@ public class FrontTerrainScannerTests
 
         Assert.AreEqual(50f, scanner.CoverageRadius(0f), 1e-3f);
         Assert.AreEqual(50f, scanner.CoverageRadius(30f), 1e-3f);
+        Assert.AreEqual(50f, scanner.CoverageRadius(-30f), 1e-3f);
         Assert.AreEqual(0f, scanner.CoverageRadius(31f), 1e-3f);
         Assert.AreEqual(0f, scanner.CoverageRadius(180f), 1e-3f);
         Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, 10f)));
@@ -77,6 +78,7 @@ public class FrontTerrainScannerTests
         Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -10f)), "Atrás");
         Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, 1f)), "Dentro de la carrocería");
         Assert.IsFalse(scanner.IsInCoverage(new Vector3(55f, 0f, 0f)), "Más allá de 50 m");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, 55f)), "A 55 m por el frente, fuera del cono");
     }
 
     [Test]
@@ -177,6 +179,7 @@ public class FrontTerrainScannerTests
         Assert.AreEqual(30f, scan.GetAngle(12), 1e-3f, "El barrido termina en 30°");
         for (int i = 0; i < scan.SampleCount; i++)
         {
+            Assert.AreEqual(50f, scan.GetCoverageRadius(i), 1e-3f, "Ninguna muestra hereda la elipse");
             Assert.Less(scan.GetAngle(i), 180f, "El frente no toca el ángulo trasero");
         }
     }
