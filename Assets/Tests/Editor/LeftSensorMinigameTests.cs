@@ -372,7 +372,11 @@ public class LeftSensorMinigameTests
         int right = Enumerable.Range(0, scan.SampleCount)
             .First(i => Mathf.Approximately(scan.GetAngle(i), 90f));
         Assert.IsTrue(scan.IsObstacleAt(right), "El borde lo provoca la roca");
-        Assert.AreEqual(19f, scan.GetEdgeDistance(right), EdgeTolerance,
+        Assert.AreEqual(50f, scan.GetCoverageRadius(right), 0.01f,
+            "A 90° la curva 50/16 da el alcance largo: la roca es lo único que detiene el rayo");
+        // La roca está centrada a 20 m y tiene 2 m de fondo: su cara cercana queda a 19 m. El sondeo
+        // (paso de 0.5 m y 6 bisecciones) resuelve a ~0.008 m, así que 0.05 m de margen es holgado.
+        Assert.AreEqual(19f, scan.GetEdgeDistance(right), 0.05f,
             "El borde es la cara cercana de la roca");
         Assert.AreEqual(scan.GetEdgeDistance(right), scan.GetFillRadius(right), 1e-3f,
             "El relleno llega justo hasta la roca y se detiene ahí");

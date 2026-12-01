@@ -440,7 +440,7 @@ public class FrontSensorScreenViewTests
         Assert.IsTrue(scan.IsObstacleAt(front), "El borde lo provoca la roca");
         // La roca va de 19 a 21 m: el rayo se dibuja hasta su cara cercana y ahí se queda, en vez de
         // desaparecer (el hueco que se veía antes) o de llegar a los 50 m del área.
-        Assert.AreEqual(19f, view.VisibleFillRadius(front), 0.15f,
+        Assert.AreEqual(19f, view.VisibleFillRadius(front), 0.05f,
             "El rayo se detiene en la cara cercana de la roca");
         Assert.Less(view.VisibleFillRadius(front), 50f, "No alcanza el límite del área");
         Assert.IsFalse(view.HasBarOutsidePanel(), "Ninguna marca fuera del panel");

@@ -4,9 +4,9 @@ using UnityEngine;
 /// <summary>
 /// Resultado genérico de un escaneo de terreno (Sensor Izquierdo S3-06 / Sensor Trasero S3-08): por
 /// cada dirección cubierta, el alcance de la cobertura, la distancia al borde del terreno firme
-/// (NaN si no hay borde) y el relleno transitable (distancia del vehículo al límite del terreno
-/// firme; 0 si la muestra no es transitable). Los puntos se expresan en el plano del vehículo:
-/// x = derecha, y = adelante (metros).
+/// (NaN si no hay borde) y el relleno pintable (distancia del vehículo al límite pisable —el borde
+/// del terreno, sea una caída, un hoyo o la cara de un obstáculo—, y 0 solo cuando no hay nada que
+/// pintar). Los puntos se expresan en el plano del vehículo: x = derecha, y = adelante (metros).
 /// </summary>
 public sealed class TerrainEdgeScan
 {
@@ -165,13 +165,13 @@ public sealed class TerrainEdgeScan
     /// <summary>True si en la muestra <paramref name="index"/> se encontró borde.</summary>
     public bool HasEdgeAt(int index) => !float.IsNaN(edgeDistances[index]);
 
-    /// <summary>Cantidad de muestras con relleno transitable (&gt; 0).</summary>
+    /// <summary>Cantidad de muestras con relleno que pintar (&gt; 0).</summary>
     public int FillSampleCount { get; }
 
     /// <summary>
-    /// Distancia (m) del vehículo al límite del terreno transitable en la muestra
-    /// <paramref name="index"/>: 0 si la muestra no es transitable (sin cobertura o primer punto no
-    /// firme), <c>min(borde, cobertura)</c> si hay borde, o la cobertura completa si no hay borde.
+    /// Distancia (m) del vehículo al límite pisable en la muestra <paramref name="index"/>: 0 si no
+    /// hay nada que pintar (sin cobertura o primer punto ya bloqueado), <c>min(borde, cobertura)</c>
+    /// si hay borde —caída, hoyo o cara de obstáculo—, o la cobertura completa si no hay borde.
     /// </summary>
     public float GetFillRadius(int index) => fillRadii[index];
 

@@ -176,9 +176,11 @@ public class FrontTerrainScannerTests
         int front = Enumerable.Range(0, scan.SampleCount)
             .First(i => Mathf.Approximately(scan.GetAngle(i), 0f));
         Assert.IsTrue(scan.IsObstacleAt(front), "El borde lo provoca la roca");
-        Assert.IsTrue(scan.IsTransitableAt(front), "El terreno hasta la roca se puede pisar");
-        // La roca está centrada a 20 m y tiene 2 m de fondo: su cara cercana queda a 19 m.
-        Assert.AreEqual(19f, scan.GetEdgeDistance(front), EdgeTolerance,
+        Assert.IsTrue(scan.IsTransitableAt(front), "Hay relleno hasta la roca: el rayo no desaparece");
+        // La roca está centrada a 20 m y tiene 2 m de fondo: su cara cercana queda a 19 m. El sondeo
+        // (paso de 0.5 m y 6 bisecciones) resuelve a ~0.008 m, así que 0.05 m de margen es holgado y
+        // no admite relleno dentro de la roca.
+        Assert.AreEqual(19f, scan.GetEdgeDistance(front), 0.05f,
             "El borde es la cara cercana de la roca");
         Assert.AreEqual(scan.GetEdgeDistance(front), scan.GetFillRadius(front), 1e-3f,
             "El relleno llega justo hasta el borde y se detiene ahí, como con un barranco");
