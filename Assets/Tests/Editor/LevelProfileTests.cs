@@ -5,9 +5,9 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 /// <summary>
-/// S5-04 — Perfiles del monstruo por nivel (GDD 17.1/17.2): el tutorial usa el reducido (reacciones 1–3,
-/// «Soltar frutos», sin Abollar/Destruir/Destrucción frutos) y el nivel 2 el completo; el contacto sigue
-/// siendo letal en ambos.
+/// S5-04 — Perfiles del monstruo por nivel (GDD 17.1/17.2): el tutorial no tiene monstruo y el nivel 2
+/// usa el completo. El perfil reducido (reacciones 1–3, «Soltar frutos», sin Abollar/Destruir) sigue
+/// existiendo como configuración probada; el contacto sigue siendo letal.
 /// </summary>
 public class LevelProfileTests
 {
@@ -71,9 +71,10 @@ public class LevelProfileTests
     }
 
     [Test]
-    public void Level1UsesReducedAndLevel2UsesFull()
+    public void Level1HasNoMonsterAndLevel2UsesFull()
     {
-        Assert.AreEqual(MonsterProfile.Reduced, Mision1TutorialLayout.Monster);
+        Assert.AreEqual(MonsterProfile.None, Mision1TutorialLayout.Monster,
+            "La Misión 1 (tutorial) no tiene monstruo");
         Assert.AreEqual(MonsterProfile.Full, Mision2PlanoLayout.Monster);
     }
 

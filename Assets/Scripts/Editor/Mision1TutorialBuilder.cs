@@ -46,7 +46,7 @@ public static class Mision1TutorialBuilder
             rock,
             presence,
             hasThreats: true,
-            monster: MonsterProfile.Reduced,
+            monster: MonsterProfile.None,
             monsterPrefab: monsterPrefab,
             monsterSpawnLocal: new Vector3(0f, 0f, -20f),
             beaconFaceMaterial: metaFace,
