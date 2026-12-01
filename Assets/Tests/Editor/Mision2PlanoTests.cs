@@ -12,15 +12,16 @@ using Object = UnityEngine.Object;
 /// sin pasillos ni un único camino, con la meta por cualquier ruta y obstáculos repartidos que no forman
 /// corredores), La Roca conservada (única, reconocible, obstáculo con X en el Sensor Frente y Atracción
 /// propia), el terreno que leen los sensores, el mapa ajustable desde su JSON sin recompilar y, con física
-/// simulada, que el piloto automático cruce a la meta sin caer, siempre igual y en 3.75–6 minutos.
+/// simulada, que el piloto automático cruce a la meta sin caer, siempre igual y en 3–4.9 minutos.
 /// </summary>
 public class Mision2PlanoTests
 {
     private const float EdgeProbe = 0.4f;
-    // Ventana recortada un 25 % con la ruta medida (444–480 m → 324–360 m): la sesión baja de
-    // ~5.7 a ~4.2 min.
-    private const float MinSessionSeconds = 3.75f * 60f;
-    private const float MaxSessionSeconds = 6f * 60f;
+    // Ritmo de sesión: ver LevelTestDriver.EstimatedSessionSeconds. Ventana recalculada con la ruta
+    // medida al recortar otro 20 % (324–360 m → 264–300 m, factor 0.815): la sesión baja de
+    // ~4.1 a ~3.3 min.
+    private const float MinSessionSeconds = 3f * 60f;
+    private const float MaxSessionSeconds = 4.9f * 60f;
 
     private LevelLayout layout;
 
@@ -354,7 +355,8 @@ public class Mision2PlanoTests
                 }
             }
 
-            Assert.Greater(checkedSides, 100);
+            // El recorte deja menos perímetro: con 24 filas hay 92 lados de barranco (antes >100).
+            Assert.Greater(checkedSides, 80);
         }
         finally
         {

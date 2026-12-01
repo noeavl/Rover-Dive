@@ -32,7 +32,7 @@ public class GoalBeaconPlacementTests
         Vector3 p = beacons[0].transform.localPosition;
         Assert.AreEqual(150f, p.x, 0.01f, "centro de la puerta de siete celdas (cols 9–15)");
         Assert.AreEqual(0f, p.y, 0.01f);
-        Assert.AreEqual(342f, p.z, 0.01f, "fila 28 (el recorte del 25 % quitó diez filas)");
+        Assert.AreEqual(282f, p.z, 0.01f, "fila 23 (el segundo recorte quitó cinco filas)");
     }
 
     [Test]
