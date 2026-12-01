@@ -7,8 +7,10 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 /// <summary>
-/// S3-08 — Pantalla del Sensor Trasero: fila de tres casillas numeradas durante el intento y, al
-/// resolverse, el mapa con una única línea de terreno firme y su leyenda.
+/// S3-08 — Pantalla del Sensor Trasero: la fila de tres casillas numeradas vive en su grupo propio,
+/// centrado en el display, y es lo único visible durante el intento; al resolverse y arrancar el
+/// escaneo las casillas se apagan enteras y aparece el mapa, centrado, con el relleno del terreno
+/// transitable y (si cae dentro) el marcador del monstruo. Sin texto salvo la etiqueta de estado.
 /// El vehículo de prueba se coloca lejos de cualquier objeto de SampleScene (x = 300 m) y cada
 /// prueba construye su propio suelo, como en <c>LeftSensorMinigameTests</c>.
 /// </summary>
@@ -121,6 +123,15 @@ public class RearSensorScreenViewTests
         Assert.AreEqual(CellSelectionOutcome.Solved, minigame.SelectCell(IndexOf(3)));
     }
 
+    /// <summary>True si el grupo cuelga por delante de la cara del display (mayor z local, hacia el jugador).</summary>
+    private void AssertInFrontOfDisplay(Transform group)
+    {
+        Transform display = rearScreen.transform.Find("Display");
+        Assert.IsNotNull(display, "La pantalla necesita su display");
+        Assert.Greater(group.localPosition.z, display.localPosition.z,
+            group.name + " debe quedar delante del display (mayor z local), no detrás");
+    }
+
     // ── Casillas numeradas durante el intento ──────────────────────────────
 
     [Test]
@@ -136,6 +147,37 @@ public class RearSensorScreenViewTests
         {
             Assert.AreEqual(minigame.Cells[i].ToString(), cells[i].Label.text);
         }
+
+        // Las tres casillas van centradas en el display y por delante de su cara, a la misma
+        // profundidad que el mapa (si no, quedarían detrás y la pantalla se vería negra).
+        Assert.AreEqual(0f, view.CellsRoot.transform.localPosition.x, 1e-4f, "El grupo de casillas va centrado");
+        Assert.AreEqual(0f, view.CellsRoot.transform.localPosition.y, 1e-4f);
+        AssertInFrontOfDisplay(view.CellsRoot.transform);
+        AssertInFrontOfDisplay(view.MapRoot.transform);
+        Assert.AreEqual(view.MapRoot.transform.localPosition.z, view.CellsRoot.transform.localPosition.z, 1e-4f,
+            "Las casillas van a la misma profundidad que el mapa");
+        foreach (RearSensorCell cell in cells)
+        {
+            Assert.AreEqual(0f, cell.transform.localPosition.y, 1e-4f, "Cada casilla va centrada en vertical");
+        }
+    }
+
+    [Test]
+    public void Solving_HidesTheCells_AndShowsOnlyTheCenteredMap()
+    {
+        scanner.ConfigureCoverage(40f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+
+        Assert.IsFalse(view.IsCellsVisible, "Durante el escaneo las casillas se apagan enteras");
+        Assert.AreEqual(0, view.VisibleCellCount);
+        Assert.IsTrue(view.IsMapVisible, "Durante el escaneo solo se ve el mapa");
+        Assert.AreEqual(0f, view.MapRoot.transform.localPosition.x, 1e-4f, "El mapa va centrado en el display");
+        Assert.AreEqual(0f, view.MapRoot.transform.localPosition.y, 1e-4f);
+        Assert.AreEqual(0f, view.MapVehiclePosition.x, 1e-4f, "El vehículo va en el centro del mapa");
+        Assert.AreEqual(0f, view.MapVehiclePosition.y, 1e-4f);
     }
 
     [Test]
@@ -278,7 +320,9 @@ public class RearSensorScreenViewTests
     [Test]
     public void Screen_DrawsTheCoverageFan_OnFlatGround()
     {
-        scanner.ConfigureCoverage(62.5f, 45f);
+        // La curva real del Trasero (16 m justo atrás, ≈35 m en el borde del abanico): con el mapa
+        // centrado en el display, el abanico completo cabe y deja sus puntos de cobertura a la vista.
+        scanner.ConfigureCoverage(50f, 16f, 70f);
         AddFlatGround();
         rearScreen.BeginFocus();
         Solve();

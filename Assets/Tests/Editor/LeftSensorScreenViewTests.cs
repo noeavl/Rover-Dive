@@ -1,0 +1,279 @@
+// Assets/Tests/Editor/LeftSensorScreenViewTests.cs
+using System;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+/// <summary>
+/// S3-06 — Contrato de pantalla del Sensor Izquierdo (mismo que el Frente): la cuadrícula de 9 puntos
+/// vive en su grupo propio (<c>LeftMinigame</c>), centrado en el display, y es lo único visible
+/// mientras el intento está en curso. Al resolverlo y arrancar el escaneo la cuadrícula se apaga entera
+/// (también el patrón resuelto) y solo se ve el mapa, centrado. Al terminar el escaneo vuelve el
+/// minijuego. Sin energía o sin foco, todo apagado. Sin texto salvo el <c>Label</c> de estado.
+/// El vehículo de prueba se coloca lejos de cualquier objeto de SampleScene (x = 300 m) y cada prueba
+/// construye su propio suelo, como en <c>LeftSensorMinigameTests</c>.
+/// </summary>
+public class LeftSensorScreenViewTests
+{
+    private static readonly Vector3 VehiclePosition = new Vector3(300f, 0f, 0f);
+    private const float DisplayHalfWidth = 0.45f;  // display de 0.9 × 0.55 m
+    private const float DisplayHalfHeight = 0.275f;
+
+    private string tempConfigDir;
+    private GameObject vehicleGO;
+    private VehicleSensorController sensors;
+    private LateralTerrainScanner scanner;
+    private SensorScreen leftScreen;
+    private LeftSensorMinigame minigame;
+    private LeftSensorScreenView view;
+    private GameObject groundRoot;
+
+    [SetUp]
+    public void SetUp()
+    {
+        tempConfigDir = Path.Combine(Application.temporaryCachePath, "LeftSensorScreenTest_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempConfigDir);
+        foreach (SensorType type in Enum.GetValues(typeof(SensorType)))
+        {
+            SensorConfigLoader.SaveConfig(SensorConfig.CreateDefault(type), tempConfigDir);
+        }
+
+        vehicleGO = new GameObject("Vehicle_S3-06_Screen_Test");
+        vehicleGO.transform.position = VehiclePosition;
+        var body = vehicleGO.AddComponent<BoxCollider>();
+        body.size = new Vector3(2.4f, 2f, 3.5f);
+        body.center = new Vector3(0f, 1f, 0f);
+        scanner = vehicleGO.AddComponent<LateralTerrainScanner>();
+        sensors = vehicleGO.AddComponent<VehicleSensorController>();
+        sensors.Initialize(tempConfigDir);
+
+        var seat = new GameObject("PlayerSeat");
+        seat.transform.SetParent(vehicleGO.transform, false);
+        seat.transform.localPosition = new Vector3(0f, 1f, 0f);
+
+        SensorScreen[] screens = ProvisionalSensorScreens.Build(seat.transform, sensors);
+        leftScreen = screens.First(screen => screen.SensorType == SensorType.Izquierdo);
+        minigame = leftScreen.GetComponent<LeftSensorMinigame>();
+        view = leftScreen.GetComponent<LeftSensorScreenView>();
+        minigame.SetRandomSeed(1234);
+
+        groundRoot = new GameObject("Ground_S3-06_Screen_Test");
+        groundRoot.transform.SetPositionAndRotation(VehiclePosition, Quaternion.identity);
+        Physics.SyncTransforms();
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        if (groundRoot != null) Object.DestroyImmediate(groundRoot);
+        if (vehicleGO != null) Object.DestroyImmediate(vehicleGO);
+        if (Directory.Exists(tempConfigDir)) Directory.Delete(tempConfigDir, true);
+    }
+
+    /// <summary>Losa de suelo (coordenadas locales del vehículo) con la cara superior a <paramref name="topY"/>.</summary>
+    private void AddGround(float xMin, float xMax, float zMin, float zMax, float topY = 0f)
+    {
+        GameObject slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        slab.name = "Ground_" + groundRoot.transform.childCount;
+        slab.transform.SetParent(groundRoot.transform, false);
+        slab.transform.localPosition = new Vector3((xMin + xMax) * 0.5f, topY - 0.5f, (zMin + zMax) * 0.5f);
+        slab.transform.localScale = new Vector3(xMax - xMin, 1f, zMax - zMin);
+        Physics.SyncTransforms();
+    }
+
+    private void AddFlatGround() => AddGround(-100f, 100f, -100f, 100f);
+
+    /// <summary>Barranco a la izquierda: el suelo firme termina en x = -10 m.</summary>
+    private void AddLeftCliff() => AddGround(-10f, 100f, -100f, 100f);
+
+    private Vector2 Point(int index) => minigame.GetPointPosition(index);
+
+    /// <summary>Resuelve el patrón (0-4-8) con el puntero; arranca el escaneo del sensor.</summary>
+    private void SolveWithPointer()
+    {
+        minigame.Pattern.SetTargets(0, 4, 8);
+        minigame.PointerDown(Point(0));
+        minigame.PointerMove(Point(4));
+        Assert.AreEqual(PatternStrokeOutcome.Solved, minigame.PointerMove(Point(8)), "El patrón debe resolverse");
+    }
+
+    /// <summary>True si el grupo cuelga por delante de la cara del display (mayor z local, hacia el jugador).</summary>
+    private void AssertInFrontOfDisplay(Transform group)
+    {
+        Transform display = leftScreen.transform.Find("Display");
+        Assert.IsNotNull(display, "La pantalla necesita su display");
+        Assert.Greater(group.localPosition.z, display.localPosition.z,
+            group.name + " debe quedar delante del display (mayor z local), no detrás");
+    }
+
+    /// <summary>Comprueba que el objeto quede dentro del display, en el plano X/Y de la pantalla.</summary>
+    private void AssertInsideDisplay(Renderer target)
+    {
+        Assert.IsNotNull(target, "El objeto debe tener renderer para medir su posición");
+
+        Transform display = leftScreen.transform.Find("Display");
+        Assert.IsNotNull(display, "La pantalla necesita su display");
+        Vector3 center = display.localPosition;
+        float halfWidth = display.localScale.x * 0.5f;
+        float halfHeight = display.localScale.y * 0.5f;
+
+        Bounds bounds = target.bounds;
+        for (int sx = -1; sx <= 1; sx += 2)
+        {
+            for (int sy = -1; sy <= 1; sy += 2)
+            {
+                for (int sz = -1; sz <= 1; sz += 2)
+                {
+                    Vector3 corner = bounds.center + Vector3.Scale(bounds.extents, new Vector3(sx, sy, sz));
+                    Vector3 local = leftScreen.transform.InverseTransformPoint(corner);
+                    Assert.LessOrEqual(Mathf.Abs(local.x - center.x), halfWidth + 1e-4f,
+                        target.gameObject.name + " se sale del display por la izquierda o la derecha");
+                    Assert.LessOrEqual(Mathf.Abs(local.y - center.y), halfHeight + 1e-4f,
+                        target.gameObject.name + " se sale del display por arriba o abajo");
+                }
+            }
+        }
+    }
+
+    // ── El minijuego centrado, lo único visible fuera del escaneo ──────────
+
+    [Test]
+    public void Screen_ShowsOnlyTheCenteredMinigame_DuringTheAttempt()
+    {
+        leftScreen.BeginFocus();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsGridVisible, "El minijuego se ve mientras el intento está en curso");
+        Assert.IsFalse(view.IsMapVisible, "El mapa se apaga entero fuera del escaneo");
+        Assert.IsTrue(minigame.IsActive);
+
+        // Centrado en el display.
+        Assert.AreEqual(0f, view.GridRoot.transform.localPosition.x, 1e-4f, "El minijuego va centrado en el display");
+        Assert.AreEqual(0f, view.GridRoot.transform.localPosition.y, 1e-4f);
+
+        // Profundidad: el minijuego cuelga por delante del display, a la misma que el mapa. Sin esto
+        // quedaría detrás de la cara del display y la pantalla se vería negra (regresión del Frente).
+        AssertInFrontOfDisplay(view.GridRoot.transform);
+        AssertInFrontOfDisplay(view.MapRoot.transform);
+        Assert.AreEqual(view.MapRoot.transform.localPosition.z, view.GridRoot.transform.localPosition.z, 1e-4f,
+            "El minijuego va a la misma profundidad que el mapa");
+
+        // La cuadrícula de 9 puntos cabe dentro del display.
+        for (int i = 0; i < PatternLock.PointCount; i++)
+        {
+            Transform point = view.GridRoot.transform.Find("Point_" + i);
+            Assert.IsNotNull(point, "Point_" + i + " debe existir en el grupo del minijuego");
+            AssertInsideDisplay(point.GetComponent<Renderer>());
+        }
+    }
+
+    [Test]
+    public void Screen_HasNoText_OnlyTheSensorStatusLabel()
+    {
+        leftScreen.BeginFocus();
+        view.Refresh();
+
+        // El único texto permitido en toda la pantalla es el estado del sensor (S5-20).
+        TextMesh[] texts = leftScreen.GetComponentsInChildren<TextMesh>(true);
+        Assert.AreEqual(1, texts.Length, "La pantalla solo debe llevar el texto del estado del sensor");
+        Assert.AreEqual("Label", texts[0].gameObject.name, "El único texto es la etiqueta de estado");
+    }
+
+    // ── Al resolver, solo el mapa centrado ─────────────────────────────────
+
+    [Test]
+    public void Solving_HidesTheMinigame_AndShowsOnlyTheCenteredMap()
+    {
+        AddLeftCliff();
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+
+        Assert.IsFalse(view.IsGridVisible, "El minijuego desaparece durante el escaneo");
+        Assert.AreEqual(0, view.VisibleStrokeCount, "Los trazos del patrón también se apagan");
+        Assert.IsTrue(view.IsMapVisible, "Durante el escaneo solo se ve el mapa");
+        Assert.AreEqual(0f, view.MapRoot.transform.localPosition.x, 1e-4f, "El mapa va centrado en el display");
+        Assert.AreEqual(0f, view.MapRoot.transform.localPosition.y, 1e-4f);
+        Assert.AreEqual(0f, view.MapVehiclePosition.x, 1e-4f, "El vehículo va en el centro del mapa");
+        Assert.AreEqual(0f, view.MapVehiclePosition.y, 1e-4f);
+        Assert.IsNotNull(view.CurrentScan);
+
+        // El abanico de 50 m cabe completo dentro del display, centrado.
+        Rect bounds = view.MapClipBounds;
+        Assert.LessOrEqual(Mathf.Abs(bounds.xMin), DisplayHalfWidth, "El mapa cabe por la izquierda del display");
+        Assert.LessOrEqual(bounds.xMax, DisplayHalfWidth, "El mapa cabe por la derecha del display");
+        Assert.LessOrEqual(bounds.yMax, DisplayHalfHeight, "El mapa cabe por arriba del display");
+        Assert.GreaterOrEqual(bounds.yMin, -DisplayHalfHeight, "El mapa cabe por abajo del display");
+    }
+
+    [Test]
+    public void Map_HasNoText_AndMarksTheVehicle()
+    {
+        AddFlatGround();
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+
+        Assert.IsNotNull(view.MapRoot.transform.Find("VehicleIcon"), "El mapa marca el vehículo con su icono");
+        foreach (TextMesh text in view.MapRoot.GetComponentsInChildren<TextMesh>(true))
+        {
+            Assert.Fail("El mapa del sensor no debe llevar texto: " + text.gameObject.name);
+        }
+    }
+
+    // ── Vuelta al minijuego; apagado sin energía o sin foco ────────────────
+
+    [Test]
+    public void Screen_ReturnsToTheMinigame_AfterTheScanEnds()
+    {
+        AddLeftCliff();
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.IsFalse(view.IsGridVisible);
+
+        sensors.TickSensors(5f);
+        view.Refresh();
+        Assert.IsFalse(view.IsMapVisible, "El mapa se apaga al terminar el escaneo");
+        Assert.IsFalse(sensors.GetSensor(SensorType.Izquierdo).IsScanActive);
+
+        leftScreen.BeginFocus(); // intento nuevo (como hace SensorScreen al acabar el escaneo)
+        view.Refresh();
+        Assert.IsTrue(view.IsGridVisible, "Vuelve el minijuego tras el escaneo");
+        Assert.IsFalse(view.IsMapVisible);
+    }
+
+    [Test]
+    public void Screen_IsOff_WhenTheScreenLosesFocus()
+    {
+        leftScreen.BeginFocus();
+        view.Refresh();
+        Assert.IsTrue(view.IsGridVisible);
+
+        leftScreen.EndFocus();
+        view.Refresh();
+
+        Assert.IsFalse(view.IsGridVisible, "Sin foco todo queda a oscuras");
+        Assert.IsFalse(view.IsMapVisible);
+    }
+
+    [Test]
+    public void Screen_IsOff_WhenTheVehicleHasNoPower()
+    {
+        var power = vehicleGO.AddComponent<VehiclePowerController>();
+        power.ApplyState(true);
+        leftScreen.BeginFocus();
+        view.Refresh();
+
+        Assert.IsFalse(view.IsGridVisible, "Sin energía todo queda a oscuras");
+        Assert.IsFalse(view.IsMapVisible);
+
+        power.ApplyState(false);
+        leftScreen.BeginFocus();
+        view.Refresh();
+        Assert.IsTrue(view.IsGridVisible, "Con energía vuelve el minijuego");
+    }
+}

@@ -2,11 +2,12 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Pantalla del Sensor Izquierdo (S3-06): mientras hay un intento del minijuego dibuja la cuadrícula
-/// de 9 puntos (señalados en verde), el trazo entre los puntos conectados y una línea en vivo hasta el
-/// puntero; al resolverse, el patrón completo queda en verde junto al mapa mientras dura el escaneo.
-/// El mapa muestra el área lateral y trasera con el contorno de la cobertura y una sola línea (cota)
-/// que delimita el borde del terreno firme. El terreno se sondea al iniciar cada escaneo.
+/// Pantalla del Sensor Izquierdo (S3-06): la cuadrícula de 9 puntos vive en su grupo propio, centrado
+/// en el display, y es lo único visible mientras hay un intento del minijuego: los puntos señalados en
+/// verde, el trazo entre los puntos conectados y una línea en vivo hasta el puntero. Al resolverse y
+/// arrancar el escaneo la cuadrícula se apaga entera (también el patrón ya resuelto) y solo se ve el
+/// mapa, centrado. El mapa muestra el área lateral y trasera con el relleno del terreno transitable y
+/// el contorno del abanico; se sondea al iniciar cada escaneo. Sin energía o sin foco, todo apagado.
 /// </summary>
 public class LeftSensorScreenView : MonoBehaviour
 {
@@ -57,7 +58,6 @@ public class LeftSensorScreenView : MonoBehaviour
     [SerializeField, ColorUsage(false, true)] private Color targetPointEmission = new Color(0.1f, 1.2f, 0.25f);
     [SerializeField, ColorUsage(false, true)] private Color connectedPointEmission = new Color(0.6f, 1.6f, 2f);
     [SerializeField, ColorUsage(false, true)] private Color strokeEmission = new Color(0.4f, 0.9f, 1f);
-    [SerializeField, ColorUsage(false, true)] private Color solvedEmission = new Color(0.2f, 1.8f, 0.4f);
 
     /// <summary>Duración (s) del parpadeo de la línea de contorno en cada actualización (S3-07).</summary>
     public const float ContourBlinkDuration = 0.1f;
@@ -89,6 +89,9 @@ public class LeftSensorScreenView : MonoBehaviour
 
     /// <summary>Raíz de lo dibujado en el mapa (para las pruebas: en ella no debe quedar ningún texto).</summary>
     public GameObject MapRoot => mapRoot;
+
+    /// <summary>Raíz del grupo del minijuego (para las pruebas: posición y visibilidad).</summary>
+    public GameObject GridRoot => gridRoot;
 
     /// <summary>True mientras el área que el sensor puede escanear (verde) se ve pintada en el mapa.</summary>
     public bool IsScanAreaVisible => IsMapVisible && scanArea != null && scanArea.gameObject.activeSelf;
@@ -307,10 +310,10 @@ public class LeftSensorScreenView : MonoBehaviour
         PatternLock pattern = minigame != null ? minigame.Pattern : null;
         SensorBase sensor = screen != null ? screen.Sensor : null;
 
-        // Durante un intento se ve la cuadrícula; al resolverse, el patrón completo sigue a la vista
-        // (en verde) mientras corre el escaneo, para que el jugador vea qué trazó.
-        bool solved = pattern != null && pattern.IsSolved && sensor != null && sensor.IsScanActive;
-        bool visible = minigame != null && (minigame.IsActive || solved);
+        // Mientras corre el escaneo la cuadrícula se apaga entera (también el patrón ya resuelto en
+        // verde): la pantalla muestra solo el mapa. Fuera del escaneo la cuadrícula es lo único visible.
+        bool scanning = sensor != null && sensor.IsScanActive;
+        bool visible = minigame != null && minigame.IsActive && !scanning;
         if (gridRoot != null)
         {
             gridRoot.SetActive(visible);
@@ -318,6 +321,24 @@ public class LeftSensorScreenView : MonoBehaviour
 
         if (!visible)
         {
+            // La cuadrícula queda apagada entera; se limpian sus trazos para que el estado quede
+            // coherente si vuelve a encenderse (intento nuevo).
+            if (liveStrokeBar != null)
+            {
+                liveStrokeBar.gameObject.SetActive(false);
+            }
+
+            if (strokeBars != null)
+            {
+                for (int i = 0; i < strokeBars.Length; i++)
+                {
+                    if (strokeBars[i] != null)
+                    {
+                        strokeBars[i].gameObject.SetActive(false);
+                    }
+                }
+            }
+
             return;
         }
 
@@ -326,13 +347,13 @@ public class LeftSensorScreenView : MonoBehaviour
             for (int i = 0; i < pointRenderers.Length; i++)
             {
                 Color emission = Contains(pattern, i)
-                    ? (solved ? solvedEmission : connectedPointEmission)
+                    ? connectedPointEmission
                     : pattern.IsTarget(i) ? targetPointEmission : idlePointEmission;
                 SetEmission(pointRenderers[i], emission);
             }
         }
 
-        Color lineEmission = solved ? solvedEmission : strokeEmission;
+        Color lineEmission = strokeEmission;
         if (strokeBars != null)
         {
             for (int i = 0; i < strokeBars.Length; i++)

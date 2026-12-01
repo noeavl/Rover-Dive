@@ -79,10 +79,10 @@ public static class ProvisionalSensorScreens
     private const float FrontTracePanelX = -0.11f;
     private const float FrontMapPanelX = 0.11f;
 
-    // Panel del Sensor Izquierdo (S3-06): mapa a la derecha de la cuadrícula.
-    // Escala reducida para que el abanico lateral (50 m) quepa completo en el área derecha del display
-    // sin solaparse con la cuadrícula del minijuego.
-    private static readonly Vector2 LeftMapVehiclePosition = new Vector2(0.12f, -0.06f);
+    // Panel del Sensor Izquierdo (S3-06): la cuadrícula del patrón y el mapa del área lateral y trasera
+    // viven cada uno en su grupo centrado en el display, a la misma profundidad. Escala reducida para
+    // que el abanico lateral (50 m) quepa completo centrado alrededor del icono del vehículo.
+    private static readonly Vector2 LeftMapVehiclePosition = new Vector2(0f, 0f);
     private const float LeftMapScale = 0.0042f;
     private const int LeftMapPoolSize = 73; // muestras cada 5° en una vuelta completa
     private static readonly Color PatternPointColor = new Color(0.3f, 0.32f, 0.35f);
@@ -99,18 +99,18 @@ public static class ProvisionalSensorScreens
     private static readonly Color ScanAreaColor = new Color(0.18f, 0.5f, 0.28f, 0.35f);
     private static readonly Color ScanAreaEmission = new Color(0.1f, 0.32f, 0.18f);
 
-    // Panel del Sensor Trasero (S3-08): tres casillas centradas y el mapa debajo.
-    // Escala calibrada para la curva 50/16 del Izquierdo: el abanico de 70° mide 16 m justo atrás y
-    // ≈35 m en sus bordes, así que a 0,006 el mapa cabe completo en el área inferior del display sin
-    // solaparse con las casillas del minijuego.
-    private static readonly Vector2 RearMapVehiclePosition = new Vector2(0f, 0.16f);
+    // Panel del Sensor Trasero (S3-08): las tres casillas y el mapa viven cada uno en su grupo centrado
+    // en el display, a la misma profundidad. Escala calibrada para la curva 50/16 del Izquierdo: el
+    // abanico de 70° mide 16 m justo atrás y ≈35 m en sus bordes, así que a 0,006 el mapa cabe completo
+    // centrado alrededor del icono del vehículo.
+    private static readonly Vector2 RearMapVehiclePosition = new Vector2(0f, 0f);
     private const float RearMapScale = 0.006f;
     private const int RearMapPoolSize = 91; // media vuelta a paso mínimo de 2°
     private const float RearCellWidth = 0.18f;
     private const float RearCellHeight = 0.16f;
     private const float RearCellDepth = 0.012f;
     private const float RearCellGap = 0.04f;
-    private const float RearCellY = 0.02f;
+    private const float RearCellY = 0f;
 
     /// <summary>
     /// Crea las cuatro pantallas como hijas rígidas de <paramref name="seat"/>, mirando hacia el asiento.
@@ -236,26 +236,28 @@ public static class ProvisionalSensorScreens
     }
 
     /// <summary>
-    /// Panel del Sensor Izquierdo (S3-06): cuadrícula de 9 puntos a la izquierda y, a la derecha, el
-    /// mapa del área lateral y trasera con el contorno de la cobertura y la línea de terreno firme.
+    /// Panel del Sensor Izquierdo (S3-06): la cuadrícula de 9 puntos vive en su grupo propio
+    /// (<c>LeftMinigame</c>), centrada en el display: es lo único visible mientras el intento está en
+    /// curso. El mapa del área lateral y trasera (<c>LeftMap</c>) es su hermano, a la misma rotación y
+    /// profundidad, y solo se enciende durante el escaneo, con el vehículo en el centro.
     /// </summary>
     private static void BuildLeftPanel(Transform root, SensorScreen screen, LeftSensorMinigame minigame, float depth)
     {
-        Transform panel = new GameObject("LeftPanel").transform;
-        panel.SetParent(root, false);
-        panel.localPosition = new Vector3(0f, 0f, depth);
+        // Grupo propio del minijuego, centrado en el display. Arranca visible; la vista lo apaga
+        // entero durante el escaneo.
+        Transform minigamePanel = new GameObject("LeftMinigame").transform;
+        minigamePanel.SetParent(root, false);
+        minigamePanel.localPosition = new Vector3(0f, 0f, depth);
         // Girado como el texto: +X = derecha del jugador, +Y = arriba, -Z = hacia el jugador.
-        panel.localRotation = Quaternion.Euler(0f, 180f, 0f);
-        minigame.GridPanel = panel;
+        minigamePanel.localRotation = Quaternion.Euler(0f, 180f, 0f);
+        minigame.GridPanel = minigamePanel;
 
-        var grid = new GameObject("PatternGrid");
-        grid.transform.SetParent(panel, false);
         var points = new Renderer[PatternLock.PointCount];
         for (int i = 0; i < points.Length; i++)
         {
             Vector2 position = minigame.GetPointPosition(i);
             points[i] = CreatePart(
-                grid.transform,
+                minigamePanel,
                 "Point_" + i,
                 new Vector3(position.x, position.y, -0.002f),
                 new Vector3(0.035f, 0.035f, 0.003f),
@@ -266,7 +268,7 @@ public static class ProvisionalSensorScreens
         for (int i = 0; i < strokes.Length; i++)
         {
             strokes[i] = CreatePart(
-                grid.transform,
+                minigamePanel,
                 "Stroke_" + i,
                 new Vector3(0f, 0f, -0.004f),
                 new Vector3(0.1f, 0.008f, 0.002f),
@@ -276,7 +278,7 @@ public static class ProvisionalSensorScreens
         }
 
         Transform liveStroke = CreatePart(
-            grid.transform,
+            minigamePanel,
             "Stroke_Live",
             new Vector3(0f, 0f, -0.004f),
             new Vector3(0.1f, 0.006f, 0.002f),
@@ -284,11 +286,15 @@ public static class ProvisionalSensorScreens
             emission: PatternStrokeColor).transform;
         liveStroke.gameObject.SetActive(false);
 
-        var map = new GameObject("TerrainMap");
-        map.transform.SetParent(panel, false);
-        MeshFilter scanArea = CreateScanArea(map.transform);
+        // Mapa del terreno, hermano del minijuego, en su misma rotación y profundidad, centrado en el
+        // display. Arranca oculto: solo se enciende mientras dura el escaneo.
+        Transform mapPanel = new GameObject("LeftMap").transform;
+        mapPanel.SetParent(root, false);
+        mapPanel.localPosition = new Vector3(0f, 0f, depth);
+        mapPanel.localRotation = minigamePanel.localRotation;
+        MeshFilter scanArea = CreateScanArea(mapPanel);
 
-        CreatePart(map.transform, "VehicleIcon", new Vector3(LeftMapVehiclePosition.x, LeftMapVehiclePosition.y, -0.002f),
+        CreatePart(mapPanel, "VehicleIcon", new Vector3(LeftMapVehiclePosition.x, LeftMapVehiclePosition.y, -0.002f),
             new Vector3(0.018f, 0.026f, 0.002f), VehicleIconColor, emission: VehicleIconColor * 0.5f);
 
         var coverage = new Transform[LeftMapPoolSize];
@@ -297,19 +303,19 @@ public static class ProvisionalSensorScreens
         var sector = new Transform[LeftMapPoolSize];
         for (int i = 0; i < LeftMapPoolSize; i++)
         {
-            coverage[i] = CreatePart(map.transform, "Coverage_" + i, new Vector3(0f, 0f, -0.001f),
+            coverage[i] = CreatePart(mapPanel, "Coverage_" + i, new Vector3(0f, 0f, -0.001f),
                 new Vector3(0.005f, 0.005f, 0.002f), CoverageColor, emission: CoverageColor).transform;
             coverage[i].gameObject.SetActive(false);
 
-            contour[i] = CreatePart(map.transform, "Contour_" + i, new Vector3(0f, 0f, -0.003f),
+            contour[i] = CreatePart(mapPanel, "Contour_" + i, new Vector3(0f, 0f, -0.003f),
                 new Vector3(0.01f, 0.006f, 0.002f), LeftContourColor, emission: LeftContourColor * 1.5f).transform;
             contour[i].gameObject.SetActive(false);
 
-            fill[i] = CreatePart(map.transform, "Fill_" + i, new Vector3(0f, 0f, -0.0005f),
+            fill[i] = CreatePart(mapPanel, "Fill_" + i, new Vector3(0f, 0f, -0.0005f),
                 new Vector3(0.006f, 0.004f, 0.001f), FillColor, emission: FillColor * 0.6f).transform;
             fill[i].gameObject.SetActive(false);
 
-            sector[i] = CreatePart(map.transform, "Sector_" + i, new Vector3(0f, 0f, -0.0025f),
+            sector[i] = CreatePart(mapPanel, "Sector_" + i, new Vector3(0f, 0f, -0.0025f),
                 new Vector3(0.01f, 0.006f, 0.002f), SectorColor, emission: SectorColor * 1.5f).transform;
             sector[i].gameObject.SetActive(false);
         }
@@ -318,11 +324,11 @@ public static class ProvisionalSensorScreens
         view.Configure(
             minigame,
             screen,
-            grid,
+            minigamePanel.gameObject,
             points,
             strokes,
             liveStroke,
-            map,
+            mapPanel.gameObject,
             coverage,
             contour,
             LeftMapVehiclePosition,
@@ -333,21 +339,23 @@ public static class ProvisionalSensorScreens
     }
 
     /// <summary>
-    /// Panel del Sensor Trasero (S3-08): fila de tres casillas numeradas con collider (el clic del
-    /// minijuego las localiza por raycast) y, debajo, el mapa con el icono del vehículo, la capa
-    /// topográfica del abanico de cobertura (puntos) y el marcador azul del monstruo. Sin leyenda ni
+    /// Panel del Sensor Trasero (S3-08): la fila de tres casillas numeradas con collider vive en su
+    /// grupo propio (<c>RearCells</c>), centrada en el display: es lo único visible mientras el intento
+    /// está en curso. El mapa (<c>RearMap</c>) es su hermano, a la misma rotación y profundidad, con el
+    /// icono del vehículo, la capa topográfica del abanico de cobertura (puntos) y el marcador azul del
+    /// monstruo, y solo se enciende durante el escaneo, con el vehículo en el centro. Sin leyenda ni
     /// línea amarilla: la orilla se lee en el relleno del terreno transitable, igual que en el Izquierdo.
     /// </summary>
     private static void BuildRearPanel(Transform root, SensorScreen screen, RearSensorMinigame minigame, float depth)
     {
-        Transform panel = new GameObject("RearPanel").transform;
-        panel.SetParent(root, false);
-        panel.localPosition = new Vector3(0f, 0f, depth);
+        // Grupo de las tres casillas, centrado en el display. Arranca visible; la vista lo apaga
+        // entero durante el escaneo.
+        Transform cellsRoot = new GameObject("RearCells").transform;
+        cellsRoot.SetParent(root, false);
+        cellsRoot.localPosition = new Vector3(0f, 0f, depth);
         // Girado como el texto: +X = derecha del jugador, +Y = arriba, -Z = hacia el jugador.
-        panel.localRotation = Quaternion.Euler(0f, 180f, 0f);
+        cellsRoot.localRotation = Quaternion.Euler(0f, 180f, 0f);
 
-        var cellsRoot = new GameObject("Cells");
-        cellsRoot.transform.SetParent(panel, false);
         var cells = new RearSensorCell[RearSensorMinigame.CellCount];
         float totalWidth = RearSensorMinigame.CellCount * RearCellWidth
             + (RearSensorMinigame.CellCount - 1) * RearCellGap;
@@ -356,7 +364,7 @@ public static class ProvisionalSensorScreens
         {
             float x = firstX + i * (RearCellWidth + RearCellGap);
             Renderer cube = CreatePart(
-                cellsRoot.transform,
+                cellsRoot,
                 "Cell_" + i,
                 new Vector3(x, RearCellY, 0f),
                 new Vector3(RearCellWidth, RearCellHeight, RearCellDepth),
@@ -367,18 +375,22 @@ public static class ProvisionalSensorScreens
 
             // La etiqueta cuelga del grupo de casillas, así que desaparece junto con ellas.
             cells[i].Label = CreateText(
-                cellsRoot.transform,
+                cellsRoot,
                 "CellLabel_" + i,
                 new Vector3(x, RearCellY, -0.008f),
                 Quaternion.identity,
                 0.02f);
         }
 
-        var map = new GameObject("TerrainMap");
-        map.transform.SetParent(panel, false);
-        MeshFilter scanArea = CreateScanArea(map.transform);
+        // Mapa del terreno firme, hermano de las casillas, en su misma rotación y profundidad, centrado
+        // en el display. Arranca oculto: solo se enciende mientras dura el escaneo.
+        Transform mapPanel = new GameObject("RearMap").transform;
+        mapPanel.SetParent(root, false);
+        mapPanel.localPosition = new Vector3(0f, 0f, depth);
+        mapPanel.localRotation = cellsRoot.localRotation;
+        MeshFilter scanArea = CreateScanArea(mapPanel);
 
-        CreatePart(map.transform, "VehicleIcon", new Vector3(RearMapVehiclePosition.x, RearMapVehiclePosition.y, -0.002f),
+        CreatePart(mapPanel, "VehicleIcon", new Vector3(RearMapVehiclePosition.x, RearMapVehiclePosition.y, -0.002f),
             new Vector3(0.018f, 0.026f, 0.002f), VehicleIconColor, emission: VehicleIconColor * 0.5f);
 
         var coverage = new Transform[RearMapPoolSize];
@@ -387,25 +399,25 @@ public static class ProvisionalSensorScreens
         var sector = new Transform[RearMapPoolSize];
         for (int i = 0; i < RearMapPoolSize; i++)
         {
-            coverage[i] = CreatePart(map.transform, "Coverage_" + i, new Vector3(0f, 0f, -0.001f),
+            coverage[i] = CreatePart(mapPanel, "Coverage_" + i, new Vector3(0f, 0f, -0.001f),
                 new Vector3(0.005f, 0.005f, 0.002f), CoverageColor, emission: CoverageColor).transform;
             coverage[i].gameObject.SetActive(false);
 
-            contour[i] = CreatePart(map.transform, "Contour_" + i, new Vector3(0f, 0f, -0.003f),
+            contour[i] = CreatePart(mapPanel, "Contour_" + i, new Vector3(0f, 0f, -0.003f),
                 new Vector3(0.01f, 0.006f, 0.002f), ContourColor, emission: ContourColor * 1.5f).transform;
             contour[i].gameObject.SetActive(false);
 
-            fill[i] = CreatePart(map.transform, "Fill_" + i, new Vector3(0f, 0f, -0.0005f),
+            fill[i] = CreatePart(mapPanel, "Fill_" + i, new Vector3(0f, 0f, -0.0005f),
                 new Vector3(0.006f, 0.004f, 0.001f), FillColor, emission: FillColor * 0.6f).transform;
             fill[i].gameObject.SetActive(false);
 
-            sector[i] = CreatePart(map.transform, "Sector_" + i, new Vector3(0f, 0f, -0.0025f),
+            sector[i] = CreatePart(mapPanel, "Sector_" + i, new Vector3(0f, 0f, -0.0025f),
                 new Vector3(0.01f, 0.006f, 0.002f), SectorColor, emission: SectorColor * 1.5f).transform;
             sector[i].gameObject.SetActive(false);
         }
 
         Transform monsterMarker = CreateDisc(
-            map.transform,
+            mapPanel,
             "MonsterMarker",
             new Vector3(0f, 0f, -0.004f),
             0.02f,
@@ -416,9 +428,9 @@ public static class ProvisionalSensorScreens
         view.Configure(
             minigame,
             screen,
-            cellsRoot,
+            cellsRoot.gameObject,
             cells,
-            map,
+            mapPanel.gameObject,
             coverage,
             contour,
             monsterMarker,

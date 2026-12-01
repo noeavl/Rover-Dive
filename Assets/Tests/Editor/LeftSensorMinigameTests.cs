@@ -367,21 +367,21 @@ public class LeftSensorMinigameTests
     }
 
     [Test]
-    public void Screen_ShowsTheMapWithTheLine_WhileTheScanRuns()
+    public void Screen_ShowsOnlyTheMinigame_WhileTheAttemptRuns_AndOnlyTheMapDuringTheScan()
     {
         AddLeftCliff();
         leftScreen.BeginFocus();
         view.Refresh();
-        Assert.IsTrue(view.IsGridVisible);
-        Assert.IsFalse(view.IsMapVisible);
+        Assert.IsTrue(view.IsGridVisible, "Fuera del escaneo se ve la cuadrícula del minijuego");
+        Assert.IsFalse(view.IsMapVisible, "El mapa se apaga entero fuera del escaneo");
 
         SolveWithPointer();
         view.Refresh();
 
-        Assert.IsTrue(view.IsGridVisible, "El patrón completo sigue a la vista junto al mapa");
-        Assert.AreEqual(2, view.VisibleStrokeCount);
+        Assert.IsFalse(view.IsGridVisible, "Durante el escaneo la cuadrícula se apaga entera (también el patrón resuelto en verde)");
+        Assert.AreEqual(0, view.VisibleStrokeCount, "Los trazos del patrón también se apagan");
         Assert.IsFalse(view.IsLiveStrokeVisible);
-        Assert.IsTrue(view.IsMapVisible);
+        Assert.IsTrue(view.IsMapVisible, "Durante el escaneo solo se ve el mapa");
         AssertNoMapCaption(view);
         // El Izquierdo ya no dibuja contorno amarillo; rellena el terreno transitable.
         Assert.AreEqual(0, view.VisibleContourSegmentCount);
@@ -390,7 +390,13 @@ public class LeftSensorMinigameTests
         sensors.TickSensors(5f);
         view.Refresh();
         Assert.IsFalse(view.IsMapVisible, "Al terminar el escaneo el mapa se oculta");
-        Assert.IsFalse(view.IsGridVisible, "Y también el patrón resuelto");
+        Assert.IsFalse(sensors.GetSensor(SensorType.Izquierdo).IsScanActive, "El escaneo terminó");
+
+        // Al acabar el escaneo arranca un intento nuevo: vuelve el minijuego y se apaga el mapa.
+        leftScreen.BeginFocus();
+        view.Refresh();
+        Assert.IsTrue(view.IsGridVisible, "Vuelve el minijuego: intento nuevo");
+        Assert.IsFalse(view.IsMapVisible);
     }
 
     [Test]
@@ -824,13 +830,28 @@ public class LeftSensorMinigameTests
         Assert.AreEqual(300f, view.CoverageAreaAngularSpan, 0.5f, "El área deja fuera el frente que no se escanea");
     }
 
+    /// <summary>
+    /// La cuadrícula y el mapa viven cada uno en su grupo centrado en el display, así que el mapa queda
+    /// centrado alrededor del icono del vehículo y cubre el abanico completo. La cuadrícula no comparte
+    /// pantalla con el mapa: durante el escaneo se apaga entera.
+    /// </summary>
     [Test]
-    public void Screen_LeftMapArea_CoversTheFanAndStaysClearOfTheGrid()
+    public void Screen_LeftMap_IsCentered_CoversTheFan_AndDoesNotShareTheScreenWithTheGrid()
     {
         AddFlatGround();
         leftScreen.BeginFocus();
         SolveWithPointer();
         view.Refresh();
+
+        // La cuadrícula y el mapa van centrados en el display; el vehículo, en el centro del mapa.
+        Assert.AreEqual(0f, view.GridRoot.transform.localPosition.x, 1e-4f, "La cuadrícula va centrada");
+        Assert.AreEqual(0f, view.MapRoot.transform.localPosition.x, 1e-4f, "El mapa va centrado");
+        Assert.AreEqual(0f, view.MapVehiclePosition.x, 1e-4f, "El vehículo va en el centro del mapa");
+        Assert.AreEqual(0f, view.MapVehiclePosition.y, 1e-4f);
+
+        // La cuadrícula no comparte pantalla con el mapa: durante el escaneo está apagada.
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.IsFalse(view.IsGridVisible, "Durante el escaneo solo se ve el mapa");
 
         Rect map = view.MapClipBounds;
         Vector2 vehicle = view.MapVehiclePosition;
@@ -842,28 +863,10 @@ public class LeftSensorMinigameTests
         Assert.GreaterOrEqual(map.xMax, vehicle.x + fanHalfWidth, "El área del mapa corta el abanico por la derecha");
         Assert.LessOrEqual(map.yMin, vehicle.y - scanner.RearRange * MapScaleForTest, "El área del mapa corta el abanico por atrás");
         Assert.GreaterOrEqual(map.yMax, vehicle.y + fanHalfWidth, "El área del mapa corta el abanico por delante");
-
-        // ...y no invade la cuadrícula del patrón, que vive a su izquierda.
-        Assert.Greater(map.xMin, GridRightEdge(),
-            "El mapa invade la cuadrícula: el área empieza en x=" + map.xMin + " y la cuadrícula llega a x=" + GridRightEdge());
     }
 
     /// <summary>Ancho (m de panel por m de terreno) del mapa del Sensor Izquierdo (ProvisionalSensorScreens).</summary>
     private const float MapScaleForTest = 0.0042f;
-
-    /// <summary>Borde derecho (m, plano del panel) de la cuadrícula de 9 puntos, contando su tamaño visible.</summary>
-    private float GridRightEdge()
-    {
-        // Mitad del lado del cubo de cada punto de la cuadrícula (ProvisionalSensorScreens).
-        const float pointHalfSize = 0.0175f;
-        float right = float.NegativeInfinity;
-        for (int i = 0; i < PatternLock.PointCount; i++)
-        {
-            right = Mathf.Max(right, minigame.GetPointPosition(i).x + pointHalfSize);
-        }
-
-        return right;
-    }
 
     [Test]
     public void Screen_LeftSensor_ShowsTheActiveSector()

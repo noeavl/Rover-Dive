@@ -16,8 +16,8 @@ public class LeftSensorMinigame : MonoBehaviour, ISensorMinigame
     [Tooltip("Plano de la cuadrícula: +X = derecha del jugador, +Y = arriba (metros).")]
     [SerializeField] private Transform gridPanel;
 
-    [Tooltip("Centro de la cuadrícula en el plano (m).")]
-    [SerializeField] private Vector2 gridCenter = new Vector2(-0.22f, -0.03f);
+    [Tooltip("Centro de la cuadrícula en el plano (m). Va centrada en el display.")]
+    [SerializeField] private Vector2 gridCenter = new Vector2(0f, 0f);
 
     [Tooltip("Separación entre puntos vecinos (m).")]
     [SerializeField] private float gridSpacing = 0.1f;

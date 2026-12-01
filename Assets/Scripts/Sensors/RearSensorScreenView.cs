@@ -1,14 +1,16 @@
 using UnityEngine;
 
 /// <summary>
-/// Pantalla del Sensor Trasero (S3-08): durante el intento muestra la fila de tres casillas con los
-/// números 1, 2 y 3, sin marcas de selección; al resolverse, las casillas desaparecen y aparece el
-/// mapa con la capa topográfica del abanico de cobertura (puntos morados), una única línea del borde
-/// del terreno firme y el icono del vehículo. Sin leyenda: el estado del borde se lee en el relleno y
-/// el contorno, no en un texto. Si un <see cref="RearSensorMonster"/> cae
-/// dentro de la cobertura, se pinta además un marcador azul que sigue su posición cada cuadro. El
-/// terreno se sondea solo al iniciar cada escaneo: las actualizaciones de 40 fps del Sensor Trasero
-/// (<see cref="SensorBase.UpdateCountInCurrentScan"/>) no vuelven a sondear ni redibujan la línea.
+/// Pantalla del Sensor Trasero (S3-08): la fila de tres casillas con los números 1, 2 y 3 vive en su
+/// grupo propio, centrado en el display, y es lo único visible mientras el intento está en curso; al
+/// resolverse y arrancar el escaneo las casillas se apagan enteras y aparece el mapa centrado, con la
+/// capa topográfica del abanico de cobertura (puntos morados), el relleno del terreno transitable y el
+/// icono del vehículo. Sin leyenda ni línea amarilla: el estado del borde se lee en el relleno y el
+/// contorno, no en un texto. Si un <see cref="RearSensorMonster"/> cae dentro de la cobertura, se pinta
+/// además un marcador azul que sigue su posición cada cuadro. El terreno se sondea solo al iniciar cada
+/// escaneo: las actualizaciones de 40 fps del Sensor Trasero
+/// (<see cref="SensorBase.UpdateCountInCurrentScan"/>) no vuelven a sondear ni redibujan la línea. Sin
+/// energía o sin foco, todo apagado.
 /// </summary>
 public class RearSensorScreenView : MonoBehaviour
 {
@@ -61,6 +63,12 @@ public class RearSensorScreenView : MonoBehaviour
 
     /// <summary>Raíz de lo dibujado en el mapa (para las pruebas: en ella no debe quedar ningún texto).</summary>
     public GameObject MapRoot => mapRoot;
+
+    /// <summary>Raíz del grupo de las tres casillas (para las pruebas: posición y visibilidad).</summary>
+    public GameObject CellsRoot => cellsRoot;
+
+    /// <summary>Posición del icono del vehículo en el mapa (m, plano del panel).</summary>
+    public Vector2 MapVehiclePosition => mapVehiclePosition;
 
     /// <summary>True mientras el área que el sensor puede escanear (verde) se ve pintada en el mapa.</summary>
     public bool IsScanAreaVisible => IsMapVisible && scanArea != null && scanArea.gameObject.activeSelf;
@@ -241,7 +249,12 @@ public class RearSensorScreenView : MonoBehaviour
     /// </summary>
     private void DrawCells()
     {
-        bool visible = minigame != null && minigame.IsActive;
+        SensorBase sensor = screen != null ? screen.Sensor : null;
+
+        // Durante el escaneo las casillas se apagan enteras: la pantalla muestra solo el mapa. Fuera
+        // del escaneo las casillas son lo único visible.
+        bool scanning = sensor != null && sensor.IsScanActive;
+        bool visible = minigame != null && minigame.IsActive && !scanning;
         if (cellsRoot != null)
         {
             cellsRoot.SetActive(visible);
