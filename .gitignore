@@ -114,7 +114,7 @@ InitTestScene*.unity*
 /[Aa]ssets/[Ss]ceneDependencyCache*
 
 # Plan execution workspace (ledger, briefs, review packages)
-/.superpowers/sdd/
+/.superpowers/
 
 # macOS
 .DS_Store
