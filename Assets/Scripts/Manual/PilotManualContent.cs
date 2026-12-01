@@ -36,10 +36,10 @@ public static class PilotManualContent
             true),
 
         new PilotManualPageText("EL ROVER",
-            "Frente: mantén pulsado para escanear más lejos. Una cruz es un obstáculo.\n" +
-            "Izquierda: une los tres puntos verdes; la línea marca el suelo firme.\n" +
+            "Frente: clasifica seis figuras; luego ves el cono. Lo pintado se puede pisar.\n" +
+            "Izquierda: une los tres puntos verdes; lo pintado es suelo firme.\n" +
             "Derecha: no funcional.\n" +
-            "Atrás: pulsa 1, 2, 3. La línea marca el borde. El punto azul no es terreno: es peligro.\n" +
+            "Atrás: pulsa 1, 2, 3. Lo pintado llega al borde. El punto azul es peligro, no terreno.\n" +
             "Marchas: 1, 2 o 3 para avanzar; la otra palanca elige la dirección. N no mueve. R retrocede.\n" +
             "Energía: gira la manivela al revés para recargar. Sin carga no hay motor ni pantallas.\n" +
             "Oxígeno: baja la palanca al tope. No se repone.\n" +
