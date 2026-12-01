@@ -1049,6 +1049,25 @@ public class SampleSceneHierarchyTests
     }
 
     /// <summary>
+    /// La caja de colisión del vehículo debe abarcar la cabina. Las paredes de la cabina son triggers,
+    /// así que si la caja es más pequeña la cabina sobresale y, al chocar, se ve metida en el obstáculo.
+    /// </summary>
+    [Test]
+    public void SampleScene_RoverVehicleColliderEnclosesTheCabin()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        var vehicle = GameObject.Find("Rover_Vehicle");
+        Assert.IsNotNull(vehicle, "Rover_Vehicle debe existir en SampleScene");
+        var box = vehicle.GetComponent<BoxCollider>();
+        Assert.IsNotNull(box, "El vehículo necesita su caja de colisión");
+        Assert.GreaterOrEqual(box.size.x, CabinInteriorInfo.HalfWidth * 2f,
+            "La cabina no puede sobresalir de lado");
+        Assert.GreaterOrEqual(box.size.z, CabinInteriorInfo.FrontZ * 2f,
+            "La cabina no puede sobresalir de frente ni de atrás");
+        Assert.AreEqual(1f, box.center.y, 0.01f, "La caja cubre del piso al techo");
+    }
+
+    /// <summary>
     /// S6-07: la cabina definitiva (<see cref="CabinInteriorInfo.RootName"/>) cuelga de PlayerSeat y la
     /// estructura provisional de <see cref="CabinTestRig"/> (TestWall_*, TestCabin_Floor/Ceiling) ya no se
     /// guarda en la escena. Si falla, se repara con

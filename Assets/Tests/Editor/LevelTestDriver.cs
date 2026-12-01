@@ -16,12 +16,14 @@ public static class LevelTestDriver
     /// <summary>Cada cuántos metros se detiene a escanear un jugador (alcance lateral del Sensor Izquierdo).</summary>
     public const float ScanEveryMeters = 24f;
 
-    /// <summary>Vehículo de prueba: la caja del chasis de Rover_Vehicle.</summary>
+    /// <summary>Vehículo de prueba: la caja que abarca la cabina de Rover_Vehicle (3.68 × 4.28, la
+    /// misma que la escena). Antes medía 2.4 × 3.5 y la cabina sobresalía: se veía metida en las rocas
+    /// al chocar. Si cambia la cabina, cambia esta caja.</summary>
     public static GameObject CreateVehicle()
     {
         var vehicle = new GameObject("Vehicle_Level_Test");
         var box = vehicle.AddComponent<BoxCollider>();
-        box.size = new Vector3(2.4f, 2f, 3.5f);
+        box.size = new Vector3(3.68f, 2f, 4.28f);
         box.center = new Vector3(0f, 1f, 0f);
         return vehicle;
     }
@@ -95,7 +97,10 @@ public static class LevelTestDriver
             int index = 0;
             while (index < waypoints.Count && steps < maxSteps && !guard.IsDestroyed)
             {
-                if (level.IsInsideAnyGoal(vehicle.transform.position) && index == waypoints.Count - 1)
+                // La llegada se mide como la mide el juego (radio de victoria, ~20 m), no como «estar
+                // dentro del volumen del faro»: con la cabina a tamaño real el chasis no cabe en la caja
+                // del faro aunque la misión ya esté ganada.
+                if (level.IsWithinVictoryRadius(vehicle.transform.position))
                 {
                     break;
                 }
@@ -141,7 +146,7 @@ public static class LevelTestDriver
             return new DriveResult
             {
                 Destroyed = guard.IsDestroyed,
-                ReachedGoal = !guard.IsDestroyed && level.IsInsideAnyGoal(vehicle.transform.position),
+                ReachedGoal = !guard.IsDestroyed && level.IsWithinVictoryRadius(vehicle.transform.position),
                 DriveSeconds = steps * Dt,
                 RouteMeters = meters,
                 FinalPosition = vehicle.transform.position,

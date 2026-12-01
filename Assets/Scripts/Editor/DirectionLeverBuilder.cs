@@ -299,7 +299,9 @@ public static class DirectionLeverBuilder
         if (col == null) col = vehicleRoot.AddComponent<BoxCollider>();
         col.isTrigger = false;
         col.center = new Vector3(0f, 1f, 0f);
-        col.size = new Vector3(2.4f, 2.0f, 3.5f);
+        // La caja abarca la cabina entera (3,68 × 4,28 = la huella de las paredes, el piso y el techo).
+        // Con 2,4 × 3,5 la cabina sobresalía medio metro por lado y al chocar se veía dentro de la roca.
+        col.size = new Vector3(3.68f, 2.0f, 4.28f);
 
         PhysicsMaterial vehicleMat = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(PhysicMaterialPath);
         if (vehicleMat != null)

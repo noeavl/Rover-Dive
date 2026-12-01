@@ -143,7 +143,10 @@ public class DirectionLeverBuilderTests
             Assert.IsNotNull(col, "Must have BoxCollider");
             Assert.IsFalse(col.isTrigger);
             Assert.AreEqual(new Vector3(0f, 1f, 0f), col.center);
-            Assert.AreEqual(new Vector3(2.4f, 2.0f, 3.5f), col.size);
+            // La caja abarca la cabina: si es más pequeña, al chocar la cabina se ve dentro del obstáculo.
+            Assert.AreEqual(new Vector3(3.68f, 2.0f, 4.28f), col.size);
+            Assert.IsTrue(col.size.x >= CabinInteriorInfo.HalfWidth * 2f, "La cabina no puede sobresalir de lado");
+            Assert.IsTrue(col.size.z >= CabinInteriorInfo.FrontZ * 2f, "La cabina no puede sobresalir de frente");
 
             var movement = vehicle.GetComponent<VehicleMovementController>();
             Assert.IsNotNull(movement, "Must have VehicleMovementController");

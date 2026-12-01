@@ -159,6 +159,24 @@ public class LevelDefinition : MonoBehaviour
     }
 
     /// <summary>
+    /// True si el punto está dentro del radio de llegada de alguna meta: la regla con la que se gana el
+    /// nivel (GDD 17.3, ~20 m en horizontal). A diferencia de <see cref="IsInsideAnyGoal"/>, que exige
+    /// estar dentro del volumen del faro, cuenta la distancia. Sin estado: no completa el nivel.
+    /// </summary>
+    public bool IsWithinVictoryRadius(Vector3 worldPoint)
+    {
+        foreach (LevelGoal goal in goals)
+        {
+            if (goal != null && goal.IsReachedBy(worldPoint))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Comprobación de llegada por radio (GDD 17.3): si <paramref name="vehiclePosition"/> está a menos de
     /// <see cref="LevelGoal.VictoryRadius"/> en horizontal de cualquier meta, el nivel queda completado.
     /// Devuelve true solo la primera vez; después, el nivel ya está completado.
