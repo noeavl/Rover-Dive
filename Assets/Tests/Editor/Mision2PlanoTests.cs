@@ -12,13 +12,15 @@ using Object = UnityEngine.Object;
 /// sin pasillos ni un único camino, con la meta por cualquier ruta y obstáculos repartidos que no forman
 /// corredores), La Roca conservada (única, reconocible, obstáculo con X en el Sensor Frente y Atracción
 /// propia), el terreno que leen los sensores, el mapa ajustable desde su JSON sin recompilar y, con física
-/// simulada, que el piloto automático cruce a la meta sin caer, siempre igual y en 5–8 minutos.
+/// simulada, que el piloto automático cruce a la meta sin caer, siempre igual y en 3.75–6 minutos.
 /// </summary>
 public class Mision2PlanoTests
 {
     private const float EdgeProbe = 0.4f;
-    private const float MinSessionSeconds = 5f * 60f;
-    private const float MaxSessionSeconds = 8f * 60f;
+    // Ventana recortada un 25 % con la ruta medida (444–480 m → 324–360 m): la sesión baja de
+    // ~5.7 a ~4.2 min.
+    private const float MinSessionSeconds = 3.75f * 60f;
+    private const float MaxSessionSeconds = 6f * 60f;
 
     private LevelLayout layout;
 
@@ -364,7 +366,7 @@ public class Mision2PlanoTests
     // ================================================================= Escenarios 5 y 6 — Pasada completa
 
     [Test]
-    public void Scenario7_AutopilotReachesTheGoal_WithoutFalling_InFiveToEightMinutes()
+    public void Scenario7_AutopilotReachesTheGoal_WithoutFalling_InTheSessionWindow()
     {
         Vector2Int[] exits = layout.Exits().ToArray();
         foreach (Vector2Int exit in new[] { exits.First(), exits[exits.Length / 2], exits.Last() })
