@@ -7,12 +7,11 @@ using UnityEngine.Rendering;
 /// Atrás 180° → Sensor Trasero, Izquierda 270° → Sensor Izquierdo. Cada pantalla tiene marco,
 /// display, texto de estado, collider y <see cref="SensorScreen"/>. La del Frente usa su minijuego
 /// real (<see cref="ShapeClassificationMinigame"/>) en un grupo propio centrado en el display; al
-/// resolver, el minijuego desaparece y durante el escaneo se muestra solo lo escaneado: el trazado
-/// de las orugas y el mapa topográfico del cono frontal, como pareja centrada (Tarea 4); la del
-/// Izquierdo, el patrón de puntos y el mapa de terreno firme (<see cref="LeftSensorMinigame"/>, S3-06);
-/// la del Trasero, las tres casillas numeradas y el mapa del terreno firme (<see cref="RearSensorMinigame"/>,
-/// S3-08). Solo la pantalla Derecha conserva el <see cref="ProvisionalSensorMinigame"/>. Se reemplaza
-/// cuando exista el modelo de cabina definitivo.
+/// resolver, el minijuego desaparece y durante el escaneo se muestra solo el mapa topográfico del
+/// cono frontal, centrado (Tarea 4); la del Izquierdo, el patrón de puntos y el mapa de terreno firme
+/// (<see cref="LeftSensorMinigame"/>, S3-06); la del Trasero, las tres casillas numeradas y el mapa
+/// del terreno firme (<see cref="RearSensorMinigame"/>, S3-08). Solo la pantalla Derecha conserva el
+/// <see cref="ProvisionalSensorMinigame"/>. Se reemplaza cuando exista el modelo de cabina definitivo.
 /// </summary>
 public static class ProvisionalSensorScreens
 {
@@ -45,9 +44,6 @@ public static class ProvisionalSensorScreens
 
     // Panel del Sensor Frente (Tarea 2), en metros sobre la cara de la pantalla.
     private const float FrontLabelY = 0.215f;
-    private const float FrontTraceBottomY = -0.16f;
-    private const float FrontTraceTopY = 0.09f;
-    private const float FrontTrackOffsetX = 0.1f;
     // Grupo del minijuego (figuras + recuadros) centrado en el display: la fila y los dos recuadros
     // quedan alrededor de y ≈ 0.
     private const float FrontFigureBottomY = -0.085f;
@@ -59,25 +55,16 @@ public static class ProvisionalSensorScreens
     private const float FrontBoxDepth = 0.012f;
     private const float FrontBoxOffsetX = 0.105f;
     private const float FrontGlyphSize = 0.03f;
-    private const int FrontDotsPerTrack = 20;
-    private static readonly Color TraceColor = new Color(0.4f, 0.9f, 1f);
-    private static readonly Color BlockedColor = new Color(1f, 0.15f, 0.1f);
-    private static readonly Color ClearColor = new Color(0.2f, 1f, 0.3f);
     private static readonly Color FigureColor = new Color(0.85f, 0.8f, 0.6f);
     private static readonly Color BoxColor = new Color(0.45f, 0.34f, 0.1f);
     private static readonly Color VehicleIconColor = new Color(0.5f, 0.5f, 0.55f);
 
-    // Mapa del Sensor Frente (Tarea 4): convive con el trazado resuelto (Ruling T4-1), cada uno en su
-    // mitad del display. Escala reducida para que los 50 m del cono frontal quepan completos.
+    // Mapa del Sensor Frente (Tarea 4): centrado en el display durante el escaneo. Escala reducida
+    // para que los 50 m del cono frontal quepan completos.
     private static readonly Vector2 FrontMapVehiclePosition = new Vector2(0f, -0.10f);
     private const float FrontMapScale = 0.005f;
     private const int FrontMapPoolSize = 25; // muestras cada 2.5° en el hueco frontal de ±30°
     private static readonly Rect FrontMapBounds = new Rect(-0.22f, -0.20f, 0.44f, 0.36f);
-
-    // Reparto horizontal del panel del Frente durante el escaneo: el trazado y el mapa forman una
-    // pareja centrada (trazado a la izquierda del centro y mapa a la derecha), pegados al centro.
-    private const float FrontTracePanelX = -0.11f;
-    private const float FrontMapPanelX = 0.11f;
 
     // Panel del Sensor Izquierdo (S3-06): la cuadrícula del patrón y el mapa del área lateral y trasera
     // viven cada uno en su grupo centrado en el display, a la misma profundidad. Escala reducida para
@@ -444,17 +431,14 @@ public static class ProvisionalSensorScreens
     /// <summary>
     /// Panel del Sensor Frente (Tarea 2): la fila vertical de seis figuras geométricas y sus dos
     /// recuadros «Cuadrados» / «Triángulos» viven en su propio grupo (<c>FrontMinigame</c>), centrado
-    /// en el display; es lo único que se ve mientras el intento está en curso. El trazado de las dos
-    /// orugas (una línea punteada por oruga, de abajo = frente del vehículo hacia arriba = alcance de
-    /// 50 m, con sus marcas X / ✓ y el icono del vehículo) y el mapa topográfico del cono frontal
-    /// (Tarea 4) forman una pareja centrada que solo se enciende mientras dura el escaneo: el trazado
-    /// a la izquierda del centro y el mapa a la derecha. Sin texto: el único de la pantalla es el
-    /// estado del sensor (S5-20).
+    /// en el display; es lo único que se ve mientras el intento está en curso. El mapa topográfico del
+    /// cono frontal (Tarea 4) es su hermano, centrado a la misma profundidad, y solo se enciende
+    /// mientras dura el escaneo. Sin texto: el único de la pantalla es el estado del sensor (S5-20).
     /// </summary>
     private static void BuildFrontPanel(Transform root, ShapeClassificationMinigame minigame, float depth)
     {
-        // Grupo del minijuego: hermano del trazado y del mapa, misma rotación y profundidad, centrado
-        // en el display. Arranca visible; la vista lo apaga entero durante el escaneo.
+        // Grupo del minijuego: hermano del mapa, misma rotación y profundidad, centrado en el display.
+        // Arranca visible; la vista lo apaga entero durante el escaneo.
         Transform minigamePanel = new GameObject("FrontMinigame").transform;
         minigamePanel.SetParent(root, false);
         minigamePanel.localPosition = new Vector3(0f, 0f, depth);
@@ -533,45 +517,19 @@ public static class ProvisionalSensorScreens
         trianglesTarget.Renderer = triangleBox;
         trianglesTarget.Transform = triangleBox.transform;
 
-        // Trazado de las dos orugas: solo las líneas, sus marcas X / ✓ y el icono del vehículo. Se
-        // enciende centrado durante el escaneo, a la izquierda del mapa.
-        Transform panel = new GameObject("FrontTrace").transform;
-        panel.SetParent(root, false);
-        panel.localPosition = new Vector3(FrontTracePanelX, 0f, depth);
-        // Girado como el texto: +X = derecha del jugador, -Z = hacia el jugador.
-        panel.localRotation = Quaternion.Euler(0f, 180f, 0f);
-
-        CreatePart(panel, "VehicleIcon", new Vector3(0f, FrontTraceBottomY - 0.025f, -0.001f), new Vector3(0.3f, 0.025f, 0.002f), VehicleIconColor);
-
-        GameObject[] leftDots = CreateDots(panel, "Left", -FrontTrackOffsetX);
-        GameObject[] rightDots = CreateDots(panel, "Right", FrontTrackOffsetX);
-        GameObject leftBlocked = CreateCross(panel, "Left", -FrontTrackOffsetX);
-        GameObject leftClear = CreateCheck(panel, "Left", -FrontTrackOffsetX);
-        GameObject rightBlocked = CreateCross(panel, "Right", FrontTrackOffsetX);
-        GameObject rightClear = CreateCheck(panel, "Right", FrontTrackOffsetX);
-
         FrontSensorScreenView view = root.gameObject.AddComponent<FrontSensorScreenView>();
         view.Configure(
             minigame,
             squares,
-            triangles,
-            leftDots,
-            rightDots,
-            leftBlocked,
-            leftClear,
-            rightBlocked,
-            rightClear,
-            panel.gameObject,
-            FrontTraceBottomY,
-            FrontTraceTopY);
+            triangles);
 
-        // Mapa topográfico del cono frontal (Tarea 4): hermano del trazado, en su misma rotación y
-        // profundidad, a la derecha del centro. Arranca oculto y solo se enciende mientras dura el
-        // escaneo del sensor, junto al trazado.
+        // Mapa topográfico del cono frontal (Tarea 4): hermano del minijuego, en su misma rotación y
+        // profundidad, centrado en el display. Arranca oculto y solo se enciende mientras dura el
+        // escaneo del sensor.
         Transform mapPanel = new GameObject("FrontMap").transform;
         mapPanel.SetParent(root, false);
-        mapPanel.localPosition = new Vector3(FrontMapPanelX, 0f, depth);
-        mapPanel.localRotation = panel.localRotation;
+        mapPanel.localPosition = new Vector3(0f, 0f, depth);
+        mapPanel.localRotation = Quaternion.Euler(0f, 180f, 0f);
 
         MeshFilter scanArea = CreateScanArea(mapPanel);
 
@@ -648,47 +606,6 @@ public static class ProvisionalSensorScreens
 
         filter.gameObject.SetActive(false);
         return filter;
-    }
-
-    private static GameObject[] CreateDots(Transform panel, string side, float x)
-    {
-        var dots = new GameObject[FrontDotsPerTrack];
-        for (int i = 0; i < dots.Length; i++)
-        {
-            float y = Mathf.Lerp(FrontTraceBottomY, FrontTraceTopY, (i + 1f) / dots.Length);
-            dots[i] = CreatePart(
-                panel,
-                "Dot_" + side + "_" + i,
-                new Vector3(x, y, -0.001f),
-                new Vector3(0.014f, 0.006f, 0.002f),
-                TraceColor,
-                emission: TraceColor).gameObject;
-            dots[i].SetActive(false);
-        }
-
-        return dots;
-    }
-
-    private static GameObject CreateCross(Transform panel, string side, float x)
-    {
-        var mark = new GameObject("Mark_X_" + side);
-        mark.transform.SetParent(panel, false);
-        mark.transform.localPosition = new Vector3(x, FrontTraceBottomY, -0.002f);
-        CreateStroke(mark.transform, "Stroke_A", Vector3.zero, 0.042f, 45f, BlockedColor);
-        CreateStroke(mark.transform, "Stroke_B", Vector3.zero, 0.042f, -45f, BlockedColor);
-        mark.SetActive(false);
-        return mark;
-    }
-
-    private static GameObject CreateCheck(Transform panel, string side, float x)
-    {
-        var mark = new GameObject("Mark_Check_" + side);
-        mark.transform.SetParent(panel, false);
-        mark.transform.localPosition = new Vector3(x, FrontTraceBottomY, -0.002f);
-        CreateStroke(mark.transform, "Stroke_Short", new Vector3(-0.0105f, -0.0055f, 0f), 0.016f, -45f, ClearColor);
-        CreateStroke(mark.transform, "Stroke_Long", new Vector3(0.0065f, 0.0025f, 0f), 0.036f, 50f, ClearColor);
-        mark.SetActive(false);
-        return mark;
     }
 
     private static void CreateStroke(Transform parent, string name, Vector3 localPosition, float length, float angle, Color color)
