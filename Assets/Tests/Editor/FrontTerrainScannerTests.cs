@@ -161,7 +161,7 @@ public class FrontTerrainScannerTests
     }
 
     [Test]
-    public void Scan_RockInTheCone_IsNotTransitable_AndFlaggedObstacle()
+    public void Scan_RockInTheCone_FillsUpToTheRock_AndIsFlaggedObstacle()
     {
         AddGround(-100f, 100f, -100f, 100f);
         var rock = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -175,9 +175,12 @@ public class FrontTerrainScannerTests
         TerrainEdgeScan scan = scanner.Scan();
         int front = Enumerable.Range(0, scan.SampleCount)
             .First(i => Mathf.Approximately(scan.GetAngle(i), 0f));
-        Assert.IsFalse(scan.IsTransitableAt(front));
-        Assert.IsTrue(scan.IsObstacleAt(front));
-        Assert.AreEqual(0f, scan.GetFillRadius(front), 1e-3f);
+        Assert.IsTrue(scan.IsObstacleAt(front), "El borde lo provoca la roca");
+        Assert.IsTrue(scan.IsTransitableAt(front), "El terreno hasta la roca se puede pisar");
+        // La roca está centrada a 20 m y tiene 2 m de fondo: su cara cercana queda a 19 m.
+        Assert.AreEqual(19f, scan.GetFillRadius(front), 0.6f,
+            "El relleno avanza hasta la roca y se detiene ahí, como con un barranco");
+        Assert.Less(scan.GetFillRadius(front), scanner.LateralRange, "No alcanza el límite del área");
     }
 
     [Test]

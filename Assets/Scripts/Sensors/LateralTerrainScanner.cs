@@ -64,9 +64,11 @@ public sealed class TerrainEdgeScan
         // Relleno transitable por muestra: distancia del vehículo al límite del terreno transitable.
         // - Sin cobertura (coverageRadii[i] <= 0) → 0 (no transitable).
         // - Primer punto ya no firme (edgeDistances[i] <= innerRadius) → 0 (no transitable).
-        // - Borde con obstáculo → 0 (el obstáculo bloquea la dirección).
-        // - Con borde (barranco) → min(borde, cobertura) (relleno hasta el borde).
-        // - Sin borde (NaN) → toda la cobertura es transitable.
+        // - Con borde, sea caída u obstáculo → min(borde, cobertura): el terreno hasta el borde se
+        //   puede pisar, así que el relleno avanza hasta él y se detiene ahí, en los tres sensores
+        //   por igual. Que el borde lo provoque una roca o una pared se consulta aparte con
+        //   IsObstacleAt.
+        // - Sin borde (NaN) → toda la cobertura es transitable y el rayo llega al límite del área.
         fillRadii = new float[SampleCount];
         FillSampleCount = 0;
         for (int i = 0; i < SampleCount; i++)
@@ -75,8 +77,7 @@ public sealed class TerrainEdgeScan
             float edge = edgeDistances[i];
             bool hasEdge = !float.IsNaN(edge);
             bool firstPointFirm = !hasEdge || edge > innerRadius;
-            bool obstacle = hasEdge && GetEdgeKind(i) == TerrainKind.Obstacle;
-            bool transitable = coverage > 0f && firstPointFirm && !obstacle;
+            bool transitable = coverage > 0f && firstPointFirm;
             float fill = !transitable ? 0f : (hasEdge ? Mathf.Min(edge, coverage) : coverage);
             fillRadii[i] = fill;
             if (fill > 0f)

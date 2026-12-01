@@ -338,7 +338,7 @@ public class RearTerrainScannerTests
     }
 
     [Test]
-    public void Scan_RockInCoverage_IsNotTransitable_AndFlaggedObstacle()
+    public void Scan_RockInCoverage_FillsUpToTheRock_AndIsFlaggedObstacle()
     {
         scanner.ConfigureCoverage(125f, 70f);
         AddFlatGround();
@@ -354,9 +354,11 @@ public class RearTerrainScannerTests
 
         int rear = System.Linq.Enumerable.Range(0, scan.SampleCount)
             .First(i => Mathf.Approximately(scan.GetAngle(i), 180f));
-        Assert.IsFalse(scan.IsTransitableAt(rear), "La roca no es transitable");
-        Assert.IsTrue(scan.IsObstacleAt(rear), "Se marca como obstáculo");
-        Assert.AreEqual(0f, scan.GetFillRadius(rear), 1e-3f);
+        Assert.IsTrue(scan.IsObstacleAt(rear), "El borde lo provoca la roca");
+        Assert.IsTrue(scan.IsTransitableAt(rear), "El terreno hasta la roca se puede pisar");
+        // La roca está centrada a 20 m y tiene 2 m de fondo: su cara cercana queda a 19 m.
+        Assert.AreEqual(19f, scan.GetFillRadius(rear), 0.6f,
+            "El relleno avanza hasta la roca y se detiene ahí, como con un barranco");
     }
 
     [Test]
