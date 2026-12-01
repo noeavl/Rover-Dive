@@ -3,7 +3,7 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// Genera el prefab de la Misión 1 — Tutorial escarpado (S4-06) a partir del mapa fijo de
+/// Genera el prefab de la Misión 1 — Tutorial plano (S4-06) a partir del mapa fijo de
 /// <see cref="Mision1TutorialLayout"/>. Para editar el nivel se cambia el mapa (filas, rocas, lecciones)
 /// y se vuelve a generar: así el prefab nunca se desincroniza del diseño probado.
 /// </summary>

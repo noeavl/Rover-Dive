@@ -7,10 +7,11 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 /// <summary>
-/// S5-11 — Misión 1, tutorial meseta de camino único. Comprueba el mapa fijo (inicio, meta única,
-/// planicie abierta con bordes irregulares, 5 rampas, 6 rocas + 3 paredes, 5 hoyos interiores,
-/// 13 lecciones que cubren 3 sensores sin Derecho), que no haya amenazas, y con física simulada
-/// que un piloto automático cruce el mapa de inicio a meta sin caer (Tareas 5 y 6).
+/// S5-11 — Misión 1, tutorial de camino único. Comprueba el mapa fijo (inicio, meta única,
+/// planicie abierta con bordes irregulares, nivel totalmente plano —sin rampas ni bajadas—,
+/// 6 rocas + 3 paredes, 5 hoyos interiores, 13 lecciones que cubren 3 sensores sin Derecho),
+/// que no haya amenazas, y con física simulada que un piloto automático cruce el mapa de inicio
+/// a meta sin caer (Tareas 5 y 6).
 /// Ritmo de sesión: 5–9 min.
 /// </summary>
 public class Mision1TutorialTests
@@ -49,7 +50,7 @@ public class Mision1TutorialTests
             maxLevel = Mathf.Max(maxLevel, layout.LevelOf(cell));
 
         Assert.GreaterOrEqual(ratio, 0.40f, "Planicie abierta, no laberinto de pasillos");
-        Assert.LessOrEqual(maxLevel, 3, "Desniveles bajos");
+        Assert.AreEqual(0, maxLevel, "Nivel totalmente plano: todas las celdas al mismo nivel");
         Assert.AreEqual(floor, CountFloor(layout), "Todo el suelo está conectado");
         Assert.GreaterOrEqual(CountInteriorVoids(layout), 5, "Bordes y hoyos irregulares");
     }
@@ -80,7 +81,7 @@ public class Mision1TutorialTests
         Assert.GreaterOrEqual(layout.Rocks.Count(r => r.kind == LevelRockKind.Boulder), 4);
         Assert.GreaterOrEqual(layout.Rocks.Count(r => r.kind == LevelRockKind.Wall), 2);
         Assert.GreaterOrEqual(CountInteriorVoids(layout), 5);
-        Assert.AreEqual(5, layout.Ramps.Count);
+        Assert.IsEmpty(layout.Ramps, "El nivel quedó plano: la Misión 1 ya no usa rampas");
 
         var sensors = layout.Lessons.Select(l => l.sensor).ToArray();
         Assert.Contains(SensorType.Frente, sensors);
@@ -238,38 +239,35 @@ public class Mision1TutorialTests
         }
     }
 
-    // ================================================================= Escenario 5 — Rampas firmes y transitables
+    // ================================================================= Escenario 5 — El nivel es totalmente plano
 
     [Test]
-    public void Scenario5_RampsAreFirmAndTraversable_NotDeadlyFalls()
+    public void Scenario5_TheLevelIsFlat_NoRampsOrSteps()
     {
-        LevelDefinition level = Object.Instantiate(LoadPrefab());
-        GameObject vehicle = LevelTestDriver.CreateVehicle();
-        var lateral = vehicle.AddComponent<LateralTerrainScanner>();
-        try
+        // S5-11: la Misión 1 se aplana. Mismo trazado, sin rampas ni bajadas; el único riesgo de
+        // terreno vuelve a ser el barranco (celdas vacías). El modelo de rampas sigue en el motor
+        // (LevelLayout/LevelGeometryBuilder) por si otro nivel las necesita; este nivel ya no las usa.
+        Assert.IsEmpty(layout.Ramps, "La Misión 1 ya no usa rampas");
+
+        foreach (Vector2Int cell in layout.ReachableFrom(layout.Start))
         {
-            foreach (LevelRamp ramp in layout.Ramps)
+            Assert.AreEqual(0, layout.LevelOf(cell), $"La celda {cell} debería estar al nivel 0");
+            Assert.AreEqual(0f, layout.FloorHeight(cell), 1e-4f, $"La celda {cell} debería estar a ras del suelo");
+            foreach (Vector2Int next in LevelLayout.Neighbours(cell).Where(layout.IsFloor))
             {
-                Vector2Int cell = new Vector2Int(ramp.col, ramp.row);
-                Vector2Int high = layout.RampHighCell(cell);
-                Assert.AreEqual(LevelEdge.Open, layout.EdgeBetween(cell, high));
-                Assert.AreEqual(LevelEdge.Open, layout.EdgeBetween(high, cell));
-                Assert.AreEqual(-1, layout.LevelOf(cell + new Vector2Int(-1, 0)), "Sin entrada lateral oeste");
-                Assert.AreEqual(-1, layout.LevelOf(cell + new Vector2Int(1, 0)), "Sin entrada lateral este");
-
-                vehicle.transform.SetPositionAndRotation(
-                    level.transform.TransformPoint(layout.CellCenter(cell)), Quaternion.identity);
-                Physics.SyncTransforms();
-
-                Assert.AreEqual(TerrainKind.Firm, TerrainGround.Classify(vehicle.transform, 0f, 0f, ~0),
-                    $"La rampa {cell} es firme");
-                Assert.IsTrue(lateral.Scan().HasEdge, $"La rampa {cell} dibuja la orilla del barranco");
+                Assert.AreEqual(LevelEdge.Open, layout.EdgeBetween(cell, next),
+                    $"{cell}→{next}: sin escalones ni rampas en un nivel plano");
             }
         }
-        finally
+
+        LevelDefinition prefab = LoadPrefab();
+        Transform terrain = prefab.transform.Find(LevelGeometryBuilder.TerrainName);
+        Assert.IsNotNull(terrain, "El prefab tiene terreno");
+        foreach (Transform slab in terrain)
         {
-            Object.DestroyImmediate(vehicle);
-            Object.DestroyImmediate(level.gameObject);
+            Assert.IsFalse(slab.name.StartsWith("Rampa"), $"El prefab no debería tener rampas: {slab.name}");
+            Assert.AreEqual(0f, slab.localPosition.y + slab.localScale.y * 0.5f, 0.01f,
+                $"La losa {slab.name} debería tener la cara superior a ras del suelo");
         }
     }
 

@@ -68,7 +68,8 @@ public class Mision2PlanoTests
         LevelLayout tutorial = Mision1TutorialLayout.Create();
 
         Assert.Greater(layout.Width, tutorial.Width, "Más ancho que la meseta");
-        Assert.Greater(MaxLevel(tutorial), MaxLevel(layout), "El tutorial tiene desniveles; la planicie no");
+        Assert.AreEqual(0, MaxLevel(tutorial), "El tutorial quedó plano (S5-11: sin rampas ni bajadas)");
+        Assert.AreEqual(0, MaxLevel(layout), "La planicie es de un solo nivel");
         Assert.Greater(OpenArea(layout), OpenArea(tutorial) * 2f, "Mucho más suelo abierto que el tutorial");
         Assert.Less(CliffSideRatio(layout), CliffSideRatio(tutorial) * 0.5f, "Mucho menos borde de barranco por celda");
         Assert.AreNotEqual(tutorial.Id, layout.Id);
