@@ -87,9 +87,9 @@ public static class ProvisionalSensorScreens
     private static readonly Color ScanAreaEmission = new Color(0.1f, 0.32f, 0.18f);
 
     // Panel del Sensor Trasero (S3-08): las tres casillas y el mapa viven cada uno en su grupo centrado
-    // en el display, a la misma profundidad. Escala calibrada para la curva 50/16 del Izquierdo: el
-    // abanico de 70° mide 16 m justo atrás y ≈35 m en sus bordes, así que a 0,006 el mapa cabe completo
-    // centrado alrededor del icono del vehículo.
+    // en el display, a la misma profundidad. Escala calibrada para la cobertura redonda de 50 m: el
+    // abanico de 70° mide 50 m en cualquier dirección, así que a 0,006 el mapa cabe completo centrado
+    // alrededor del icono del vehículo.
     private static readonly Vector2 RearMapVehiclePosition = new Vector2(0f, 0f);
     private const float RearMapScale = 0.006f;
     private const int RearMapPoolSize = 91; // media vuelta a paso mínimo de 2°

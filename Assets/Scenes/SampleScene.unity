@@ -1223,7 +1223,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   lateralRange: 50
-  rearRange: 16
+  rearRange: 50
   coverageHalfAngle: 70
   innerRadius: 2.2
   angleStep: 2.5

@@ -5,24 +5,26 @@ using UnityEngine;
 /// desde 180° − semiángulo hasta 180° + semiángulo (0° = frente, 90° = derecha, 180° = atrás,
 /// 270° = izquierda). El semiángulo por defecto es 70°, ampliado para detectar objetos cercanos a
 /// las esquinas traseras del rover además de los que están directamente detrás; se limita a 90°
-/// para que la cobertura nunca incluya el frente ni el lateral exacto. La curva de distancias es la
-/// del Sensor Izquierdo: base circular de <see cref="LateralRange"/> (50 m) en el hemisferio
-/// frontal/lateral y elipse que se acorta hasta <see cref="RearRange"/> (16 m) en el cuadrante
-/// trasero, de modo que justo atrás el alcance es la distancia corta y en el borde del abanico el
-/// alcance es ≈0,70 × el lateral (35.13 m con 50/16). Por cada dirección sondea el suelo hacia
-/// abajo, de dentro hacia fuera de la cobertura; el primer punto sin suelo o con un desnivel igual o
-/// mayor que
+/// para que la cobertura nunca incluya el frente ni el lateral exacto. La cobertura es redonda,
+/// igual que la del Frente y la del Izquierdo: un alcance circular de <see cref="LateralRange"/> y
+/// <see cref="RearRange"/> con el mismo valor (50 m por defecto); lo único que cambia entre los
+/// tres sensores es la zona que escanean. Por cada dirección sondea el suelo hacia abajo, de dentro
+/// hacia fuera de la cobertura; el primer punto sin suelo o con un desnivel igual o mayor que
 /// <see cref="DropThreshold"/> bajo la base del vehículo marca el borde del terreno firme (refinado
 /// por bisección). Qué es firme lo decide <see cref="TerrainGround"/> (S4-05), el mismo dato que usa
 /// el filo físico del mundo. Ignora los colliders del propio vehículo y los triggers. El sondeo
 /// sectorial vive en <see cref="TerrainSectorScan"/>, compartido con los demás sensores
 /// topográficos.
 /// <para>
-/// Anclaje de la elipse 50/16: <see cref="TerrainSectorScan"/> ancla la curva al eje frontal del
-/// vehículo, no al eje del sector; <c>centerAngle</c> solo recorta qué direcciones se cubren. Para
-/// el Trasero (<c>centerAngle = 180°</c>, semiángulo 70°) la ventana [110°, 250°] cae entera en el
-/// cuadrante trasero (<c>cos &lt; 0</c>), así que la curva pedida es exacta: r(180°) = 16 m y
-/// r(110°) = r(250°) ≈ 35.13 m.
+/// <see cref="TerrainSectorScan"/> describe la cobertura como una elipse anclada al eje frontal del
+/// vehículo y <c>centerAngle</c> solo recorta qué direcciones se cubren. Con <see cref="RearRange"/>
+/// igual al alcance lateral la elipse es una circunferencia: r(180°) = r(110°) = r(250°) = 50 m, y
+/// el barrido trasero (paso de 2,5°) queda con una cobertura redonda de 110° a 250°.
+/// </para>
+/// <para>
+/// La curva compartida del Izquierdo (elipse 50/16) sigue disponible en la sobrecarga de tres
+/// argumentos de <see cref="ConfigureCoverage(float, float, float)"/>, que el Izquierdo y las
+/// pruebas siguen usando; los valores por defecto del Trasero ya no la piden.
 /// </para>
 /// <para>
 /// La cobertura queda sin calibrar mientras cualquiera de los dos alcances o el semiángulo sea 0: en
@@ -33,11 +35,11 @@ public class RearTerrainScanner : MonoBehaviour
 {
     private const float RearAngle = 180f;
 
-    [Tooltip("Alcance (m) de la base de la curva compartida (el borde del abanico no lo alcanza: ≈0,70 × este valor). Sin calibrar mientras sea 0.")]
+    [Tooltip("Alcance (m) de la curva compartida, el mismo a los lados y hacia atrás: la cobertura trasera es redonda. Sin calibrar mientras sea 0.")]
     [SerializeField] private float lateralRange = 50f;
 
-    [Tooltip("Alcance (m) hacia atrás de la curva compartida (distancia corta). Sin calibrar mientras sea 0.")]
-    [SerializeField] private float rearRange = 16f;
+    [Tooltip("Alcance (m) hacia atrás: igual al lateral (50 m), como en el Frente y el Izquierdo. Sin calibrar mientras sea 0.")]
+    [SerializeField] private float rearRange = 50f;
 
     [Tooltip("Mitad del abanico trasero (grados a cada lado del eje trasero). Sin calibrar mientras sea 0.")]
     [SerializeField, Range(0f, 90f)] private float coverageHalfAngle = 70f;
@@ -57,7 +59,7 @@ public class RearTerrainScanner : MonoBehaviour
     /// <summary>Alcance lateral (m) de la curva compartida con el Sensor Izquierdo.</summary>
     public float LateralRange => lateralRange;
 
-    /// <summary>Alcance trasero (m) de la curva compartida con el Sensor Izquierdo (distancia corta).</summary>
+    /// <summary>Alcance trasero (m) de la curva compartida; por defecto igual al lateral, así que la cobertura es un círculo de 50 m.</summary>
     public float RearRange => rearRange;
 
     /// <summary>Alcance (m) del abanico trasero: la base lateral de la curva.</summary>
@@ -95,6 +97,8 @@ public class RearTerrainScanner : MonoBehaviour
     /// <summary>
     /// Fija la cobertura del sensor con la curva compartida: alcance lateral y alcance trasero en
     /// [0, ∞) y semiángulo en [0, 90] para que el abanico se quede estrictamente detrás del vehículo.
+    /// Con los dos alcances iguales la cobertura es redonda; con un trasero menor describe la elipse
+    /// que el Izquierdo sigue usando.
     /// </summary>
     public void ConfigureCoverage(float lateralRange, float rearRange, float halfAngle)
     {
@@ -113,9 +117,8 @@ public class RearTerrainScanner : MonoBehaviour
     }
 
     /// <summary>
-    /// Alcance (m) de la cobertura en la dirección <paramref name="angle"/>: distancia corta
-    /// (<see cref="RearRange"/>) justo atrás y la elipse que crece hacia el borde del abanico; 0 fuera
-    /// del abanico.
+    /// Alcance (m) de la cobertura en la dirección <paramref name="angle"/>: con los valores por
+    /// defecto redondos devuelve los mismos 50 m en todo el abanico; 0 fuera del abanico.
     /// </summary>
     public float CoverageRadius(float angle)
     {

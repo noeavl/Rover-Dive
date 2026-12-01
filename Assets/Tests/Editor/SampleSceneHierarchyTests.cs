@@ -1006,8 +1006,8 @@ public class SampleSceneHierarchyTests
 
     /// <summary>
     /// Comprueba que Rover_Vehicle en SampleScene tenga el escáner del Sensor Frente montado y el del
-    /// Trasero calibrado con la curva del Izquierdo: 50 m de alcance lateral y 16 m justo atrás, de
-    /// modo que en el borde del abanico de 70° el alcance sea ≈35,13 m.
+    /// Trasero calibrado con un alcance redondo de 50 m, igual que el Frente y el Izquierdo: 50 m justo
+    /// atrás y 50 m en todo el abanico de 70°, sin curva elíptica.
     /// </summary>
     [Test]
     public void SampleScene_RoverVehicleHasTheCalibratedRearTerrainScanner()
@@ -1024,11 +1024,11 @@ public class SampleSceneHierarchyTests
 
         var rear = vehicle.GetComponent<RearTerrainScanner>();
         Assert.IsNotNull(rear, "Rover_Vehicle necesita el escáner del Sensor Trasero");
-        Assert.AreEqual(50f, rear.LateralRange, 1e-3f, "El Trasero usa la distancia lateral del Izquierdo");
-        Assert.AreEqual(16f, rear.RearRange, 1e-3f, "Justo atrás, la distancia corta del Izquierdo");
+        Assert.AreEqual(50f, rear.LateralRange, 1e-3f, "El Trasero alcanza 50 m a los lados");
+        Assert.AreEqual(50f, rear.RearRange, 1e-3f, "Y 50 m justo atrás: la cobertura es redonda");
         Assert.AreEqual(70f, rear.CoverageHalfAngle, 1e-3f);
-        Assert.AreEqual(16f, rear.CoverageRadius(180f), 1e-3f);
-        Assert.AreEqual(35.13f, rear.CoverageRadius(110f), 0.2f, "En el borde del abanico, la curva real");
+        Assert.AreEqual(50f, rear.CoverageRadius(180f), 1e-3f);
+        Assert.AreEqual(50f, rear.CoverageRadius(110f), 1e-3f, "En el borde del abanico, los mismos 50 m");
         Assert.IsTrue(rear.IsConfigured);
 
         var lateral = vehicle.GetComponent<LateralTerrainScanner>();

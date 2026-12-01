@@ -110,7 +110,7 @@ public class RearTerrainScannerTests
     [Test]
     public void UnconfiguredCoverage_ReturnsAnEmptyScan()
     {
-        // Los defaults ahora son 50/16/70 (configurados); para probar el estado sin configurar se
+        // Los defaults ahora son 50/50/70 (configurados); para probar el estado sin configurar se
         // resetea explícitamente a 0/0.
         scanner.ConfigureCoverage(0f, 0f);
         Assert.IsFalse(scanner.IsConfigured);
@@ -197,12 +197,12 @@ public class RearTerrainScannerTests
     }
 
     [Test]
-    public void Coverage_ReachesRearCorners_WithTheLeftCurve()
+    public void Coverage_ReachesRearCorners_WithTheRoundFiftyMetreReach()
     {
-        // Defaults del componente: curva de distancias del Izquierdo (50/16) con abanico ampliado de
-        // ±70° (la escena depende de ellos).
-        Assert.AreEqual(50f, scanner.LateralRange, 1e-3f, "Alcance lateral por defecto (curva del Izquierdo)");
-        Assert.AreEqual(16f, scanner.RearRange, 1e-3f, "Alcance trasero por defecto (curva del Izquierdo)");
+        // Defaults del componente: 50 m redondos, igual que el Frente y el Izquierdo; solo cambia la
+        // zona que escanea (abanico de ±70° hacia atrás, la escena depende de ellos).
+        Assert.AreEqual(50f, scanner.LateralRange, 1e-3f, "Alcance lateral por defecto");
+        Assert.AreEqual(50f, scanner.RearRange, 1e-3f, "Alcance trasero por defecto: redondo");
         Assert.AreEqual(70f, scanner.CoverageHalfAngle, 1e-3f, "Semiángulo por defecto ampliado");
         Assert.IsTrue(scanner.IsConfigured);
 
@@ -218,41 +218,60 @@ public class RearTerrainScannerTests
         Assert.IsFalse(scanner.IsAngleCovered(0f), "Frente");
         Assert.IsFalse(scanner.IsAngleCovered(90f), "Lateral derecho exacto");
         Assert.IsFalse(scanner.IsAngleCovered(270f), "Lateral izquierdo exacto");
-        // Curva del Izquierdo: justo atrás manda la distancia corta; en el borde del abanico el alcance
-        // es ≈0,70 × el lateral (35.13 m con 50/16), no los 50 m de la base.
-        Assert.AreEqual(16f, scanner.CoverageRadius(180f), 1e-3f);
+        // Cobertura redonda: los 50 m valen justo atrás y en los dos bordes del abanico.
+        Assert.AreEqual(50f, scanner.CoverageRadius(180f), 1e-3f);
+        Assert.AreEqual(50f, scanner.CoverageRadius(110f), 1e-3f, "Borde del abanico");
+        Assert.AreEqual(50f, scanner.CoverageRadius(250f), 1e-3f, "Borde opuesto");
+        Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, -45f)), "Atrás a 45 m");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -55f)), "Atrás más allá de 50 m");
+        Assert.IsTrue(scanner.IsInCoverage(PointAt(110f, 45f)), "110° a 45 m");
+        Assert.IsFalse(scanner.IsInCoverage(PointAt(110f, 55f)), "110° más allá de 50 m");
+    }
+
+    [Test]
+    public void Defaults_UseTheRoundFiftyMetreReach()
+    {
+        Assert.AreEqual(50f, scanner.LateralRange, 1e-3f);
+        Assert.AreEqual(50f, scanner.RearRange, 1e-3f);
+        Assert.AreEqual(70f, scanner.CoverageHalfAngle, 1e-3f);
+        Assert.IsTrue(scanner.IsConfigured);
+
+        Assert.AreEqual(50f, scanner.CoverageRadius(180f), 1e-3f, "Justo atrás, el alcance redondo");
+        Assert.AreEqual(50f, scanner.CoverageRadius(110f), 1e-3f, "Borde del abanico");
+        Assert.AreEqual(50f, scanner.CoverageRadius(250f), 1e-3f);
+        Assert.AreEqual(0f, scanner.CoverageRadius(90f), 1e-3f);
+        Assert.AreEqual(0f, scanner.CoverageRadius(0f), 1e-3f);
+
+        Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, -45f)));
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -55f)), "Atrás más allá de 50 m");
+        Assert.IsTrue(scanner.IsInCoverage(PointAt(110f, 45f)), "110° a 45 m");
+        Assert.IsFalse(scanner.IsInCoverage(PointAt(110f, 55f)), "110° más allá de 50 m");
+
+        // La columna de cobertura del barrido también usa la curva real: si Scan() intercambiara los
+        // rangos, el borde del abanico daría 16 m en vez de 50 m.
+        TerrainEdgeScan scan = scanner.Scan();
+        int rear = Enumerable.Range(0, scan.SampleCount).First(i => Mathf.Approximately(scan.GetAngle(i), 180f));
+        Assert.AreEqual(50f, scan.GetCoverageRadius(rear), 1e-3f, "Justo atrás, el alcance redondo");
+        Assert.AreEqual(50f, scan.GetCoverageRadius(0), 1e-3f, "Borde del abanico (110°) con la curva real");
+        Assert.AreEqual(50f, scan.GetCoverageRadius(scan.SampleCount - 1), 1e-3f, "Borde opuesto (250°)");
+    }
+
+    [Test]
+    public void SharedCurve_StillDrawsTheLeftEllipse_ForTheLeftSensor()
+    {
+        // La curva compartida 50/16 no se pierde: el Sensor Izquierdo la sigue usando y su elipse
+        // mide 16 m justo detrás y ≈35,13 m en los bordes del abanico del Trasero.
+        scanner.ConfigureCoverage(50f, 16f, 70f);
+
+        Assert.AreEqual(50f, scanner.LateralRange, 1e-3f);
+        Assert.AreEqual(16f, scanner.RearRange, 1e-3f);
+        Assert.AreEqual(16f, scanner.CoverageRadius(180f), 1e-3f, "Justo atrás, la distancia corta");
+        Assert.AreEqual(35.13f, scanner.CoverageRadius(110f), 0.2f, "Borde del abanico");
+        Assert.AreEqual(35.13f, scanner.CoverageRadius(250f), 0.2f, "Borde opuesto");
         Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, -15f)), "Atrás a 15 m");
         Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -17f)), "Atrás más allá de 16 m");
         Assert.IsTrue(scanner.IsInCoverage(PointAt(110f, 30f)), "110° a 30 m");
         Assert.IsFalse(scanner.IsInCoverage(PointAt(110f, 40f)), "110° más allá de 35 m");
-    }
-
-    [Test]
-    public void Defaults_UseTheLeftCoverageCurve()
-    {
-        Assert.AreEqual(50f, scanner.LateralRange, 1e-3f);
-        Assert.AreEqual(16f, scanner.RearRange, 1e-3f);
-        Assert.AreEqual(70f, scanner.CoverageHalfAngle, 1e-3f);
-        Assert.IsTrue(scanner.IsConfigured);
-
-        Assert.AreEqual(16f, scanner.CoverageRadius(180f), 1e-3f, "Justo atrás, la distancia corta");
-        Assert.AreEqual(35.13f, scanner.CoverageRadius(110f), 0.2f, "Borde del abanico");
-        Assert.AreEqual(35.13f, scanner.CoverageRadius(250f), 0.2f);
-        Assert.AreEqual(0f, scanner.CoverageRadius(90f), 1e-3f);
-        Assert.AreEqual(0f, scanner.CoverageRadius(0f), 1e-3f);
-
-        Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, -15f)));
-        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -17f)), "Atrás más allá de 16 m");
-        Assert.IsTrue(scanner.IsInCoverage(PointAt(110f, 30f)), "110° a 30 m");
-        Assert.IsFalse(scanner.IsInCoverage(PointAt(110f, 40f)), "110° más allá de 35 m");
-
-        // La columna de cobertura del barrido también usa la curva real: si Scan() intercambiara los
-        // rangos, justo atrás daría 50 m y el borde 16 m.
-        TerrainEdgeScan scan = scanner.Scan();
-        int rear = Enumerable.Range(0, scan.SampleCount).First(i => Mathf.Approximately(scan.GetAngle(i), 180f));
-        Assert.AreEqual(16f, scan.GetCoverageRadius(rear), 1e-3f, "Justo atrás, la distancia corta del Izquierdo");
-        Assert.AreEqual(35.13f, scan.GetCoverageRadius(0), 0.2f, "Borde del abanico (110°) con la curva real");
-        Assert.AreEqual(35.13f, scan.GetCoverageRadius(scan.SampleCount - 1), 0.2f, "Borde opuesto (250°)");
     }
 
     [Test]
