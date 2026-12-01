@@ -589,11 +589,28 @@ public class FrontSensorScreenViewTests
         Assert.IsNotNull(marker, "El marcador se construye en ejecución");
         Assert.AreSame(view.MapRoot.transform, marker.parent, "El marcador cuelga del mapa");
 
+        // El mapa vive por delante del display: si el marcador quedara detrás, el panel lo taparía y el
+        // triángulo no se vería aunque exista y esté bien colocado (le pasó a la primera versión).
+        Transform display = frontScreen.transform.Find("Display");
+        Assert.IsNotNull(display, "La pantalla necesita su display");
+        // Se mide sobre el eje de la PANTALLA (el display es una pieza girada: su «adelante» no apunta
+        // a la cabina). El mapa y el marcador deben quedar más adelante que la cara del display.
+        Transform screenTransform = frontScreen.transform;
+        float displayAlong = Vector3.Dot(display.position - screenTransform.position, screenTransform.forward);
+        float markerAlong = Vector3.Dot(marker.position - screenTransform.position, screenTransform.forward);
+        Assert.Greater(markerAlong, displayAlong,
+            "El marcador va por delante del display, no detrás");
+        // Y tiene que mirar a la cámara: el mapa lleva su +z hacia la pared, así que la cara
+        // visible es la −z. Con el orden de triángulos directo quedaba de espaldas y se cullaba.
+        Assert.Less(marker.GetComponent<MeshFilter>().sharedMesh.normals[0].z, 0f,
+            "La cara del marcador mira al jugador, no a la pared");
+
         MeshFilter filter = marker.GetComponent<MeshFilter>();
         Assert.IsNotNull(filter);
         Assert.AreEqual(3, filter.sharedMesh.vertexCount, "Un triángulo: tres vértices");
         MeshRenderer renderer = marker.GetComponent<MeshRenderer>();
         Assert.IsNotNull(renderer);
+
         Color color = renderer.sharedMaterial.HasProperty("_BaseColor")
             ? renderer.sharedMaterial.GetColor("_BaseColor")
             : renderer.sharedMaterial.color;

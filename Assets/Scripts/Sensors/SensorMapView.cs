@@ -27,7 +27,8 @@ public static class SensorMapView
     /// </summary>
     public static float GoalMarkerRadius => 0.5f * Mathf.Sqrt(GoalMarkerWidth * GoalMarkerWidth + GoalMarkerHeight * GoalMarkerHeight);
 
-    /// <summary>Profundidad local (m) del marcador: por delante de las barras y las marcas del mapa.</summary>
+    /// <summary>Profundidad local del marcador de la meta dentro del mapa. Positiva: el mapa vive por delante
+    /// del display y el marcador tiene que quedar por delante de las barras, no detrás del display.</summary>
     public const float GoalMarkerDepth = -0.006f;
 
     /// <summary>Nombre del punto azul del monstruo dentro del mapa (el mismo en los tres sensores).</summary>
@@ -42,7 +43,7 @@ public static class SensorMapView
     /// </summary>
     public static float MonsterMarkerRadius => 0.5f * MonsterMarkerDiameter;
 
-    /// <summary>Profundidad local (m) del punto del monstruo: por delante del triángulo de la meta.</summary>
+    /// <summary>Profundidad local (m) del punto del monstruo: por delante del triángulo de la meta y del display.</summary>
     public const float MonsterMarkerDepth = -0.008f;
 
     /// <summary>Azul del punto del monstruo, el color con el que ya lo dibujaba el Sensor Trasero.</summary>
@@ -416,7 +417,9 @@ public static class SensorMapView
             new Vector3(-GoalMarkerWidth * 0.5f, -GoalMarkerHeight * 0.5f, 0f),
             new Vector3(GoalMarkerWidth * 0.5f, -GoalMarkerHeight * 0.5f, 0f)
         };
-        mesh.triangles = new[] { 0, 1, 2 };
+        // Orden invertido a propósito: el mapa vive con su +z hacia la pared, así que la cara que ve el
+        // jugador es la −z. Con el orden directo el triángulo quedaba de espaldas y la cámara lo cullaba.
+        mesh.triangles = new[] { 0, 2, 1 };
         mesh.RecalculateNormals();
         mesh.RecalculateBounds();
 
@@ -471,9 +474,11 @@ public static class SensorMapView
         for (int i = 0; i < MonsterMarkerSegments; i++)
         {
             int next = (i + 1) % MonsterMarkerSegments;
+            // Mismo criterio que el triángulo: la cara visible del mapa es la −z, así que el abanico va
+            // en orden invertido para no quedar de espaldas a la cámara.
             triangles[i * 3] = 0;
-            triangles[i * 3 + 1] = i + 1;
-            triangles[i * 3 + 2] = next + 1;
+            triangles[i * 3 + 1] = next + 1;
+            triangles[i * 3 + 2] = i + 1;
         }
 
         var mesh = new Mesh { name = "MonsterMarkerMesh" };
