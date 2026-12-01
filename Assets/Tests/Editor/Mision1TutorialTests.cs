@@ -12,15 +12,16 @@ using Object = UnityEngine.Object;
 /// 6 rocas + 3 paredes, 5 hoyos interiores, 13 lecciones que cubren 3 sensores sin Derecho),
 /// que no haya amenazas, y con física simulada que un piloto automático cruce el mapa de inicio
 /// a meta sin caer (Tareas 5 y 6).
-/// Ritmo de sesión: 5–9 min.
+/// Ritmo de sesión: 3.75–6.75 min (el recorte del 25 % deja la ruta en ~464 m).
 /// </summary>
 public class Mision1TutorialTests
 {
     private const float EdgeProbe = 0.4f;
 
-    // Ritmo de sesión: ver LevelTestDriver.EstimatedSessionSeconds.
-    private const float MinSessionSeconds = 5f * 60f;
-    private const float MaxSessionSeconds = 9f * 60f;
+    // Ritmo de sesión: ver LevelTestDriver.EstimatedSessionSeconds. Ventana recortada un 25 %
+    // con la ruta medida (576 m → 456 m): la sesión baja de ~7.4 a ~5.9 min.
+    private const float MinSessionSeconds = 3.75f * 60f;
+    private const float MaxSessionSeconds = 6.75f * 60f;
 
     private LevelLayout layout;
 
@@ -65,7 +66,7 @@ public class Mision1TutorialTests
         Assert.IsNotNull(route);
         Assert.AreEqual(1, layout.Exits().Count(), "Una sola meta");
 
-        foreach (int row in new[] { 6, 12, 18, 24, 30 })
+        foreach (int row in new[] { 5, 9, 13, 17, 21 })
         {
             Vector2Int gap = route.First(c => c.y == row);
             Assert.IsTrue(layout.FindRoute(layout.Start, goal, new[] { gap }) == null,
@@ -152,10 +153,10 @@ public class Mision1TutorialTests
         Assert.AreEqual(Quaternion.identity, prefab.StartPoint.rotation, "Arranca mirando al norte");
     }
 
-    // ================================================================= Escenarios 5 y 6 — Cruce constante en 5–9 min (se ejecutan en Tareas 5 y 6)
+    // ================================================================= Escenarios 5 y 6 — Cruce constante en la ventana de sesión
 
     [Test]
-    public void Scenario4And6_AutopilotCrossesToTheSingleExit_WithoutFalling_InFiveToNineMinutes()
+    public void Scenario4And6_AutopilotCrossesToTheSingleExit_WithoutFalling_InTheSessionWindow()
     {
         Vector2Int exit = layout.Exits().First();
         LevelTestDriver.DriveResult result = LevelTestDriver.DriveRoute(layout, LoadPrefab(), exit);
@@ -271,10 +272,10 @@ public class Mision1TutorialTests
         }
     }
 
-    // ================================================================= Escenario 5 y 6 — Autopiloto cruza en 5–9 min
+    // ================================================================= Escenario 5 y 6 — Autopiloto cruza en la ventana de sesión
 
     [Test]
-    public void Scenario5And6_AutopilotCrossesTheSinglePath_WithoutFalling_InFiveToNineMinutes()
+    public void Scenario5And6_AutopilotCrossesTheSinglePath_WithoutFalling_InTheSessionWindow()
     {
         Vector2Int goal = layout.Exits().First();
         LevelTestDriver.DriveResult result = LevelTestDriver.DriveRoute(layout, LoadPrefab(), goal);
@@ -282,7 +283,7 @@ public class Mision1TutorialTests
         Assert.IsFalse(result.Destroyed, $"El vehículo cayó en {result.FinalCell}");
         Assert.IsTrue(result.ReachedGoal, $"No llegó a la meta (quedó en {result.FinalCell})");
         float session = LevelTestDriver.EstimatedSessionSeconds(result);
-        Assert.That(session, Is.InRange(5f * 60f, 9f * 60f), $"Sesión de {session:F0} s");
+        Assert.That(session, Is.InRange(MinSessionSeconds, MaxSessionSeconds), $"Sesión de {session:F0} s");
         TestContext.WriteLine($"{result.RouteMeters:F0} m, conducción {result.DriveSeconds:F0} s, sesión {session:F0} s");
     }
 
@@ -371,7 +372,7 @@ public class Mision1TutorialTests
         try
         {
             List<Vector2Int> route = layout.FindRoute(layout.Start, layout.Exits().First());
-            foreach (int row in new[] { 6, 12, 18, 24, 30 })
+            foreach (int row in new[] { 5, 9, 13, 17, 21 })
             {
                 int index = route.FindIndex(c => c.y == row);
                 Assert.GreaterOrEqual(index, 0, $"La ruta pasa por la fila {row}");
