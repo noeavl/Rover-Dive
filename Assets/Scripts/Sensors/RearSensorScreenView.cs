@@ -43,10 +43,17 @@ public class RearSensorScreenView : MonoBehaviour
     [Tooltip("Rectángulo visible del mapa (espacio local): el dibujo se recorta a estos límites.")]
     [SerializeField] private Rect mapBounds = new Rect(-0.42f, -0.26f, 0.84f, 0.44f);
 
+    [Header("Meta")]
+    [Tooltip("Triángulo blanco de la meta. Vacío = la vista lo construye en ejecución bajo el mapa.")]
+    [SerializeField] private Transform goalMarker;
+    [Tooltip("Meta a la que apunta el triángulo. Vacía = se busca en la escena.")]
+    [SerializeField] private GoalBeacon goal;
+
     /// <summary>Radio interior (m) del GDD 16.8.3 (borde interior del abanico), mientras no haya escáner.</summary>
     private const float DefaultInnerRadius = 2.2f;
 
     private bool scannerSearchAttempted;
+    private bool goalSearchAttempted;
     private int shownScanId = -1;
 
     /// <summary>Último escaneo del terreno dibujado (null si no hay escáner).</summary>
@@ -69,6 +76,38 @@ public class RearSensorScreenView : MonoBehaviour
 
     /// <summary>Posición del icono del vehículo en el mapa (m, plano del panel).</summary>
     public Vector2 MapVehiclePosition => mapVehiclePosition;
+
+    /// <summary>Rectángulo del panel al que se recorta el dibujo del mapa.</summary>
+    public Rect MapBounds => mapBounds;
+
+    /// <summary>Marcador triangular blanco de la meta (null mientras no se haya dibujado el mapa).</summary>
+    public Transform GoalMarker => goalMarker;
+
+    /// <summary>True si el triángulo blanco de la meta se ve pegado al borde del mapa.</summary>
+    public bool IsGoalMarkerVisible => IsMapVisible && goalMarker != null && goalMarker.gameObject.activeSelf;
+
+    /// <summary>
+    /// Meta a la que apunta el triángulo. Si queda vacía, la vista la busca una vez en la escena; la
+    /// asignación vacía a propósito (pruebas sin meta) también marca la búsqueda como hecha.
+    /// </summary>
+    public GoalBeacon Goal
+    {
+        get
+        {
+            if (goal == null && !goalSearchAttempted)
+            {
+                goalSearchAttempted = true;
+                goal = FindFirstObjectByType<GoalBeacon>();
+            }
+
+            return goal;
+        }
+        set
+        {
+            goal = value;
+            goalSearchAttempted = true;
+        }
+    }
 
     /// <summary>True mientras el área que el sensor puede escanear (verde) se ve pintada en el mapa.</summary>
     public bool IsScanAreaVisible => IsMapVisible && scanArea != null && scanArea.gameObject.activeSelf;
@@ -222,6 +261,7 @@ public class RearSensorScreenView : MonoBehaviour
         DrawCells();
         DrawMap();
         DrawMonster();
+        DrawGoal();
     }
 
     /// <summary>Apaga todo lo que dibuja la pantalla, sin tocar el estado del sensor ni del minijuego.</summary>
@@ -230,6 +270,7 @@ public class RearSensorScreenView : MonoBehaviour
         if (cellsRoot != null) cellsRoot.SetActive(false);
         if (mapRoot != null) mapRoot.SetActive(false);
         if (monsterMarker != null) monsterMarker.gameObject.SetActive(false);
+        if (goalMarker != null) goalMarker.gameObject.SetActive(false);
         SensorMapView.SetActive(fillBars, false);
         SensorMapView.SetActive(sectorOutline, false);
         SetScanAreaVisible(false);
@@ -457,6 +498,39 @@ public class RearSensorScreenView : MonoBehaviour
         Vector2 point = SensorMapView.MapPoint(mapVehiclePosition, mapScale, new Vector2(local.x, local.z));
         monsterMarker.localPosition = new Vector3(point.x, point.y, monsterMarker.localPosition.z);
         monsterMarker.gameObject.SetActive(true);
+    }
+
+    /// <summary>
+    /// Dibuja el triángulo blanco de la meta pegado al borde del mapa. La meta se busca una vez; su
+    /// posición se pasa al plano del vehículo con el escáner y de ahí al del panel, y el marcador se
+    /// coloca en el borde de <see cref="mapBounds"/> en esa dirección apuntando hacia ella. Solo se
+    /// ve mientras el mapa está visible (fuera del escaneo, sin energía o sin foco, oculto); sin meta
+    /// no se dibuja.
+    /// </summary>
+    private void DrawGoal()
+    {
+        if (goalMarker == null && mapRoot != null)
+        {
+            goalMarker = SensorMapView.EnsureGoalMarker(
+                mapRoot.transform,
+                SensorMapView.FirstMapMaterial(sectorOutline, coverageDots, fillBars));
+        }
+
+        GoalBeacon beacon = Goal;
+        RearTerrainScanner currentScanner = Scanner;
+        if (!IsMapVisible || goalMarker == null || beacon == null || currentScanner == null)
+        {
+            if (goalMarker != null)
+            {
+                goalMarker.gameObject.SetActive(false);
+            }
+
+            return;
+        }
+
+        Vector3 local = currentScanner.transform.InverseTransformPoint(beacon.transform.position);
+        Vector2 goalPoint = SensorMapView.MapPoint(mapVehiclePosition, mapScale, new Vector2(local.x, local.z));
+        SensorMapView.PlaceGoalMarker(goalMarker, mapVehiclePosition, goalPoint, mapBounds);
     }
 
     /// <summary>True si alguna barra activa tiene extremos fuera del rectángulo del mapa.</summary>

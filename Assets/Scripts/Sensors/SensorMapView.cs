@@ -9,6 +9,24 @@ using UnityEngine;
 /// </summary>
 public static class SensorMapView
 {
+    /// <summary>Nombre del marcador triangular de la meta dentro del mapa.</summary>
+    public const string GoalMarkerName = "GoalCompass";
+
+    /// <summary>Ancho (m de pantalla) de la base del triángulo blanco de la meta.</summary>
+    public const float GoalMarkerWidth = 0.03f;
+
+    /// <summary>Alto (m de pantalla) del triángulo blanco de la meta.</summary>
+    public const float GoalMarkerHeight = 0.04f;
+
+    /// <summary>
+    /// Radio (m de pantalla) del círculo que contiene el triángulo: la separación mínima que se deja
+    /// entre su centro y el borde del mapa para que ninguna esquina del marcador se salga.
+    /// </summary>
+    public static float GoalMarkerRadius => 0.5f * Mathf.Sqrt(GoalMarkerWidth * GoalMarkerWidth + GoalMarkerHeight * GoalMarkerHeight);
+
+    /// <summary>Profundidad local (m) del marcador: por delante de las barras y las marcas del mapa.</summary>
+    public const float GoalMarkerDepth = -0.006f;
+
     /// <summary>
     /// Punto del panel (m) que corresponde a un punto del terreno: el icono del vehículo desplazado
     /// por <paramref name="terrainPoint"/> a la escala del mapa.
@@ -306,5 +324,183 @@ public static class SensorMapView
                 item.gameObject.SetActive(active);
             }
         }
+    }
+
+    /// <summary>
+    /// Material del primer elemento visible del mapa (contorno del sector, marcas o relleno), para
+    /// copiar de ahí las propiedades del material del marcador de la meta. Vacío = no hay fuente.
+    /// </summary>
+    public static Material FirstMapMaterial(Transform[] bars, Transform[] marks = null, Transform[] fill = null)
+    {
+        Transform[][] groups = { bars, marks, fill };
+        foreach (Transform[] group in groups)
+        {
+            if (group == null)
+            {
+                continue;
+            }
+
+            foreach (Transform item in group)
+            {
+                if (item == null)
+                {
+                    continue;
+                }
+
+                Renderer renderer = item.GetComponent<Renderer>();
+                if (renderer != null && renderer.sharedMaterial != null)
+                {
+                    return renderer.sharedMaterial;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Construye en ejecución el triángulo blanco de la meta como hijo de <paramref name="mapRoot"/>:
+    /// una malla de tres vértices (punta en +Y, base abajo) y un <see cref="MeshRenderer"/> con un
+    /// material blanco copiado del que usan las barras del propio mapa, así que no hace falta ningún
+    /// asset nuevo ni tocar el prefab. Si el marcador ya existe, lo reutiliza.
+    /// </summary>
+    public static Transform EnsureGoalMarker(Transform mapRoot, Material source)
+    {
+        if (mapRoot == null)
+        {
+            return null;
+        }
+
+        Transform existing = mapRoot.Find(GoalMarkerName);
+        if (existing != null)
+        {
+            return existing;
+        }
+
+        var marker = new GameObject(GoalMarkerName);
+        marker.transform.SetParent(mapRoot, false);
+        marker.transform.localPosition = new Vector3(0f, 0f, GoalMarkerDepth);
+        marker.transform.localRotation = Quaternion.identity;
+        marker.transform.localScale = Vector3.one;
+
+        var mesh = new Mesh { name = "GoalCompassMesh" };
+        mesh.vertices = new[]
+        {
+            new Vector3(0f, GoalMarkerHeight * 0.5f, 0f),
+            new Vector3(-GoalMarkerWidth * 0.5f, -GoalMarkerHeight * 0.5f, 0f),
+            new Vector3(GoalMarkerWidth * 0.5f, -GoalMarkerHeight * 0.5f, 0f)
+        };
+        mesh.triangles = new[] { 0, 1, 2 };
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+
+        var filter = marker.AddComponent<MeshFilter>();
+        filter.sharedMesh = mesh;
+
+        var renderer = marker.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = CreateGoalMaterial(source);
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+
+        marker.SetActive(false);
+        return marker.transform;
+    }
+
+    /// <summary>
+    /// Copia el material de las barras del mapa y lo deja blanco y opaco. Se copia en vez de usar el
+    /// original para no teñir las barras, y se fuerza el modo opaco de URP por si la fuente venía del
+    /// relleno translúcido.
+    /// </summary>
+    private static Material CreateGoalMaterial(Material source)
+    {
+        Material material = source != null
+            ? new Material(source)
+            : new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        material.name = "M_SensorMap_GoalCompass";
+
+        Color white = Color.white;
+        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", white);
+        if (material.HasProperty("_Color")) material.SetColor("_Color", white);
+        if (material.HasProperty("_EmissionColor"))
+        {
+            material.EnableKeyword("_EMISSION");
+            material.SetColor("_EmissionColor", white * 1.5f);
+        }
+
+        if (material.HasProperty("_Surface"))
+        {
+            material.SetFloat("_Surface", 0f);
+            material.SetFloat("_Blend", 0f);
+            material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.Zero);
+            material.SetFloat("_ZWrite", 1f);
+            material.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.renderQueue = -1;
+        }
+
+        return material;
+    }
+
+    /// <summary>
+    /// Coloca el triángulo de la meta pegado al borde del rectángulo del mapa y girado para apuntar
+    /// hacia ella: la dirección se toma del icono del vehículo al punto del mapa donde cae la meta, y
+    /// el marcador se corre hacia dentro lo justo para que todo el triángulo quede dentro del panel.
+    /// Lo oculta si no hay dirección (la meta cae sobre el vehículo) o si el rectángulo no la admite.
+    /// Devuelve true si quedó visible.
+    /// </summary>
+    public static bool PlaceGoalMarker(Transform marker, Vector2 vehiclePosition, Vector2 goalPoint, Rect bounds)
+    {
+        if (marker == null)
+        {
+            return false;
+        }
+
+        Vector2 delta = goalPoint - vehiclePosition;
+        float distance = delta.magnitude;
+        if (distance < 1e-5f)
+        {
+            marker.gameObject.SetActive(false);
+            return false;
+        }
+
+        Vector2 direction = delta / distance;
+        Vector2 origin = new Vector2(
+            Mathf.Clamp(vehiclePosition.x, bounds.xMin, bounds.xMax),
+            Mathf.Clamp(vehiclePosition.y, bounds.yMin, bounds.yMax));
+        float reach = bounds.width + bounds.height;
+        if (!TryClipToBounds(origin, origin + direction * reach, bounds, out _, out Vector2 edge))
+        {
+            marker.gameObject.SetActive(false);
+            return false;
+        }
+
+        // El borde está a `inset` de distancia; el marcador se retira hacia el interior para que su
+        // punta quede justo sobre el borde y el resto del triángulo dentro del mapa.
+        float inset = GoalMarkerRadius;
+        Vector2 position = (edge - direction * inset);
+        position = new Vector2(
+            ClampWithMargin(position.x, bounds.xMin, bounds.xMax, inset),
+            ClampWithMargin(position.y, bounds.yMin, bounds.yMax, inset));
+
+        marker.localPosition = new Vector3(position.x, position.y, marker.localPosition.z);
+        marker.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f);
+        marker.gameObject.SetActive(true);
+        return true;
+    }
+
+    /// <summary>
+    /// Limita <paramref name="value"/> al intervalo [min + margin, max − margin]; si el intervalo no
+    /// existe (rectángulo más pequeño que el margen) deja el centro del rectángulo.
+    /// </summary>
+    private static float ClampWithMargin(float value, float min, float max, float margin)
+    {
+        float innerMin = min + margin;
+        float innerMax = max - margin;
+        if (innerMin > innerMax)
+        {
+            return (min + max) * 0.5f;
+        }
+
+        return Mathf.Clamp(value, innerMin, innerMax);
     }
 }

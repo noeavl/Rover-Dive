@@ -52,11 +52,18 @@ public class FrontSensorScreenView : MonoBehaviour
     [Tooltip("Rectángulo visible del mapa (espacio local): el dibujo se recorta a estos límites.")]
     [SerializeField] private Rect mapBounds = new Rect(-0.44f, -0.26f, 0.88f, 0.52f);
 
+    [Header("Meta")]
+    [Tooltip("Triángulo blanco de la meta. Vacío = la vista lo construye en ejecución bajo el mapa.")]
+    [SerializeField] private Transform goalMarker;
+    [Tooltip("Meta a la que apunta el triángulo. Vacía = se busca en la escena.")]
+    [SerializeField] private GoalBeacon goal;
+
     /// <summary>Radio interior (m) del GDD 16.8.3 (borde interior del cono), mientras no haya escáner.</summary>
     private const float DefaultInnerRadius = 2.2f;
 
     private MaterialPropertyBlock block;
     private bool scannerSearchAttempted;
+    private bool goalSearchAttempted;
     private int shownScanId = -1;
     private bool squareBoxLit;
     private bool triangleBoxLit;
@@ -184,6 +191,35 @@ public class FrontSensorScreenView : MonoBehaviour
     /// <summary>Rectángulo del panel al que se recorta el dibujo del mapa.</summary>
     public Rect MapBounds => mapBounds;
 
+    /// <summary>Marcador triangular blanco de la meta (null mientras no se haya dibujado el mapa).</summary>
+    public Transform GoalMarker => goalMarker;
+
+    /// <summary>True si el triángulo blanco de la meta se ve pegado al borde del mapa.</summary>
+    public bool IsGoalMarkerVisible => IsMapVisible && goalMarker != null && goalMarker.gameObject.activeSelf;
+
+    /// <summary>
+    /// Meta a la que apunta el triángulo. Si queda vacía, la vista la busca una vez en la escena; la
+    /// asignación vacía a propósito (pruebas sin meta) también marca la búsqueda como hecha.
+    /// </summary>
+    public GoalBeacon Goal
+    {
+        get
+        {
+            if (goal == null && !goalSearchAttempted)
+            {
+                goalSearchAttempted = true;
+                goal = FindFirstObjectByType<GoalBeacon>();
+            }
+
+            return goal;
+        }
+        set
+        {
+            goal = value;
+            goalSearchAttempted = true;
+        }
+    }
+
     /// <summary>
     /// Alcance (m de terreno) que dibuja la barra de relleno de la muestra <paramref name="index"/>:
     /// distancia del icono del vehículo al extremo dibujado de la barra, o 0 si esa muestra no se ve.
@@ -301,12 +337,15 @@ public class FrontSensorScreenView : MonoBehaviour
             // entero durante el escaneo (S5-20, sin texto).
             HideMinigame();
             DrawMap(sensor);
-            return;
+        }
+        else
+        {
+            // Intento en curso: solo el minijuego; el mapa se apaga entero.
+            ShowMinigame();
+            HideMap();
         }
 
-        // Intento en curso: solo el minijuego; el mapa se apaga entero.
-        ShowMinigame();
-        HideMap();
+        DrawGoal();
     }
 
     private void LateUpdate()
@@ -343,6 +382,9 @@ public class FrontSensorScreenView : MonoBehaviour
 
         if (mapRoot != null)
             mapRoot.SetActive(false);
+
+        if (goalMarker != null)
+            goalMarker.gameObject.SetActive(false);
 
         for (int slot = 0; slot < ShapeClassificationMinigame.FigureCount; slot++)
         {
@@ -520,6 +562,39 @@ public class FrontSensorScreenView : MonoBehaviour
             CoverageAreaMinRadius = 0f;
             CoverageAreaAngularSpan = 0f;
         }
+    }
+
+    /// <summary>
+    /// Dibuja el triángulo blanco de la meta pegado al borde del mapa del cono. La meta se busca una
+    /// vez; su posición se pasa al plano del vehículo con el escáner y de ahí al del panel, y el
+    /// marcador se coloca en el borde de <see cref="mapBounds"/> en esa dirección apuntando hacia
+    /// ella. Solo se ve mientras el mapa está visible (fuera del escaneo, sin energía o sin foco,
+    /// oculto); sin meta no se dibuja.
+    /// </summary>
+    private void DrawGoal()
+    {
+        if (goalMarker == null && mapRoot != null)
+        {
+            goalMarker = SensorMapView.EnsureGoalMarker(
+                mapRoot.transform,
+                SensorMapView.FirstMapMaterial(sectorOutline, coverageDots, fillBars));
+        }
+
+        GoalBeacon beacon = Goal;
+        FrontTerrainScanner currentScanner = Scanner;
+        if (!IsMapVisible || goalMarker == null || beacon == null || currentScanner == null)
+        {
+            if (goalMarker != null)
+            {
+                goalMarker.gameObject.SetActive(false);
+            }
+
+            return;
+        }
+
+        Vector3 local = currentScanner.transform.InverseTransformPoint(beacon.transform.position);
+        Vector2 goalPoint = SensorMapView.MapPoint(mapVehiclePosition, mapScale, new Vector2(local.x, local.z));
+        SensorMapView.PlaceGoalMarker(goalMarker, mapVehiclePosition, goalPoint, mapBounds);
     }
 
     /// <summary>

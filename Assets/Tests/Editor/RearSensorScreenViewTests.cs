@@ -320,8 +320,9 @@ public class RearSensorScreenViewTests
     [Test]
     public void Screen_DrawsTheCoverageFan_OnFlatGround()
     {
-        // La curva real del Trasero (16 m justo atrás, ≈35 m en el borde del abanico): con el mapa
-        // centrado en el display, el abanico completo cabe y deja sus puntos de cobertura a la vista.
+        // La curva compartida 50/16 (la que usa el Izquierdo): 16 m justo atrás y ≈35 m en el borde
+        // del abanico; con el mapa centrado en el display, el abanico completo cabe y deja sus puntos
+        // de cobertura a la vista.
         scanner.ConfigureCoverage(50f, 16f, 70f);
         AddFlatGround();
         rearScreen.BeginFocus();
@@ -680,5 +681,89 @@ public class RearSensorScreenViewTests
             Assert.AreNotEqual("MapCaption", text.gameObject.name,
                 "la pantalla del sensor no debe llevar el texto de borde de terreno firme");
         }
+    }
+
+    // ── Triángulo blanco de la meta ───────────────────────────────────────
+
+    /// <summary>Meta de prueba en el mundo; cada prueba la destruye al terminar.</summary>
+    private static GoalBeacon AddGoal(Vector3 worldPosition)
+    {
+        var goalGO = new GameObject("Goal_Test_Rear");
+        goalGO.transform.SetPositionAndRotation(worldPosition, Quaternion.identity);
+        return goalGO.AddComponent<GoalBeacon>();
+    }
+
+    [Test]
+    public void GoalMarker_IsAWhiteTriangleOnTheRearEdge_PointingAtTheGoal()
+    {
+        scanner.ConfigureCoverage(50f, 50f, 70f);
+        AddFlatGround();
+        GoalBeacon goal = AddGoal(VehiclePosition + new Vector3(0f, 0f, -30f));
+        view.Goal = goal;
+
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsGoalMarkerVisible, "Con meta y mapa a la vista, el triángulo se ve");
+        Transform marker = view.GoalMarker;
+        Assert.IsNotNull(marker, "El marcador se construye en ejecución");
+        Assert.AreSame(view.MapRoot.transform, marker.parent, "El marcador cuelga del mapa");
+
+        // Malla de tres vértices y material blanco copiado de las barras del mapa.
+        MeshFilter filter = marker.GetComponent<MeshFilter>();
+        Assert.IsNotNull(filter, "El marcador necesita su malla");
+        Assert.IsNotNull(filter.sharedMesh);
+        Assert.AreEqual(3, filter.sharedMesh.vertexCount, "Un triángulo: tres vértices");
+        MeshRenderer renderer = marker.GetComponent<MeshRenderer>();
+        Assert.IsNotNull(renderer, "El marcador necesita su renderer");
+        Color color = renderer.sharedMaterial.HasProperty("_BaseColor")
+            ? renderer.sharedMaterial.GetColor("_BaseColor")
+            : renderer.sharedMaterial.color;
+        Assert.Greater(color.r, 0.9f, "Blanco");
+        Assert.Greater(color.g, 0.9f, "Blanco");
+        Assert.Greater(color.b, 0.9f, "Blanco");
+
+        // Dentro del panel, del lado de la meta (detrás del vehículo) y pegado al borde.
+        Rect bounds = view.MapBounds;
+        Vector3 p = marker.localPosition;
+        Assert.IsTrue(bounds.Contains(new Vector2(p.x, p.y)), "Nunca fuera del rectángulo del mapa");
+        Assert.Less(p.y, view.MapVehiclePosition.y, "El triángulo queda del lado de la meta (atrás)");
+        Assert.AreEqual(bounds.yMin + SensorMapView.GoalMarkerRadius, p.y, 1e-3f, "Pegado al borde trasero");
+
+        // Girado para apuntar hacia la meta: su punta (+Y local) mira hacia atrás.
+        Vector3 tip = marker.localRotation * Vector3.up;
+        Assert.Greater(Vector3.Dot(tip, Vector3.down), 0.99f, "Apunta a la meta");
+
+        Object.DestroyImmediate(goal.gameObject);
+    }
+
+    [Test]
+    public void GoalMarker_IsHiddenWithoutGoalAndDuringTheMinigame()
+    {
+        scanner.ConfigureCoverage(50f, 50f, 70f);
+        AddFlatGround();
+
+        // Sin meta no se dibuja (la asignación vacía evita buscar la de la escena).
+        view.Goal = null;
+        rearScreen.BeginFocus();
+        view.Refresh();
+        Assert.IsFalse(view.IsGoalMarkerVisible, "Sin meta no hay triángulo");
+        Assert.IsTrue(view.IsCellsVisible, "El intento sigue en su pantalla de casillas");
+
+        GoalBeacon goal = AddGoal(VehiclePosition + new Vector3(0f, 0f, -30f));
+        view.Goal = goal;
+        view.Refresh();
+        Assert.IsFalse(view.IsGoalMarkerVisible, "Durante el minijuego tampoco se dibuja");
+
+        Solve();
+        view.Refresh();
+        Assert.IsTrue(view.IsGoalMarkerVisible, "Al arrancar el escaneo aparece el mapa con el triángulo");
+
+        rearScreen.EndFocus();
+        view.Refresh();
+        Assert.IsFalse(view.IsGoalMarkerVisible, "Sin foco, todo apagado");
+
+        Object.DestroyImmediate(goal.gameObject);
     }
 }
