@@ -23,7 +23,15 @@ public class VehicleMovementController : MonoBehaviour
     [Tooltip("Controlador de la palanca de dirección.")]
     [SerializeField] private DirectionLeverController directionLever;
 
+    [Header("Límite de terreno (cierre S6)")]
+    [Tooltip("Capas que cuentan como suelo firme para detectar el borde que detiene al vehículo.")]
+    [SerializeField] private LayerMask terrainLayers = ~0;
+
+    [Tooltip("Holgura (m) por delante de la huella con la que se sondea el borde del terreno firme.")]
+    [SerializeField, Min(0f)] private float limitEdgeMargin = TerrainLimit.DefaultEdgeMargin;
+
     private Rigidbody rb;
+    private BoxCollider chasis;
     private Marcha currentMarcha = Marcha.N;
     private DireccionPalanca currentDirection = DireccionPalanca.Ninguna;
 
@@ -71,6 +79,15 @@ public class VehicleMovementController : MonoBehaviour
         get => currentDirection;
         set => currentDirection = value;
     }
+
+    /// <summary>
+    /// True si el borde del terreno firme detuvo al vehículo en el último <see cref="ApplyMovementStep"/>.
+    /// Lo lee el aviso de tope (<see cref="VehicleTerrainGuard"/>) para no mirar el suelo por su cuenta.
+    /// </summary>
+    public bool BlockedByLimitThisStep { get; private set; }
+
+    /// <summary>Colisionador del chasis, del que sale la huella que se sondea contra el borde del terreno.</summary>
+    private BoxCollider Chassis => chasis ??= GetComponent<BoxCollider>();
 
     /// <summary>
     /// Permite o suprime la propulsión del vehículo sin tocar las palancas (S4-02). Con energía 0 el
@@ -462,6 +479,18 @@ public class VehicleMovementController : MonoBehaviour
                 float newYawBrake = Mathf.MoveTowards(currentYawDegBrake, 0f, angDecStep);
                 rb.angularVelocity = new Vector3(0f, newYawBrake * Mathf.Deg2Rad, 0f);
             }
+        }
+
+        // El borde del terreno firme detiene el paso motriz: si avanzar con la velocidad horizontal actual
+        // sacaría la huella del vehículo del suelo firme, se anula la velocidad horizontal y se conserva la
+        // gravedad en Y. El giro (rb.angularVelocity) no se toca: sobre el filo todavía puede orientarse
+        // para buscar una salida. Corre al final del paso para que las pruebas que llaman a este método lo
+        // hereden sin wiring nuevo.
+        Vector3 horizontal = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
+        BlockedByLimitThisStep = TerrainLimit.Blocks(transform, Chassis, horizontal, terrainLayers, limitEdgeMargin);
+        if (BlockedByLimitThisStep)
+        {
+            rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
         }
     }
 }

@@ -39,6 +39,7 @@ public class VehicleTerrainGuard : MonoBehaviour
     [SerializeField, Min(0f)] private float audioFadeOut = 2.5f;
 
     private Rigidbody body;
+    private VehicleMovementController movement;
     private float lastImpactTime = float.NegativeInfinity;
 
     /// <summary>True desde que el vehículo queda destruido. Ya no responde a los mandos.</summary>
@@ -81,12 +82,17 @@ public class VehicleTerrainGuard : MonoBehaviour
     private void Awake()
     {
         body = GetComponent<Rigidbody>();
+
+        // El paso motriz avisa aquí cuando el borde del terreno firme detuvo al vehículo (cierre S6).
+        movement = GetComponent<VehicleMovementController>();
     }
 
     private void FixedUpdate()
     {
+        // La caída por barranco todavía no se resuelve aquí (llega en la Tarea 2): por ahora la guardia
+        // solo avisa cuando el paso motriz chocó con el borde del terreno firme.
         if (suspended) return;
-        EvaluateTerrain();
+        if (movement != null && movement.BlockedByLimitThisStep) NotifyLimitCue();
     }
 
     private void OnCollisionEnter(Collision collision)
@@ -142,6 +148,27 @@ public class VehicleTerrainGuard : MonoBehaviour
         return true;
     }
 
+    /// <summary>
+    /// Aviso de tope (cierre S6): el borde del terreno firme detuvo al vehículo. Reutiliza el Impacto —el
+    /// único sonido de golpe del proyecto— y su mismo enfriamiento, para no repetirlo mientras el vehículo
+    /// empuja contra el filo. Se separa de <see cref="HandleCollision"/> porque el tope no es un choque
+    /// físico fino: lo decide <see cref="TerrainLimit"/> sobre el paso motriz.
+    /// </summary>
+    private void NotifyLimitCue()
+    {
+        float now = Time.time;
+        if (now - lastImpactTime < impactCooldown)
+        {
+            return;
+        }
+
+        lastImpactTime = now;
+        if (CabinAudioController.Instance != null)
+        {
+            CabinAudioController.Instance.PlayImpact();
+        }
+    }
+
     /// <summary>Destruye el vehículo por caída (S4-05): atajo de <see cref="Destroy"/>.</summary>
     public void DestroyByFall()
     {
@@ -169,7 +196,11 @@ public class VehicleTerrainGuard : MonoBehaviour
 
     private void EndControl()
     {
-        VehicleMovementController movement = GetComponent<VehicleMovementController>();
+        if (movement == null)
+        {
+            movement = GetComponent<VehicleMovementController>();
+        }
+
         if (movement != null)
         {
             movement.CurrentMarcha = Marcha.N;
