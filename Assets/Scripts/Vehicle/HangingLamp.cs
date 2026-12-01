@@ -4,7 +4,13 @@ using UnityEngine;
 /// Foco colgante de la cabina con física real (S2-04). Se coloca en el punto de anclaje del techo,
 /// hijo de Rover_Vehicle. Al iniciar separa el cuerpo del foco a la raíz de la escena, le añade un
 /// Rigidbody y lo cuelga del Rigidbody del vehículo con un ConfigurableJoint: la inercia del vehículo
-/// al acelerar, frenar o chocar lo balancea, y el límite angular impide que suba por encima del techo.
+/// al acelerar, frenar o chocar lo balancea.
+/// <para>
+/// El joint no basta como tope: un límite angular blando se penetra en un golpe fuerte y la combinación de
+/// varios ejes puede abrir más el ángulo que el propio límite. La garantía es <see cref="EnforceSwingCone"/>,
+/// que en cada paso de física devuelve la bombilla al borde del cono de balanceo y le quita la velocidad
+/// hacia afuera. El foco sigue sin empujar el chasis: la garantía no es la colisión, sino esa comprobación.
+/// </para>
 /// </summary>
 public class HangingLamp : MonoBehaviour
 {
@@ -154,13 +160,41 @@ public class HangingLamp : MonoBehaviour
         joint.xMotion = ConfigurableJointMotion.Locked;
         joint.yMotion = ConfigurableJointMotion.Locked;
         joint.zMotion = ConfigurableJointMotion.Locked;
-        joint.angularXMotion = ConfigurableJointMotion.Free;
+
+        // Ningún eje queda libre: un giro sin tope sobre el cable combinado con los ejes limitados abre el cono
+        // más de la cuenta. El giro sobre el cable (X, eje vertical del cuerpo) se limita en vez de bloquearse
+        // porque una lámpara colgada gira sobre sí misma con naturalidad y ese giro no mueve el centro de masas
+        // —no agranda el cono—; bloquearlo dejaría el mece rígido.
+        var limit = new SoftJointLimit { limit = swingLimit, bounciness = 0f, contactDistance = 2f };
+        var lowLimit = new SoftJointLimit { limit = -swingLimit, bounciness = 0f, contactDistance = 2f };
+        joint.angularXMotion = ConfigurableJointMotion.Limited;
         joint.angularYMotion = ConfigurableJointMotion.Limited;
         joint.angularZMotion = ConfigurableJointMotion.Limited;
-
-        var limit = new SoftJointLimit { limit = swingLimit, bounciness = 0f, contactDistance = 2f };
+        joint.lowAngularXLimit = lowLimit;
+        joint.highAngularXLimit = limit;
         joint.angularYLimit = limit;
         joint.angularZLimit = limit;
+
+        // El acotado también corre justo después de cada paso de física (el joint limita por eje y la
+        // combinación de los tres abre más ángulo que el cono). En pruebas de edición el bucle del jugador no
+        // existe: el arnés llama a EnforceSwingCone() tras Physics.Simulate para replicar este orden.
+        if (Application.isPlaying)
+            StartCoroutine(EnforceAfterPhysics());
+    }
+
+    /// <summary>
+    /// Acota el cono después de cada paso de física, en el bucle del jugador. La corrección del <see cref="Tick"/>
+    /// llega al paso siguiente; esta la adelanta para que lo dibujado en el fotograma nunca esté fuera del cono.
+    /// </summary>
+    private System.Collections.IEnumerator EnforceAfterPhysics()
+    {
+        var step = new WaitForFixedUpdate();
+        while (true)
+        {
+            yield return step;
+            if (lampRb != null && vehicleBody != null)
+                EnforceSwingCone();
+        }
     }
 
     private void FixedUpdate()
@@ -181,11 +215,13 @@ public class HangingLamp : MonoBehaviour
         mount.MovePosition(transform.position);
         mount.MoveRotation(transform.rotation);
 
-        // Balanceo real dentro de la cabina (S6-03): la dirección del anclaje al centro de masas. Solo
-        // lectura; no toca fuerzas ni el movimiento del foco.
+        // Garantía dura del contrato: tras mover el soporte, la bombilla vuelve al cono si se ha salido.
+        EnforceSwingCone();
+
+        // Balanceo real dentro de la cabina (S6-03): la dirección del anclaje al centro de masas. Se lee
+        // después del acotado para que nunca reporte un ángulo imposible. Solo lectura; no toca el movimiento.
         Vector3 hang = lampRb.worldCenterOfMass - transform.position;
-        Vector3 local = vehicleBody.transform.InverseTransformVector(hang);
-        SwingAngle = Mathf.Atan2(new Vector2(local.x, local.z).magnitude, Mathf.Max(0.01f, -local.y)) * Mathf.Rad2Deg;
+        SwingAngle = ConeAngleDegrees(vehicleBody.transform.InverseTransformDirection(hang));
 
         Vector3 localVel = vehicleBody.transform.InverseTransformDirection(vehicleBody.linearVelocity);
         localVel.y = 0f;
@@ -228,6 +264,61 @@ public class HangingLamp : MonoBehaviour
         Vector3 accel = vehicleBody.transform.TransformDirection(new Vector3(tilt.x, 0f, tilt.y)) * Physics.gravity.magnitude;
         lampRb.AddForce(accel * holdWeight, ForceMode.Acceleration);
         lampRb.AddTorque(-(lampRb.angularVelocity - vehicleBody.angularVelocity) * holdDamping * holdWeight, ForceMode.Acceleration);
+    }
+
+    /// <summary>
+    /// Devuelve la bombilla al borde del cono de balanceo si en este paso se ha salido, y le quita la velocidad
+    /// hacia afuera dejando la tangencial para que el mece siga natural. Se mide en el marco del vehículo: la
+    /// dirección del anclaje al centro de masas y el ángulo con la vertical de la cabina, con
+    /// <see cref="rodLength"/> como radio del cono.
+    /// <para>
+    /// El cuerpo gira sobre el anclaje (el pivote del joint) en vez de teletransportarse a otro sitio: así la
+    /// corrección es la mínima —solo el ángulo que sobra, mismo acimut— y no rompe el bloqueo de traslación, que
+    /// mantiene el foco colgado del techo. La traslación está bloqueada por el joint, de modo que el centro de
+    /// masas solo se aleja del anclaje girando: esa velocidad es la que se cancela.
+    /// </para>
+    /// </summary>
+    public void EnforceSwingCone()
+    {
+        Vector3 anchorWorld = transform.position;
+        Vector3 rodWorld = lampRb.worldCenterOfMass - anchorWorld;
+        if (rodWorld.sqrMagnitude < 1e-8f)
+            return;
+
+        Transform frame = vehicleBody.transform;
+        Vector3 rodLocal = frame.InverseTransformDirection(rodWorld);
+        if (ConeAngleDegrees(rodLocal) <= swingLimit + 1e-3f)
+            return;
+
+        // Se conserva el acimut del balanceo y se deja la inclinación exactamente en el borde del cono.
+        Vector3 azimuth = new Vector3(rodLocal.x, 0f, rodLocal.z);
+        if (azimuth.sqrMagnitude < 1e-8f)
+            azimuth = Vector3.forward;          // bombilla justo sobre el anclaje: cualquier acimut sirve
+        azimuth.Normalize();
+
+        float limit = swingLimit * Mathf.Deg2Rad;
+        Vector3 targetDown = frame.TransformDirection(azimuth * Mathf.Sin(limit) + Vector3.down * Mathf.Cos(limit));
+
+        // El cable pasa a apuntar al borde del cono: el centro de masas queda en el radio de rodLength.
+        Quaternion corrected = Quaternion.FromToRotation(lampRb.rotation * Vector3.down, targetDown) * lampRb.rotation;
+        lampRb.position = anchorWorld;
+        lampRb.rotation = corrected;
+
+        // Velocidad con la que el ángulo se abría: giro relativo a la cabina alrededor de la tangente del cono.
+        Vector3 tangentLocal = Vector3.Cross(Vector3.down, azimuth);
+        if (tangentLocal.sqrMagnitude < 1e-8f)
+            return;
+        Vector3 tangentWorld = frame.TransformDirection(tangentLocal.normalized);
+        Vector3 relativeAngular = lampRb.angularVelocity - vehicleBody.angularVelocity;
+        float outward = Vector3.Dot(relativeAngular, tangentWorld);
+        if (outward > 0f)
+            lampRb.angularVelocity -= tangentWorld * outward;
+    }
+
+    /// <summary>Ángulo (grados) de una dirección local con la vertical de la cabina: el balanceo del péndulo.</summary>
+    private static float ConeAngleDegrees(Vector3 rodLocal)
+    {
+        return Mathf.Atan2(new Vector2(rodLocal.x, rodLocal.z).magnitude, -rodLocal.y) * Mathf.Rad2Deg;
     }
 
     /// <summary>

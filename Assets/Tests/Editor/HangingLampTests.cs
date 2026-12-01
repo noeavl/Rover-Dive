@@ -3,7 +3,8 @@ using UnityEngine;
 
 /// <summary>
 /// Pruebas del foco colgante con física (S2-04): balanceo por inercia al acelerar, sacudida al chocar,
-/// retorno al centro y límite que impide atravesar el techo.
+/// retorno al centro y la garantía del cono: el foco nunca se sale de su cono de balanceo, ni con un golpe
+/// violento ni con una sacudida sostenida, y por tanto no puede atravesar las paredes ni el techo de la cabina.
 /// </summary>
 public class HangingLampTests
 {
@@ -48,6 +49,21 @@ public class HangingLampTests
     {
         lamp.Tick(Dt);
         Physics.Simulate(Dt);
+        // En el bucle del jugador el foco se acota justo después de cada paso de física
+        // (corrutina WaitForFixedUpdate); aquí se replica ese orden a mano.
+        lamp.EnforceSwingCone();
+    }
+
+    /// <summary>
+    /// Ángulo real del péndulo medido en la geometría del cuerpo (anclaje → centro de masas), relativo a la
+    /// vertical de la cabina. Es la medida que exige el contrato: no se apoya en <see cref="HangingLamp.SwingAngle"/>,
+    /// que se lee antes del paso de física.
+    /// </summary>
+    private float MeasuredSwingAngle()
+    {
+        Vector3 hang = lamp.LampRigidbody.worldCenterOfMass - lamp.transform.position;
+        Vector3 local = vehicleRb.transform.InverseTransformDirection(hang);
+        return Mathf.Atan2(new Vector2(local.x, local.z).magnitude, -local.y) * Mathf.Rad2Deg;
     }
 
     private void Step(int steps)
@@ -165,5 +181,81 @@ public class HangingLampTests
             maxY = Mathf.Max(maxY, lamp.LampRigidbody.worldCenterOfMass.y - (vehicleRb.position.y + 2f));
         }
         Assert.LessOrEqual(maxY, 0.01f, "La bombilla no puede subir por encima del anclaje del techo.");
+    }
+
+    [Test]
+    public void Joint_HasNoFreeAxis_SoTheLampCannotTwirlBeyondItsLimit()
+    {
+        // El eje libre del cable permitía que el giro sin tope, combinado con los ejes limitados, abriera el
+        // cono más de la cuenta: ningún eje queda libre. El giro sobre el cable se limita (no se bloquea) para
+        // que la lámpara siga girando sobre sí misma sin enrollarse.
+        Assert.AreNotEqual(ConfigurableJointMotion.Free, lamp.Joint.angularXMotion,
+            "el eje del cable no puede quedar libre");
+        Assert.AreEqual(ConfigurableJointMotion.Limited, lamp.Joint.angularXMotion);
+        Assert.LessOrEqual(lamp.Joint.highAngularXLimit.limit, lamp.SwingLimit + 0.01f);
+        Assert.GreaterOrEqual(lamp.Joint.lowAngularXLimit.limit, -lamp.SwingLimit - 0.01f);
+        Assert.LessOrEqual(lamp.Joint.angularYLimit.limit, lamp.SwingLimit + 0.01f);
+        Assert.LessOrEqual(lamp.Joint.angularZLimit.limit, lamp.SwingLimit + 0.01f);
+    }
+
+    [Test]
+    public void Impact_ViolentDeltaVInOneStep_LampNeverLeavesTheSwingCone()
+    {
+        vehicleRb.linearVelocity = new Vector3(0f, 0f, 5f);
+        Step(150);
+
+        // Golpe violento de los que reporta el PM: el vehículo cambia más de 10 m/s en un solo paso.
+        vehicleRb.linearVelocity = new Vector3(-12f, 2f, -9f);
+        vehicleRb.position += vehicleRb.linearVelocity * Dt;
+        Physics.SyncTransforms();
+        Assert.Greater((new Vector3(-12f, 2f, -9f) - new Vector3(0f, 0f, 5f)).magnitude, 10f,
+            "la prueba debe aplicar un cambio de al menos 10 m/s en un paso");
+
+        float max = 0f;
+        for (int i = 0; i < 300; i++)
+        {
+            Advance();
+            max = Mathf.Max(max, MeasuredSwingAngle());
+            Assert.LessOrEqual(MeasuredSwingAngle(), lamp.SwingLimit + 0.5f,
+                "la bombilla se salió del cono en el paso " + i);
+            Assert.LessOrEqual(lamp.SwingAngle, lamp.SwingLimit + 0.5f,
+                "el ángulo reportado no puede ser imposible en el paso " + i);
+        }
+
+        Assert.GreaterOrEqual(max, lamp.SwingLimit - 2f,
+            "el golpe tiene que llevar el foco al borde del cono; si no, la prueba no comprueba nada");
+    }
+
+    [Test]
+    public void SustainedShake_LateralVerticalAndYaw_LampNeverLeavesTheSwingCone()
+    {
+        float max = 0f;
+        for (int i = 0; i < 600; i++)
+        {
+            // Sacudida sostenida en las tres direcciones, con relevos bruscos y giro de la cabina.
+            int phase = (i / 5) % 6;
+            Vector3 velocity = phase switch
+            {
+                0 => new Vector3(9f, 0f, 0f),
+                1 => new Vector3(-9f, 0f, 0f),
+                2 => new Vector3(0f, 7f, 0f),
+                3 => new Vector3(0f, -7f, 0f),
+                4 => new Vector3(0f, 0f, 9f),
+                _ => new Vector3(0f, 0f, -9f),
+            };
+            vehicleRb.linearVelocity = velocity;
+            vehicleRb.rotation = Quaternion.Euler(0f, Mathf.Sin(i * 0.05f) * 12f, 0f);
+            vehicleRb.position += velocity * Dt;
+            Physics.SyncTransforms();
+
+            Advance();
+            float angle = MeasuredSwingAngle();
+            max = Mathf.Max(max, angle);
+            Assert.LessOrEqual(angle, lamp.SwingLimit + 0.5f, "la bombilla se salió del cono en el paso " + i);
+            Assert.LessOrEqual(lamp.SwingAngle, lamp.SwingLimit + 0.5f, "ángulo imposible en el paso " + i);
+        }
+
+        Assert.GreaterOrEqual(max, lamp.SwingLimit - 2f,
+            "la sacudida tiene que llevar el foco al borde del cono; si no, la prueba no comprueba nada");
     }
 }
