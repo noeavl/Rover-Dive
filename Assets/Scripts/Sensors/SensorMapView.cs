@@ -1,11 +1,14 @@
 using UnityEngine;
 
 /// <summary>
-/// Dibujo compartido del mapa topográfico del Sensor Izquierdo (S3-06) y del Sensor Trasero (S3-08):
-/// pasa los puntos del terreno al plano del panel, coloca y recorta las barras del relleno y del
+/// Dibujo compartido del mapa topográfico de los tres sensores (Frente S3-04, Izquierdo S3-06 y Trasero
+/// S3-08): pasa los puntos del terreno al plano del panel, coloca y recorta las barras del relleno y del
 /// contorno del sector, arma el área que el sensor puede escanear y cuenta lo que quedó a la vista.
-/// Solo dibuja: el rectángulo de recorte lo decide cada vista y se recibe como parámetro, porque el
-/// Izquierdo lo deriva del escáner y la escala mientras el Trasero usa el rectángulo fijo del panel.
+/// También construye y coloca en ejecución los dos marcadores de la pantalla: el triángulo blanco de la
+/// meta y el punto azul del monstruo, que se ve en su posición real dentro de la cobertura y pegado al
+/// borde del mapa cuando queda fuera. Solo dibuja: el rectángulo de recorte lo decide cada vista y se
+/// recibe como parámetro, porque el Izquierdo lo deriva del escáner y la escala mientras el Frente y el
+/// Trasero usan el rectángulo fijo del panel.
 /// </summary>
 public static class SensorMapView
 {
@@ -26,6 +29,27 @@ public static class SensorMapView
 
     /// <summary>Profundidad local (m) del marcador: por delante de las barras y las marcas del mapa.</summary>
     public const float GoalMarkerDepth = -0.006f;
+
+    /// <summary>Nombre del punto azul del monstruo dentro del mapa (el mismo en los tres sensores).</summary>
+    public const string MonsterMarkerName = "MonsterMarker";
+
+    /// <summary>Diámetro (m de pantalla) del punto azul del monstruo: el mismo que ya usa el Trasero.</summary>
+    public const float MonsterMarkerDiameter = 0.02f;
+
+    /// <summary>
+    /// Radio (m de pantalla) del punto del monstruo: la separación mínima que se deja entre su centro y
+    /// el borde del mapa cuando el monstruo queda fuera de la cobertura.
+    /// </summary>
+    public static float MonsterMarkerRadius => 0.5f * MonsterMarkerDiameter;
+
+    /// <summary>Profundidad local (m) del punto del monstruo: por delante del triángulo de la meta.</summary>
+    public const float MonsterMarkerDepth = -0.008f;
+
+    /// <summary>Azul del punto del monstruo, el color con el que ya lo dibujaba el Sensor Trasero.</summary>
+    public static readonly Color MonsterMarkerColor = new Color(0.2f, 0.55f, 1f);
+
+    /// <summary>Segmentos del contorno del punto del monstruo (abanico de triángulos).</summary>
+    private const int MonsterMarkerSegments = 24;
 
     /// <summary>
     /// Punto del panel (m) que corresponde a un punto del terreno: el icono del vehículo desplazado
@@ -400,7 +424,7 @@ public static class SensorMapView
         filter.sharedMesh = mesh;
 
         var renderer = marker.AddComponent<MeshRenderer>();
-        renderer.sharedMaterial = CreateGoalMaterial(source);
+        renderer.sharedMaterial = CreateMarkerMaterial(source, "M_SensorMap_GoalCompass", Color.white, 1.5f);
         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         renderer.receiveShadows = false;
 
@@ -409,24 +433,85 @@ public static class SensorMapView
     }
 
     /// <summary>
-    /// Copia el material de las barras del mapa y lo deja blanco y opaco. Se copia en vez de usar el
-    /// original para no teñir las barras, y se fuerza el modo opaco de URP por si la fuente venía del
-    /// relleno translúcido.
+    /// Construye en ejecución el punto azul del monstruo como hijo de <paramref name="mapRoot"/>: un
+    /// disco de <see cref="MonsterMarkerDiameter"/> con un <see cref="MeshRenderer"/> de material azul
+    /// copiado del que usan las barras del propio mapa, así que los tres sensores lo dibujan igual sin
+    /// asset nuevo ni cambios en los prefabs. Si el marcador ya existe (el Trasero lo trae serializado),
+    /// lo reutiliza.
     /// </summary>
-    private static Material CreateGoalMaterial(Material source)
+    public static Transform EnsureMonsterMarker(Transform mapRoot, Material source)
+    {
+        if (mapRoot == null)
+        {
+            return null;
+        }
+
+        Transform existing = mapRoot.Find(MonsterMarkerName);
+        if (existing != null)
+        {
+            return existing;
+        }
+
+        var marker = new GameObject(MonsterMarkerName);
+        marker.transform.SetParent(mapRoot, false);
+        marker.transform.localPosition = new Vector3(0f, 0f, MonsterMarkerDepth);
+        marker.transform.localRotation = Quaternion.identity;
+        marker.transform.localScale = Vector3.one;
+
+        // Disco en el plano del panel: un vértice central y un anillo; el abanico cierra el contorno.
+        var vertices = new Vector3[MonsterMarkerSegments + 1];
+        vertices[0] = Vector3.zero;
+        for (int i = 0; i < MonsterMarkerSegments; i++)
+        {
+            float radians = i * Mathf.PI * 2f / MonsterMarkerSegments;
+            vertices[i + 1] = new Vector3(Mathf.Cos(radians), Mathf.Sin(radians), 0f) * MonsterMarkerRadius;
+        }
+
+        var triangles = new int[MonsterMarkerSegments * 3];
+        for (int i = 0; i < MonsterMarkerSegments; i++)
+        {
+            int next = (i + 1) % MonsterMarkerSegments;
+            triangles[i * 3] = 0;
+            triangles[i * 3 + 1] = i + 1;
+            triangles[i * 3 + 2] = next + 1;
+        }
+
+        var mesh = new Mesh { name = "MonsterMarkerMesh" };
+        mesh.vertices = vertices;
+        mesh.triangles = triangles;
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+
+        var filter = marker.AddComponent<MeshFilter>();
+        filter.sharedMesh = mesh;
+
+        var renderer = marker.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = CreateMarkerMaterial(source, "M_SensorMap_MonsterMarker", MonsterMarkerColor, 1.5f);
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+
+        marker.SetActive(false);
+        return marker.transform;
+    }
+
+    /// <summary>
+    /// Copia el material de las barras del mapa, lo tiñe del color del marcador y lo deja opaco. Se
+    /// copia en vez de usar el original para no teñir las barras, y se fuerza el modo opaco de URP por
+    /// si la fuente venía del relleno translúcido.
+    /// </summary>
+    private static Material CreateMarkerMaterial(Material source, string name, Color color, float emission)
     {
         Material material = source != null
             ? new Material(source)
             : new Material(Shader.Find("Universal Render Pipeline/Lit"));
-        material.name = "M_SensorMap_GoalCompass";
+        material.name = name;
 
-        Color white = Color.white;
-        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", white);
-        if (material.HasProperty("_Color")) material.SetColor("_Color", white);
+        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
+        if (material.HasProperty("_Color")) material.SetColor("_Color", color);
         if (material.HasProperty("_EmissionColor"))
         {
             material.EnableKeyword("_EMISSION");
-            material.SetColor("_EmissionColor", white * 1.5f);
+            material.SetColor("_EmissionColor", color * emission);
         }
 
         if (material.HasProperty("_Surface"))
@@ -486,6 +571,67 @@ public static class SensorMapView
 
         marker.localPosition = new Vector3(position.x, position.y, marker.localPosition.z);
         marker.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f);
+        marker.gameObject.SetActive(true);
+        return true;
+    }
+
+    /// <summary>
+    /// Coloca el punto azul del monstruo: en su <b>posición real</b> del mapa cuando
+    /// <paramref name="insideCoverage"/> es true y, cuando el monstruo queda fuera del área escaneada,
+    /// <b>pegado al borde</b> del rectángulo en su dirección —la misma regla que la brújula de la meta—
+    /// para que se vea siempre. En ambos casos el punto se corre hacia dentro lo justo para que el disco
+    /// completo quede dentro del panel. Lo oculta si el monstruo cae sobre el vehículo (no hay
+    /// dirección que dibujar). Devuelve true si quedó visible.
+    /// </summary>
+    public static bool PlaceMonsterMarker(
+        Transform marker,
+        Vector2 vehiclePosition,
+        Vector2 monsterPoint,
+        Rect bounds,
+        bool insideCoverage)
+    {
+        if (marker == null)
+        {
+            return false;
+        }
+
+        Vector2 position;
+        if (insideCoverage)
+        {
+            // Dentro del área escaneada: el punto se marca donde el monstruo está de verdad. Si la
+            // cobertura llega más allá que el rectángulo del mapa, se recorta al borde para que el
+            // punto no se salga de la pantalla.
+            position = monsterPoint;
+        }
+        else
+        {
+            Vector2 delta = monsterPoint - vehiclePosition;
+            float distance = delta.magnitude;
+            if (distance < 1e-5f)
+            {
+                marker.gameObject.SetActive(false);
+                return false;
+            }
+
+            Vector2 direction = delta / distance;
+            Vector2 origin = new Vector2(
+                Mathf.Clamp(vehiclePosition.x, bounds.xMin, bounds.xMax),
+                Mathf.Clamp(vehiclePosition.y, bounds.yMin, bounds.yMax));
+            float reach = bounds.width + bounds.height;
+            if (!TryClipToBounds(origin, origin + direction * reach, bounds, out _, out Vector2 edge))
+            {
+                marker.gameObject.SetActive(false);
+                return false;
+            }
+
+            position = edge - direction * MonsterMarkerRadius;
+        }
+
+        position = new Vector2(
+            ClampWithMargin(position.x, bounds.xMin, bounds.xMax, MonsterMarkerRadius),
+            ClampWithMargin(position.y, bounds.yMin, bounds.yMax, MonsterMarkerRadius));
+
+        marker.localPosition = new Vector3(position.x, position.y, marker.localPosition.z);
         marker.gameObject.SetActive(true);
         return true;
     }

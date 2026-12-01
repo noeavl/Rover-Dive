@@ -58,12 +58,19 @@ public class FrontSensorScreenView : MonoBehaviour
     [Tooltip("Meta a la que apunta el triángulo. Vacía = se busca en la escena.")]
     [SerializeField] private GoalBeacon goal;
 
+    [Header("Monstruo")]
+    [Tooltip("Punto azul del monstruo. Vacío = la vista lo construye en ejecución bajo el mapa.")]
+    [SerializeField] private Transform monsterMarker;
+    [Tooltip("Monstruo marcado en el mapa. Vacío = se busca en la escena.")]
+    [SerializeField] private RearSensorMonster monster;
+
     /// <summary>Radio interior (m) del GDD 16.8.3 (borde interior del cono), mientras no haya escáner.</summary>
     private const float DefaultInnerRadius = 2.2f;
 
     private MaterialPropertyBlock block;
     private bool scannerSearchAttempted;
     private bool goalSearchAttempted;
+    private bool monsterSearchAttempted;
     private int shownScanId = -1;
     private bool squareBoxLit;
     private bool triangleBoxLit;
@@ -188,6 +195,9 @@ public class FrontSensorScreenView : MonoBehaviour
     /// <summary>Posición del icono del vehículo en el mapa (m, plano del panel).</summary>
     public Vector2 MapVehiclePosition => mapVehiclePosition;
 
+    /// <summary>Metros de pantalla por metro de terreno con el que se dibuja el mapa.</summary>
+    public float MapScale => mapScale;
+
     /// <summary>Rectángulo del panel al que se recorta el dibujo del mapa.</summary>
     public Rect MapBounds => mapBounds;
 
@@ -217,6 +227,36 @@ public class FrontSensorScreenView : MonoBehaviour
         {
             goal = value;
             goalSearchAttempted = true;
+        }
+    }
+
+    /// <summary>Punto azul del monstruo en el mapa (null mientras no se haya dibujado el mapa).</summary>
+    public Transform MonsterMarker => monsterMarker;
+
+    /// <summary>True si el punto azul del monstruo se ve en el mapa.</summary>
+    public bool IsMonsterMarkerVisible => IsMapVisible && monsterMarker != null && monsterMarker.gameObject.activeSelf;
+
+    /// <summary>
+    /// Monstruo marcado en el mapa. Si queda vacío, la vista lo busca una vez en la escena; la
+    /// asignación vacía a propósito (pruebas sin monstruo) también marca la búsqueda como hecha. La
+    /// propiedad permite inyectarlo en las pruebas sin depender de la escena.
+    /// </summary>
+    public RearSensorMonster Monster
+    {
+        get
+        {
+            if (monster == null && !monsterSearchAttempted)
+            {
+                monsterSearchAttempted = true;
+                monster = FindFirstObjectByType<RearSensorMonster>();
+            }
+
+            return monster;
+        }
+        set
+        {
+            monster = value;
+            monsterSearchAttempted = true;
         }
     }
 
@@ -346,6 +386,7 @@ public class FrontSensorScreenView : MonoBehaviour
         }
 
         DrawGoal();
+        DrawMonster();
     }
 
     private void LateUpdate()
@@ -385,6 +426,9 @@ public class FrontSensorScreenView : MonoBehaviour
 
         if (goalMarker != null)
             goalMarker.gameObject.SetActive(false);
+
+        if (monsterMarker != null)
+            monsterMarker.gameObject.SetActive(false);
 
         for (int slot = 0; slot < ShapeClassificationMinigame.FigureCount; slot++)
         {
@@ -595,6 +639,39 @@ public class FrontSensorScreenView : MonoBehaviour
         Vector3 local = currentScanner.transform.InverseTransformPoint(beacon.transform.position);
         Vector2 goalPoint = SensorMapView.MapPoint(mapVehiclePosition, mapScale, new Vector2(local.x, local.z));
         SensorMapView.PlaceGoalMarker(goalMarker, mapVehiclePosition, goalPoint, mapBounds);
+    }
+
+    /// <summary>
+    /// Dibuja el punto azul del monstruo: en su posición real del mapa si cae dentro del cono frontal y,
+    /// si queda fuera, pegado al borde de <see cref="mapBounds"/> en su dirección —la misma regla que la
+    /// brújula de la meta— para que se vea siempre. El monstruo se busca una vez; su posición se pasa al
+    /// plano del vehículo con el escáner y de ahí al del panel. Solo se ve mientras el mapa está visible
+    /// (fuera del escaneo, sin energía o sin foco, oculto); sin monstruo no se dibuja.
+    /// </summary>
+    private void DrawMonster()
+    {
+        if (monsterMarker == null && mapRoot != null)
+        {
+            monsterMarker = SensorMapView.EnsureMonsterMarker(
+                mapRoot.transform,
+                SensorMapView.FirstMapMaterial(sectorOutline, coverageDots, fillBars));
+        }
+
+        RearSensorMonster target = Monster;
+        FrontTerrainScanner currentScanner = Scanner;
+        if (!IsMapVisible || monsterMarker == null || target == null || currentScanner == null)
+        {
+            if (monsterMarker != null)
+            {
+                monsterMarker.gameObject.SetActive(false);
+            }
+
+            return;
+        }
+
+        Vector3 local = currentScanner.transform.InverseTransformPoint(target.transform.position);
+        Vector2 point = SensorMapView.MapPoint(mapVehiclePosition, mapScale, new Vector2(local.x, local.z));
+        SensorMapView.PlaceMonsterMarker(monsterMarker, mapVehiclePosition, point, mapBounds, currentScanner.IsInCoverage(local));
     }
 
     /// <summary>

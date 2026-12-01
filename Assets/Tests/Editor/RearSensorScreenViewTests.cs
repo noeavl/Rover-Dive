@@ -362,20 +362,67 @@ public class RearSensorScreenViewTests
         Solve();
         view.Refresh();
 
-        Assert.IsTrue(view.IsMonsterMarkerVisible);
+        Assert.IsTrue(view.IsMonsterMarkerVisible, "Dentro del área escaneada se marca");
+        Transform marker = view.MonsterMarker;
+        Assert.AreSame(view.MapRoot.transform, marker.parent, "El punto cuelga del mapa");
+        AssertMonsterDot(marker);
+        AssertMonsterDotSize(marker);
+
+        // Posición real: el punto cae donde el monstruo está, 25 m detrás del icono del vehículo.
+        Vector2 expected = SensorMapView.MapPoint(view.MapVehiclePosition, view.MapScale, new Vector2(0f, -25f));
+        Assert.AreEqual(expected.x, marker.localPosition.x, 1e-4f, "x real del monstruo en el mapa");
+        Assert.AreEqual(expected.y, marker.localPosition.y, 1e-4f, "y real del monstruo en el mapa");
+        var delta = new Vector2(marker.localPosition.x, marker.localPosition.y) - view.MapVehiclePosition;
+        Assert.AreEqual(180f, Mathf.Atan2(delta.x, delta.y) * Mathf.Rad2Deg, 0.01f, "Queda detrás del icono");
+        Assert.AreEqual(25f * view.MapScale, delta.magnitude, 1e-3f, "A 25 m de terreno del icono");
     }
 
     [Test]
-    public void Screen_HidesTheMonsterMarker_OutsideTheRearFan()
+    public void Screen_PinsTheMonsterMarker_ToTheEdge_WhenOutsideTheRearFan()
     {
+        // Contrato nuevo del punto azul: fuera de la cobertura el monstruo no desaparece. Se marca
+        // pegado al borde del mapa en su dirección —la misma regla que la brújula de la meta— para que
+        // se vea siempre.
         scanner.ConfigureCoverage(62.5f, 45f);
         AddFlatGround();
-        AddMonster(new Vector3(0f, 0f, 25f)); // delante del vehículo
+        AddMonster(new Vector3(0f, 0f, 25f)); // delante del vehículo: fuera del abanico trasero
         rearScreen.BeginFocus();
         Solve();
         view.Refresh();
 
-        Assert.IsFalse(view.IsMonsterMarkerVisible);
+        Assert.IsTrue(view.IsMonsterMarkerVisible, "Fuera de la cobertura se marca en el borde");
+        Vector3 p = view.MonsterMarker.localPosition;
+        Rect bounds = view.MapBounds;
+        Assert.IsTrue(bounds.Contains(new Vector2(p.x, p.y)), "El punto nunca se sale del panel");
+        Assert.Greater(p.y, view.MapVehiclePosition.y, "Queda del lado del monstruo (delante)");
+        Assert.AreEqual(bounds.yMax - SensorMapView.MonsterMarkerRadius, p.y, 1e-3f, "Pegado al borde del mapa");
+        Assert.AreEqual(view.MapVehiclePosition.x, p.x, 1e-3f, "En la vertical del icono");
+    }
+
+    [Test]
+    public void Screen_HidesTheMonsterMarker_WithoutMonsterAndWhenTheMapIsOff()
+    {
+        scanner.ConfigureCoverage(62.5f, 45f);
+        AddFlatGround();
+        view.Monster = null; // la asignación vacía a propósito evita buscar un monstruo en la escena
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.IsTrue(view.IsMapVisible);
+        Assert.IsFalse(view.IsMonsterMarkerVisible, "Sin monstruo no hay punto");
+
+        RearSensorMonster monster = AddMonster(new Vector3(0f, 0f, -25f));
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible, "Con monstruo y mapa a la vista, el punto se ve");
+
+        rearScreen.EndFocus();
+        view.Refresh();
+        Assert.IsFalse(view.IsMonsterMarkerVisible, "Sin foco el mapa se apaga y el punto también");
+
+        rearScreen.BeginFocus();
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible, "Al volver el foco, el mapa y el punto regresan");
+        Assert.IsNotNull(monster);
     }
 
     [Test]
@@ -647,27 +694,58 @@ public class RearSensorScreenViewTests
     }
 
     [Test]
-    public void RearSensorMarkerHidesOutsideCoverageAndAfterScan()
+    public void RearSensorMarker_FollowsTheMonsterEachFrame_AndHidesAfterTheScan()
     {
+        // Contrato nuevo del punto azul: sigue al monstruo cada cuadro sin volver a sondear el terreno
+        // y, cuando el monstruo sale del abanico, se queda pegado al borde en su dirección en vez de
+        // desaparecer. Al terminar el escaneo se oculta.
         scanner.ConfigureCoverage(62.5f, 45f);
         AddFlatGround();
-        AddMonster(new Vector3(0f, 0f, -25f));
+        RearSensorMonster monster = AddMonster(new Vector3(0f, 0f, -25f));
         rearScreen.BeginFocus();
         Solve();
         view.Refresh();
+        int scans = view.TerrainScanCount;
         Assert.IsTrue(view.IsMonsterMarkerVisible, "Dentro del abanico trasero se ve");
+        float insideY = view.MonsterMarker.localPosition.y;
 
-        AddMonster(new Vector3(0f, 0f, 25f));
+        monster.transform.localPosition = new Vector3(0f, 0f, 25f);
         view.Refresh();
-        Assert.IsFalse(view.IsMonsterMarkerVisible, "Delante del vehículo no se ve");
-
-        AddMonster(new Vector3(0f, 0f, -25f));
-        view.Refresh();
-        Assert.IsTrue(view.IsMonsterMarkerVisible);
+        Assert.AreEqual(scans, view.TerrainScanCount, "El punto sigue al monstruo sin volver a sondear");
+        Assert.IsTrue(view.IsMonsterMarkerVisible, "Fuera del abanico se marca en el borde");
+        Assert.Greater(view.MonsterMarker.localPosition.y, insideY, "El punto saltó al lado del monstruo");
 
         sensors.TickSensors(14f);
         view.Refresh();
         Assert.IsFalse(view.IsMonsterMarkerVisible, "Al terminar el escaneo se oculta");
+    }
+
+    /// <summary>El punto del monstruo es azul, como el que ya dibujaba el Trasero.</summary>
+    private static void AssertMonsterDot(Transform marker)
+    {
+        MeshRenderer renderer = marker.GetComponent<MeshRenderer>();
+        Assert.IsNotNull(renderer, "El punto del monstruo necesita su renderer");
+        Color color = renderer.sharedMaterial.HasProperty("_BaseColor")
+            ? renderer.sharedMaterial.GetColor("_BaseColor")
+            : renderer.sharedMaterial.color;
+        Assert.Greater(color.b, 0.9f, "Azul");
+        Assert.Less(color.r, 0.5f, "Azul, no blanco");
+        Assert.Greater(color.b, color.g, "El azul domina al verde");
+    }
+
+    /// <summary>
+    /// El punto mide <see cref="SensorMapView.MonsterMarkerDiameter"/> en pantalla: la malla del disco por
+    /// su escala local. Vale igual para el disco construido en ejecución y para el que trae el Trasero.
+    /// </summary>
+    private static void AssertMonsterDotSize(Transform marker)
+    {
+        MeshFilter filter = marker.GetComponent<MeshFilter>();
+        Assert.IsNotNull(filter, "El punto del monstruo necesita su malla");
+        Assert.IsNotNull(filter.sharedMesh);
+        Vector3 size = filter.sharedMesh.bounds.size;
+        Vector3 scale = marker.localScale;
+        Assert.AreEqual(SensorMapView.MonsterMarkerDiameter, size.x * scale.x, 1e-3f, "Punto de 2 cm de diámetro");
+        Assert.AreEqual(SensorMapView.MonsterMarkerDiameter, size.y * scale.y, 1e-3f);
     }
 
     /// <summary>

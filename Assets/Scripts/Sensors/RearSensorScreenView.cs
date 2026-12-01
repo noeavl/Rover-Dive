@@ -6,9 +6,10 @@ using UnityEngine;
 /// resolverse y arrancar el escaneo las casillas se apagan enteras y aparece el mapa centrado, con la
 /// capa topográfica del abanico de cobertura (puntos morados), el relleno del terreno transitable y el
 /// icono del vehículo. Sin leyenda ni línea amarilla: el estado del borde se lee en el relleno y el
-/// contorno, no en un texto. Si un <see cref="RearSensorMonster"/> cae dentro de la cobertura, se pinta
-/// además un marcador azul que sigue su posición cada cuadro. El terreno se sondea solo al iniciar cada
-/// escaneo: las actualizaciones de 40 fps del Sensor Trasero
+/// contorno, no en un texto. El <see cref="RearSensorMonster"/> se marca con un punto azul que sigue su
+/// posición cada cuadro: en su sitio real del mapa si cae dentro de la cobertura y pegado al borde del
+/// mapa en su dirección si queda fuera, para que se vea siempre. El terreno se sondea solo al iniciar
+/// cada escaneo: las actualizaciones de 40 fps del Sensor Trasero
 /// (<see cref="SensorBase.UpdateCountInCurrentScan"/>) no vuelven a sondear ni redibujan la línea. Sin
 /// energía o sin foco, todo apagado.
 /// </summary>
@@ -54,6 +55,7 @@ public class RearSensorScreenView : MonoBehaviour
 
     private bool scannerSearchAttempted;
     private bool goalSearchAttempted;
+    private bool monsterSearchAttempted;
     private int shownScanId = -1;
 
     /// <summary>Último escaneo del terreno dibujado (null si no hay escáner).</summary>
@@ -76,6 +78,9 @@ public class RearSensorScreenView : MonoBehaviour
 
     /// <summary>Posición del icono del vehículo en el mapa (m, plano del panel).</summary>
     public Vector2 MapVehiclePosition => mapVehiclePosition;
+
+    /// <summary>Metros de pantalla por metro de terreno con el que se dibuja el mapa.</summary>
+    public float MapScale => mapScale;
 
     /// <summary>Rectángulo del panel al que se recorta el dibujo del mapa.</summary>
     public Rect MapBounds => mapBounds;
@@ -147,16 +152,31 @@ public class RearSensorScreenView : MonoBehaviour
     /// <summary>True si el marcador azul del monstruo está visible en el mapa.</summary>
     public bool IsMonsterMarkerVisible => IsMapVisible && monsterMarker != null && monsterMarker.gameObject.activeSelf;
 
-    /// <summary>Leyenda del mapa.</summary>
+    /// <summary>Punto azul del monstruo en el mapa (null mientras no se haya dibujado el mapa).</summary>
+    public Transform MonsterMarker => monsterMarker;
 
     /// <summary>
-    /// Monstruo marcado en la pantalla. Si queda vacío, la vista lo resuelve en la escena la primera
-    /// vez que dibuja el mapa.
+    /// Monstruo marcado en la pantalla. Si queda vacío, la vista lo busca una vez en la escena; la
+    /// asignación vacía a propósito (pruebas sin monstruo) también marca la búsqueda como hecha. La
+    /// propiedad permite inyectarlo en las pruebas sin depender de la escena.
     /// </summary>
     public RearSensorMonster Monster
     {
-        get => monster;
-        set => monster = value;
+        get
+        {
+            if (monster == null && !monsterSearchAttempted)
+            {
+                monsterSearchAttempted = true;
+                monster = FindFirstObjectByType<RearSensorMonster>();
+            }
+
+            return monster;
+        }
+        set
+        {
+            monster = value;
+            monsterSearchAttempted = true;
+        }
     }
 
     /// <summary>Escáner del terreno (se resuelve en el vehículo o en la escena si queda vacío).</summary>
@@ -458,46 +478,36 @@ public class RearSensorScreenView : MonoBehaviour
     }
 
     /// <summary>
-    /// Pinta el marcador azul sobre la posición actual del monstruo mientras el mapa está visible. El
-    /// marcador sigue al monstruo cada cuadro, pero el terreno no se vuelve a sondear: solo se
-    /// consulta si su posición local cae dentro de la cobertura trasera. Si no hay monstruo o queda
-    /// fuera, el marcador se oculta.
+    /// Pinta el punto azul del monstruo mientras el mapa está visible: en su posición real del mapa si
+    /// cae dentro de la cobertura trasera y, si queda fuera, pegado al borde del mapa en su dirección
+    /// —la misma regla que la brújula de la meta— para que se vea siempre. El marcador sigue al
+    /// monstruo cada cuadro sin volver a sondear el terreno: solo consulta si su posición local cae
+    /// dentro de la cobertura. Sin monstruo, sin escáner o con el mapa oculto no se dibuja.
     /// </summary>
     private void DrawMonster()
     {
-        if (monsterMarker == null)
+        if (monsterMarker == null && mapRoot != null)
         {
-            return;
+            monsterMarker = SensorMapView.EnsureMonsterMarker(
+                mapRoot.transform,
+                SensorMapView.FirstMapMaterial(sectorOutline, coverageDots, fillBars));
         }
 
-        if (!IsMapVisible)
-        {
-            monsterMarker.gameObject.SetActive(false);
-            return;
-        }
-
-        if (monster == null)
-        {
-            monster = FindFirstObjectByType<RearSensorMonster>();
-        }
-
+        RearSensorMonster target = Monster;
         RearTerrainScanner currentScanner = Scanner;
-        if (monster == null || currentScanner == null)
+        if (!IsMapVisible || monsterMarker == null || target == null || currentScanner == null)
         {
-            monsterMarker.gameObject.SetActive(false);
+            if (monsterMarker != null)
+            {
+                monsterMarker.gameObject.SetActive(false);
+            }
+
             return;
         }
 
-        Vector3 local = currentScanner.transform.InverseTransformPoint(monster.transform.position);
-        if (!currentScanner.IsInCoverage(local))
-        {
-            monsterMarker.gameObject.SetActive(false);
-            return;
-        }
-
+        Vector3 local = currentScanner.transform.InverseTransformPoint(target.transform.position);
         Vector2 point = SensorMapView.MapPoint(mapVehiclePosition, mapScale, new Vector2(local.x, local.z));
-        monsterMarker.localPosition = new Vector3(point.x, point.y, monsterMarker.localPosition.z);
-        monsterMarker.gameObject.SetActive(true);
+        SensorMapView.PlaceMonsterMarker(monsterMarker, mapVehiclePosition, point, mapBounds, currentScanner.IsInCoverage(local));
     }
 
     /// <summary>

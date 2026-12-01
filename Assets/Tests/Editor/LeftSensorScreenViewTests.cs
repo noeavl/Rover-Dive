@@ -365,4 +365,111 @@ public class LeftSensorScreenViewTests
 
         Object.DestroyImmediate(goal.gameObject);
     }
+
+    // ── Punto azul del monstruo ───────────────────────────────────────────
+
+    /// <summary>Monstruo de prueba como hijo del vehículo (posición local) y lo inyecta en la vista.</summary>
+    private RearSensorMonster AddMonster(Vector3 localPosition)
+    {
+        var go = new GameObject("Monster_Test_Left");
+        go.transform.SetParent(vehicleGO.transform, false);
+        go.transform.localPosition = localPosition;
+        var monster = go.AddComponent<RearSensorMonster>();
+        view.Monster = monster;
+        return monster;
+    }
+
+    /// <summary>El punto del monstruo es azul y mide el diámetro compartido de los tres mapas.</summary>
+    private static void AssertMonsterDot(Transform marker)
+    {
+        Assert.IsNotNull(marker, "El punto del monstruo se construye en ejecución");
+        MeshFilter filter = marker.GetComponent<MeshFilter>();
+        Assert.IsNotNull(filter, "El punto necesita su malla");
+        Assert.IsNotNull(filter.sharedMesh);
+        Assert.AreEqual(SensorMapView.MonsterMarkerDiameter, filter.sharedMesh.bounds.size.x * marker.localScale.x, 1e-3f,
+            "Punto de 2 cm de diámetro");
+
+        MeshRenderer renderer = marker.GetComponent<MeshRenderer>();
+        Assert.IsNotNull(renderer, "El punto necesita su renderer");
+        Color color = renderer.sharedMaterial.HasProperty("_BaseColor")
+            ? renderer.sharedMaterial.GetColor("_BaseColor")
+            : renderer.sharedMaterial.color;
+        Assert.Greater(color.b, 0.9f, "Azul");
+        Assert.Less(color.r, 0.5f, "Azul, no blanco");
+    }
+
+    [Test]
+    public void MonsterMarker_InsideTheLeftWindow_SitsAtItsRealPosition()
+    {
+        AddFlatGround();
+        AddMonster(new Vector3(-30f, 0f, 0f)); // 30 m a la izquierda del vehículo
+
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsMonsterMarkerVisible, "Dentro de la ventana lateral se marca");
+        Transform marker = view.MonsterMarker;
+        Assert.AreSame(view.MapRoot.transform, marker.parent, "El punto cuelga del mapa");
+        AssertMonsterDot(marker);
+
+        // Posición real: 30 m a la izquierda del icono del vehículo.
+        Vector2 expected = SensorMapView.MapPoint(view.MapVehiclePosition, view.MapScale, new Vector2(-30f, 0f));
+        Assert.AreEqual(expected.x, marker.localPosition.x, 1e-4f, "x real del monstruo en el mapa");
+        Assert.AreEqual(expected.y, marker.localPosition.y, 1e-4f, "y real del monstruo en el mapa");
+        var delta = new Vector2(marker.localPosition.x, marker.localPosition.y) - view.MapVehiclePosition;
+        Assert.AreEqual(-90f, Mathf.Atan2(delta.x, delta.y) * Mathf.Rad2Deg, 0.01f, "Queda a la izquierda del icono");
+        Assert.AreEqual(30f * view.MapScale, delta.magnitude, 1e-3f, "A 30 m de terreno del icono");
+
+        // Nada más que el punto: el mapa del Izquierdo no gana ningún texto.
+        foreach (TextMesh text in view.MapRoot.GetComponentsInChildren<TextMesh>(true))
+        {
+            Assert.Fail("El mapa del sensor no debe llevar texto: " + text.gameObject.name);
+        }
+    }
+
+    [Test]
+    public void MonsterMarker_OutsideTheLeftWindows_SticksToTheEdge_OnTheMonstersSide()
+    {
+        // Fuera de las dos ventanas laterales (aquí, delante del vehículo) el monstruo no desaparece: se
+        // marca pegado al borde del mapa en su dirección, como la brújula de la meta, para que se vea
+        // siempre.
+        AddFlatGround();
+        AddMonster(new Vector3(0f, 0f, 30f)); // delante: el hueco que el Izquierdo no mira
+
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+
+        Assert.IsTrue(view.IsMonsterMarkerVisible, "Fuera de las ventanas se marca en el borde");
+        Vector3 p = view.MonsterMarker.localPosition;
+        Rect bounds = view.MapClipBounds;
+        Assert.IsTrue(bounds.Contains(new Vector2(p.x, p.y)), "El punto nunca se sale del panel");
+        Assert.Greater(p.y, view.MapVehiclePosition.y, "Queda del lado del monstruo (delante)");
+        Assert.AreEqual(bounds.yMax - SensorMapView.MonsterMarkerRadius, p.y, 1e-3f, "Pegado al borde del mapa");
+        Assert.AreEqual(view.MapVehiclePosition.x, p.x, 1e-3f, "En la vertical del icono");
+    }
+
+    [Test]
+    public void MonsterMarker_IsHiddenWithoutMonsterAndWhenTheMapIsOff()
+    {
+        AddFlatGround();
+        view.Monster = null; // la asignación vacía a propósito evita buscar un monstruo en la escena
+        leftScreen.BeginFocus();
+        view.Refresh();
+        Assert.IsFalse(view.IsMonsterMarkerVisible, "Durante el minijuego no hay mapa ni punto");
+
+        RearSensorMonster monster = AddMonster(new Vector3(-30f, 0f, 0f));
+        view.Refresh();
+        Assert.IsFalse(view.IsMonsterMarkerVisible, "Durante el minijuego tampoco se dibuja");
+
+        SolveWithPointer();
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible, "Al arrancar el escaneo aparece el mapa con el punto");
+
+        leftScreen.EndFocus();
+        view.Refresh();
+        Assert.IsFalse(view.IsMonsterMarkerVisible, "Sin foco, todo apagado");
+        Assert.IsNotNull(monster);
+    }
 }
