@@ -22,6 +22,7 @@ public class FrontSensorScreenViewTests
     private string tempConfigDir;
     private GameObject vehicleGO;
     private VehicleSensorController sensors;
+    private VehiclePowerController power;
     private FrontTerrainScanner scanner;
     private SensorScreen frontScreen;
     private ShapeClassificationMinigame minigame;
@@ -46,6 +47,12 @@ public class FrontSensorScreenViewTests
         scanner = vehicleGO.AddComponent<FrontTerrainScanner>();
         sensors = vehicleGO.AddComponent<VehicleSensorController>();
         sensors.Initialize(tempConfigDir);
+
+        // El controlador de energía se monta en el vehículo ANTES de construir las pantallas: así la
+        // búsqueda por padres de SensorScreen.PowerController acierta siempre y ninguna pantalla cae al
+        // barrido de escena (FindFirstObjectByType), que en la corrida completa podía enganchar el
+        // controlador de otra suite y dejar de ver el estado local. Pruebas herméticas por orden.
+        power = vehicleGO.AddComponent<VehiclePowerController>();
 
         var seat = new GameObject("PlayerSeat");
         seat.transform.SetParent(vehicleGO.transform, false);
@@ -514,8 +521,7 @@ public class FrontSensorScreenViewTests
     public void Screen_IsOff_WhenTheVehicleHasNoPower()
     {
         AddFlatGround();
-        var power = vehicleGO.AddComponent<VehiclePowerController>();
-        power.ApplyState(true); // apagado por energía 0
+        power.ApplyState(true); // apagado por energía 0 (el controlador ya vive en el vehículo, SetUp)
         frontScreen.BeginFocus();
         SolveMinigame();
         view.Refresh();

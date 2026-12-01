@@ -24,6 +24,7 @@ public class LeftSensorScreenViewTests
     private string tempConfigDir;
     private GameObject vehicleGO;
     private VehicleSensorController sensors;
+    private VehiclePowerController power;
     private LateralTerrainScanner scanner;
     private SensorScreen leftScreen;
     private LeftSensorMinigame minigame;
@@ -48,6 +49,12 @@ public class LeftSensorScreenViewTests
         scanner = vehicleGO.AddComponent<LateralTerrainScanner>();
         sensors = vehicleGO.AddComponent<VehicleSensorController>();
         sensors.Initialize(tempConfigDir);
+
+        // El controlador de energía se monta en el vehículo ANTES de construir las pantallas: así la
+        // búsqueda por padres de SensorScreen.PowerController acierta siempre y ninguna pantalla cae al
+        // barrido de escena (FindFirstObjectByType), que en la corrida completa podía enganchar el
+        // controlador de otra suite y dejar de ver el estado local. Pruebas herméticas por orden.
+        power = vehicleGO.AddComponent<VehiclePowerController>();
 
         var seat = new GameObject("PlayerSeat");
         seat.transform.SetParent(vehicleGO.transform, false);
@@ -263,8 +270,7 @@ public class LeftSensorScreenViewTests
     [Test]
     public void Screen_IsOff_WhenTheVehicleHasNoPower()
     {
-        var power = vehicleGO.AddComponent<VehiclePowerController>();
-        power.ApplyState(true);
+        power.ApplyState(true); // apagado por energía 0 (el controlador ya vive en el vehículo, SetUp)
         leftScreen.BeginFocus();
         view.Refresh();
 
