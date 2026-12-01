@@ -348,17 +348,21 @@ public class LeftSensorMinigameTests
 
         TerrainEdgeScan scan = scanner.Scan();
         int right = Enumerable.Range(0, scan.SampleCount).First(i => Mathf.Approximately(scan.GetAngle(i), 90f));
-        int rear = Enumerable.Range(0, scan.SampleCount).First(i => Mathf.Approximately(scan.GetAngle(i), 180f));
 
-        Assert.AreEqual(12f, scan.GetEdgeDistance(right), EdgeTolerance);
-        Assert.AreEqual(6f, scan.GetEdgeDistance(rear), EdgeTolerance);
+        Assert.AreEqual(12f, scan.GetEdgeDistance(right), EdgeTolerance, "El barranco lateral derecho se ve");
+
+        // Justo atrás (180°) ya no es zona del Izquierdo: ese abanico lo cubre el Trasero. El barrido
+        // del Izquierdo se salta de 110° a 250° y no deja ninguna muestra en 180°.
+        Assert.IsFalse(Enumerable.Range(0, scan.SampleCount).Any(i => Mathf.Approximately(scan.GetAngle(i), 180f)),
+            "El Izquierdo no sondea justo atrás: esa zona es del Sensor Trasero");
+        Assert.AreEqual(0f, scanner.CoverageRadius(180f), 1e-3f);
     }
 
     [Test]
     public void RockOnTheRight_FillsUpToTheRock_AndIsFlaggedObstacle()
     {
         // El Izquierdo se comporta como el Frente y el Trasero: el rayo se detiene en lo primero que
-        // toca. Aquí, una roca a 20 m a la derecha (90°), dentro de la curva 50/16.
+        // toca. Aquí, una roca a 20 m a la derecha (90°), en la ventana derecha (30°–110°).
         AddFlatGround();
         var rock = GameObject.CreatePrimitive(PrimitiveType.Cube);
         rock.name = "Rock_Lateral_Test";
@@ -373,7 +377,7 @@ public class LeftSensorMinigameTests
             .First(i => Mathf.Approximately(scan.GetAngle(i), 90f));
         Assert.IsTrue(scan.IsObstacleAt(right), "El borde lo provoca la roca");
         Assert.AreEqual(50f, scan.GetCoverageRadius(right), 0.01f,
-            "A 90° la curva 50/16 da el alcance largo: la roca es lo único que detiene el rayo");
+            "A 90° la cobertura redonda de 50 m: la roca es lo único que detiene el rayo");
         // La roca está centrada a 20 m y tiene 2 m de fondo: su cara cercana queda a 19 m. El sondeo
         // (paso de 0.5 m y 6 bisecciones) resuelve a ~0.008 m, así que 0.05 m de margen es holgado.
         Assert.AreEqual(19f, scan.GetEdgeDistance(right), 0.05f,
@@ -495,18 +499,60 @@ public class LeftSensorMinigameTests
     // ── Escenario 4: Cobertura limitada ────────────────────────────────────
 
     [Test]
-    public void Coverage_ExcludesTheFront_IncludesLateralsAndShortRear()
+    public void Coverage_ExcludesTheFrontAndTheRear_AndCoversBothSideWindows()
     {
+        // Contrato nuevo (decisión del PM): el Izquierdo mira solo los lados, en dos ventanas de 80°
+        // —derecha 30°–110°, izquierda 250°–330°—. El frente (±30°) lo cubre el Frente y el abanico
+        // trasero (110°–250°) el Trasero, así que aquí no hay cobertura ni justo delante ni justo atrás.
         Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, 10f)), "Frente");
         Assert.IsFalse(scanner.IsInCoverage(new Vector3(-3f, 0f, 10f)), "Frente, dentro del recorte en V");
         Assert.IsTrue(scanner.IsInCoverage(new Vector3(-20f, 0f, 0f)), "Lateral izquierdo a distancia media");
         Assert.IsTrue(scanner.IsInCoverage(new Vector3(20f, 0f, 0f)), "Lateral derecho a distancia media");
-        Assert.IsFalse(scanner.IsInCoverage(new Vector3(-55f, 0f, 0f)), "Más allá de la distancia media");
-        Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, -14f)), "Atrás corto");
-        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -18f)), "Atrás lejano");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(-55f, 0f, 0f)), "Más allá de los 50 m redondos");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -14f)), "Atrás: ahora lo escanea el Trasero");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -18f)), "Atrás lejano: tampoco es del Izquierdo");
+        // Esquina trasera derecha (45° por detrás del eje derecho): dentro del abanico trasero, fuera.
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(20f, 0f, -20f)), "Esquina trasera derecha");
         Assert.AreEqual(50f, scanner.CoverageRadius(90f), 1e-3f);
-        Assert.AreEqual(16f, scanner.CoverageRadius(180f), 1e-3f);
+        Assert.AreEqual(50f, scanner.CoverageRadius(270f), 1e-3f);
+        Assert.AreEqual(0f, scanner.CoverageRadius(180f), 1e-3f, "Justo atrás no hay cobertura");
         Assert.AreEqual(0f, scanner.CoverageRadius(0f));
+    }
+
+    [Test]
+    public void Coverage_IsRoundAtFiftyMetersAcrossBothWindows()
+    {
+        // El alcance es redondo: la curva compartida con los dos alcances iguales (50/50) degenera en
+        // circunferencia, así que el borde de cada ventana también alcanza 50 m —con la vieja elipse
+        // 50/16 de 90° a 110° y de 250° a 270° se acortaba a ~17 m—.
+        Assert.AreEqual(50f, scanner.LateralRange, 1e-3f);
+        Assert.AreEqual(50f, scanner.RearRange, 1e-3f, "El alcance trasero también es de 50 m");
+        Assert.AreEqual(30f, scanner.FrontExclusionHalfAngle, 1e-3f);
+        Assert.AreEqual(70f, scanner.RearExclusionHalfAngle, 1e-3f, "El abanico trasero del Trasero mide ±70°");
+        Assert.AreEqual(80f, scanner.SideWindowHalfAngle * 2f, 1e-3f, "Cada ventana lateral mide 80°");
+        Assert.AreEqual(70f, scanner.RightWindowCenterAngle, 1e-3f, "Ventana derecha 30°–110°: centro en 70°");
+        Assert.AreEqual(290f, scanner.LeftWindowCenterAngle, 1e-3f, "Ventana izquierda 250°–330°: centro en 290°");
+        TerrainEdgeScan scan = scanner.Scan();
+        Assert.AreEqual(5f, scan.GetAngle(1) - scan.GetAngle(0), 1e-3f, "Paso de 5°");
+
+        Assert.AreEqual(50f, scanner.CoverageRadius(90f), 1e-3f);
+        Assert.AreEqual(50f, scanner.CoverageRadius(270f), 1e-3f);
+        Assert.AreEqual(50f, scanner.CoverageRadius(110f), 1e-3f, "El borde de la ventana derecha alcanza 50 m");
+        Assert.AreEqual(50f, scanner.CoverageRadius(250f), 1e-3f, "El borde de la ventana izquierda alcanza 50 m");
+        Assert.AreEqual(50f, scanner.CoverageRadius(30f), 1e-3f, "El borde del recorte frontal también alcanza 50 m");
+        Assert.AreEqual(50f, scanner.CoverageRadius(330f), 1e-3f);
+
+        // Recorte frontal a ±30°: 0° y 20° fuera, el borde (30°) dentro.
+        Assert.AreEqual(0f, scanner.CoverageRadius(0f), 1e-3f);
+        Assert.AreEqual(0f, scanner.CoverageRadius(20f), 1e-3f);
+        // Abanico trasero fuera: ni 120°, ni 180°, ni 240°.
+        Assert.AreEqual(0f, scanner.CoverageRadius(120f), 1e-3f);
+        Assert.AreEqual(0f, scanner.CoverageRadius(180f), 1e-3f);
+        Assert.AreEqual(0f, scanner.CoverageRadius(240f), 1e-3f);
+
+        Assert.IsTrue(scanner.IsInCoverage(new Vector3(-45f, 0f, 0f)), "Lateral a 45 m");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(-55f, 0f, 0f)), "Más allá de 50 m");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -14f)), "Atrás a 14 m ya no es del Izquierdo");
     }
 
     [Test]
@@ -546,8 +592,9 @@ public class LeftSensorMinigameTests
     [Test]
     public void Screen_WithTwoDisconnectedDrops_DrawsOnlyTheNearestShoreLine()
     {
-        // Dos caídas desconectadas dentro de la cobertura del Sensor Izquierdo (laterales ~50 m,
-        // atrás corto ~16 m; el frente se excluye). Se abren dos hoyos en la banda lateral z[-3,3]:
+        // Dos caídas desconectadas dentro de la cobertura del Sensor Izquierdo (dos ventanas laterales de
+        // 50 m redondos; el frente y el abanico trasero quedan fuera). Se abren dos hoyos en la banda
+        // lateral z[-3,3]:
         //   - hoyo cercano a la izquierda en x[-14,-6]  (orilla firme a 6 m),
         //   - hoyo lejano a la derecha en   x[10,20]    (orilla firme a 10 m).
         // El resto del suelo es firme, así que el sondeo encuentra exactamente dos cadenas.
@@ -665,34 +712,91 @@ public class LeftSensorMinigameTests
     }
 
     [Test]
-    public void Coverage_IsCircularWithNarrowerFrontCut_AndDoubledRanges()
+    public void Coverage_RearIsNotCoveredAtAll()
     {
-        // Base circular: mismo alcance a 90° (derecha) y 270° (izquierda).
-        Assert.AreEqual(50f, scanner.LateralRange, 1e-3f);
-        Assert.AreEqual(16f, scanner.RearRange, 1e-3f);
-        Assert.AreEqual(30f, scanner.FrontExclusionHalfAngle, 1e-3f);
-        Assert.AreEqual(50f, scanner.CoverageRadius(90f), 1e-3f);
-        Assert.AreEqual(50f, scanner.CoverageRadius(270f), 1e-3f);
-        // Atrás corto: 16 m.
-        Assert.AreEqual(16f, scanner.CoverageRadius(180f), 1e-3f);
-        // Recorte frontal reducido a ±30°: 0° y 20° fuera, 30° (borde) dentro.
-        Assert.AreEqual(0f, scanner.CoverageRadius(0f), 1e-3f);
-        Assert.AreEqual(0f, scanner.CoverageRadius(20f), 1e-3f);
-        Assert.Greater(scanner.CoverageRadius(30f), 0f, "El borde del recorte (30°) sí escanea");
-        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, 10f)), "Frente");
-        Assert.IsFalse(scanner.IsInCoverage(new Vector3(-3f, 0f, 10f)), "Frente dentro del recorte");
-        Assert.IsTrue(scanner.IsInCoverage(new Vector3(-45f, 0f, 0f)), "Lateral a 45 m (antes 25)");
-        Assert.IsFalse(scanner.IsInCoverage(new Vector3(-55f, 0f, 0f)), "Más allá de 50 m");
-        Assert.IsTrue(scanner.IsInCoverage(new Vector3(0f, 0f, -14f)), "Atrás a 14 m (antes 8)");
-        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -18f)), "Atrás más allá de 16 m");
+        // El Izquierdo dejó de mirar atrás: lo que hay justo detrás (180°) y dentro del abanico
+        // trasero (110°–250°) queda a cargo del Sensor Trasero, así que aquí vale 0.
+        Assert.AreEqual(0f, scanner.CoverageRadius(180f), 1e-3f);
+        Assert.AreEqual(0f, scanner.CoverageRadius(150f), 1e-3f);
+        Assert.AreEqual(0f, scanner.CoverageRadius(210f), 1e-3f);
+        Assert.Greater(scanner.CoverageRadius(90f), 0f, "El lateral derecho sí se escanea");
+        Assert.Greater(scanner.CoverageRadius(270f), 0f, "El lateral izquierdo también");
     }
 
     [Test]
-    public void Coverage_LateralIsWiderThanRear()
+    public void Rear_AtOneHundredEightyDegrees_HasNoCoverageAtAll()
     {
-        // La cobertura efectiva es mayor hacia los laterales que hacia atrás.
-        Assert.Greater(scanner.CoverageRadius(90f), scanner.CoverageRadius(180f));
-        Assert.Greater(scanner.CoverageRadius(270f), scanner.CoverageRadius(180f));
+        AddFlatGround();
+        TerrainEdgeScan scan = scanner.Scan();
+
+        // Justo detrás (180°) es el centro del abanico del Trasero: el Izquierdo ya no mira ahí.
+        Assert.AreEqual(0f, scanner.CoverageRadius(180f), 1e-3f, "Cobertura 0 justo atrás");
+        Assert.IsFalse(scanner.IsInCoverage(new Vector3(0f, 0f, -4f)), "El punto detrás queda fuera");
+        Assert.IsFalse(Enumerable.Range(0, scan.SampleCount).Any(i => Mathf.Approximately(scan.GetAngle(i), 180f)),
+            "El barrido no deja ninguna muestra en 180°");
+    }
+
+    [Test]
+    public void Scan_HasSeventeenSamplesPerWindow_ThirtyFourInTotal()
+    {
+        AddFlatGround();
+        TerrainEdgeScan scan = scanner.Scan();
+
+        // 80° por ventana con paso de 5° → 17 muestras cada una (los dos bordes incluidos), 34 en total.
+        Assert.AreEqual(34, scan.SampleCount, "Dos ventanas de 17 muestras");
+        for (int i = 0; i < 17; i++)
+        {
+            Assert.AreEqual(30f + i * 5f, scan.GetAngle(i), 1e-3f, "Ventana derecha: 30°–110°");
+            Assert.AreEqual(250f + i * 5f, scan.GetAngle(17 + i), 1e-3f, "Ventana izquierda: 250°–330°");
+        }
+
+        Assert.AreEqual(110f, scan.GetAngle(16), 1e-3f, "La ventana derecha termina en 110°");
+        Assert.AreEqual(250f, scan.GetAngle(17), 1e-3f, "Y la izquierda arranca en 250°: no hay muestras entre ambas");
+    }
+
+    [Test]
+    public void Map_DoesNotJoinTheTwoWindows()
+    {
+        // Suelo firme entre x = −10 y x = 12: la ventana izquierda topa con la orilla a −10 m y la
+        // derecha con la otra a 12 m, así que hay cota en las dos mitades.
+        AddGround(-10f, 12f, -100f, 100f);
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+
+        TerrainEdgeScan scan = view.CurrentScan;
+        Assert.IsNotNull(scan);
+        // El salto de 110° a 250° queda marcado como no contiguo: el dibujo se corta ahí.
+        Assert.IsTrue(scan.IsContiguousWith(15, 16), "Dentro de la ventana derecha las muestras son vecinas");
+        Assert.IsFalse(scan.IsContiguousWith(16, 17), "Entre ventanas no hay continuidad");
+        Assert.IsFalse(scan.IsContiguousWith(16, 18));
+
+        // Ninguna cota (segmento de contorno) cruza del lado derecho al izquierdo.
+        foreach (KeyValuePair<Vector2, Vector2> segment in scan.ContourSegments)
+        {
+            Assert.IsTrue(segment.Key.x >= 0f && segment.Value.x >= 0f
+                    || segment.Key.x <= 0f && segment.Value.x <= 0f,
+                $"La cota une las dos ventanas: {segment.Key} → {segment.Value}");
+        }
+
+        // Ni el contorno del sector ni el relleno tienden una barra de un lateral al otro.
+        Vector2 vehicle = view.MapVehiclePosition;
+        foreach (Transform bar in view.MapRoot.GetComponentsInChildren<Transform>(true))
+        {
+            if (!bar.gameObject.activeSelf
+                || !(bar.name.StartsWith("Sector_") || bar.name.StartsWith("Fill_")))
+            {
+                continue;
+            }
+
+            Vector3 axis = bar.localRotation * new Vector3(bar.localScale.x * 0.5f, 0f, 0f);
+            Vector3 middle = bar.localPosition;
+            float ax = middle.x - axis.x;
+            float bx = middle.x + axis.x;
+            Assert.IsTrue(ax >= vehicle.x - 1e-4f && bx >= vehicle.x - 1e-4f
+                    || ax <= vehicle.x + 1e-4f && bx <= vehicle.x + 1e-4f,
+                bar.name + " cruza de un lateral al otro");
+        }
     }
 
     [Test]
@@ -824,8 +928,10 @@ public class LeftSensorMinigameTests
                 "La muestra a " + scan.GetAngle(i) + "° se dibuja con su alcance completo");
         }
 
-        // El contorno del abanico se dibuja sin huecos: un tramo por cada par de muestras consecutivas.
-        Assert.AreEqual(scan.SampleCount - 1, view.VisibleSectorSegmentCount, "El contorno del abanico no tiene huecos");
+        // El contorno se dibuja sin huecos dentro de cada ventana; el salto entre la derecha y la izquierda
+        // (110°→250°) no se traza, así que de los 33 pares de muestras quedan 32 tramos.
+        Assert.AreEqual(scan.SampleCount - 2, view.VisibleSectorSegmentCount,
+            "El contorno cubre cada ventana por dentro y se corta entre las dos mitades");
     }
 
     [Test]
@@ -854,8 +960,12 @@ public class LeftSensorMinigameTests
             "El área llega al alcance lateral completo");
         Assert.AreEqual(scanner.InnerRadius, view.CoverageAreaMinRadius, 0.01f,
             "El área arranca en la carrocería, no en el centro del vehículo");
-        // 300° de abanico: el recorte frontal en «V» de 60° queda sin pintar.
-        Assert.AreEqual(300f, view.CoverageAreaAngularSpan, 0.5f, "El área deja fuera el frente que no se escanea");
+        // Cada ventana mide 80°: el frente (±30°) y el abanico trasero (±70°) quedan sin pintar.
+        Assert.AreEqual(80f, view.CoverageAreaAngularSpan, 0.5f,
+            "El área mide una ventana lateral, no el salto entre las dos mitades");
+        // La malla no tiende triángulos entre ventanas: 34 muestras → 32 bandas contiguas.
+        Assert.AreEqual((view.CurrentScan.SampleCount - 2) * 6, area.sharedMesh.triangles.Length,
+            "Ningún triángulo del área cruza del lateral derecho al izquierdo");
     }
 
     /// <summary>

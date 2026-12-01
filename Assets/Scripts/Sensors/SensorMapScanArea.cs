@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -6,6 +7,12 @@ using UnityEngine;
 /// carrocería (radio interior) hasta el alcance de la cobertura en cada dirección sondeada. Es la
 /// mancha verde del mapa, la que deja ver de un vistazo hasta dónde llega el sensor; los rayos siguen
 /// marcando el terreno transitable y el contorno el borde del sector.
+/// <para>
+/// Con un barrido de varias ventanas (el Izquierdo mira los dos laterales) la malla se corta en el
+/// salto angular: no se tiende ningún triángulo entre la última muestra de una ventana y la primera de
+/// la siguiente, así que el hueco del frente y el del abanico trasero quedan sin pintar en vez de
+/// quedar tapados por una cuña que cruzaría el mapa.
+/// </para>
 /// </summary>
 public static class SensorMapScanArea
 {
@@ -58,7 +65,7 @@ public static class SensorMapScanArea
         int rings = samples * 2;              // dos vértices por muestra: borde interior y borde exterior.
         var vertices = new Vector3[rings];
         var normals = new Vector3[rings];
-        var triangles = new int[(samples - 1) * 6];
+        var triangles = new List<int>((samples - 1) * 6);
 
         float maxRadius = 0f;
         for (int i = 0; i < samples; i++)
@@ -75,27 +82,59 @@ public static class SensorMapScanArea
             maxRadius = Mathf.Max(maxRadius, coverage);
         }
 
+        // Una banda de triángulos por par de muestras contiguas; en el salto entre ventanas no se
+        // tiende nada, así el área no une las dos mitades con una cuña que cruce el mapa.
         for (int i = 0; i + 1 < samples; i++)
         {
+            if (!scan.IsContiguousWith(i, i + 1))
+            {
+                continue;
+            }
+
             int vertex = i * 2;
-            triangles[i * 6] = vertex;
-            triangles[i * 6 + 1] = vertex + 1;
-            triangles[i * 6 + 2] = vertex + 3;
-            triangles[i * 6 + 3] = vertex;
-            triangles[i * 6 + 4] = vertex + 3;
-            triangles[i * 6 + 5] = vertex + 2;
+            triangles.Add(vertex);
+            triangles.Add(vertex + 1);
+            triangles.Add(vertex + 3);
+            triangles.Add(vertex);
+            triangles.Add(vertex + 3);
+            triangles.Add(vertex + 2);
         }
 
         mesh.vertices = vertices;
         mesh.normals = normals;
-        mesh.triangles = triangles;
+        mesh.triangles = triangles.ToArray();
         mesh.RecalculateBounds();
 
         stats.SampleCount = samples;
         stats.MinRadius = innerRadius;
         stats.MaxRadius = maxRadius;
-        stats.AngularSpan = Mathf.Abs(scan.GetAngle(samples - 1) - scan.GetAngle(0));
+        stats.AngularSpan = MaxContiguousSpan(scan);
         return stats;
+    }
+
+    /// <summary>
+    /// Amplitud angular (grados) de la ventana más ancha pintada: el mayor arco seguido de muestras
+    /// contiguas. Con un barrido de dos ventanas (el Izquierdo) mide una ventana, no el salto entre
+    /// ambas —de 110° a 250°—, que no está cubierto.
+    /// </summary>
+    private static float MaxContiguousSpan(TerrainEdgeScan scan)
+    {
+        int samples = scan.SampleCount;
+        float span = 0f;
+        int runStart = 0;
+        for (int i = 0; i < samples; i++)
+        {
+            bool closesRun = i + 1 >= samples || !scan.IsContiguousWith(i, i + 1);
+            if (!closesRun)
+            {
+                continue;
+            }
+
+            span = Mathf.Max(span, Mathf.Abs(scan.GetAngle(i) - scan.GetAngle(runStart)));
+            runStart = i + 1;
+        }
+
+        return span;
     }
 
     /// <summary>Punto del panel (m) a <paramref name="radius"/> metros de terreno en la dirección <paramref name="angle"/>.</summary>

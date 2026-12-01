@@ -1,4 +1,32 @@
+using System.Collections.Generic;
 using UnityEngine;
+
+/// <summary>
+/// Ventana angular de cobertura de un sensor topográfico: centro y semiángulo (grados desde el
+/// frente, en sentido horario). Un sensor puede cubrir varias ventanas separadas —el Izquierdo
+/// escanea los dos laterales— y el sondeo las recorre en orden, una tras otra, dejando entre ellas
+/// un salto angular mayor que el paso que los dibujos usan para no unir las mitades.
+/// </summary>
+public readonly struct SectorWindow
+{
+    public SectorWindow(float centerAngle, float halfAngle)
+    {
+        CenterAngle = centerAngle;
+        HalfAngle = halfAngle;
+    }
+
+    /// <summary>Ángulo central de la ventana (grados desde el frente, horario).</summary>
+    public float CenterAngle { get; }
+
+    /// <summary>Mitad del ancho angular de la ventana (grados).</summary>
+    public float HalfAngle { get; }
+
+    /// <summary>Primera dirección barrida (grados, sin normalizar).</summary>
+    public float StartAngle => CenterAngle - HalfAngle;
+
+    /// <summary>Última dirección barrida (grados, sin normalizar).</summary>
+    public float EndAngle => CenterAngle + HalfAngle;
+}
 
 /// <summary>
 /// Sondeo sectorial del terreno compartido por los sensores topográficos (Sensor Izquierdo S3-06 y,
@@ -117,24 +145,77 @@ public static class TerrainSectorScan
         float radialStep,
         LayerMask groundLayers)
     {
-        float start = centerAngle - halfAngle;
-        float end = centerAngle + halfAngle;
-        float step = Mathf.Max(0.5f, angleStep);
-        int count = Mathf.FloorToInt((end - start) / step + 1e-4f) + 1;
+        return ScanWindows(
+            origin,
+            new[] { new SectorWindow(centerAngle, halfAngle) },
+            lateralRange,
+            rearRange,
+            innerRadius,
+            angleStep,
+            radialStep,
+            groundLayers);
+    }
 
-        var angles = new float[count];
-        var coverage = new float[count];
-        var edges = new float[count];
-        var kinds = new TerrainKind[count];
-        for (int i = 0; i < count; i++)
+    /// <summary>
+    /// Sondea varias ventanas angulares en un solo barrido y devuelve un único <see cref="TerrainEdgeScan"/>
+    /// con sus muestras concatenadas en el orden de <paramref name="windows"/> (el Izquierdo: primero la
+    /// ventana derecha y luego la izquierda). El paso angular queda registrado en el escaneo para que
+    /// los consumidores sepan dónde hay un salto entre ventanas y no unan las mitades al dibujar.
+    /// </summary>
+    public static TerrainEdgeScan ScanWindows(
+        Transform origin,
+        IReadOnlyList<SectorWindow> windows,
+        float lateralRange,
+        float rearRange,
+        float innerRadius,
+        float angleStep,
+        float radialStep,
+        LayerMask groundLayers)
+    {
+        float step = Mathf.Max(0.5f, angleStep);
+        int windowCount = windows != null ? windows.Count : 0;
+        var counts = new int[windowCount];
+        int total = 0;
+        for (int w = 0; w < windowCount; w++)
         {
-            angles[i] = Mathf.Min(end, start + i * step);
-            coverage[i] = CoverageRadius(angles[i], centerAngle, halfAngle, lateralRange, rearRange);
-            edges[i] = FindEdge(origin, angles[i], coverage[i], innerRadius, radialStep, groundLayers);
-            kinds[i] = ClassifyAt(origin, angles[i], edges[i], groundLayers);
+            counts[w] = WindowSampleCount(windows[w], step);
+            total += counts[w];
         }
 
-        return new TerrainEdgeScan(angles, coverage, edges, innerRadius, kinds);
+        var angles = new float[total];
+        var coverage = new float[total];
+        var edges = new float[total];
+        var kinds = new TerrainKind[total];
+        int index = 0;
+        for (int w = 0; w < windowCount; w++)
+        {
+            SectorWindow window = windows[w];
+            for (int i = 0; i < counts[w]; i++)
+            {
+                angles[index] = Mathf.Min(window.EndAngle, window.StartAngle + i * step);
+                coverage[index] = CoverageRadius(angles[index], window.CenterAngle, window.HalfAngle, lateralRange, rearRange);
+                edges[index] = FindEdge(origin, angles[index], coverage[index], innerRadius, radialStep, groundLayers);
+                kinds[index] = ClassifyAt(origin, angles[index], edges[index], groundLayers);
+                index++;
+            }
+        }
+
+        return new TerrainEdgeScan(angles, coverage, edges, innerRadius, kinds, step);
+    }
+
+    /// <summary>
+    /// Cantidad de direcciones de una ventana con el paso dado, contando los dos bordes. Una ventana
+    /// vacía o invertida no aporta muestras.
+    /// </summary>
+    private static int WindowSampleCount(SectorWindow window, float step)
+    {
+        float span = window.EndAngle - window.StartAngle;
+        if (span < 0f)
+        {
+            return 0;
+        }
+
+        return Mathf.FloorToInt(span / step + 1e-4f) + 1;
     }
 
     private static float FindEdge(

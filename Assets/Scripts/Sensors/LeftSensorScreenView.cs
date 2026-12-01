@@ -6,8 +6,9 @@ using UnityEngine;
 /// en el display, y es lo único visible mientras hay un intento del minijuego: los puntos señalados en
 /// verde, el trazo entre los puntos conectados y una línea en vivo hasta el puntero. Al resolverse y
 /// arrancar el escaneo la cuadrícula se apaga entera (también el patrón ya resuelto) y solo se ve el
-/// mapa, centrado. El mapa muestra el área lateral y trasera con el relleno del terreno transitable y
-/// el contorno del abanico; se sondea al iniciar cada escaneo. Sin energía o sin foco, todo apagado.
+/// mapa, centrado. El mapa muestra las dos ventanas laterales con el relleno del terreno transitable y
+/// el contorno de cada ventana, cortado en el hueco del frente y del abanico trasero; se sondea al
+/// iniciar cada escaneo. Sin energía o sin foco, todo apagado.
 /// </summary>
 public class LeftSensorScreenView : MonoBehaviour
 {
@@ -28,10 +29,10 @@ public class LeftSensorScreenView : MonoBehaviour
     [SerializeField] private GameObject mapRoot;
     [SerializeField] private Transform[] coverageDots;
     [SerializeField] private Transform[] contourBars;
-    [Tooltip("Posición del vehículo en el mapa (m sobre la pantalla).")]
-    [SerializeField] private Vector2 mapVehiclePosition = new Vector2(0.19f, -0.091f);
-    [Tooltip("Metros de pantalla por metro de terreno.")]
-    [SerializeField] private float mapScale = 0.0072f;
+    [Tooltip("Posición del vehículo en el mapa (m sobre la pantalla). Centrada: el semicírculo de 50 m entra completo alrededor.")]
+    [SerializeField] private Vector2 mapVehiclePosition = Vector2.zero;
+    [Tooltip("Metros de pantalla por metro de terreno. A 0,005 los 50 m redondos caben en el display de 0,9 × 0,55 m con el vehículo centrado.")]
+    [SerializeField] private float mapScale = 0.005f;
 
     [Header("Indicadores del mapa")]
     [Tooltip("Barras que rellenan el terreno transitable (una por muestra sondeada).")]
@@ -53,8 +54,8 @@ public class LeftSensorScreenView : MonoBehaviour
     /// <summary>Alcance lateral (m) del GDD 16.8.3, mientras la escena no tenga escáner.</summary>
     private const float DefaultLateralRange = 50f;
 
-    /// <summary>Alcance trasero (m) del GDD 16.8.3, mientras la escena no tenga escáner.</summary>
-    private const float DefaultRearRange = 16f;
+    /// <summary>Alcance trasero (m) del GDD 16.8.3, mientras la escena no tenga escáner: redondo, 50 m.</summary>
+    private const float DefaultRearRange = 50f;
 
     /// <summary>Radio interior (m) del GDD 16.8.3 (borde interior del abanico), mientras no haya escáner.</summary>
     private const float DefaultInnerRadius = 2.2f;
@@ -112,7 +113,7 @@ public class LeftSensorScreenView : MonoBehaviour
     /// <summary>Alcance mínimo (m de terreno) pintado: el borde interior, pegado a la carrocería.</summary>
     public float CoverageAreaMinRadius { get; private set; }
 
-    /// <summary>Amplitud angular (grados) del área pintada: el abanico menos el recorte frontal en «V».</summary>
+    /// <summary>Amplitud angular (grados) de la ventana más ancha pintada: cada lateral mide 80°.</summary>
     public float CoverageAreaAngularSpan { get; private set; }
 
     /// <summary>Leyenda del mapa.</summary>
@@ -209,11 +210,11 @@ public class LeftSensorScreenView : MonoBehaviour
     }
 
     /// <summary>
-    /// Área del mapa (espacio local del panel) a la que se recorta el dibujo: el abanico completo que
-    /// sondea el escáner alrededor del icono del vehículo —alcance lateral a cada lado y alcance
-    /// trasero— más un margen. Se deriva de la posición del vehículo en el mapa, de la escala y de los
-    /// alcances del escáner, así que mover el icono o cambiar la escala no vuelve a dejar medio abanico
-    /// cortado contra un rectángulo fijo que ya no le quedaba.
+    /// Área del mapa (espacio local del panel) a la que se recorta el dibujo: el semicírculo que sondea
+    /// el escáner alrededor del icono del vehículo —alcance lateral a cada lado y alcance trasero, que
+    /// con la cobertura redonda de 50 m son el mismo— más un margen. Se deriva de la posición del
+    /// vehículo en el mapa, de la escala y de los alcances del escáner, así que mover el icono o cambiar
+    /// la escala no vuelve a dejar medio abanico cortado contra un rectángulo fijo que ya no le quedaba.
     /// </summary>
     public Rect MapClipBounds
     {

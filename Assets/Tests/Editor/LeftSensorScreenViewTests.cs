@@ -213,6 +213,13 @@ public class LeftSensorScreenViewTests
         Assert.LessOrEqual(bounds.xMax, DisplayHalfWidth, "El mapa cabe por la derecha del display");
         Assert.LessOrEqual(bounds.yMax, DisplayHalfHeight, "El mapa cabe por arriba del display");
         Assert.GreaterOrEqual(bounds.yMin, -DisplayHalfHeight, "El mapa cabe por abajo del display");
+
+        // Las dos ventanas laterales se dibujan completas: 34 muestras (17 por ventana) con su punto,
+        // el relleno y el contorno cortado en el salto de 110° a 250°.
+        Assert.AreEqual(34, view.CurrentScan.SampleCount, "Dos ventanas de 17 muestras");
+        Assert.AreEqual(34, view.VisibleCoverageDotCount, "Cada muestra deja su punto en el mapa");
+        Assert.AreEqual(32, view.VisibleSectorSegmentCount, "El contorno se corta entre las dos mitades");
+        Assert.IsFalse(view.HasBarOutsidePanel(), "Ninguna barra se sale del rectángulo del mapa");
     }
 
     [Test]

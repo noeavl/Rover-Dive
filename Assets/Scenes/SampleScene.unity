@@ -1202,8 +1202,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   lateralRange: 50
-  rearRange: 16
+  rearRange: 50
   frontExclusionHalfAngle: 30
+  rearExclusionHalfAngle: 70
   innerRadius: 2.2
   angleStep: 5
   radialStep: 0.5

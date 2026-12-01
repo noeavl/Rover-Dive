@@ -150,7 +150,9 @@ public static class SensorMapView
 
     /// <summary>
     /// Dibuja el contorno del sector escaneado: segmentos entre los puntos consecutivos del borde de
-    /// la cobertura (el abanico), recortados al rectángulo del mapa.
+    /// la cobertura (el abanico), recortados al rectángulo del mapa. Los pares que caen a un salto de
+    /// ángulo mayor que el paso —el Izquierdo barre dos ventanas laterales— quedan sin trazo: el
+    /// contorno se corta entre las mitades en vez de tender una cuerda de 110° a 250° por el mapa.
     /// </summary>
     public static void DrawSectorOutline(
         TerrainEdgeScan scan,
@@ -168,7 +170,7 @@ public static class SensorMapView
         int segments = samples > 0 ? samples - 1 : 0;
         for (int i = 0; i < sectorOutline.Length; i++)
         {
-            bool active = scan != null && i < segments;
+            bool active = scan != null && i < segments && scan.IsContiguousWith(i, i + 1);
             if (sectorOutline[i] == null)
             {
                 continue;
