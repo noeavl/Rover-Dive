@@ -10,28 +10,22 @@
     },
     "rows": [
         ".............",
-        "......S......",
-        "....0000.....",
+        "...000S000...",
         "...0.00000...",
-        "...0000000...",
-        "......0......",
-        ".00000000000.",
-        "..000000.00..",
-        "...0000000...",
-        "...0.........",
-        "..0000000....",
-        ".0.0000000...",
-        ".0000000000..",
+        "....0000.0...",
+        "....0.0000...",
+        "....000.00...",
+        "...0.00000...",
+        "..000000.....",
+        "....0........",
+        "....000000...",
         "........0....",
-        ".00000000000.",
-        "..0000000.0..",
-        "...0000000...",
+        ".....0000....",
         ".....0.......",
-        "..00000000...",
-        "...0.00000...",
-        "...0000000...",
+        ".....0000....",
         "........0....",
-        "......0000...",
+        "......000....",
+        "......0......",
         "......0......"
     ],
     "rocks": [
@@ -81,11 +75,11 @@
             "kind": 0
         },
         {
-            "col": 3,
-            "row": 11,
+            "col": 4,
+            "row": 7,
             "offset": {
-                "x": -3.0,
-                "y": 0.0
+                "x": 0.0,
+                "y": -3.0
             },
             "size": {
                 "x": 3.0,
@@ -96,8 +90,8 @@
             "kind": 0
         },
         {
-            "col": 8,
-            "row": 14,
+            "col": 6,
+            "row": 9,
             "offset": {
                 "x": 0.0,
                 "y": 3.0
@@ -111,11 +105,11 @@
             "kind": 2
         },
         {
-            "col": 8,
-            "row": 15,
+            "col": 6,
+            "row": 11,
             "offset": {
-                "x": 3.0,
-                "y": 0.0
+                "x": 0.0,
+                "y": -3.0
             },
             "size": {
                 "x": 3.0,
@@ -126,11 +120,11 @@
             "kind": 0
         },
         {
-            "col": 5,
-            "row": 18,
+            "col": 6,
+            "row": 13,
             "offset": {
-                "x": -3.0,
-                "y": 0.0
+                "x": 0.0,
+                "y": 3.0
             },
             "size": {
                 "x": 8.0,
@@ -141,11 +135,11 @@
             "kind": 2
         },
         {
-            "col": 5,
-            "row": 19,
+            "col": 7,
+            "row": 13,
             "offset": {
-                "x": -3.0,
-                "y": 0.0
+                "x": 0.0,
+                "y": -3.0
             },
             "size": {
                 "x": 3.0,
@@ -156,11 +150,11 @@
             "kind": 0
         },
         {
-            "col": 6,
-            "row": 22,
+            "col": 7,
+            "row": 15,
             "offset": {
-                "x": 3.0,
-                "y": 0.0
+                "x": 0.0,
+                "y": -3.0
             },
             "size": {
                 "x": 3.0,
@@ -196,71 +190,71 @@
         },
         {
             "id": "Leccion_SensorTrasero_CruceBajada",
-            "col": 6,
-            "row": 5,
+            "col": 4,
+            "row": 8,
             "description": "Cruce de barranco y bajada",
             "sensor": 3
         },
         {
             "id": "Leccion_SensorFrente_RocaEste",
             "col": 6,
-            "row": 6,
+            "row": 9,
             "description": "Roca al este",
             "sensor": 1
         },
         {
             "id": "Leccion_SensorIzquierdo_CruceSubida",
-            "col": 3,
-            "row": 9,
+            "col": 8,
+            "row": 10,
             "description": "Cruce y subida",
             "sensor": 0
         },
         {
             "id": "Leccion_SensorFrente_RocaOeste",
-            "col": 3,
+            "col": 6,
             "row": 11,
             "description": "Roca al oeste",
             "sensor": 1
         },
         {
             "id": "Leccion_SensorTrasero_Bajada1m",
-            "col": 8,
-            "row": 13,
+            "col": 5,
+            "row": 12,
             "description": "Bajada de 1 m",
             "sensor": 3
         },
         {
             "id": "Leccion_SensorFrente_ParedIrregular",
-            "col": 8,
-            "row": 14,
+            "col": 6,
+            "row": 13,
             "description": "Pared irregular",
             "sensor": 1
         },
         {
             "id": "Leccion_SensorIzquierdo_Subida",
-            "col": 5,
-            "row": 16,
+            "col": 7,
+            "row": 13,
             "description": "Subida",
             "sensor": 0
         },
         {
             "id": "Leccion_SensorFrente_ParedOeste",
-            "col": 5,
-            "row": 18,
+            "col": 8,
+            "row": 14,
             "description": "Pared al oeste",
             "sensor": 1
         },
         {
             "id": "Leccion_SensorTrasero_BajadaFinal",
-            "col": 8,
-            "row": 21,
+            "col": 6,
+            "row": 15,
             "description": "Bajada final",
             "sensor": 3
         },
         {
             "id": "Leccion_SensorFrente_UltimaRoca",
-            "col": 6,
-            "row": 22,
+            "col": 7,
+            "row": 15,
             "description": "\u00daltima roca antes de la meta",
             "sensor": 1
         }

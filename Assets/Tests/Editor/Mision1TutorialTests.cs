@@ -8,19 +8,21 @@ using Object = UnityEngine.Object;
 
 /// <summary>
 /// S5-11 — Misión 1, tutorial de camino único. Comprueba el mapa fijo (inicio, meta única,
-/// planicie abierta con bordes irregulares, nivel totalmente plano —sin rampas ni bajadas—,
+/// camino compacto con bordes irregulares, nivel totalmente plano —sin rampas ni bajadas—,
 /// 6 rocas + 3 paredes, 5 hoyos interiores, 13 lecciones que cubren 3 sensores sin Derecho),
 /// que no haya amenazas, y con física simulada que un piloto automático cruce el mapa de inicio
 /// a meta sin caer (Tareas 5 y 6).
-/// Ritmo de sesión: 3.75–6.75 min (el recorte del 25 % deja la ruta en ~464 m).
+/// Ritmo de sesión: 4.5–6.75 min (el segundo recorte deja la ruta en 360 m; sesión medida 341 s).
 /// </summary>
 public class Mision1TutorialTests
 {
     private const float EdgeProbe = 0.4f;
 
-    // Ritmo de sesión: ver LevelTestDriver.EstimatedSessionSeconds. Ventana recortada un 25 %
-    // con la ruta medida (576 m → 456 m): la sesión baja de ~7.4 a ~5.9 min.
-    private const float MinSessionSeconds = 3.75f * 60f;
+    // Ritmo de sesión: ver LevelTestDriver.EstimatedSessionSeconds. Ventana recalculada con la ruta
+    // medida: 360 m y 341 s de sesión en el autopiloto (antes ~432 s con 456 m). El camino compacto
+    // obliga a girar más, así que la sesión baja solo un 21 % aunque la ruta caiga lo mismo: la banda
+    // se centra en la medición con ±20 % (270–405 s).
+    private const float MinSessionSeconds = 4.5f * 60f;
     private const float MaxSessionSeconds = 6.75f * 60f;
 
     private LevelLayout layout;
@@ -39,7 +41,7 @@ public class Mision1TutorialTests
         LevelSession.Reset();
     }
 
-    // ================================================================= Escenario 1 — La meseta es una planicie abierta con bordes irregulares
+    // ================================================================= Escenario 1 — El mapa es un camino compacto con bordes irregulares
 
     [Test]
     public void Scenario1_TheMapIsAnOpenPlateauWithIrregularBorders()
@@ -50,7 +52,12 @@ public class Mision1TutorialTests
         foreach (Vector2Int cell in layout.ReachableFrom(layout.Start))
             maxLevel = Mathf.Max(maxLevel, layout.LevelOf(cell));
 
-        Assert.GreaterOrEqual(ratio, 0.40f, "Planicie abierta, no laberinto de pasillos");
+        // Criterio rebajado por decisión del PM al recortar la longitud: con 18 filas el nivel ya no
+        // es una planicie abierta sino un camino compacto (63 celdas de suelo de 234 = 0.269). Se deja
+        // el valor del mapa nuevo redondeado hacia abajo para que siga afirmando que hay suelo de sobra
+        // (no un laberinto de pasillos de una celda) y se conservan las otras tres afirmaciones: plano,
+        // todo conectado y los 5 hoyos interiores.
+        Assert.GreaterOrEqual(ratio, 0.26f, "Camino compacto: al menos una cuarta parte del mapa es suelo");
         Assert.AreEqual(0, maxLevel, "Nivel totalmente plano: todas las celdas al mismo nivel");
         Assert.AreEqual(floor, CountFloor(layout), "Todo el suelo está conectado");
         Assert.GreaterOrEqual(CountInteriorVoids(layout), 5, "Bordes y hoyos irregulares");
@@ -66,7 +73,7 @@ public class Mision1TutorialTests
         Assert.IsNotNull(route);
         Assert.AreEqual(1, layout.Exits().Count(), "Una sola meta");
 
-        foreach (int row in new[] { 5, 9, 13, 17, 21 })
+        foreach (int row in new[] { 8, 10, 12, 14, 16 })
         {
             Vector2Int gap = route.First(c => c.y == row);
             Assert.IsTrue(layout.FindRoute(layout.Start, goal, new[] { gap }) == null,
@@ -372,7 +379,7 @@ public class Mision1TutorialTests
         try
         {
             List<Vector2Int> route = layout.FindRoute(layout.Start, layout.Exits().First());
-            foreach (int row in new[] { 5, 9, 13, 17, 21 })
+            foreach (int row in new[] { 8, 10, 12, 14, 16 })
             {
                 int index = route.FindIndex(c => c.y == row);
                 Assert.GreaterOrEqual(index, 0, $"La ruta pasa por la fila {row}");
