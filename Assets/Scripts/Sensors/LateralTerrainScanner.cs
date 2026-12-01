@@ -175,7 +175,9 @@ public sealed class TerrainEdgeScan
     /// </summary>
     public float GetFillRadius(int index) => fillRadii[index];
 
-    /// <summary>True si la muestra <paramref name="index"/> tiene relleno transitable (&gt; 0).</summary>
+    /// <summary>True si la muestra <paramref name="index"/> tiene relleno pintable (&gt; 0). Ojo con el
+    /// nombre: con el contrato vigente una dirección puede tener relleno y aun así estar bloqueada por
+    /// una roca o una pared; que el borde sea un obstáculo se consulta con <see cref="IsObstacleAt"/>.</summary>
     public bool IsTransitableAt(int index) => fillRadii[index] > 0f;
 
     /// <summary>Punto del límite de la cobertura en la muestra <paramref name="index"/>.</summary>

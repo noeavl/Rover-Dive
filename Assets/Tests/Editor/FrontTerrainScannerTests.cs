@@ -178,9 +178,32 @@ public class FrontTerrainScannerTests
         Assert.IsTrue(scan.IsObstacleAt(front), "El borde lo provoca la roca");
         Assert.IsTrue(scan.IsTransitableAt(front), "El terreno hasta la roca se puede pisar");
         // La roca está centrada a 20 m y tiene 2 m de fondo: su cara cercana queda a 19 m.
-        Assert.AreEqual(19f, scan.GetFillRadius(front), 0.6f,
-            "El relleno avanza hasta la roca y se detiene ahí, como con un barranco");
-        Assert.Less(scan.GetFillRadius(front), scanner.LateralRange, "No alcanza el límite del área");
+        Assert.AreEqual(19f, scan.GetEdgeDistance(front), EdgeTolerance,
+            "El borde es la cara cercana de la roca");
+        Assert.AreEqual(scan.GetEdgeDistance(front), scan.GetFillRadius(front), 1e-3f,
+            "El relleno llega justo hasta el borde y se detiene ahí, como con un barranco");
+        Assert.Less(scan.GetFillRadius(front), scanner.CoverageRange, "No alcanza el límite del área");
+    }
+
+    [Test]
+    public void Scan_RockAgainstTheInnerRadius_LeavesNoFill_AndIsFlaggedObstacle()
+    {
+        AddGround(-100f, 100f, -100f, 100f);
+        // Roca pegada al borde interior (2.2 m): la primera muestra ya está bloqueada.
+        var rock = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        rock.name = "Rock_Front_Inner_Test";
+        rock.transform.SetParent(groundRoot.transform, false);
+        rock.transform.localPosition = new Vector3(0f, 0.5f, 3f);
+        rock.transform.localScale = new Vector3(4f, 1f, 2f);
+        rock.AddComponent<TerrainObstacle>();
+        Physics.SyncTransforms();
+
+        TerrainEdgeScan scan = scanner.Scan();
+        int front = Enumerable.Range(0, scan.SampleCount)
+            .First(i => Mathf.Approximately(scan.GetAngle(i), 0f));
+        Assert.IsTrue(scan.IsObstacleAt(front), "El borde lo provoca la roca");
+        Assert.IsFalse(scan.IsTransitableAt(front), "No hay terreno que pintar: la roca ya está encima");
+        Assert.AreEqual(0f, scan.GetFillRadius(front), 1e-3f);
     }
 
     [Test]

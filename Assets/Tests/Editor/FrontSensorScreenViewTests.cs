@@ -419,6 +419,34 @@ public class FrontSensorScreenViewTests
     }
 
     [Test]
+    public void Screen_RockInTheCone_StopsTheRayAtTheRock()
+    {
+        AddFlatGround();
+        var rock = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        rock.name = "Rock_Front_Screen_Test";
+        rock.transform.SetParent(groundRoot.transform, false);
+        rock.transform.localPosition = new Vector3(0f, 0.5f, 20f);
+        rock.transform.localScale = new Vector3(2f, 1f, 2f);
+        rock.AddComponent<TerrainObstacle>();
+        Physics.SyncTransforms();
+
+        frontScreen.BeginFocus();
+        SolveMinigame();
+        view.Refresh();
+
+        TerrainEdgeScan scan = view.CurrentScan;
+        int front = Enumerable.Range(0, scan.SampleCount)
+            .First(i => Mathf.Approximately(scan.GetAngle(i), 0f));
+        Assert.IsTrue(scan.IsObstacleAt(front), "El borde lo provoca la roca");
+        // La roca va de 19 a 21 m: el rayo se dibuja hasta su cara cercana y ahí se queda, en vez de
+        // desaparecer (el hueco que se veía antes) o de llegar a los 50 m del área.
+        Assert.AreEqual(19f, view.VisibleFillRadius(front), 0.15f,
+            "El rayo se detiene en la cara cercana de la roca");
+        Assert.Less(view.VisibleFillRadius(front), 50f, "No alcanza el límite del área");
+        Assert.IsFalse(view.HasBarOutsidePanel(), "Ninguna marca fuera del panel");
+    }
+
+    [Test]
     public void Screen_MapHasNoText_AndMarksTheVehicle()
     {
         AddFlatGround();

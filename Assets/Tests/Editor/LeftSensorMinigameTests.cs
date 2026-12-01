@@ -355,6 +355,30 @@ public class LeftSensorMinigameTests
     }
 
     [Test]
+    public void RockOnTheRight_FillsUpToTheRock_AndIsFlaggedObstacle()
+    {
+        // El Izquierdo se comporta como el Frente y el Trasero: el rayo se detiene en lo primero que
+        // toca. Aquí, una roca a 20 m a la derecha (90°), dentro de la curva 50/16.
+        AddFlatGround();
+        var rock = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        rock.name = "Rock_Lateral_Test";
+        rock.transform.SetParent(groundRoot.transform, false);
+        rock.transform.localPosition = new Vector3(20f, 0.5f, 0f);
+        rock.transform.localScale = new Vector3(2f, 1f, 2f);
+        rock.AddComponent<TerrainObstacle>();
+        Physics.SyncTransforms();
+
+        TerrainEdgeScan scan = scanner.Scan();
+        int right = Enumerable.Range(0, scan.SampleCount)
+            .First(i => Mathf.Approximately(scan.GetAngle(i), 90f));
+        Assert.IsTrue(scan.IsObstacleAt(right), "El borde lo provoca la roca");
+        Assert.AreEqual(19f, scan.GetEdgeDistance(right), EdgeTolerance,
+            "El borde es la cara cercana de la roca");
+        Assert.AreEqual(scan.GetEdgeDistance(right), scan.GetFillRadius(right), 1e-3f,
+            "El relleno llega justo hasta la roca y se detiene ahí");
+    }
+
+    [Test]
     public void SmallStepDown_IsStillFirmGround_ButADropIsAnEdge()
     {
         AddGround(-10f, 100f, -100f, 100f);
