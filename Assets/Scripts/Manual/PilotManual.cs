@@ -352,12 +352,15 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
         Material metal = CreateMetal();
         Material paper = ManualPaper.CreateMaterial(ManualPaper.CreateTexture(1977));
 
-        Renderer board = CreatePart(transform, "Board", new Vector3(0f, 0f, -0.010f),
+        // El tablero va por detrás de toda la pila de hojas: con 4 hojas a 2 mm, la última
+        // (Nivel 2) queda en z = -6 mm y su cara trasera en -6.4 mm; el frente del tablero
+        // debe quedar por detrás o la tapa. Antes estaba en -4 mm y ocultaba las dos últimas.
+        Renderer board = CreatePart(transform, "Board", new Vector3(0f, 0f, -0.014f),
             new Vector3(0.30f, 0.38f, 0.012f), metal, keepCollider: true);
 
         // Brazo hasta la pared (el tablero queda rehundido respecto de la pantalla del sensor).
         // El +Z local apunta al asiento, así que el brazo va en -Z, hacia la pared.
-        const float boardBackZ = -0.016f;
+        const float boardBackZ = -0.020f;
         const float plateThickness = 0.02f;
         float plateCenterZ = -Mathf.Max(0.03f, wallClearance - plateThickness * 0.5f);
         float bracketLength = Mathf.Max(0.01f, boardBackZ - (plateCenterZ + plateThickness * 0.5f));

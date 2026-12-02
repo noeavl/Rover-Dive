@@ -28,9 +28,7 @@ public sealed class PilotManualPage : MonoBehaviour
     // nunca se estira ni se recorta. El centro deja libres el título y el número de página.
     private const float DiagramAreaHeight = 0.200f;
     private const float DiagramCenterY = BodyTop - 0.100f;
-    private const float DiagramGlyphHeight = 0.0042f;
     private const float DiagramDepth = TextDepth - 0.0001f;
-    private const float DiagramLabelDepth = TextDepth - 0.0002f;
 
     private GameObject content;
 
@@ -52,12 +50,6 @@ public sealed class PilotManualPage : MonoBehaviour
 
     /// <summary>Dibujo del nivel (hojas de Nivel 1 y Nivel 2); <c>null</c> en las demás hojas.</summary>
     public Renderer Diagram { get; private set; }
-
-    /// <summary>Rótulo «Inicio» del diagrama; <c>null</c> si la hoja no lleva diagrama.</summary>
-    public TextMesh StartLabel { get; private set; }
-
-    /// <summary>Rótulo «Meta» del diagrama; <c>null</c> si la hoja no lleva diagrama o el nivel no declara meta.</summary>
-    public TextMesh GoalLabel { get; private set; }
 
     public Renderer Paper { get; private set; }
     public Renderer Handprint { get; private set; }
@@ -157,12 +149,11 @@ public sealed class PilotManualPage : MonoBehaviour
 
     /// <summary>
     /// Pinta el dibujo del nivel: un <c>Quad</c> sin collider (el clic tiene que llegar al papel) con la
-    /// textura de <see cref="ManualDiagram"/>, encajado por aspecto dentro del recuadro interior, y los
-    /// rótulos «Inicio» y «Meta» en la celda que declara el <see cref="LevelLayout"/>.
+    /// textura de <see cref="ManualDiagram"/>, encajado por aspecto dentro del recuadro interior. El dibujo
+    /// no lleva texto: los marcadores de inicio y meta son solo el círculo y el rombo.
     /// </summary>
     private void BuildDiagram(ManualDiagramLevel level)
     {
-        LevelLayout layout = ManualDiagram.LayoutFor(level);
         Texture texture = ManualDiagram.Create(level);
         float aspect = texture.width / (float)texture.height;
 
@@ -192,28 +183,6 @@ public sealed class PilotManualPage : MonoBehaviour
         renderer.shadowCastingMode = ShadowCastingMode.Off;
         renderer.receiveShadows = false;
         Diagram = renderer;
-
-        StartLabel = CreateDiagramLabel(
-            "StartLabel", "Inicio", layout.Start, layout, width, height);
-        if (layout.Goal.HasValue)
-        {
-            GoalLabel = CreateDiagramLabel(
-                "GoalLabel", "Meta", layout.Goal.Value, layout, width, height);
-        }
-    }
-
-    /// <summary>Rótulo del diagrama en la celda indicada, con la misma correspondencia celda→local del dibujo.</summary>
-    private TextMesh CreateDiagramLabel(
-        string name, string text, Vector2Int cell, LevelLayout layout, float width, float height)
-    {
-        float u = (cell.x + 0.5f) / layout.Width;
-        float v = (cell.y + 0.5f) / layout.Height;
-        var label = CreateText(
-            content.transform, name,
-            new Vector3((u - 0.5f) * width, DiagramCenterY + (v - 0.5f) * height, DiagramLabelDepth),
-            DiagramGlyphHeight, TextAlignment.Center, TextAnchor.MiddleCenter, Ink);
-        label.text = text;
-        return label;
     }
 
     /// <summary>Número de página al pie: «3 / 4». No forma parte del dibujo de la hoja.</summary>

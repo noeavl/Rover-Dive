@@ -45,7 +45,7 @@ public class PilotManualDiagramTests
             Assert.IsTrue(string.IsNullOrEmpty(page.BodyText.text), "la hoja " + index + " tiene texto de cuerpo");
             Assert.IsNotNull(page.Diagram, "la hoja " + index + " no tiene diagrama");
 
-            string[] allowed = { "Title", "Body", "PageNumber", "StartLabel", "GoalLabel" };
+            string[] allowed = { "Title", "Body", "PageNumber" };
             string[] names = page.GetComponentsInChildren<TextMesh>(true).Select(t => t.name).ToArray();
             Assert.IsTrue(names.All(n => allowed.Contains(n)),
                 "la hoja " + index + " tiene texto de más: " + string.Join(",", names));
@@ -78,6 +78,24 @@ public class PilotManualDiagramTests
             Assert.AreEqual(aspect, diagram.size.x / diagram.size.y, 0.02f,
                 "el diagrama se estiró en la hoja " + index);
         }
+    }
+
+    [Test]
+    public void TheBoard_StaysBehindTheWholePageStack()
+    {
+        manual.transform.rotation = Quaternion.identity;
+        Physics.SyncTransforms();
+
+        Renderer board = manual.transform.Find("Board").GetComponent<Renderer>();
+        PilotManualPage last = manual.PageAt(3);
+        bool wasActive = last.gameObject.activeSelf;
+        last.gameObject.SetActive(true);
+        Bounds boardBounds = board.bounds;
+        Bounds lastSheet = last.Paper.bounds;
+        last.gameObject.SetActive(wasActive);
+
+        Assert.Less(boardBounds.max.z, lastSheet.min.z,
+            "el tablero tapa la última hoja (Nivel 2): tablero=" + boardBounds + " hoja=" + lastSheet);
     }
 
     [Test]
