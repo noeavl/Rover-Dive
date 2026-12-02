@@ -10,8 +10,8 @@ public class VehicleEnergySettings : ScriptableObject
     [Tooltip("Energía inicial de la batería del rover (MJ o unidades arbitrarias).")]
     [SerializeField] private float initialEnergy = 1000f;
 
-    [Tooltip("Tasa base de consumo de energía por segundo cuando el motor está activo.")]
-    [SerializeField] private float baseConsumptionRate = 3f;
+    [Tooltip("Tasa base de consumo de energía por segundo cuando el motor está activo (12 u/s; ajustada en S6-10 para que la manivela forme parte del viaje).")]
+    [SerializeField] private float baseConsumptionRate = 12f;
 
     [Header("Multiplicadores de Consumo por Marcha")]
     [Tooltip("Multiplicador de consumo en Marcha 1 (40%).")]

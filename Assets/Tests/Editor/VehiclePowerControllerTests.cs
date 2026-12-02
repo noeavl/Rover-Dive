@@ -290,8 +290,8 @@ public class VehiclePowerControllerTests
         float before = energy.CurrentEnergy;
         energy.ConsumeStep(Marcha.Tres, DireccionPalanca.Frente, 1f);
 
-        // Marcha 3: 140% de 3 u/s = 4.2 u en un segundo, exactamente igual que antes del apagado.
-        Assert.AreEqual(before - 4.2f, energy.CurrentEnergy, Tolerance);
+        // Marcha 3: 140% de 12 u/s = 16.8 u en un segundo, exactamente igual que antes del apagado.
+        Assert.AreEqual(before - 16.8f, energy.CurrentEnergy, Tolerance);
     }
 
     [Test]

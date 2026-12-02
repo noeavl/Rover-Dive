@@ -154,11 +154,11 @@ public class SensorEffectsManagerTests
 
             CompleteMinigame(SensorType.Izquierdo);
             manager.Tick(1f);
-            Assert.AreEqual(997f, energyController.CurrentEnergy, Tolerance);
+            Assert.AreEqual(988f, energyController.CurrentEnergy, Tolerance);
 
-            // El consumo por marcha de S2-03 sigue igual: Marcha 2 = 60% × 3 u/s.
+            // El consumo por marcha de S2-03 sigue igual: Marcha 2 = 60% × 12 u/s.
             energyController.ConsumeStep(Marcha.Dos, DireccionPalanca.Frente, 1f);
-            Assert.AreEqual(995.2f, energyController.CurrentEnergy, Tolerance);
+            Assert.AreEqual(980.8f, energyController.CurrentEnergy, Tolerance);
         }
         finally
         {

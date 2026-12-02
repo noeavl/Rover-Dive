@@ -376,7 +376,7 @@ public class HandCrankTests
 
         energy.ConsumeStep(Marcha.Uno, DireccionPalanca.Frente, 1f);
 
-        // 500 + 74 - 1.2 (40 % de 3 u/s durante 1 s), igual que sin manivela.
-        Assert.AreEqual(572.8f, energy.CurrentEnergy, 1e-3f, "La manivela no cambia la tasa de consumo.");
+        // 500 + 74 - 4.8 (40 % de 12 u/s durante 1 s), igual que sin manivela.
+        Assert.AreEqual(569.2f, energy.CurrentEnergy, 1e-3f, "La manivela no cambia la tasa de consumo.");
     }
 }

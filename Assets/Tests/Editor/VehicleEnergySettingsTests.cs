@@ -24,9 +24,19 @@ public class VehicleEnergySettingsTests
     }
 
     [Test]
-    public void BaseConsumptionRate_Is3()
+    public void BaseConsumptionRate_Is12()
     {
-        Assert.AreEqual(3f, settings.BaseConsumptionRate, 1e-4f);
+        Assert.AreEqual(12f, settings.BaseConsumptionRate, 1e-4f);
+    }
+
+    [Test]
+    public void FullTankAtMarchaDos_DoesNotCoverTheWholeLevel()
+    {
+        // S6-10: el recorrido del nivel 1 (~145 s en marcha 2) debe superar lo que rinde un tanque
+        // lleno, para que la manivela vuelva a formar parte del viaje.
+        float seconds = settings.InitialEnergy
+            / (settings.BaseConsumptionRate * settings.GetConsumptionMultiplier(Marcha.Dos));
+        Assert.LessOrEqual(seconds, 150f, "La manivela vuelve a hacer falta dentro del nivel");
     }
 
     [Test]

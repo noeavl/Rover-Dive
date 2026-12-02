@@ -31,43 +31,43 @@ public class VehicleEnergyControllerTests
         Assert.AreEqual(1000f, controller.CurrentEnergy, 1e-4f);
     }
 
-    // ── Scenario 2: Marcha 1 (40% × 3 = 1.2 u/s) ───────────────────────
+    // ── Scenario 2: Marcha 1 (40% × 12 = 4.8 u/s) ──────────────────────
     [Test]
     public void ConsumeStep_MarchaUno_Frente_DrainsAt40Percent()
     {
-        // 1 second at 40% of 3 u/s = 1.2 u
+        // 1 second at 40% of 12 u/s = 4.8 u
         controller.ConsumeStep(Marcha.Uno, DireccionPalanca.Frente, 1f);
-        Assert.AreEqual(998.8f, controller.CurrentEnergy, 1e-4f);
+        Assert.AreEqual(995.2f, controller.CurrentEnergy, 1e-4f);
     }
 
     [Test]
     public void ConsumeStep_MarchaUno_Derecha_DrainsAt40Percent()
     {
         controller.ConsumeStep(Marcha.Uno, DireccionPalanca.Derecha, 1f);
-        Assert.AreEqual(998.8f, controller.CurrentEnergy, 1e-4f);
+        Assert.AreEqual(995.2f, controller.CurrentEnergy, 1e-4f);
     }
 
     [Test]
     public void ConsumeStep_MarchaUno_Izquierda_DrainsAt40Percent()
     {
         controller.ConsumeStep(Marcha.Uno, DireccionPalanca.Izquierda, 1f);
-        Assert.AreEqual(998.8f, controller.CurrentEnergy, 1e-4f);
+        Assert.AreEqual(995.2f, controller.CurrentEnergy, 1e-4f);
     }
 
-    // ── Scenario 3: Marcha 2 (60% × 3 = 1.8 u/s) ───────────────────────
+    // ── Scenario 3: Marcha 2 (60% × 12 = 7.2 u/s) ──────────────────────
     [Test]
     public void ConsumeStep_MarchaDos_Frente_DrainsAt60Percent()
     {
         controller.ConsumeStep(Marcha.Dos, DireccionPalanca.Frente, 1f);
-        Assert.AreEqual(998.2f, controller.CurrentEnergy, 1e-4f);
+        Assert.AreEqual(992.8f, controller.CurrentEnergy, 1e-4f);
     }
 
-    // ── Scenario 4: Marcha 3 (140% × 3 = 4.2 u/s) ──────────────────────
+    // ── Scenario 4: Marcha 3 (140% × 12 = 16.8 u/s) ────────────────────
     [Test]
     public void ConsumeStep_MarchaTres_Frente_DrainsAt140Percent()
     {
         controller.ConsumeStep(Marcha.Tres, DireccionPalanca.Frente, 1f);
-        Assert.AreEqual(995.8f, controller.CurrentEnergy, 1e-4f);
+        Assert.AreEqual(983.2f, controller.CurrentEnergy, 1e-4f);
     }
 
     // ── Scenario 5: Forward gear selected, no direction action ──────────
@@ -126,12 +126,12 @@ public class VehicleEnergyControllerTests
         }
     }
 
-    // ── Scenario 7: Reversa (250% × 3 = 7.5 u/s, direction-independent) ─
+    // ── Scenario 7: Reversa (250% × 12 = 30 u/s, direction-independent) ─
     [Test]
     public void ConsumeStep_MarchaReversa_Ninguna_DrainsAt250Percent()
     {
         controller.ConsumeStep(Marcha.Reversa, DireccionPalanca.Ninguna, 1f);
-        Assert.AreEqual(992.5f, controller.CurrentEnergy, 1e-4f);
+        Assert.AreEqual(970f, controller.CurrentEnergy, 1e-4f);
     }
 
     [Test]
@@ -141,7 +141,7 @@ public class VehicleEnergyControllerTests
         {
             controller.Initialize();
             controller.ConsumeStep(Marcha.Reversa, dir, 1f);
-            Assert.AreEqual(992.5f, controller.CurrentEnergy, 1e-4f, $"Reversa + {dir} debe drenar 7.5 u");
+            Assert.AreEqual(970f, controller.CurrentEnergy, 1e-4f, $"Reversa + {dir} debe drenar 30 u");
         }
     }
 
@@ -150,12 +150,12 @@ public class VehicleEnergyControllerTests
     [Test]
     public void ConsumeStep_GearSwitch_DosThenTres_UsesOnlyCurrentMultiplier()
     {
-        // One tick at Dos (1.8 u drained), then one tick at Tres (4.2 u drained)
+        // One tick at Dos (7.2 u drained), then one tick at Tres (16.8 u drained)
         controller.ConsumeStep(Marcha.Dos, DireccionPalanca.Frente, 1f);
-        float afterDos = controller.CurrentEnergy; // 998.2
+        float afterDos = controller.CurrentEnergy; // 992.8
         controller.ConsumeStep(Marcha.Tres, DireccionPalanca.Frente, 1f);
-        // Only Tres applied in second tick: 998.2 - 4.2 = 994.0
-        Assert.AreEqual(994.0f, controller.CurrentEnergy, 1e-4f);
+        // Only Tres applied in second tick: 992.8 - 16.8 = 976.0
+        Assert.AreEqual(976.0f, controller.CurrentEnergy, 1e-4f);
     }
 
     [Test]
@@ -171,10 +171,10 @@ public class VehicleEnergyControllerTests
     [Test]
     public void ConsumeStep_GearSwitch_DosToReversa_SwitchesMultiplier()
     {
-        controller.ConsumeStep(Marcha.Dos, DireccionPalanca.Frente, 1f); // drains 1.8
+        controller.ConsumeStep(Marcha.Dos, DireccionPalanca.Frente, 1f); // drains 7.2
         float afterDos = controller.CurrentEnergy;
-        controller.ConsumeStep(Marcha.Reversa, DireccionPalanca.Ninguna, 1f); // drains 7.5
-        Assert.AreEqual(afterDos - 7.5f, controller.CurrentEnergy, 1e-4f);
+        controller.ConsumeStep(Marcha.Reversa, DireccionPalanca.Ninguna, 1f); // drains 30
+        Assert.AreEqual(afterDos - 30f, controller.CurrentEnergy, 1e-4f);
     }
 
     // ── Scenario 9: Energy floor ─────────────────────────────────────────
@@ -283,8 +283,8 @@ public class VehicleEnergyControllerTests
         controller.ConsumeExternal(10f);
         controller.ConsumeStep(Marcha.Tres, DireccionPalanca.Frente, 1f);
 
-        // 1000 − 10 (externo) − 4.2 (Marcha 3: 140% × 3 u/s)
-        Assert.AreEqual(985.8f, controller.CurrentEnergy, 1e-4f);
+        // 1000 − 10 (externo) − 16.8 (Marcha 3: 140% × 12 u/s)
+        Assert.AreEqual(973.2f, controller.CurrentEnergy, 1e-4f);
     }
 
     // ── S4-01: restauración manual con la manivela ─────────────────────

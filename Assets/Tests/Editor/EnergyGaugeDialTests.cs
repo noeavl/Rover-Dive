@@ -41,14 +41,14 @@ public class EnergyGaugeDialTests
 
     private void DrainAll()
     {
-        // Reversa drena 7.5 u/s: 1000 s vacían el tanque usando solo la API pública de S2-03.
+        // Reversa drena 30 u/s: 1000 s vacían el tanque usando solo la API pública de S2-03.
         controller.ConsumeStep(Marcha.Reversa, DireccionPalanca.Ninguna, 1000f);
         Assert.AreEqual(0f, controller.CurrentEnergy, 1e-4f);
     }
 
     private void DrainTo(float target)
     {
-        float seconds = (controller.CurrentEnergy - target) / 7.5f;
+        float seconds = (controller.CurrentEnergy - target) / 30f;
         controller.ConsumeStep(Marcha.Reversa, DireccionPalanca.Ninguna, seconds);
         Assert.AreEqual(target, controller.CurrentEnergy, 0.01f);
     }

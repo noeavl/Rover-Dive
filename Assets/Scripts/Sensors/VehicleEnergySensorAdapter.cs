@@ -5,8 +5,8 @@
 /// </summary>
 public sealed class VehicleEnergySensorAdapter : IVehicleEnergySource
 {
-    /// <summary>Ratio base del GDD 16.8.1 usado cuando el controlador no tiene ajustes.</summary>
-    public const float FallbackConsumptionRatio = 3f;
+    /// <summary>Ratio base del GDD 16.8.1 (12 u/s, ajustado en S6-10) usado cuando el controlador no tiene ajustes.</summary>
+    public const float FallbackConsumptionRatio = 12f;
 
     private readonly VehicleEnergyController controller;
 

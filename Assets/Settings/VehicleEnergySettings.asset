@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: VehicleEnergySettings
   m_EditorClassIdentifier: 
   initialEnergy: 1000
-  baseConsumptionRate: 3
+  baseConsumptionRate: 12
   multiplierUno: 0.4
   multiplierDos: 0.6
   multiplierTres: 1.4
