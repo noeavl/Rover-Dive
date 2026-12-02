@@ -9,6 +9,7 @@ using UnityEngine;
 public static class Mision2PlanoBuilder
 {
     public const string PrefabPath = "Assets/Resources/Levels/" + Mision2PlanoLayout.LevelId + ".prefab";
+    public const string CollisionMeshPath = "Assets/Resources/Levels/" + Mision2PlanoLayout.LevelId + "_Collision.asset";
     public const string LaRocaMaterialPath = "Assets/Materials/Level/M_LaRoca.mat";
 
     // Basalto rojizo: La Roca se distingue de los peñascos grises a simple vista.
@@ -28,8 +29,17 @@ public static class Mision2PlanoBuilder
             Debug.LogWarning("[Mision2PlanoBuilder] No se encontró el prefab del monstruo; genera «Generate Monster Prefab».");
         }
 
+        LevelLayout layout = Mision2PlanoLayout.Create();
+
+        // Una sola malla de colisión para todo el piso plano: con las losas contiguas, cada junta dejaba
+        // una cara vertical que el chasis enganchaba al cruzar de frente (misma pieza que la Misión 1).
+        Mesh collisionMesh = LevelGeometryBuilder.BuildFlatCollisionMesh(layout);
+        Mision1TutorialBuilder.EnsureFolder(Path.GetDirectoryName(CollisionMeshPath));
+        AssetDatabase.DeleteAsset(CollisionMeshPath);
+        AssetDatabase.CreateAsset(collisionMesh, CollisionMeshPath);
+
         LevelDefinition level = LevelGeometryBuilder.Build(
-            Mision2PlanoLayout.Create(),
+            layout,
             Mision2PlanoLayout.MissionNumber,
             Mision2PlanoLayout.Config.displayName,
             Mision2PlanoLayout.WorldOrigin,
@@ -43,7 +53,8 @@ public static class Mision2PlanoBuilder
             monsterSpawnLocal: new Vector3(0f, 0f, -40f),
             beaconFaceMaterial: Mision1TutorialBuilder.EnsureMetaMaterial(LevelGeometryBuilder.DiamondMaterialPath, "RoverDive/GoalBeacon"),
             beaconEdgeMaterial: Mision1TutorialBuilder.EnsureMetaMaterial(LevelGeometryBuilder.EdgeMaterialPath, "RoverDive/GoalBeacon"),
-            beaconHaloMaterial: Mision1TutorialBuilder.EnsureMetaMaterial(LevelGeometryBuilder.HaloMaterialPath, "RoverDive/GoalBeaconHalo"));
+            beaconHaloMaterial: Mision1TutorialBuilder.EnsureMetaMaterial(LevelGeometryBuilder.HaloMaterialPath, "RoverDive/GoalBeaconHalo"),
+            terrainCollisionMesh: collisionMesh);
 
         AddNaturalAttractionPoints(level);
 

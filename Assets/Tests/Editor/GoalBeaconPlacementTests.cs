@@ -23,16 +23,16 @@ public class GoalBeaconPlacementTests
     }
 
     [Test]
-    public void Mission2_HasOneBeacon_InTheMiddleOfTheSevenCellDoor()
+    public void Mission2_HasOneBeacon_OnTheDeclaredGoalCell()
     {
         LevelDefinition prefab = AssetDatabase.LoadAssetAtPath<LevelDefinition>(Mision2PlanoBuilder.PrefabPath);
         GoalBeacon[] beacons = prefab.GetComponentsInChildren<GoalBeacon>(true);
         Assert.AreEqual(1, beacons.Length);
 
         Vector3 p = beacons[0].transform.localPosition;
-        Assert.AreEqual(150f, p.x, 0.01f, "centro de la puerta de siete celdas (cols 9–15)");
+        Assert.AreEqual(114f, p.x, 0.01f, "columna 10 de celdas de 12 m (meta A10)");
         Assert.AreEqual(0f, p.y, 0.01f);
-        Assert.AreEqual(282f, p.z, 0.01f, "fila 23 (el segundo recorte quitó cinco filas)");
+        Assert.AreEqual(390f, p.z, 0.01f, "fila A: la 33 del mapa, al norte (meta A10)");
     }
 
     [Test]

@@ -116,9 +116,14 @@ public class GameFlowTests
     public void Scenario1_AnyGoalCountsTheSame()
     {
         StartMission(2);
-        Assert.Greater(level.Goals.Length, 1);
+        Assert.AreEqual(1, level.Goals.Length, "La planicie nueva declara una sola meta (A10)");
 
-        level.NotifyGoalReached(level.Goals.Last());
+        // Cualquier volumen de meta cuenta, no solo el primero de la lista. El mapa nuevo trae una
+        // sola meta declarada, así que se registra otro volumen para comprobar la regla.
+        var other = new GameObject("Meta_Registrada").AddComponent<LevelGoal>();
+        other.transform.SetParent(level.transform, false);
+
+        level.NotifyGoalReached(other);
 
         Assert.AreEqual(GameFlowPhase.Celebrating, flow.Phase);
     }
