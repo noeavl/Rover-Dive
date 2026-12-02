@@ -1,6 +1,7 @@
 // Assets/Tests/Editor/RearSensorEffectsTests.cs
 using System;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -14,14 +15,20 @@ using Object = UnityEngine.Object;
 public class RearSensorEffectsTests
 {
     private const float Tolerance = 1e-3f;
+    private static readonly Vector3 VehiclePosition = new Vector3(300f, 0f, 0f);
 
     private string tempConfigDir;
     private GameObject vehicleGO;
     private VehicleSensorController sensors;
+    private RearTerrainScanner scanner;
+    private SensorScreen rearScreen;
+    private RearSensorMinigame minigame;
+    private RearSensorScreenView view;
     private SensorEffectsManager manager;
     private FakeEnergySource energy;
     private FakeAttention attention;
     private FakeReaction reaction;
+    private GameObject groundRoot;
 
     [SetUp]
     public void SetUp()
@@ -34,8 +41,28 @@ public class RearSensorEffectsTests
         }
 
         vehicleGO = new GameObject("Vehicle_RearEffects_Test");
+        vehicleGO.transform.position = VehiclePosition;
+        var body = vehicleGO.AddComponent<BoxCollider>();
+        body.size = new Vector3(2.4f, 2f, 3.5f);
+        body.center = new Vector3(0f, 1f, 0f);
+        scanner = vehicleGO.AddComponent<RearTerrainScanner>();
         sensors = vehicleGO.AddComponent<VehicleSensorController>();
         sensors.Initialize(tempConfigDir);
+
+        // Pantalla del Trasero (S3-08): sobre ella vive la vista cuyo parpadeo del contorno (S3-07)
+        // se prueba aquí, igual que la del Izquierdo en LeftSensorEffectsTests.
+        var seat = new GameObject("PlayerSeat");
+        seat.transform.SetParent(vehicleGO.transform, false);
+        seat.transform.localPosition = new Vector3(0f, 1f, 0f);
+        SensorScreen[] screens = ProvisionalSensorScreens.Build(seat.transform, sensors);
+        rearScreen = screens.First(screen => screen.SensorType == SensorType.Trasero);
+        minigame = rearScreen.GetComponent<RearSensorMinigame>();
+        view = rearScreen.GetComponent<RearSensorScreenView>();
+        minigame.SetRandomSeed(1234);
+
+        groundRoot = new GameObject("Ground_RearEffects_Test");
+        groundRoot.transform.SetPositionAndRotation(VehiclePosition, Quaternion.identity);
+        Physics.SyncTransforms();
 
         energy = new FakeEnergySource();
         attention = new FakeAttention();
@@ -49,6 +76,7 @@ public class RearSensorEffectsTests
     [TearDown]
     public void TearDown()
     {
+        if (groundRoot != null) Object.DestroyImmediate(groundRoot);
         if (vehicleGO != null) Object.DestroyImmediate(vehicleGO);
         if (Directory.Exists(tempConfigDir)) Directory.Delete(tempConfigDir, true);
     }
@@ -157,5 +185,132 @@ public class RearSensorEffectsTests
         Assert.AreEqual(1, reaction.ReactionIncreases.Count);
         Assert.AreEqual(1, attention.AreaModifications.Count);
         Assert.IsFalse(rear.IsScanActive, "El sensor volvio a Inactive al cumplirse 13 s");
+    }
+
+    // ── Helpers del barranco trasero y del minijuego ───────────────────────
+
+    /// <summary>Sensor Trasero bajo prueba.</summary>
+    private SensorBase RearSensor => sensors.GetSensor(SensorType.Trasero);
+
+    /// <summary>Losa de suelo (coordenadas locales del vehículo) con la cara superior a <paramref name="topY"/>.</summary>
+    private void AddGround(float xMin, float xMax, float zMin, float zMax, float topY = 0f)
+    {
+        GameObject slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        slab.name = "Ground_" + groundRoot.transform.childCount;
+        slab.transform.SetParent(groundRoot.transform, false);
+        slab.transform.localPosition = new Vector3((xMin + xMax) * 0.5f, topY - 0.5f, (zMin + zMax) * 0.5f);
+        slab.transform.localScale = new Vector3(xMax - xMin, 1f, zMax - zMin);
+        Physics.SyncTransforms();
+    }
+
+    /// <summary>Barranco detrás: el suelo firme termina en z = -10 m (unos 10 m detrás del vehículo).</summary>
+    private void AddRearCliff() => AddGround(-100f, 100f, -10f, 100f);
+
+    /// <summary>Índice de la casilla que muestra <paramref name="number"/> en el acomodo actual.</summary>
+    private int IndexOf(int number)
+    {
+        for (int i = 0; i < minigame.Cells.Count; i++)
+        {
+            if (minigame.Cells[i] == number)
+            {
+                return i;
+            }
+        }
+
+        Assert.Fail("El acomodo no contiene el número " + number);
+        return -1;
+    }
+
+    /// <summary>Pulsa las casillas del 1, luego del 2 y luego del 3: resuelve el minijuego y arranca el escaneo.</summary>
+    private void Solve()
+    {
+        Assert.AreEqual(CellSelectionOutcome.Correct, minigame.SelectCell(IndexOf(1)));
+        Assert.AreEqual(CellSelectionOutcome.Correct, minigame.SelectCell(IndexOf(2)));
+        Assert.AreEqual(CellSelectionOutcome.Solved, minigame.SelectCell(IndexOf(3)));
+        Assert.IsTrue(RearSensor.IsScanActive, "Resolver el minijuego inicia el escaneo");
+    }
+
+    // ── S3-07: el parpadeo de la línea del borde (el mismo efecto del Izquierdo) ──
+
+    [Test]
+    public void RearContourBlink_FirstTrace_DoesNotBlink()
+    {
+        scanner.ConfigureCoverage(40f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+
+        int drawn = view.CurrentScan.ContourSegments.Count;
+        Assert.Greater(drawn, 0, "Con el barranco, el Trasero dibuja la línea del borde");
+        Assert.IsFalse(view.IsContourBlinking, "El primer trazado de un escaneo no parpadea");
+        Assert.AreEqual(drawn, view.VisibleContourSegmentCount, "La línea aparece completa, sin parpadeo");
+    }
+
+    [Test]
+    public void RearContourBlink_OnScanUpdate_TurnsTheLineOffForOneTenthAndBackOn()
+    {
+        scanner.ConfigureCoverage(40f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        int drawn = view.CurrentScan.ContourSegments.Count;
+        Assert.Greater(drawn, 0);
+
+        // Una actualización informativa del escaneo (las de 40 fps del Doppler) enciende el parpadeo…
+        sensors.TickSensors(0.05f);
+        view.Refresh();
+        Assert.IsTrue(view.IsContourBlinking, "Cada actualización marca el parpadeo");
+        Assert.AreEqual(0, view.VisibleContourSegmentCount, "El parpadeo apaga la línea entera");
+
+        // …y a los 0.1 s vuelve tal como estaba (sin volver a tocar el escáner: solo avanza la vista).
+        view.Tick(SensorMapView.ContourBlink.Duration);
+        view.Refresh();
+        Assert.IsFalse(view.IsContourBlinking);
+        Assert.AreEqual(drawn, view.VisibleContourSegmentCount, "La línea vuelve tal como estaba");
+    }
+
+    [Test]
+    public void RearContourBlink_WithALongFrame_IsConsumedInsteadOfLeavingTheLineOff()
+    {
+        scanner.ConfigureCoverage(40f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        int drawn = view.CurrentScan.ContourSegments.Count;
+
+        sensors.TickSensors(0.05f);
+        view.Refresh();
+        Assert.IsTrue(view.IsContourBlinking);
+
+        // Un cuadro largo (0.3 s > 0.1 s) consume el parpadeo completo, no lo deja a medias.
+        view.Tick(0.3f);
+        view.Refresh();
+        Assert.IsFalse(view.IsContourBlinking);
+        Assert.AreEqual(drawn, view.VisibleContourSegmentCount, "La línea vuelve completa tras consumir el parpadeo");
+    }
+
+    [Test]
+    public void RearContourBlink_DoesNotSurviveTheEndOfTheScan()
+    {
+        scanner.ConfigureCoverage(40f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+
+        // El parpadeo arranca con una actualización…
+        sensors.TickSensors(0.05f);
+        view.Refresh();
+        Assert.IsTrue(view.IsContourBlinking);
+
+        // …y al terminar el escaneo no queda ningún parpadeo pendiente: la línea no se queda apagada.
+        sensors.TickSensors(14f);
+        view.Refresh();
+        Assert.IsFalse(RearSensor.IsScanActive);
+        Assert.IsFalse(view.IsContourBlinking, "El parpadeo no sobrevive al final del escaneo");
+        Assert.IsFalse(view.IsMapVisible, "Y el mapa se apaga sin dejar la línea colgada");
     }
 }
