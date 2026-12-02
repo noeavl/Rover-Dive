@@ -8,8 +8,8 @@ using Object = UnityEngine.Object;
 /// <para>
 /// El filo del terreno firme frena el paso motriz antes de que la huella se salga del suelo, sin tocar el
 /// giro, y solo el barranco bloquea: las rocas las resuelve la física, que ya detiene al vehículo frente a
-/// ellas. El arnés no monta <see cref="VehicleTerrainGuard"/> ni llama <c>EvaluateTerrain</c>: la parada la
-/// hereda el propio <c>ApplyMovementStep</c> (decisión R8 del controlador).
+/// ellas. El arnés no monta <see cref="VehicleTerrainGuard"/>: la parada la hereda el propio
+/// <c>ApplyMovementStep</c> (decisión R8 del controlador).
 /// </para>
 /// </summary>
 public class TerrainLimitTests
@@ -18,6 +18,7 @@ public class TerrainLimitTests
     private static readonly Vector3 VehiclePosition = new Vector3(0f, 0f, 600f);
 
     private GameObject vehicleGO;
+    private BoxCollider chassis;
     private Rigidbody body;
     private VehicleMovementController movement;
     private VehicleMovementSettings settings;
@@ -33,9 +34,10 @@ public class TerrainLimitTests
 
         vehicleGO = new GameObject("Vehicle_TerrainLimit_Test");
         vehicleGO.transform.position = VehiclePosition;
-        var box = vehicleGO.AddComponent<BoxCollider>();
-        box.size = new Vector3(2.4f, 2f, 3.5f); // mitad del chasis: 1.2 x 1 x 1.75
-        box.center = new Vector3(0f, 1f, 0f);
+        chassis = vehicleGO.AddComponent<BoxCollider>();
+        // Caja del chasis de producción (3.68 × 4.28, DirectionLeverBuilder.cs:302-304); media huella: 1.84 × 1 × 2.14.
+        chassis.size = new Vector3(3.68f, 2.0f, 4.28f);
+        chassis.center = new Vector3(0f, 1f, 0f);
         body = vehicleGO.AddComponent<Rigidbody>();
         body.mass = 800f;
         movement = vehicleGO.AddComponent<VehicleMovementController>();
@@ -104,7 +106,7 @@ public class TerrainLimitTests
         AddGround(-100f, 100f, -100f, 6f); // plataforma que termina 6 m delante del centro del vehículo
         Drive(Marcha.Dos, DireccionPalanca.Frente, 400);
 
-        float bumper = vehicleGO.transform.position.z - VehiclePosition.z + 1.75f; // mitad del chasis
+        float bumper = vehicleGO.transform.position.z - VehiclePosition.z + chassis.size.z * 0.5f; // mitad del chasis
         Assert.LessOrEqual(bumper, 6f + 0.05f, "El parachoques no pasa el borde");
         Assert.Greater(bumper, 4.5f, "Llegó hasta el límite, no se quedó quieto antes");
 
@@ -133,7 +135,6 @@ public class TerrainLimitTests
     public void InPlace_WithoutVelocity_DoesNotBlock()
     {
         AddGround(-100f, 100f, -100f, 6f);
-        var chassis = vehicleGO.GetComponent<BoxCollider>();
 
         Assert.IsFalse(
             TerrainLimit.Blocks(vehicleGO.transform, chassis, Vector3.zero, ~0),
@@ -155,7 +156,7 @@ public class TerrainLimitTests
 
         Drive(Marcha.Dos, DireccionPalanca.Frente, 300);
 
-        float frontOfVehicle = vehicleGO.transform.position.z - VehiclePosition.z + 1.75f;
+        float frontOfVehicle = vehicleGO.transform.position.z - VehiclePosition.z + chassis.size.z * 0.5f;
         Assert.LessOrEqual(frontOfVehicle, 7.05f, "No atraviesa la roca");
         Assert.Greater(frontOfVehicle, 6.5f, "La física lo detiene frente a ella");
         Assert.IsFalse(movement.BlockedByLimitThisStep, "Blocks nunca trata la roca como borde del terreno");

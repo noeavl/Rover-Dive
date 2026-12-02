@@ -16,14 +16,14 @@ public static class LevelTestDriver
     /// <summary>Cada cuántos metros se detiene a escanear un jugador (alcance lateral del Sensor Izquierdo).</summary>
     public const float ScanEveryMeters = 24f;
 
-    /// <summary>Vehículo de prueba: la caja del chasis del arnés (2.4 × 3.5, la misma de
-    /// <c>TerrainLimitTests</c>/<c>VehicleTerrainGuardTests</c>), para que el límite del borde y el frenado
-    /// se midan con una única huella compartida y no con una caja distinta por arnés.</summary>
+    /// <summary>Vehículo de prueba: la caja del chasis de producción (3.68 × 4.28), la misma que escribe el
+    /// constructor de la palanca de dirección (<c>DirectionLeverBuilder.cs:302-304</c>, commit 9215ec8); no
+    /// la bajes a 2.4 × 3.5, que es la caja vieja de las pruebas de S4-05 (R12: el arnés mide con la huella real).</summary>
     public static GameObject CreateVehicle()
     {
         var vehicle = new GameObject("Vehicle_Level_Test");
         var box = vehicle.AddComponent<BoxCollider>();
-        box.size = new Vector3(2.4f, 2f, 3.5f);
+        box.size = new Vector3(3.68f, 2.0f, 4.28f);
         box.center = new Vector3(0f, 1f, 0f);
         return vehicle;
     }
