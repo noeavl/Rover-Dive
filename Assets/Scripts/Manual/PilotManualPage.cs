@@ -24,6 +24,14 @@ public sealed class PilotManualPage : MonoBehaviour
     private const float BodyMaxWidth = 0.195f;
     private const float BodyMaxHeight = 0.225f;
 
+    // Recuadro del diagrama: el dibujo se encaja por aspecto dentro de este rectángulo (bandas libres),
+    // nunca se estira ni se recorta. El centro deja libres el título y el número de página.
+    private const float DiagramAreaHeight = 0.200f;
+    private const float DiagramCenterY = BodyTop - 0.100f;
+    private const float DiagramGlyphHeight = 0.0042f;
+    private const float DiagramDepth = TextDepth - 0.0001f;
+    private const float DiagramLabelDepth = TextDepth - 0.0002f;
+
     private GameObject content;
 
     // La huella es una calcomanía: un cuadro con la imagen (PNG con alfa) delante del papel. Va en la
@@ -40,6 +48,17 @@ public sealed class PilotManualPage : MonoBehaviour
     public PilotManualPageText Data { get; private set; }
     public TextMesh BodyText { get; private set; }
     public TextMesh TitleText { get; private set; }
+    public TextMesh PageNumber { get; private set; }
+
+    /// <summary>Dibujo del nivel (hojas de Nivel 1 y Nivel 2); <c>null</c> en las demás hojas.</summary>
+    public Renderer Diagram { get; private set; }
+
+    /// <summary>Rótulo «Inicio» del diagrama; <c>null</c> si la hoja no lleva diagrama.</summary>
+    public TextMesh StartLabel { get; private set; }
+
+    /// <summary>Rótulo «Meta» del diagrama; <c>null</c> si la hoja no lleva diagrama o el nivel no declara meta.</summary>
+    public TextMesh GoalLabel { get; private set; }
+
     public Renderer Paper { get; private set; }
     public Renderer Handprint { get; private set; }
     public Collider HitCollider { get; private set; }
@@ -101,6 +120,22 @@ public sealed class PilotManualPage : MonoBehaviour
             0.0090f, TextAlignment.Left, TextAnchor.UpperLeft, TitleInk);
         page.TitleText.text = data.Title;
 
+        if (data.Diagram != ManualDiagramLevel.None)
+        {
+            // Hoja de nivel: solo título (en itálica, como escrito a mano) y dibujo. Sin regla ni cuerpo:
+            // el BodyText se crea vacío para que las pruebas de orientación sigan midiendo la hoja.
+            page.TitleText.fontStyle = FontStyle.Italic;
+
+            page.BodyText = CreateText(
+                page.content.transform, "Body", new Vector3(BodyLeft, BodyTop, TextDepth),
+                PilotManual.DefaultGlyphHeight, TextAlignment.Left, TextAnchor.UpperLeft, Ink);
+            page.BodyText.text = string.Empty;
+
+            page.BuildDiagram(data.Diagram);
+            page.PageNumber = CreatePageNumber(page.content.transform, index, pageCount);
+            return page;
+        }
+
         CreateRule(page.content.transform, new Vector3(0f, -0.049f, -0.001f));
 
         page.BodyText = CreateText(
@@ -109,11 +144,7 @@ public sealed class PilotManualPage : MonoBehaviour
         page.BodyText.lineSpacing = PilotManual.BodyLineSpacing;
         page.BodyText.text = string.Join("\n", ManualText.Wrap(data.Body, PilotManual.MaxCharsPerLine));
 
-        TextMesh number = CreateText(
-            page.content.transform, "PageNumber",
-            new Vector3(0f, -(PilotManual.PageHeight - 0.012f), TextDepth),
-            0.0048f, TextAlignment.Center, TextAnchor.LowerCenter, Ink);
-        number.text = (index + 1) + " / " + pageCount;
+        page.PageNumber = CreatePageNumber(page.content.transform, index, pageCount);
 
         if (index == PilotManualContent.HandprintPageIndex)
         {
@@ -122,6 +153,78 @@ public sealed class PilotManualPage : MonoBehaviour
 
         page.FitText();
         return page;
+    }
+
+    /// <summary>
+    /// Pinta el dibujo del nivel: un <c>Quad</c> sin collider (el clic tiene que llegar al papel) con la
+    /// textura de <see cref="ManualDiagram"/>, encajado por aspecto dentro del recuadro interior, y los
+    /// rótulos «Inicio» y «Meta» en la celda que declara el <see cref="LevelLayout"/>.
+    /// </summary>
+    private void BuildDiagram(ManualDiagramLevel level)
+    {
+        LevelLayout layout = ManualDiagram.LayoutFor(level);
+        Texture texture = ManualDiagram.Create(level);
+        float aspect = texture.width / (float)texture.height;
+
+        float width = BodyMaxWidth;
+        float height = width / aspect;
+        if (height > DiagramAreaHeight)
+        {
+            height = DiagramAreaHeight;
+            width = DiagramAreaHeight * aspect;
+        }
+
+        GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        quad.name = "Diagram";
+        RemoveCollider(quad);
+        quad.transform.SetParent(content.transform, false);
+        quad.transform.localPosition = new Vector3(0f, DiagramCenterY, DiagramDepth);
+        quad.transform.localScale = new Vector3(width, height, 1f);
+
+        var material = new Material(Shader.Find("Sprites/Default"))
+        {
+            name = "M_Manual_Diagram_" + level
+        };
+        material.mainTexture = texture;
+
+        var renderer = quad.GetComponent<MeshRenderer>();
+        renderer.sharedMaterial = material;
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+        Diagram = renderer;
+
+        StartLabel = CreateDiagramLabel(
+            "StartLabel", "Inicio", layout.Start, layout, width, height);
+        if (layout.Goal.HasValue)
+        {
+            GoalLabel = CreateDiagramLabel(
+                "GoalLabel", "Meta", layout.Goal.Value, layout, width, height);
+        }
+    }
+
+    /// <summary>Rótulo del diagrama en la celda indicada, con la misma correspondencia celda→local del dibujo.</summary>
+    private TextMesh CreateDiagramLabel(
+        string name, string text, Vector2Int cell, LevelLayout layout, float width, float height)
+    {
+        float u = (cell.x + 0.5f) / layout.Width;
+        float v = (cell.y + 0.5f) / layout.Height;
+        var label = CreateText(
+            content.transform, name,
+            new Vector3((u - 0.5f) * width, DiagramCenterY + (v - 0.5f) * height, DiagramLabelDepth),
+            DiagramGlyphHeight, TextAlignment.Center, TextAnchor.MiddleCenter, Ink);
+        label.text = text;
+        return label;
+    }
+
+    /// <summary>Número de página al pie: «3 / 4». No forma parte del dibujo de la hoja.</summary>
+    private static TextMesh CreatePageNumber(Transform parent, int index, int pageCount)
+    {
+        TextMesh number = CreateText(
+            parent, "PageNumber",
+            new Vector3(0f, -(PilotManual.PageHeight - 0.012f), TextDepth),
+            0.0048f, TextAlignment.Center, TextAnchor.LowerCenter, Ink);
+        number.text = (index + 1) + " / " + pageCount;
+        return number;
     }
 
     /// <summary>
