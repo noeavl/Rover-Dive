@@ -76,7 +76,6 @@ public static class ProvisionalSensorScreens
     private static readonly Color PatternStrokeColor = new Color(0.4f, 0.9f, 1f);
     private static readonly Color CoverageColor = new Color(0.55f, 0.3f, 0.9f);
     private static readonly Color ContourColor = new Color(1f, 0.8f, 0.2f);
-    private static readonly Color LeftContourColor = new Color(0.5f, 0.5f, 0.55f);
     private static readonly Color MonsterColor = new Color(0.2f, 0.55f, 1f);
     private static readonly Color FillColor = new Color(0.2f, 0.9f, 0.5f, 0.35f);
     private static readonly Color SectorColor = new Color(1f, 0.55f, 0.1f);
@@ -295,7 +294,7 @@ public static class ProvisionalSensorScreens
             coverage[i].gameObject.SetActive(false);
 
             contour[i] = CreatePart(mapPanel, "Contour_" + i, new Vector3(0f, 0f, -0.003f),
-                new Vector3(0.01f, 0.006f, 0.002f), LeftContourColor, emission: LeftContourColor * 1.5f).transform;
+                new Vector3(0.01f, 0.006f, 0.002f), ContourColor, emission: ContourColor * 1.5f).transform;
             contour[i].gameObject.SetActive(false);
 
             fill[i] = CreatePart(mapPanel, "Fill_" + i, new Vector3(0f, 0f, -0.0005f),
@@ -329,9 +328,10 @@ public static class ProvisionalSensorScreens
     /// Panel del Sensor Trasero (S3-08): la fila de tres casillas numeradas con collider vive en su
     /// grupo propio (<c>RearCells</c>), centrada en el display: es lo único visible mientras el intento
     /// está en curso. El mapa (<c>RearMap</c>) es su hermano, a la misma rotación y profundidad, con el
-    /// icono del vehículo, la capa topográfica del abanico de cobertura (puntos) y el marcador azul del
-    /// monstruo, y solo se enciende durante el escaneo, con el vehículo en el centro. Sin leyenda ni
-    /// línea amarilla: la orilla se lee en el relleno del terreno transitable, igual que en el Izquierdo.
+    /// icono del vehículo, la capa topográfica del abanico de cobertura (puntos), el relleno del
+    /// terreno transitable, la línea amarilla del borde que tocó cada rayo y el marcador azul del
+    /// monstruo, y solo se enciende durante el escaneo, con el vehículo en el centro. Sin leyenda: el
+    /// borde se lee en el relleno y la línea amarilla.
     /// </summary>
     private static void BuildRearPanel(Transform root, SensorScreen screen, RearSensorMinigame minigame, float depth)
     {
@@ -539,6 +539,7 @@ public static class ProvisionalSensorScreens
         var coverage = new Transform[FrontMapPoolSize];
         var fill = new Transform[FrontMapPoolSize];
         var sector = new Transform[FrontMapPoolSize];
+        var contour = new Transform[FrontMapPoolSize];
         for (int i = 0; i < FrontMapPoolSize; i++)
         {
             coverage[i] = CreatePart(mapPanel, "Coverage_" + i, new Vector3(0f, 0f, -0.001f),
@@ -552,6 +553,10 @@ public static class ProvisionalSensorScreens
             sector[i] = CreatePart(mapPanel, "Sector_" + i, new Vector3(0f, 0f, -0.0025f),
                 new Vector3(0.01f, 0.006f, 0.002f), SectorColor, emission: SectorColor * 1.5f).transform;
             sector[i].gameObject.SetActive(false);
+
+            contour[i] = CreatePart(mapPanel, "Contour_" + i, new Vector3(0f, 0f, -0.003f),
+                new Vector3(0.01f, 0.006f, 0.002f), ContourColor, emission: ContourColor * 1.5f).transform;
+            contour[i].gameObject.SetActive(false);
         }
 
         view.ConfigureMap(
@@ -559,6 +564,7 @@ public static class ProvisionalSensorScreens
             coverage,
             fill,
             sector,
+            contour,
             scanArea,
             FrontMapVehiclePosition,
             FrontMapScale,

@@ -388,7 +388,8 @@ public class FrontSensorScreenViewTests
 
         Assert.Greater(view.VisibleFillSegmentCount, 0);
         Assert.IsTrue(view.IsSectorOutlineVisible);
-        Assert.AreEqual(0, view.VisibleContourSegmentCount, "Sin contorno amarillo, como el Izquierdo");
+        Assert.AreEqual(view.CurrentScan.ContourSegments.Count, view.VisibleContourSegmentCount,
+            "El borde del cono deja la línea amarilla: un tramo por par con borde en ambos extremos");
         Assert.IsFalse(view.HasBarOutsidePanel(), "Ninguna marca fuera del panel");
         for (int i = 0; i < view.CurrentScan.SampleCount; i++)
         {

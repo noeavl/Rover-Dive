@@ -415,8 +415,11 @@ public class LeftSensorMinigameTests
         Assert.IsFalse(view.IsLiveStrokeVisible);
         Assert.IsTrue(view.IsMapVisible, "Durante el escaneo solo se ve el mapa");
         AssertNoMapCaption(view);
-        // El Izquierdo ya no dibuja contorno amarillo; rellena el terreno transitable.
-        Assert.AreEqual(0, view.VisibleContourSegmentCount);
+        // El Izquierdo dibuja la línea amarilla del borde que tocó cada rayo: un tramo por cada par de
+        // muestras vecinas con borde en ambos extremos (el mismo conteo que expone el escaneo), cortado
+        // en el salto entre las dos ventanas laterales.
+        Assert.AreEqual(view.CurrentScan.ContourSegments.Count, view.VisibleContourSegmentCount,
+            "El contorno sigue los pares con borde en ambos extremos");
         Assert.Greater(view.VisibleFillSegmentCount, 0);
 
         sensors.TickSensors(5f);
@@ -440,7 +443,8 @@ public class LeftSensorMinigameTests
         view.Refresh();
 
         AssertNoMapCaption(view);
-        Assert.AreEqual(0, view.VisibleContourSegmentCount);
+        // Sin borde, cada rayo llega al alcance: no hay amarillo en ninguna muestra.
+        Assert.AreEqual(0, view.VisibleContourSegmentCount, "El rayo llega al alcance sin chocar: sin amarillo");
     }
 
     [Test]
@@ -612,8 +616,10 @@ public class LeftSensorMinigameTests
         Assert.IsTrue(view.IsMapVisible);
         Assert.AreEqual(2, view.CurrentScan.ContourChainCount,
             "El terreno tiene dos caídas separadas");
-        // El Izquierdo ya no dibuja contorno amarillo; solo rellena el terreno transitable.
-        Assert.AreEqual(0, view.VisibleContourSegmentCount);
+        // Cada caída deja sus tramos amarillos: un tramo por par de muestras vecinas con borde en ambos
+        // extremos y dentro de la misma ventana (igual que el conteo del escaneo).
+        Assert.AreEqual(view.CurrentScan.ContourSegments.Count, view.VisibleContourSegmentCount,
+            "Las dos orillas dejan sus tramos amarillos");
         Assert.Greater(view.VisibleFillSegmentCount, 0);
     }
 
@@ -883,14 +889,16 @@ public class LeftSensorMinigameTests
     }
 
     [Test]
-    public void Screen_LeftSensor_DoesNotDrawYellowContour()
+    public void Screen_LeftSensor_DrawsTheYellowContourAtTheEdge()
     {
         AddLeftCliff();
         leftScreen.BeginFocus();
         SolveWithPointer();
         view.Refresh();
-        // El izquierdo rellena y delimita, pero no usa el contorno amarillo.
-        Assert.AreEqual(0, view.VisibleContourSegmentCount, "El izquierdo no dibuja contorno amarillo");
+        // El izquierdo rellena el terreno y además dibuja la línea amarilla del borde que tocó el rayo:
+        // un tramo por par de muestras vecinas con borde en ambos extremos.
+        Assert.AreEqual(view.CurrentScan.ContourSegments.Count, view.VisibleContourSegmentCount,
+            "El barranco deja su línea amarilla");
         Assert.Greater(view.VisibleFillSegmentCount, 0);
     }
 

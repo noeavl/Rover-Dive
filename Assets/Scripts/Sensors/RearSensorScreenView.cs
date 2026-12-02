@@ -4,9 +4,10 @@ using UnityEngine;
 /// Pantalla del Sensor Trasero (S3-08): la fila de tres casillas con los números 1, 2 y 3 vive en su
 /// grupo propio, centrado en el display, y es lo único visible mientras el intento está en curso; al
 /// resolverse y arrancar el escaneo las casillas se apagan enteras y aparece el mapa centrado, con la
-/// capa topográfica del abanico de cobertura (puntos morados), el relleno del terreno transitable y el
-/// icono del vehículo. Sin leyenda ni línea amarilla: el estado del borde se lee en el relleno y el
-/// contorno, no en un texto. El <see cref="RearSensorMonster"/> se marca con un punto azul que sigue su
+/// capa topográfica del abanico de cobertura (puntos morados), el relleno del terreno transitable, la
+/// línea amarilla del borde que tocó cada rayo y el icono del vehículo. Sin leyenda: el estado del
+/// borde se lee en el relleno, el contorno y la línea amarilla, no en un texto. El
+/// <see cref="RearSensorMonster"/> se marca con un punto azul que sigue su
 /// posición cada cuadro: en su sitio real del mapa si cae dentro de la cobertura y pegado al borde del
 /// mapa en su dirección si queda fuera, para que se vea siempre. El terreno se sondea solo al iniciar
 /// cada escaneo: las actualizaciones de 40 fps del Sensor Trasero
@@ -132,7 +133,7 @@ public class RearSensorScreenView : MonoBehaviour
     /// <summary>Cantidad de casillas visibles (0 si el grupo está oculto).</summary>
     public int VisibleCellCount => IsCellsVisible ? CountActiveCells() : 0;
 
-    /// <summary>Cantidad de barras del contorno amarillo visibles (ninguna: el Trasero ya no lo dibuja).</summary>
+    /// <summary>Cantidad de barras del contorno amarillo visibles: el borde que tocó cada rayo (0 si el mapa está oculto).</summary>
     public int VisibleContourSegmentCount => IsMapVisible ? SensorMapView.CountActive(contourBars) : 0;
 
     /// <summary>
@@ -293,6 +294,7 @@ public class RearSensorScreenView : MonoBehaviour
         if (goalMarker != null) goalMarker.gameObject.SetActive(false);
         SensorMapView.SetActive(fillBars, false);
         SensorMapView.SetActive(sectorOutline, false);
+        SensorMapView.SetActive(contourBars, false);
         SetScanAreaVisible(false);
         // Al perder el foco se olvida el último escaneo dibujado: al volver con el escaneo aún
         // activo (cambio de sensor) el mapa debe redibujarse completo (relleno y sector).
@@ -355,6 +357,7 @@ public class RearSensorScreenView : MonoBehaviour
             shownScanId = -1;
             SensorMapView.SetActive(fillBars, false);
             SensorMapView.SetActive(sectorOutline, false);
+            SensorMapView.SetActive(contourBars, false);
             SetScanAreaVisible(false);
             return;
         }
@@ -407,23 +410,13 @@ public class RearSensorScreenView : MonoBehaviour
             }
         }
 
-        // El Sensor Trasero ya no dibuja el contorno amarillo: rellena el terreno transitable y delimita
-        // la orilla con el relleno, igual que el Izquierdo. La detección del borde no cambia: el rayo
-        // sigue saliendo y se queda donde el terreno deja de ser firme.
-        if (contourBars != null)
-        {
-            for (int i = 0; i < contourBars.Length; i++)
-            {
-                if (contourBars[i] != null)
-                {
-                    contourBars[i].gameObject.SetActive(false);
-                }
-            }
-        }
-
+        // El Sensor Trasero dibuja el contorno amarillo del borde que tocó cada rayo (S6-11), además
+        // de rellenar el terreno transitable. La detección del borde no cambia: el rayo sigue saliendo
+        // y se queda donde el terreno deja de ser firme.
         DrawScanArea(scan);
         SensorMapView.DrawFill(scan, fillBars, mapVehiclePosition, mapScale, mapBounds);
         SensorMapView.DrawSectorOutline(scan, sectorOutline, mapVehiclePosition, mapScale, mapBounds);
+        SensorMapView.DrawEdgeContour(scan, contourBars, mapVehiclePosition, mapScale, mapBounds);
     }
 
     /// <summary>

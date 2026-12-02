@@ -229,10 +229,11 @@ public class RearSensorScreenViewTests
         Assert.IsFalse(view.IsCellsVisible);
         Assert.IsTrue(view.IsMapVisible);
         AssertNoMapCaption(view);
-        // Igual que el Izquierdo: sin línea amarilla; el rayo sale y se queda justo donde el terreno
-        // deja de ser firme (aquí, el borde a 10 m detrás del vehículo).
-        Assert.AreEqual(0, view.VisibleContourSegmentCount, "El Trasero ya no dibuja el contorno amarillo");
+        // El Trasero dibuja la línea amarilla del borde que tocó cada rayo: un tramo por par de muestras
+        // vecinas con borde en ambos extremos (aquí, el borde a 10 m detrás del vehículo).
         TerrainEdgeScan scan = view.CurrentScan;
+        Assert.AreEqual(scan.ContourSegments.Count, view.VisibleContourSegmentCount,
+            "El abanico trasero deja su línea amarilla en el borde");
         Assert.Greater(scan.SampleCount, 0);
         for (int i = 0; i < scan.SampleCount; i++)
         {
@@ -258,7 +259,7 @@ public class RearSensorScreenViewTests
 
         Assert.IsTrue(view.IsMapVisible);
         AssertNoMapCaption(view);
-        Assert.AreEqual(0, view.VisibleContourSegmentCount);
+        Assert.AreEqual(0, view.VisibleContourSegmentCount, "Sin cobertura no se sondea: sin borde, sin línea");
         Assert.AreEqual(0, view.CurrentScan.SampleCount);
     }
 
@@ -274,7 +275,7 @@ public class RearSensorScreenViewTests
         Assert.IsTrue(view.IsMapVisible);
         AssertNoMapCaption(view);
         Assert.Greater(view.CurrentScan.SampleCount, 0);
-        Assert.AreEqual(0, view.VisibleContourSegmentCount);
+        Assert.AreEqual(0, view.VisibleContourSegmentCount, "En terreno plano el rayo llega al alcance: sin amarillo");
     }
 
     [Test]
@@ -291,7 +292,7 @@ public class RearSensorScreenViewTests
         view.Refresh();
 
         Assert.IsFalse(view.IsMapVisible);
-        Assert.AreEqual(0, view.VisibleContourSegmentCount);
+        Assert.AreEqual(0, view.VisibleContourSegmentCount, "Apagado el mapa, la línea también se apaga");
     }
 
     // ── Sondeo del terreno: solo al cambiar de escaneo ─────────────────────
@@ -656,15 +657,16 @@ public class RearSensorScreenViewTests
     }
 
     [Test]
-    public void Screen_RearSensor_DoesNotDrawYellowContour()
+    public void Screen_RearSensor_DrawsTheYellowContourAtTheEdge()
     {
         scanner.ConfigureCoverage(50f, 16f, 70f);
         AddRearCliff();
         rearScreen.BeginFocus();
         Solve();
         view.Refresh();
-        // El Trasero rellena y delimita con el relleno, sin contorno amarillo: igual que el Izquierdo.
-        Assert.AreEqual(0, view.VisibleContourSegmentCount, "El Trasero ya no dibuja contorno amarillo");
+        // El Trasero dibuja el relleno y la línea amarilla del borde que tocó cada rayo.
+        Assert.AreEqual(view.CurrentScan.ContourSegments.Count, view.VisibleContourSegmentCount,
+            "El abanico trasero deja su línea amarilla");
         Assert.Greater(view.VisibleFillSegmentCount, 0, "El terreno transitable se rellena");
     }
 

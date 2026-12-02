@@ -180,18 +180,20 @@ public class LeftSensorEffectsTests
     {
         AddLeftCliffAndRestart();
 
-        // El Izquierdo ya no dibuja contorno amarillo: VisibleContourSegmentCount es 0 siempre.
-        Assert.AreEqual(0, view.VisibleContourSegmentCount, "El izquierdo no dibuja contorno");
+        // Con el barranco, la línea amarilla del borde está encendida: un tramo por par de muestras
+        // vecinas con borde en ambos extremos.
+        int drawn = view.CurrentScan.ContourSegments.Count;
+        Assert.AreEqual(drawn, view.VisibleContourSegmentCount, "El izquierdo dibuja el borde que tocó el rayo");
         Assert.IsFalse(view.IsContourBlinking);
 
-        // El parpadeo (S3-07) sigue existiendo como mecanismo, pero no hay línea que apagar.
+        // El parpadeo (S3-07) apaga la línea entera un instante en cada actualización…
         Advance(1.05f);
         Assert.IsTrue(view.IsContourBlinking, "Cada actualización marca el parpadeo");
-        Assert.AreEqual(0, view.VisibleContourSegmentCount);
+        Assert.AreEqual(0, view.VisibleContourSegmentCount, "El parpadeo apaga la línea entera");
 
         Advance(0.2f);
         Assert.IsFalse(view.IsContourBlinking);
-        Assert.AreEqual(0, view.VisibleContourSegmentCount, "Sigue sin contorno tras el parpadeo");
+        Assert.AreEqual(drawn, view.VisibleContourSegmentCount, "Y la vuelve a encender tal como estaba");
     }
 
     [Test]
@@ -213,6 +215,7 @@ public class LeftSensorEffectsTests
     public void Blink_WithALongFrame_IsConsumedInsteadOfLeavingTheLineOff()
     {
         AddLeftCliffAndRestart();
+        int drawn = view.CurrentScan.ContourSegments.Count;
 
         sensors.TickSensors(1.05f);
         view.Refresh();
@@ -222,7 +225,7 @@ public class LeftSensorEffectsTests
         view.Tick(0.3f);
         view.Refresh();
         Assert.IsFalse(view.IsContourBlinking);
-        Assert.AreEqual(0, view.VisibleContourSegmentCount, "El izquierdo no dibuja contorno");
+        Assert.AreEqual(drawn, view.VisibleContourSegmentCount, "La línea vuelve completa tras consumir el parpadeo");
     }
 
     /// <summary>Rehace el escaneo con un barranco a la izquierda, para que haya línea de contorno.</summary>

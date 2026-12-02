@@ -214,6 +214,59 @@ public static class SensorMapView
     }
 
     /// <summary>
+    /// Amarillo del contorno del borde contra el que chocó el rayo (S6-11): el mismo para los tres
+    /// mapas topográficos. Verde es el abanico de cobertura (lo que el sensor alcanza); amarillo es el
+    /// punto donde el rayo chocó. Donde el rayo llegó al alcance sin chocar, no hay amarillo.
+    /// </summary>
+    public static readonly Color ContourColor = new Color(1f, 0.8f, 0.2f);
+
+    /// <summary>
+    /// Dibuja el contorno del borde contra el que chocó cada rayo: un segmento por par de muestras
+    /// consecutivas que tienen borde en <b>ambos</b> extremos y son vecinas en el barrido, unidas por
+    /// el punto real del choque (<see cref="TerrainEdgeScan.GetEdgePoint"/>), recortado al rectángulo
+    /// del mapa. Donde el rayo llegó al alcance sin chocar no hay barra. Es el mismo patrón que
+    /// <see cref="DrawSectorOutline"/>, pero sobre el borde del terreno firme en vez del borde de la
+    /// cobertura: el contorno se corta en el salto entre las dos ventanas laterales del Izquierdo.
+    /// </summary>
+    public static void DrawEdgeContour(
+        TerrainEdgeScan scan,
+        Transform[] contourBars,
+        Vector2 vehiclePosition,
+        float scale,
+        Rect bounds)
+    {
+        if (contourBars == null)
+        {
+            return;
+        }
+
+        int samples = scan != null ? scan.SampleCount : 0;
+        int segments = samples > 0 ? samples - 1 : 0;
+        for (int i = 0; i < contourBars.Length; i++)
+        {
+            bool active = scan != null
+                && i < segments
+                && scan.HasEdgeAt(i)
+                && scan.HasEdgeAt(i + 1)
+                && scan.IsContiguousWith(i, i + 1);
+            if (contourBars[i] == null)
+            {
+                continue;
+            }
+
+            contourBars[i].gameObject.SetActive(active);
+            if (active)
+            {
+                PlaceBarClipped(
+                    contourBars[i],
+                    MapPoint(vehiclePosition, scale, scan.GetEdgePoint(i)),
+                    MapPoint(vehiclePosition, scale, scan.GetEdgePoint(i + 1)),
+                    bounds);
+            }
+        }
+    }
+
+    /// <summary>
     /// Pinta el área que el sensor puede escanear: el abanico completo de la cobertura, desde el borde
     /// interior (<paramref name="innerRadius"/>) hasta el alcance de cada muestra sondeada, recortado
     /// al rectángulo del mapa. Devuelve las medidas de lo pintado sin tocar la visibilidad de la malla:
@@ -315,6 +368,28 @@ public static class SensorMapView
         }
 
         return count;
+    }
+
+    /// <summary>
+    /// Máscara de qué elementos del grupo quedaron visibles en el último dibujo (true = visible):
+    /// sirve para que el parpadeo de la línea del Izquierdo multiplique la visibilidad por lo que
+    /// dibujó la última actualización en vez de apagar por índice. Devuelve una máscara vacía si el
+    /// grupo es null.
+    /// </summary>
+    public static bool[] ActiveMask(Transform[] items)
+    {
+        if (items == null)
+        {
+            return new bool[0];
+        }
+
+        var mask = new bool[items.Length];
+        for (int i = 0; i < items.Length; i++)
+        {
+            mask[i] = items[i] != null && items[i].gameObject.activeSelf;
+        }
+
+        return mask;
     }
 
     /// <summary>True si al menos un elemento del grupo está visible.</summary>

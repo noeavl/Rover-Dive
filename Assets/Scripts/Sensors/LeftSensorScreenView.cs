@@ -83,7 +83,7 @@ public class LeftSensorScreenView : MonoBehaviour
     private bool monsterSearchAttempted;
     private int shownScanId = -1;
     private int shownUpdateCount = -1;
-    private int shownSegmentCount;
+    private bool[] contourDrawnMask;
     private float blinkRemaining;
 
     /// <summary>Último escaneo del terreno dibujado.</summary>
@@ -359,12 +359,13 @@ public class LeftSensorScreenView : MonoBehaviour
         if (monsterMarker != null) monsterMarker.gameObject.SetActive(false);
         SensorMapView.SetActive(fillBars, false);
         SensorMapView.SetActive(sectorOutline, false);
+        SensorMapView.SetActive(contourBars, false);
         SetScanAreaVisible(false);
         // Al perder el foco se olvida el último escaneo dibujado: al volver con el escaneo aún
         // activo (cambio de sensor) el mapa debe redibujarse completo (relleno y sector).
         shownScanId = -1;
         shownUpdateCount = -1;
-        shownSegmentCount = 0;
+        contourDrawnMask = null;
         blinkRemaining = 0f;
     }
 
@@ -490,10 +491,11 @@ public class LeftSensorScreenView : MonoBehaviour
             // escaneo vuelve a sondear desde cero.
             shownScanId = -1;
             shownUpdateCount = -1;
-            shownSegmentCount = 0;
+            contourDrawnMask = null;
             blinkRemaining = 0f;
             SensorMapView.SetActive(fillBars, false);
             SensorMapView.SetActive(sectorOutline, false);
+            SensorMapView.SetActive(contourBars, false);
             SetScanAreaVisible(false);
             return;
         }
@@ -523,7 +525,10 @@ public class LeftSensorScreenView : MonoBehaviour
 
     /// <summary>
     /// Enciende o apaga la línea de terreno firme según los segmentos del escaneo vigente y el
-    /// parpadeo en curso. Se aplica cada cuadro, porque el parpadeo cambia sin que cambie el escaneo.
+    /// parpadeo en curso. La visibilidad se multiplica por lo que dibujó la última actualización (la
+    /// máscara del contorno): el parpadeo apaga la línea entera y la vuelve a encender tal como
+    /// estaba, sin apagar por índice. Se aplica cada cuadro, porque el parpadeo cambia sin que cambie
+    /// el escaneo.
     /// </summary>
     private void ApplyContourVisibility()
     {
@@ -535,10 +540,13 @@ public class LeftSensorScreenView : MonoBehaviour
         bool lineVisible = !IsContourBlinking;
         for (int i = 0; i < contourBars.Length; i++)
         {
-            if (contourBars[i] != null)
+            if (contourBars[i] == null)
             {
-                contourBars[i].gameObject.SetActive(lineVisible && i < shownSegmentCount);
+                continue;
             }
+
+            bool drawn = contourDrawnMask != null && i < contourDrawnMask.Length && contourDrawnMask[i];
+            contourBars[i].gameObject.SetActive(lineVisible && drawn);
         }
     }
 
@@ -570,23 +578,14 @@ public class LeftSensorScreenView : MonoBehaviour
             }
         }
 
-        // Ninguno de los dos mapas dibuja ya el contorno amarillo: el Izquierdo rellena el terreno
-        // transitable y delimita la orilla con el relleno, sin línea amarilla.
-        shownSegmentCount = 0;
-        if (contourBars != null)
-        {
-            for (int i = 0; i < contourBars.Length; i++)
-            {
-                if (contourBars[i] != null)
-                {
-                    contourBars[i].gameObject.SetActive(false);
-                }
-            }
-        }
-
+        // La línea amarilla del borde que tocó cada rayo (S6-11). La máscara guarda qué barras
+        // quedaron dibujadas para que el parpadeo (S3-07) apague la línea entera y la devuelva tal
+        // cual, sin apagarla por índice.
         DrawScanArea(scan);
         SensorMapView.DrawFill(scan, fillBars, mapVehiclePosition, mapScale, MapClipBounds);
         SensorMapView.DrawSectorOutline(scan, sectorOutline, mapVehiclePosition, mapScale, MapClipBounds);
+        SensorMapView.DrawEdgeContour(scan, contourBars, mapVehiclePosition, mapScale, MapClipBounds);
+        contourDrawnMask = SensorMapView.ActiveMask(contourBars);
     }
 
     /// <summary>

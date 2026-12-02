@@ -43,6 +43,8 @@ public class FrontSensorScreenView : MonoBehaviour
     [SerializeField] private Transform[] fillBars;
     [Tooltip("Segmentos del contorno del sector escaneado (borde del abanico).")]
     [SerializeField] private Transform[] sectorOutline;
+    [Tooltip("Barras de la línea amarilla del borde que tocó cada rayo (una por par de muestras).")]
+    [SerializeField] private Transform[] contourBars;
     [Tooltip("Malla del área que el sensor puede escanear (la mancha verde del mapa).")]
     [SerializeField] private MeshFilter scanArea;
     [Tooltip("Posición del vehículo en el mapa (m sobre la pantalla).")]
@@ -167,10 +169,10 @@ public class FrontSensorScreenView : MonoBehaviour
     public int VisibleCoverageDotCount => SensorMapView.CountActive(coverageDots);
 
     /// <summary>
-    /// Cantidad de segmentos del contorno amarillo visibles: ninguna. El Frente delimita la orilla
-    /// con el relleno del terreno transitable, igual que el Izquierdo, sin línea amarilla.
+    /// Cantidad de segmentos del contorno amarillo visibles: el borde que tocó cada rayo. El Frente
+    /// delimita la orilla con el relleno del terreno transitable y, además, con la línea amarilla.
     /// </summary>
-    public int VisibleContourSegmentCount => 0;
+    public int VisibleContourSegmentCount => IsMapVisible ? SensorMapView.CountActive(contourBars) : 0;
 
     /// <summary>True si algún segmento del contorno del sector escaneado está visible.</summary>
     public bool IsSectorOutlineVisible => SensorMapView.AnyActive(sectorOutline);
@@ -333,6 +335,7 @@ public class FrontSensorScreenView : MonoBehaviour
         Transform[] coverage,
         Transform[] fill,
         Transform[] sector,
+        Transform[] contour,
         MeshFilter area,
         Vector2 vehiclePosition,
         float scale,
@@ -342,6 +345,7 @@ public class FrontSensorScreenView : MonoBehaviour
         coverageDots = coverage;
         fillBars = fill;
         sectorOutline = sector;
+        contourBars = contour;
         scanArea = area;
         mapVehiclePosition = vehiclePosition;
         mapScale = scale;
@@ -440,6 +444,7 @@ public class FrontSensorScreenView : MonoBehaviour
 
         SensorMapView.SetActive(fillBars, false);
         SensorMapView.SetActive(sectorOutline, false);
+        SensorMapView.SetActive(contourBars, false);
         SetScanAreaVisible(false);
 
         // Al perder el foco se olvida el último escaneo dibujado: al volver con el escaneo aún
@@ -510,14 +515,15 @@ public class FrontSensorScreenView : MonoBehaviour
 
         SensorMapView.SetActive(fillBars, false);
         SensorMapView.SetActive(sectorOutline, false);
+        SensorMapView.SetActive(contourBars, false);
         SetScanAreaVisible(false);
         shownScanId = -1;
     }
 
     /// <summary>
     /// Dibuja la capa topográfica del cono: los puntos del abanico de cobertura (uno por muestra),
-    /// el área que el sensor puede escanear, el relleno del terreno transitable y el contorno del
-    /// sector. Sin contorno amarillo: la orilla se lee en dónde termina cada relleno.
+    /// el área que el sensor puede escanear, el relleno del terreno transitable, el contorno del
+    /// sector y la línea amarilla del borde que tocó cada rayo (S6-11).
     /// </summary>
     private void DrawScan()
     {
@@ -555,6 +561,7 @@ public class FrontSensorScreenView : MonoBehaviour
         DrawScanArea(scan);
         SensorMapView.DrawFill(scan, fillBars, mapVehiclePosition, mapScale, mapBounds);
         SensorMapView.DrawSectorOutline(scan, sectorOutline, mapVehiclePosition, mapScale, mapBounds);
+        SensorMapView.DrawEdgeContour(scan, contourBars, mapVehiclePosition, mapScale, mapBounds);
     }
 
     /// <summary>
