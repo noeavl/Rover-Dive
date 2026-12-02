@@ -375,7 +375,7 @@ public class Mision2PlanoTests
         {
             LevelTestDriver.DriveResult result = LevelTestDriver.DriveRoute(layout, LoadPrefab(), exit, LevelTestDriver.FindSmoothRoute(layout, layout.Start, exit));
 
-            Assert.IsFalse(result.Destroyed, $"Salida {exit}: el vehículo cayó en {result.FinalCell}");
+            Assert.IsFalse(result.LeftFirmGround, $"Salida {exit}: el vehículo salió del suelo firme en {result.FinalCell}");
             Assert.IsTrue(result.ReachedGoal, $"Salida {exit}: no llegó a la meta (quedó en {result.FinalCell})");
             float session = LevelTestDriver.EstimatedSessionSeconds(result);
             Assert.That(session, Is.InRange(MinSessionSeconds, MaxSessionSeconds), $"Salida {exit}: sesión de {session:F0} s");

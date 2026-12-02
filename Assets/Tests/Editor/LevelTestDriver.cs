@@ -16,22 +16,29 @@ public static class LevelTestDriver
     /// <summary>Cada cuántos metros se detiene a escanear un jugador (alcance lateral del Sensor Izquierdo).</summary>
     public const float ScanEveryMeters = 24f;
 
-    /// <summary>Vehículo de prueba: la caja que abarca la cabina de Rover_Vehicle (3.68 × 4.28, la
-    /// misma que la escena). Antes medía 2.4 × 3.5 y la cabina sobresalía: se veía metida en las rocas
-    /// al chocar. Si cambia la cabina, cambia esta caja.</summary>
+    /// <summary>Vehículo de prueba: la caja del chasis del arnés (2.4 × 3.5, la misma de
+    /// <c>TerrainLimitTests</c>/<c>VehicleTerrainGuardTests</c>), para que el límite del borde y el frenado
+    /// se midan con una única huella compartida y no con una caja distinta por arnés.</summary>
     public static GameObject CreateVehicle()
     {
         var vehicle = new GameObject("Vehicle_Level_Test");
         var box = vehicle.AddComponent<BoxCollider>();
-        box.size = new Vector3(3.68f, 2f, 4.28f);
+        box.size = new Vector3(2.4f, 2f, 3.5f);
         box.center = new Vector3(0f, 1f, 0f);
         return vehicle;
     }
 
     public struct DriveResult
     {
-        public bool Destroyed;
         public bool ReachedGoal;
+
+        /// <summary>
+        /// True si en algún paso el centro del vehículo pisó una celda sin suelo (salió del terreno firme).
+        /// Es lo que el arnés sí puede medir tras S6-09: la orilla ya no destruye al vehículo, pero el
+        /// límite del borde debe mantenerlo sobre el suelo firme de principio a fin. Sustituye al viejo
+        /// <c>Destroyed</c>, que quedó siempre en falso al desaparecer la muerte por terreno.
+        /// </summary>
+        public bool LeftFirmGround;
         public float DriveSeconds;
         public float RouteMeters;
         public Vector3 FinalPosition;
@@ -95,6 +102,7 @@ public static class LevelTestDriver
             int steps = 0;
             const int maxSteps = 60000;
             int index = 0;
+            bool leftFirmGround = false;
             while (index < waypoints.Count && steps < maxSteps && !guard.IsDestroyed)
             {
                 // La llegada se mide como la mide el juego (radio de victoria, ~20 m), no como «estar
@@ -134,17 +142,24 @@ public static class LevelTestDriver
                 movement.ApplyMovementStep(Dt);
                 Physics.Simulate(Dt);
                 steps++;
+
+                // El centro del vehículo nunca debería salir del suelo firme: el límite del borde frena el
+                // paso motriz (S6-09). Si lo hace, el límite falló y el arnés debe poder decirlo.
+                if (!layout.IsFloor(CellOf(layout, level.transform.InverseTransformPoint(vehicle.transform.position))))
+                {
+                    leftFirmGround = true;
+                }
             }
 
             Vector3 local = level.transform.InverseTransformPoint(vehicle.transform.position);
             return new DriveResult
             {
-                Destroyed = guard.IsDestroyed,
-                ReachedGoal = !guard.IsDestroyed && level.IsWithinVictoryRadius(vehicle.transform.position),
+                ReachedGoal = level.IsWithinVictoryRadius(vehicle.transform.position),
+                LeftFirmGround = leftFirmGround,
                 DriveSeconds = steps * Dt,
                 RouteMeters = meters,
                 FinalPosition = vehicle.transform.position,
-                FinalCell = new Vector2Int(Mathf.FloorToInt(local.x / layout.CellSize), Mathf.FloorToInt(local.z / layout.CellSize)),
+                FinalCell = CellOf(layout, local),
             };
         }
         finally
@@ -247,4 +262,8 @@ public static class LevelTestDriver
             }
         }
     }
+
+    /// <summary>Celda del mapa que contiene un punto local del nivel.</summary>
+    private static Vector2Int CellOf(LevelLayout layout, Vector3 local)
+        => new Vector2Int(Mathf.FloorToInt(local.x / layout.CellSize), Mathf.FloorToInt(local.z / layout.CellSize));
 }

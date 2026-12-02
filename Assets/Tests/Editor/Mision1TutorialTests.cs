@@ -9,9 +9,9 @@ using Object = UnityEngine.Object;
 /// <summary>
 /// S5-11 — Misión 1, tutorial de camino único. Comprueba el mapa fijo (inicio, meta única,
 /// camino compacto con bordes irregulares, nivel totalmente plano —sin rampas ni bajadas—,
-/// 6 rocas + 3 paredes, 5 hoyos interiores, 13 lecciones que cubren 3 sensores sin Derecho),
-/// que no haya amenazas, y con física simulada que un piloto automático cruce el mapa de inicio
-/// a meta sin caer (Tareas 5 y 6).
+/// 6 rocas + 3 paredes, sin hoyos interiores: el borde es el único vacío, 13 lecciones que cubren
+/// 3 sensores sin Derecho), que no haya amenazas, y con física simulada que un piloto automático cruce
+/// el mapa de inicio a meta sin salirse del suelo firme (Tareas 5 y 6).
 /// Ritmo de sesión: 4.5–6.75 min (el segundo recorte deja la ruta en 360 m; sesión medida 341 s).
 /// </summary>
 public class Mision1TutorialTests
@@ -53,14 +53,15 @@ public class Mision1TutorialTests
             maxLevel = Mathf.Max(maxLevel, layout.LevelOf(cell));
 
         // Criterio rebajado por decisión del PM al recortar la longitud: con 18 filas el nivel ya no
-        // es una planicie abierta sino un camino compacto (63 celdas de suelo de 234 = 0.269). Se deja
-        // el valor del mapa nuevo redondeado hacia abajo para que siga afirmando que hay suelo de sobra
-        // (no un laberinto de pasillos de una celda) y se conservan las otras tres afirmaciones: plano,
-        // todo conectado y los 5 hoyos interiores.
-        Assert.GreaterOrEqual(ratio, 0.26f, "Camino compacto: al menos una cuarta parte del mapa es suelo");
+        // es una planicie abierta sino un camino compacto. Tras rellenar los 5 hoyos interiores el suelo
+        // sube de 63 a 68 celdas de 234 = 0.291; se deja el umbral redondeado hacia abajo para que siga
+        // afirmando que hay suelo de sobra (no un laberinto de pasillos de una celda) y ahora se exige que
+        // no quede ningún hoyo interior: el único vacío del mapa es su borde.
+        Assert.AreEqual(68, floor, "Suelo del mapa: 63 + los 5 hoyos rellenados");
+        Assert.GreaterOrEqual(ratio, 0.28f, "Camino compacto: al menos una cuarta parte del mapa es suelo");
         Assert.AreEqual(0, maxLevel, "Nivel totalmente plano: todas las celdas al mismo nivel");
         Assert.AreEqual(floor, CountFloor(layout), "Todo el suelo está conectado");
-        Assert.GreaterOrEqual(CountInteriorVoids(layout), 5, "Bordes y hoyos irregulares");
+        Assert.AreEqual(0, CountInteriorVoids(layout), "El nivel ya no tiene hoyos interiores");
     }
 
     // ================================================================= Escenario 2 — Un solo camino: cada cruce de barranco es un embudo
@@ -88,7 +89,7 @@ public class Mision1TutorialTests
     {
         Assert.GreaterOrEqual(layout.Rocks.Count(r => r.kind == LevelRockKind.Boulder), 4);
         Assert.GreaterOrEqual(layout.Rocks.Count(r => r.kind == LevelRockKind.Wall), 2);
-        Assert.GreaterOrEqual(CountInteriorVoids(layout), 5);
+        Assert.AreEqual(0, CountInteriorVoids(layout), "Sin hoyos: el nivel solo tiene borde y obstáculos");
         Assert.IsEmpty(layout.Ramps, "El nivel quedó plano: la Misión 1 ya no usa rampas");
 
         var sensors = layout.Lessons.Select(l => l.sensor).ToArray();
@@ -168,7 +169,7 @@ public class Mision1TutorialTests
         Vector2Int exit = layout.Exits().First();
         LevelTestDriver.DriveResult result = LevelTestDriver.DriveRoute(layout, LoadPrefab(), exit);
 
-        Assert.IsFalse(result.Destroyed, $"El vehículo cayó en {result.FinalCell}");
+        Assert.IsFalse(result.LeftFirmGround, $"El vehículo salió del suelo firme en {result.FinalCell}");
         Assert.IsTrue(result.ReachedGoal, $"No llegó a la meta (quedó en {result.FinalCell})");
 
         float session = LevelTestDriver.EstimatedSessionSeconds(result);
@@ -225,8 +226,15 @@ public class Mision1TutorialTests
     [Test]
     public void Scenario4_NoTerrainCellKills()
     {
-        // El hoyo ya no existe como contrato de muerte: la misma celda sigue clasificando `Cliff`, pero el
-        // vehículo ya no se destruye al pisarla. La Tarea 3 rellena el hoyo y esta aserción pasará a `Firm`.
+        // S6-09: el hoyo dejó de existir como contrato de muerte. La Tarea 3 rellenó con suelo las cinco
+        // celdas que antes estaban vacías, así que cada una clasifica `Firm` y el vehículo no se destruye al
+        // pisarla. Ya no queda ninguna celda interior que mate: el único vacío del mapa es su borde, y el
+        // borde es un límite que detiene al vehículo, no una caída.
+        Vector2Int[] filled =
+        {
+            new Vector2Int(4, 2), new Vector2Int(8, 3), new Vector2Int(5, 4),
+            new Vector2Int(7, 5), new Vector2Int(4, 6)
+        };
         LevelDefinition level = Object.Instantiate(LoadPrefab());
         GameObject vehicle = LevelTestDriver.CreateVehicle();
         var body = vehicle.AddComponent<Rigidbody>();
@@ -236,12 +244,15 @@ public class Mision1TutorialTests
         guard.Destroyed += _ => destroyedEvents++;
         try
         {
-            Vector2Int pit = FirstInteriorVoid(layout);
-            vehicle.transform.position = level.transform.TransformPoint(layout.CellCenter(pit));
-            Physics.SyncTransforms();
+            foreach (Vector2Int cell in filled)
+            {
+                vehicle.transform.position = level.transform.TransformPoint(layout.CellCenter(cell));
+                Physics.SyncTransforms();
 
-            Assert.AreEqual(TerrainKind.Cliff, guard.GroundUnderVehicle(), "La celda del hoyo sigue sin suelo");
-            Assert.IsFalse(guard.IsDestroyed, "Ninguna celda del mapa destruye al vehículo");
+                Assert.AreEqual(TerrainKind.Firm, guard.GroundUnderVehicle(), $"La celda rellenada {cell} ya es suelo firme");
+                Assert.IsFalse(guard.IsDestroyed, $"Ninguna celda del mapa destruye al vehículo ({cell})");
+            }
+
             Assert.AreEqual(0, destroyedEvents, "No hay evento de destrucción por terreno");
         }
         finally
@@ -291,7 +302,7 @@ public class Mision1TutorialTests
         Vector2Int goal = layout.Exits().First();
         LevelTestDriver.DriveResult result = LevelTestDriver.DriveRoute(layout, LoadPrefab(), goal);
 
-        Assert.IsFalse(result.Destroyed, $"El vehículo cayó en {result.FinalCell}");
+        Assert.IsFalse(result.LeftFirmGround, $"El vehículo salió del suelo firme en {result.FinalCell}");
         Assert.IsTrue(result.ReachedGoal, $"No llegó a la meta (quedó en {result.FinalCell})");
         float session = LevelTestDriver.EstimatedSessionSeconds(result);
         Assert.That(session, Is.InRange(MinSessionSeconds, MaxSessionSeconds), $"Sesión de {session:F0} s");
@@ -347,23 +358,25 @@ public class Mision1TutorialTests
     }
 
     [Test]
-    public void Scenario3_EveryPit_IsSeenByTheLateralSensor()
+    public void Scenario3_TheBorderIsSeenByTheLateralSensor()
     {
+        // Ya no hay hoyos interiores: lo que la orilla del mapa le sigue enseñando al Sensor Izquierdo son
+        // los cruces en embudo (una sola celda de suelo por fila). Desde la celda de ruta de cada cruce, el
+        // vacío del borde queda a un lado, dentro del alcance lateral.
         LevelDefinition level = Object.Instantiate(LoadPrefab());
         GameObject vehicle = LevelTestDriver.CreateVehicle();
         var lateral = vehicle.AddComponent<LateralTerrainScanner>();
         try
         {
             List<Vector2Int> route = layout.FindRoute(layout.Start, layout.Exits().First());
-            foreach (Vector2Int pit in InteriorVoids(layout))
+            foreach (int row in new[] { 8, 10, 12, 14, 16 })
             {
-                Vector2Int? from = route.FirstOrDefault(c => c.y == pit.y && Mathf.Abs(c.x - pit.x) <= 2);
-                Assert.IsTrue(from.HasValue, $"No hay celda de ruta cerca del hoyo {pit} (y={pit.y}, |x-pit.x|<=2)");
+                Vector2Int from = route.First(c => c.y == row);
                 vehicle.transform.SetPositionAndRotation(
-                    level.transform.TransformPoint(layout.CellCenter(from.Value)), Quaternion.identity);
+                    level.transform.TransformPoint(layout.CellCenter(from)), Quaternion.identity);
                 Physics.SyncTransforms();
 
-                Assert.IsTrue(lateral.Scan().HasEdge, $"El Sensor Izquierdo ve el hoyo {pit} desde {from.Value}");
+                Assert.IsTrue(lateral.Scan().HasEdge, $"El Sensor Izquierdo ve la orilla desde el cruce {from} (fila {row})");
             }
         }
         finally
@@ -453,41 +466,6 @@ public class Mision1TutorialTests
             }
         }
         return true;
-    }
-
-    /// <summary>Primera celda vacía interior (hoyo rodeado de suelo por los 4 lados).</summary>
-    private static Vector2Int FirstInteriorVoid(LevelLayout layout)
-    {
-        for (int y = 1; y < layout.Height - 1; y++)
-        {
-            for (int x = 1; x < layout.Width - 1; x++)
-            {
-                var cell = new Vector2Int(x, y);
-                if (IsInteriorVoid(layout, cell))
-                {
-                    return cell;
-                }
-            }
-        }
-        return new Vector2Int(-1, -1);
-    }
-
-    /// <summary>Todas las celdas vacías interiores (hoyos rodeados de suelo por los 4 lados).</summary>
-    private static List<Vector2Int> InteriorVoids(LevelLayout layout)
-    {
-        var voids = new List<Vector2Int>();
-        for (int y = 1; y < layout.Height - 1; y++)
-        {
-            for (int x = 1; x < layout.Width - 1; x++)
-            {
-                var cell = new Vector2Int(x, y);
-                if (IsInteriorVoid(layout, cell))
-                {
-                    voids.Add(cell);
-                }
-            }
-        }
-        return voids;
     }
 
     /// <summary>Waypoint frente a una roca/pared: centro de la celda menos el offset normalizado de la roca × 3 m.</summary>
