@@ -6,9 +6,10 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 /// <summary>
-/// S4-05 — Terreno firme y cortante sobre el vehículo: el firme sostiene, el barranco destruye, el escalón
-/// pequeño no mata, la roca estorba sin matar, y el filo real coincide con la línea de los sensores.
-/// El vehículo de prueba va lejos de SampleScene (z = 600 m) y cada prueba construye su propio suelo.
+/// S4-05 / S6-09 — Terreno firme y su borde sobre el vehículo: el firme sostiene, el borde del suelo firme
+/// es un límite que detiene (ya no mata), el escalón pequeño se cruza, la roca estorba sin matar, y la
+/// línea que dibujan los sensores coincide con la orilla real. El vehículo de prueba va lejos de SampleScene
+/// (z = 600 m) y cada prueba construye su propio suelo.
 /// </summary>
 public class VehicleTerrainGuardTests
 {
@@ -92,16 +93,9 @@ public class VehicleTerrainGuardTests
         movement.CurrentDirection = direction;
         for (int i = 0; i < steps; i++)
         {
-            if (guard.EvaluateTerrain())
-            {
-                return;
-            }
-
             movement.ApplyMovementStep(Dt);
             Physics.Simulate(Dt);
         }
-
-        guard.EvaluateTerrain();
     }
 
     private void MoveVehicleTo(Vector3 localPosition)
@@ -127,37 +121,28 @@ public class VehicleTerrainGuardTests
         Assert.Greater(Vector3.Distance(vehicleGO.transform.position, VehiclePosition), 1f, "El vehículo se desplazó");
     }
 
-    // ---------------------------------------------------------------- Escenario 2 — Caída por barranco
+    // ---------------------------------------------------------------- Escenario 2 — El terreno ya no mata (S6-09)
 
     [Test]
-    public void Scenario2_CrossingACliffEdge_DestroysTheVehicleImmediately_AndEndsControl()
+    public void Scenario2_CrossingTowardTheVoid_DoesNotDestroyTheVehicle()
     {
         AddGround(-100f, 100f, -100f, 6f); // el suelo termina 6 m delante del centro
 
         Drive(Marcha.Dos, DireccionPalanca.Frente, 400);
 
-        Assert.IsTrue(guard.IsDestroyed, "Cruzar el filo destruye el vehículo");
-        Assert.AreEqual(1, destroyedEvents, "El evento de destrucción se emite una sola vez");
-        Assert.IsFalse(movement.enabled, "Fin del control");
-        Assert.AreEqual(Marcha.N, movement.CurrentMarcha);
-        Assert.IsTrue(body.isKinematic, "El vehículo destruido deja de responder a la física de los mandos");
-
-        float crossed = vehicleGO.transform.position.z - VehiclePosition.z;
-        Assert.AreEqual(6f, crossed, 0.25f, "Se destruye justo al cruzar la orilla, no antes ni mucho después");
+        Assert.IsFalse(guard.IsDestroyed, "El terreno ya no destruye");
+        Assert.AreEqual(0, destroyedEvents, "No hay evento de destrucción por terreno");
+        Assert.IsTrue(movement.enabled);
+        Assert.IsFalse(body.isKinematic, "El vehículo sigue vivo bajo los mandos");
     }
 
     [Test]
-    public void Scenario2_DestructionIsFinal_EvenIfGroundAppearsAgain()
+    public void Scenario2_PlacedOverAVoid_DoesNotDestroyNorResurrectTheFall()
     {
-        MoveVehicleTo(Vector3.zero); // sin suelo
-
-        Assert.IsTrue(guard.EvaluateTerrain());
-        AddGround(-100f, 100f, -100f, 100f);
-        guard.EvaluateTerrain();
-        guard.DestroyByFall();
-
-        Assert.IsTrue(guard.IsDestroyed);
-        Assert.AreEqual(1, destroyedEvents);
+        MoveVehicleTo(new Vector3(0f, 0f, 20f));      // sin suelo debajo
+        Assert.IsFalse(guard.IsDestroyed);
+        Assert.AreEqual(TerrainKind.Cliff, guard.GroundUnderVehicle(), "Sigue diciendo la verdad: ahí no hay suelo");
+        Assert.AreEqual(0, destroyedEvents);
     }
 
     // ---------------------------------------------------------------- Escenario 3 — El desnivel pequeño no mata
@@ -216,7 +201,7 @@ public class VehicleTerrainGuardTests
     // ---------------------------------------------------------------- Escenario 5 — El filo real coincide con la línea
 
     [Test]
-    public void Scenario5_LeftSensorLine_IsExactlyWhereTheFallStarts()
+    public void Scenario5_LeftSensorLine_IsExactlyWhereTheEdgeStarts()
     {
         var scanner = vehicleGO.AddComponent<LateralTerrainScanner>();
         AddGround(-10f, 100f, -100f, 100f); // barranco a 10 m a la izquierda
@@ -225,7 +210,7 @@ public class VehicleTerrainGuardTests
     }
 
     [Test]
-    public void Scenario5_RearSensorLine_IsExactlyWhereTheFallStarts()
+    public void Scenario5_RearSensorLine_IsExactlyWhereTheEdgeStarts()
     {
         var scanner = vehicleGO.AddComponent<RearTerrainScanner>();
         scanner.ConfigureCoverage(40f, 70f);
@@ -235,8 +220,8 @@ public class VehicleTerrainGuardTests
     }
 
     /// <summary>
-    /// Para cada punto de la línea dibujada: un poco antes el centro del vehículo pisa suelo firme y
-    /// un poco después el vehículo queda destruido.
+    /// Para cada punto de la línea dibujada: un poco antes el centro del vehículo pisa suelo firme y un
+    /// poco después el suelo se acaba, pero el vehículo no se destruye (el borde es un límite, no una caída).
     /// </summary>
     private void AssertEveryEdgePointMatchesTheGuard(TerrainEdgeScan scan)
     {
@@ -256,24 +241,27 @@ public class VehicleTerrainGuardTests
                 $"Antes de la línea hay suelo (ángulo {scan.GetAngle(i)}°)");
             Assert.AreEqual(TerrainKind.Cliff,
                 TerrainGround.Classify(vehicleGO.transform, after.x, after.y, guard.GroundLayers),
-                $"Cruzando la línea hay caída (ángulo {scan.GetAngle(i)}°)");
+                $"Cruzando la línea no hay suelo (ángulo {scan.GetAngle(i)}°)");
         }
 
-        // El propio vehículo, con su centro en un punto de la línea, cae al cruzarla.
+        // El propio vehículo, con su centro en un punto de la línea, mide igual: antes hay suelo, después no,
+        // y en ninguno de los dos casos el terreno lo destruye.
         Vector2 sample = scan.GetEdgePoint(edgeSamples[edgeSamples.Length / 2]);
         Vector2 dir = sample.normalized;
 
         MoveVehicleTo(new Vector3(sample.x - dir.x * EdgeMargin, 0f, sample.y - dir.y * EdgeMargin));
-        Assert.IsFalse(guard.EvaluateTerrain(), "Detenido antes de la línea sigue entero");
+        Assert.AreEqual(TerrainKind.Firm, guard.GroundUnderVehicle(), "Detenido antes de la línea sigue sobre suelo");
+        Assert.IsFalse(guard.IsDestroyed, "El terreno ya no destruye");
 
         MoveVehicleTo(new Vector3(sample.x + dir.x * EdgeMargin, 0f, sample.y + dir.y * EdgeMargin));
-        Assert.IsTrue(guard.EvaluateTerrain(), "Cruzando la línea queda destruido");
+        Assert.AreEqual(TerrainKind.Cliff, guard.GroundUnderVehicle(), "Cruzando la línea no hay suelo");
+        Assert.IsFalse(guard.IsDestroyed, "…y aun así el vehículo sigue vivo");
     }
 
     // ---------------------------------------------------------------- Escenario 6 — Reglas constantes
 
     [Test]
-    public void Scenario6_SameDrop_SameOutcome_InDifferentPlaces()
+    public void Scenario6_SameDrop_SameEdge_InDifferentPlaces()
     {
         AddGround(-100f, 100f, -100f, 0f);
         AddGround(-100f, 100f, 0f, 100f, topY: -1.5f);
@@ -281,11 +269,13 @@ public class VehicleTerrainGuardTests
         foreach (float x in new[] { -60f, -10f, 35f, 80f })
         {
             MoveVehicleTo(new Vector3(x, 0f, -EdgeMargin));
-            Assert.IsFalse(guard.EvaluateTerrain(), $"x = {x}: antes del filo");
+            Assert.AreEqual(TerrainKind.Firm, guard.GroundUnderVehicle(), $"x = {x}: antes del filo hay suelo");
+            Assert.IsFalse(guard.IsDestroyed, "El terreno no destruye");
         }
 
         MoveVehicleTo(new Vector3(42f, 0f, EdgeMargin));
-        Assert.IsTrue(guard.EvaluateTerrain(), "Cruzando el mismo filo en otro punto");
+        Assert.AreEqual(TerrainKind.Cliff, guard.GroundUnderVehicle(), "Cruzando el mismo filo en otro punto no hay suelo");
+        Assert.IsFalse(guard.IsDestroyed, "…y aun así el vehículo sigue vivo");
     }
 
     // ---------------------------------------------------------------- Escenario 7 — Umbral ajustable y compartido
@@ -299,13 +289,13 @@ public class VehicleTerrainGuardTests
 
         Assert.IsFalse(scanner.Scan().HasEdge, "Con 1 m, el escalón no es barranco para el sensor");
         MoveVehicleTo(new Vector3(-12f, 0f, 0f));
-        Assert.IsFalse(guard.EvaluateTerrain(), "…ni para el mundo");
+        Assert.AreEqual(TerrainKind.Firm, guard.GroundUnderVehicle(), "…ni para el mundo");
 
         TerrainRulesLoader.SetCurrent(new TerrainRules { cliffDropThreshold = 0.4f });
         MoveVehicleTo(Vector3.zero);
         Assert.IsTrue(scanner.Scan().HasEdge, "Con 0.4 m el sensor dibuja la orilla");
         MoveVehicleTo(new Vector3(-12f, 0f, 0f));
-        Assert.IsTrue(guard.EvaluateTerrain(), "…y el mundo la respeta");
+        Assert.AreEqual(TerrainKind.Cliff, guard.GroundUnderVehicle(), "…y el mundo la respeta");
     }
 
     // ---------------------------------------------------------------- Escena

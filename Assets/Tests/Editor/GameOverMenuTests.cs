@@ -25,7 +25,7 @@ public class GameOverMenuTests
         Assert.AreEqual(
             "Aplastamiento", GameOverMenu.CauseLabel(VehicleDestructionCause.Aplastamiento),
             "La causa de la Reacción 5 es la que pide la HU, literal");
-        Assert.AreEqual("Caída", GameOverMenu.CauseLabel(VehicleDestructionCause.Caida));
+        Assert.AreEqual("Asfixia", GameOverMenu.CauseLabel(VehicleDestructionCause.Asfixia));
     }
 
     [Test]
@@ -56,7 +56,7 @@ public class GameOverMenuTests
     [Test]
     public void AScreenWithoutActionsDoesNotBlowUp()
     {
-        var menu = new GameOverMenu(VehicleDestructionCause.Caida, null, null);
+        var menu = new GameOverMenu(VehicleDestructionCause.Aplastamiento, null, null);
 
         Assert.DoesNotThrow(() => menu.Select(GameOverEntry.Retry));
         Assert.DoesNotThrow(() => menu.Select(GameOverEntry.Menu));

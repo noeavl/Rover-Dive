@@ -12,8 +12,9 @@ public enum GameOverEntry
 /// entrada. Mismo trato que <see cref="PauseMenu"/> —reintentar y volver al menú se delegan— para que se
 /// pruebe sin escenas ni GUI.
 /// <para>
-/// <b>Lo que esta HU no hace.</b> Las tres secuencias de muerte (una por causa) son una HU aparte. Aquí la
+/// <b>Lo que esta HU no hace.</b> Las secuencias de muerte (una por causa) son una HU aparte. Aquí la
 /// causa es solo el texto que el jugador lee bajo el título, para que la derrota no llegue sin explicación.
+/// Tras S6-09 solo hay dos causas vivas: aplastamiento y asfixia.
 /// </para>
 /// </summary>
 public class GameOverMenu
@@ -44,12 +45,7 @@ public class GameOverMenu
     /// <summary>Texto de la causa, tal como la HU lo pide («Aplastamiento» para la Reacción 5).</summary>
     public static string CauseLabel(VehicleDestructionCause cause)
     {
-        switch (cause)
-        {
-            case VehicleDestructionCause.Aplastamiento: return "Aplastamiento";
-            case VehicleDestructionCause.Asfixia: return "Asfixia";
-            default: return "Caída";
-        }
+        return cause == VehicleDestructionCause.Asfixia ? "Asfixia" : "Aplastamiento";
     }
 
     /// <summary>Texto de la causa de este intento.</summary>

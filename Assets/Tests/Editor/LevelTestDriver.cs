@@ -131,17 +131,11 @@ public static class LevelTestDriver
                     movement.CurrentDirection = DireccionPalanca.Frente;
                 }
 
-                if (guard.EvaluateTerrain())
-                {
-                    break;
-                }
-
                 movement.ApplyMovementStep(Dt);
                 Physics.Simulate(Dt);
                 steps++;
             }
 
-            guard.EvaluateTerrain();
             Vector3 local = level.transform.InverseTransformPoint(vehicle.transform.position);
             return new DriveResult
             {

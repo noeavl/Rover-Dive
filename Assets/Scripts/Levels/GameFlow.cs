@@ -51,10 +51,10 @@ public enum GameFlowPhase
 /// suena la cabina y la pantalla funde a negro. Tras la misión 1, sobre ese negro aparecen «Siguiente
 /// nivel» y «Menu» y el flujo espera al jugador; tras la 2 la partida termina en negro con los créditos
 /// (decisión de PM: sin título, sin pantalla de cierre de juego y sin créditos fuera de P8).</item>
-/// <item><b>Derrota:</b> cuando el vehículo queda destruido (<see cref="VehicleTerrainGuard"/>) —por caída
-/// o aplastado por el monstruo— se deja terminar la percepción del accidente y aparece la pantalla de
-/// Game Over con la causa (<see cref="DefeatCause"/>), desde donde el jugador elige Reintentar o Menu
-/// (S5-04). El flujo ya no reinicia solo: esperar al jugador es parte de la derrota.</item>
+/// <item><b>Derrota:</b> cuando el vehículo queda destruido (<see cref="VehicleTerrainGuard"/>) —aplastado
+/// por el monstruo o asfixiado al agotarse el oxígeno— se deja terminar la percepción del accidente y
+/// aparece la pantalla de Game Over con la causa (<see cref="DefeatCause"/>), desde donde el jugador elige
+/// Reintentar o Menu (S5-04). El flujo ya no reinicia solo: esperar al jugador es parte de la derrota.</item>
 /// </list>
 /// Pasar de misión y reiniciar recargan la escena: vehículo, cámara, palancas, energía, oxígeno y peligros
 /// vuelven a su estado inicial sin restaurar cada sistema a mano, y el intento anterior no deja ventaja ni
@@ -102,10 +102,11 @@ public class GameFlow : MonoBehaviour
     public LevelDefinition CurrentLevel => level;
 
     /// <summary>
-    /// Por qué se perdió el intento en curso. Solo tiene sentido en
-    /// <see cref="GameFlowPhase.CrashPerceiving"/> y <see cref="GameFlowPhase.Defeated"/>.
+    /// Por qué se perdió el intento en curso. Solo tiene valor en
+    /// <see cref="GameFlowPhase.CrashPerceiving"/> y <see cref="GameFlowPhase.Defeated"/>; antes de la
+    /// derrota es null.
     /// </summary>
-    public VehicleDestructionCause DefeatCause { get; private set; } = VehicleDestructionCause.Caida;
+    public VehicleDestructionCause? DefeatCause { get; private set; }
 
     private GameProgress progress;
 
@@ -150,7 +151,7 @@ public class GameFlow : MonoBehaviour
     /// <summary>Nivel completado (misión). Se emite al cruzar la meta.</summary>
     public event Action<int> LevelCompleted;
 
-    /// <summary>Nivel reiniciado por caída (misión). Se emite al quedar destruido el vehículo.</summary>
+    /// <summary>Nivel reiniciado por derrota (misión). Se emite al quedar destruido el vehículo.</summary>
     public event Action<int> LevelRestarting;
 
     /// <summary>Partida terminada tras la misión final.</summary>
@@ -272,12 +273,6 @@ public class GameFlow : MonoBehaviour
         Progress.RecordLevelCompleted(CurrentMission);
         LevelCompleted?.Invoke(CurrentMission);
         return true;
-    }
-
-    /// <summary>Vehículo destruido por caída. Atajo de <see cref="NotifyVehicleDestroyed(VehicleDestructionCause)"/>.</summary>
-    public bool NotifyVehicleDestroyed()
-    {
-        return NotifyVehicleDestroyed(VehicleDestructionCause.Caida);
     }
 
     /// <summary>
@@ -408,7 +403,7 @@ public class GameFlow : MonoBehaviour
     {
         Phase = GameFlowPhase.Defeated;
         timer = 0f;
-        ShowGameOver?.Invoke(DefeatCause);
+        ShowGameOver?.Invoke(DefeatCause.Value);
     }
 
     private void BeginFadeOut(int mission)
@@ -434,8 +429,8 @@ public class GameFlow : MonoBehaviour
     }
 
     /// <summary>
-    /// Fin del control al completar el nivel: marcha N, sin propulsión y sin cámara. La destrucción por caída
-    /// ya lo hace <see cref="VehicleTerrainGuard"/>.
+    /// Fin del control al completar el nivel: marcha N, sin propulsión y sin cámara. La destrucción del
+    /// vehículo ya la resuelve <see cref="VehicleTerrainGuard"/>.
     /// </summary>
     private void EndVehicleControl()
     {
@@ -472,7 +467,10 @@ public class GameFlow : MonoBehaviour
 
     private void HandleVehicleDestroyed(VehicleTerrainGuard destroyed)
     {
-        NotifyVehicleDestroyed(destroyed != null ? destroyed.LastCause : VehicleDestructionCause.Caida);
+        if (destroyed != null)
+        {
+            NotifyVehicleDestroyed(destroyed.LastCause);
+        }
     }
 
     /// <summary>

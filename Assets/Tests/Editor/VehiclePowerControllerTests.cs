@@ -674,20 +674,20 @@ public class VehiclePowerControllerTests
     public void ADestroyedVehicleIsNotRevivedWhenEnergyComesBack()
     {
         Drain();
-        guard.DestroyByFall();
+        guard.Destroy(VehicleDestructionCause.Aplastamiento);
         Assert.IsTrue(guard.IsDestroyed);
 
         CrankOneTurn();
 
         Assert.IsFalse(power.CanOperate);
-        Assert.IsFalse(movement.PropulsionEnabled, "Caer por un barranco es definitivo: la energía no lo devuelve.");
+        Assert.IsFalse(movement.PropulsionEnabled, "La destrucción es definitiva: la energía no la revierte.");
         Assert.IsFalse(sensors.SensorsEnabled);
     }
 
     [Test]
     public void ShuttingDownAnAlreadyDestroyedVehicleDoesNotThrow()
     {
-        guard.DestroyByFall();
+        guard.Destroy(VehicleDestructionCause.Aplastamiento);
         Assert.DoesNotThrow(() => Drain());
     }
 }

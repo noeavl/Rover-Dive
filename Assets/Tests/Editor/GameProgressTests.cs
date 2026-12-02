@@ -213,7 +213,7 @@ public class GameProgressTests
     public void GameFlow_CrashRestart_DoesNotCompleteTheLevel()
     {
         GameFlow flow = StartMission(1, GameProgress.Load(path));
-        Assert.IsTrue(flow.NotifyVehicleDestroyed());
+        Assert.IsTrue(flow.NotifyVehicleDestroyed(VehicleDestructionCause.Asfixia));
         Assert.AreEqual(0, GameProgress.Load(path).CompletedMissions.Count);
     }
 

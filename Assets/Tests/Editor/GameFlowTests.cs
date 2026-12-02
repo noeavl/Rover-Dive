@@ -14,8 +14,8 @@ using Object = UnityEngine.Object;
 /// <para>
 /// <b>S5-04 cambió la cola de la derrota.</b> Antes el nivel se recargaba solo tras el fundido; ahora la
 /// percepción del accidente desemboca en <see cref="GameFlowPhase.Defeated"/> con la causa, y es el
-/// jugador quien elige Reintentar o Menu desde la pantalla de Game Over. Las dos causas —caída por
-/// barranco (S4-05) y aplastamiento por el monstruo (S5-04)— recorren el mismo camino.
+/// jugador quien elige Reintentar o Menu desde la pantalla de Game Over. Tras S6-09 quedan dos causas
+/// —aplastamiento por el monstruo (S5-04) y asfixia (S6-07)— y recorren el mismo camino.
 /// </para>
 /// </summary>
 public class GameFlowTests
@@ -222,16 +222,16 @@ public class GameFlowTests
         Assert.AreEqual(Color.black, fader.GetComponentInChildren<UnityEngine.UI.Image>(true).color);
     }
 
-    // ---------------------------------------------------------------- Escenario 4 — Caída = reinicio
+    // ---------------------------------------------------------------- Escenario 4 — Derrota = fin del intento
 
     [Test]
-    public void Scenario4_FallingEndsTheAttempt_AfterTheCrashIsPerceived()
+    public void Scenario4_DestructionEndsTheAttempt_AfterTheCrashIsPerceived()
     {
         StartMission(2);
         int restarting = 0;
         flow.LevelRestarting += m => restarting = m;
 
-        guard.DestroyByFall();
+        guard.Destroy(VehicleDestructionCause.Aplastamiento);
 
         Assert.AreEqual(GameFlowPhase.CrashPerceiving, flow.Phase);
         Assert.AreEqual(2, restarting);
@@ -240,7 +240,7 @@ public class GameFlowTests
 
         Advance(0.2f);
         Assert.AreEqual(GameFlowPhase.Defeated, flow.Phase, "La derrota espera al jugador, no reinicia sola");
-        CollectionAssert.AreEqual(new[] { VehicleDestructionCause.Caida }, gameOvers);
+        CollectionAssert.AreEqual(new[] { VehicleDestructionCause.Aplastamiento }, gameOvers);
         CollectionAssert.IsEmpty(loads, "Nada se recarga hasta que el jugador elija");
     }
 
@@ -248,7 +248,7 @@ public class GameFlowTests
     public void Scenario4_RetryingFromGameOverGoesBackToTheSameLevel()
     {
         StartMission(2);
-        guard.DestroyByFall();
+        guard.Destroy(VehicleDestructionCause.Aplastamiento);
         Advance(flow.CrashPerceptionSeconds + 0.1f);
 
         flow.RetryCurrentMission();
@@ -305,10 +305,9 @@ public class GameFlowTests
     }
 
     [Test]
-    public void TheGameOverMenuLabelsAsphyxia()
+    public void TheGameOverMenuLabelsBothCauses()
     {
         Assert.AreEqual("Asfixia", GameOverMenu.CauseLabel(VehicleDestructionCause.Asfixia));
-        Assert.AreEqual("Caída", GameOverMenu.CauseLabel(VehicleDestructionCause.Caida));
         Assert.AreEqual("Aplastamiento", GameOverMenu.CauseLabel(VehicleDestructionCause.Aplastamiento));
     }
 
@@ -326,7 +325,7 @@ public class GameFlowTests
     public void Scenario4_NoVictoryWhileCrashing_NoCrashWhileCelebrating()
     {
         StartMission(1);
-        guard.DestroyByFall();
+        guard.Destroy(VehicleDestructionCause.Aplastamiento);
         Assert.IsFalse(flow.NotifyGoalReached());
 
         Object.DestroyImmediate(level.gameObject);
@@ -335,7 +334,7 @@ public class GameFlowTests
         StartMission(1);
         Advance(flow.FadeInSeconds + 0.1f);
         level.NotifyGoalReached(level.Goals[0]);
-        Assert.IsFalse(flow.NotifyVehicleDestroyed());
+        Assert.IsFalse(flow.NotifyVehicleDestroyed(VehicleDestructionCause.Aplastamiento));
         Assert.AreEqual(GameFlowPhase.Celebrating, flow.Phase);
     }
 

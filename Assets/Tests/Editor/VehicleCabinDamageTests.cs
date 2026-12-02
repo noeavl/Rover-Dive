@@ -120,14 +120,14 @@ public class VehicleCabinDamageTests
     }
 
     [Test]
-    public void AFallKeepsItsOwnCause()
+    public void DestroyingTheVehicleRecordsTheCauseItWasGiven()
     {
-        guard.DestroyByFall();
+        guard.Destroy(VehicleDestructionCause.Aplastamiento);
 
         Assert.IsTrue(guard.IsDestroyed);
         Assert.AreEqual(
-            VehicleDestructionCause.Caida, guard.LastCause,
-            "La caída por barranco (S4-05) sigue siendo su propia causa");
+            VehicleDestructionCause.Aplastamiento, guard.LastCause,
+            "El guardia conserva la causa con la que se destruyó el vehículo");
     }
 
     [Test]
@@ -143,7 +143,7 @@ public class VehicleCabinDamageTests
     public void TheFirstCauseIsTheOneThatSticks()
     {
         damage.Crush();
-        guard.DestroyByFall();
+        guard.Destroy(VehicleDestructionCause.Aplastamiento);
 
         Assert.AreEqual(
             VehicleDestructionCause.Aplastamiento, guard.LastCause,

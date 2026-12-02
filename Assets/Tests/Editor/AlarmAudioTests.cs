@@ -295,7 +295,7 @@ public class AlarmAudioTests
 
         audio.PlayAlarm();
         Assert.IsTrue(Voice(audio).isPlaying, "la alarma debía estar sonando");
-        guard.Destroy(VehicleDestructionCause.Caida);
+        guard.Destroy(VehicleDestructionCause.Aplastamiento);
 
         Assert.IsFalse(Voice(audio).isPlaying, "la alarma no puede seguir sobre la destrucción");
         Object.DestroyImmediate(guard.gameObject);
@@ -362,7 +362,7 @@ public class AlarmAudioTests
 
         audio.PlayAlarm();
         Assert.IsTrue(Voice(audio).isPlaying, "la alarma debía estar sonando");
-        guard.Destroy(VehicleDestructionCause.Caida);
+        guard.Destroy(VehicleDestructionCause.Aplastamiento);
 
         Assert.IsFalse(Voice(audio).isPlaying,
             "el corte tiene que estar en la ruta de destrucción, no depender de que el vigía esté instalado");

@@ -220,25 +220,29 @@ public class Mision1TutorialTests
         Assert.AreEqual(0f, atmosphere.PresenceVolume(1000f));
     }
 
-    // ================================================================= Escenario 4 — El hoyo mata igual que un barranco
+    // ================================================================= Escenario 4 — Ninguna celda del mapa mata (S6-09)
 
     [Test]
-    public void Scenario4_DeepPit_KillsLikeACliff()
+    public void Scenario4_NoTerrainCellKills()
     {
+        // El hoyo ya no existe como contrato de muerte: la misma celda sigue clasificando `Cliff`, pero el
+        // vehículo ya no se destruye al pisarla. La Tarea 3 rellena el hoyo y esta aserción pasará a `Firm`.
         LevelDefinition level = Object.Instantiate(LoadPrefab());
         GameObject vehicle = LevelTestDriver.CreateVehicle();
         var body = vehicle.AddComponent<Rigidbody>();
         body.isKinematic = true;
         var guard = vehicle.AddComponent<VehicleTerrainGuard>();
+        int destroyedEvents = 0;
+        guard.Destroyed += _ => destroyedEvents++;
         try
         {
             Vector2Int pit = FirstInteriorVoid(layout);
             vehicle.transform.position = level.transform.TransformPoint(layout.CellCenter(pit));
             Physics.SyncTransforms();
 
-            Assert.AreEqual(TerrainKind.Cliff, guard.GroundUnderVehicle());
-            Assert.IsTrue(guard.EvaluateTerrain());
-            Assert.IsTrue(guard.IsDestroyed, "El hoyo mata igual que caer por un borde");
+            Assert.AreEqual(TerrainKind.Cliff, guard.GroundUnderVehicle(), "La celda del hoyo sigue sin suelo");
+            Assert.IsFalse(guard.IsDestroyed, "Ninguna celda del mapa destruye al vehículo");
+            Assert.AreEqual(0, destroyedEvents, "No hay evento de destrucción por terreno");
         }
         finally
         {

@@ -3,20 +3,17 @@ using System.Collections;
 using UnityEngine;
 
 /// <summary>
-/// Hace cumplir las reglas del terreno sobre el vehículo (S4-05).
+/// Reglas de contorno que la física no resuelve sola sobre el vehículo (S4-05, cierre S6-09).
 /// <list type="bullet">
-/// <item><b>Terreno firme:</b> sostiene; los desniveles por debajo del umbral se recorren sin incidentes.</item>
-/// <item><b>Barranco:</b> cuando el centro del vehículo (el mismo origen desde el que miden los sensores)
-/// queda sobre suelo que <see cref="TerrainGround"/> clasifica como barranco, el vehículo queda destruido de
-/// inmediato: sacudida, estruendo y fin del control. La partida no continúa; a dónde vuelve el jugador lo
-/// decide el flujo de niveles (S4-08) escuchando <see cref="Destroyed"/>. Desde S5-04 la caída no es la
-/// única causa: la Reacción 5 del monstruo lo aplasta con <see cref="Destroy"/>, y la causa viaja en
-/// <see cref="LastCause"/>.</item>
 /// <item><b>Roca obstructora:</b> el choque físico detiene al vehículo y suena el Impacto, sin destruirlo ni
 /// sumar Atracción o Reacción.</item>
+/// <item><b>Tope del límite:</b> cuando el paso motriz frena al vehículo contra el borde del terreno firme
+/// (<see cref="VehicleMovementController.BlockedByLimitThisStep"/>), la guardia avisa con el mismo Impacto
+/// para que el tope no pase desapercibido.</item>
 /// </list>
-/// El filo usa el mismo definidor y el mismo umbral que la línea de terreno firme de los sensores, así que
-/// antes de la línea dibujada hay suelo y al cruzarla hay caída.
+/// El terreno ya no destruye: desde S6-09 quedar sobre una celda sin suelo (o cruzar la orilla) no termina el
+/// intento — el borde es un límite físico, no una caída. Las únicas causas de destrucción son el aplastamiento
+/// del monstruo y la asfixia, y viajan en <see cref="LastCause"/> hasta el flujo de niveles (S4-08).
 /// </summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(Rigidbody))]
@@ -29,10 +26,10 @@ public class VehicleTerrainGuard : MonoBehaviour
     [SerializeField, Min(0f)] private float impactCooldown = 0.5f;
 
     [Header("Feedback de destrucción")]
-    [Tooltip("Duración (s) de la sacudida de cámara al caer por un barranco.")]
+    [Tooltip("Duración (s) de la sacudida de cámara al destruirse el vehículo.")]
     [SerializeField, Min(0f)] private float shakeDuration = 0.8f;
 
-    [Tooltip("Amplitud (m) de la sacudida de cámara al caer por un barranco.")]
+    [Tooltip("Amplitud (m) de la sacudida de cámara al destruirse el vehículo.")]
     [SerializeField, Min(0f)] private float shakeMagnitude = 0.15f;
 
     [Tooltip("Duración (s) del desvanecimiento del ambiente y el motor tras la destrucción.")]
@@ -46,10 +43,10 @@ public class VehicleTerrainGuard : MonoBehaviour
     public bool IsDestroyed { get; private set; }
 
     /// <summary>
-    /// Por qué quedó destruido (S5-04). Solo tiene sentido con <see cref="IsDestroyed"/> en true; antes
-    /// vale <see cref="VehicleDestructionCause.Caida"/>, que era la única causa posible hasta S5-04.
+    /// Por qué quedó destruido (S5-04). Solo tiene sentido con <see cref="IsDestroyed"/> en true: antes de la
+    /// destrucción vale el primer valor del enum y ningún consumidor debería leerlo como una causa real.
     /// </summary>
-    public VehicleDestructionCause LastCause { get; private set; } = VehicleDestructionCause.Caida;
+    public VehicleDestructionCause LastCause { get; private set; } = VehicleDestructionCause.Aplastamiento;
 
     // Estado de ejecución, no dato de autoría: lo gobierna VehicleNoClipController y nunca se
     // serializa. Mientras está activo, la guardia no clasifica el suelo ni reacciona a choques
@@ -89,8 +86,8 @@ public class VehicleTerrainGuard : MonoBehaviour
 
     private void FixedUpdate()
     {
-        // La caída por barranco todavía no se resuelve aquí (llega en la Tarea 2): por ahora la guardia
-        // solo avisa cuando el paso motriz chocó con el borde del terreno firme.
+        // La guardia no evalúa suelo (S6-09): solo avisa cuando el paso motriz chocó con el borde del
+        // terreno firme, para que el tope suene.
         if (suspended) return;
         if (movement != null && movement.BlockedByLimitThisStep) NotifyLimitCue();
     }
@@ -105,20 +102,6 @@ public class VehicleTerrainGuard : MonoBehaviour
     public TerrainKind GroundUnderVehicle()
     {
         return TerrainGround.Classify(transform, 0f, 0f, groundLayers);
-    }
-
-    /// <summary>
-    /// Comprueba el suelo bajo el vehículo y lo destruye si está sobre un barranco.
-    /// Devuelve true si el vehículo está destruido.
-    /// </summary>
-    public bool EvaluateTerrain()
-    {
-        if (!IsDestroyed && GroundUnderVehicle() == TerrainKind.Cliff)
-        {
-            DestroyByFall();
-        }
-
-        return IsDestroyed;
     }
 
     /// <summary>
@@ -169,16 +152,11 @@ public class VehicleTerrainGuard : MonoBehaviour
         }
     }
 
-    /// <summary>Destruye el vehículo por caída (S4-05): atajo de <see cref="Destroy"/>.</summary>
-    public void DestroyByFall()
-    {
-        Destroy(VehicleDestructionCause.Caida);
-    }
-
     /// <summary>
     /// Destruye el vehículo por <paramref name="cause"/>: fin del intento con feedback perceptible (fin
     /// del control, estruendo y sacudida de cámara). Es idempotente y la primera causa que llega es la
-    /// que queda: el intento ya terminó con ella.
+    /// que queda: el intento ya terminó con ella. Hoy solo lo provocan el monstruo (aplastamiento) y el
+    /// oxígeno (asfixia); el terreno dejó de hacerlo en S6-09.
     /// </summary>
     public void Destroy(VehicleDestructionCause cause)
     {
