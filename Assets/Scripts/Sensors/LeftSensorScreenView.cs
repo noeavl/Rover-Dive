@@ -74,9 +74,6 @@ public class LeftSensorScreenView : MonoBehaviour
     [SerializeField, ColorUsage(false, true)] private Color connectedPointEmission = new Color(0.6f, 1.6f, 2f);
     [SerializeField, ColorUsage(false, true)] private Color strokeEmission = new Color(0.4f, 0.9f, 1f);
 
-    /// <summary>Duración (s) del parpadeo de la línea de contorno en cada actualización (S3-07).</summary>
-    public const float ContourBlinkDuration = 0.1f;
-
     private MaterialPropertyBlock block;
     private bool scannerSearchAttempted;
     private bool goalSearchAttempted;
@@ -84,7 +81,7 @@ public class LeftSensorScreenView : MonoBehaviour
     private int shownScanId = -1;
     private int shownUpdateCount = -1;
     private bool[] contourDrawnMask;
-    private float blinkRemaining;
+    private SensorMapView.ContourBlink contourBlink;
 
     /// <summary>Último escaneo del terreno dibujado.</summary>
     public TerrainEdgeScan CurrentScan { get; private set; }
@@ -96,7 +93,7 @@ public class LeftSensorScreenView : MonoBehaviour
     public int TerrainScanCount { get; private set; }
 
     /// <summary>True mientras la línea de contorno está apagada por el parpadeo de una actualización.</summary>
-    public bool IsContourBlinking => blinkRemaining > 0f;
+    public bool IsContourBlinking => contourBlink.IsBlinking;
 
     /// <summary>True mientras se ve la cuadrícula del minijuego.</summary>
     public bool IsGridVisible => gridRoot != null && gridRoot.activeSelf;
@@ -366,21 +363,17 @@ public class LeftSensorScreenView : MonoBehaviour
         shownScanId = -1;
         shownUpdateCount = -1;
         contourDrawnMask = null;
-        blinkRemaining = 0f;
+        contourBlink.Clear();
     }
 
     /// <summary>
-    /// Avanza el parpadeo de la línea de contorno. Independiente del framerate: un paso largo
-    /// consume el parpadeo completo en vez de dejar la línea apagada.
+    /// Avanza el parpadeo de la línea de contorno, compartido con las vistas del Frente y el Trasero
+    /// (S3-07). Independiente del framerate: un paso largo consume el parpadeo completo en vez de
+    /// dejar la línea apagada.
     /// </summary>
     public void Tick(float deltaTime)
     {
-        if (deltaTime <= 0f || blinkRemaining <= 0f)
-        {
-            return;
-        }
-
-        blinkRemaining = Mathf.Max(0f, blinkRemaining - deltaTime);
+        contourBlink.Tick(deltaTime);
     }
 
     private void LateUpdate()
@@ -492,7 +485,7 @@ public class LeftSensorScreenView : MonoBehaviour
             shownScanId = -1;
             shownUpdateCount = -1;
             contourDrawnMask = null;
-            blinkRemaining = 0f;
+            contourBlink.Clear();
             SensorMapView.SetActive(fillBars, false);
             SensorMapView.SetActive(sectorOutline, false);
             SensorMapView.SetActive(contourBars, false);
@@ -514,10 +507,7 @@ public class LeftSensorScreenView : MonoBehaviour
             DrawScan();
 
             // Solo las actualizaciones parpadean; el primer trazado del escaneo aparece directo.
-            if (isInformationUpdate)
-            {
-                blinkRemaining = ContourBlinkDuration;
-            }
+            contourBlink.OnScanDrawn(isInformationUpdate);
         }
 
         ApplyContourVisibility();
@@ -525,29 +515,15 @@ public class LeftSensorScreenView : MonoBehaviour
 
     /// <summary>
     /// Enciende o apaga la línea de terreno firme según los segmentos del escaneo vigente y el
-    /// parpadeo en curso. La visibilidad se multiplica por lo que dibujó la última actualización (la
-    /// máscara del contorno): el parpadeo apaga la línea entera y la vuelve a encender tal como
-    /// estaba, sin apagar por índice. Se aplica cada cuadro, porque el parpadeo cambia sin que cambie
-    /// el escaneo.
+    /// parpadeo en curso. La visibilidad efectiva la aplica el ayudante compartido del parpadeo
+    /// (<see cref="SensorMapView.ContourBlink"/>) multiplicándola por lo que dibujó la última
+    /// actualización (la máscara del contorno): el parpadeo apaga la línea entera y la vuelve a
+    /// encender tal como estaba, sin apagar por índice. Se aplica cada cuadro, porque el parpadeo
+    /// cambia sin que cambie el escaneo.
     /// </summary>
     private void ApplyContourVisibility()
     {
-        if (contourBars == null)
-        {
-            return;
-        }
-
-        bool lineVisible = !IsContourBlinking;
-        for (int i = 0; i < contourBars.Length; i++)
-        {
-            if (contourBars[i] == null)
-            {
-                continue;
-            }
-
-            bool drawn = contourDrawnMask != null && i < contourDrawnMask.Length && contourDrawnMask[i];
-            contourBars[i].gameObject.SetActive(lineVisible && drawn);
-        }
+        contourBlink.ApplyVisibility(contourBars, contourDrawnMask);
     }
 
     private void DrawScan()

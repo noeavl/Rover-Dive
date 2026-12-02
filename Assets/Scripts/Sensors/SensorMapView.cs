@@ -731,4 +731,85 @@ public static class SensorMapView
 
         return Mathf.Clamp(value, innerMin, innerMax);
     }
+
+    /// <summary>
+    /// Parpadeo de la línea del contorno del mapa topográfico (S3-07), compartido por las tres vistas
+    /// (Frente, Izquierdo y Trasero) por composición: cada vista guarda uno y lo avanza con su reloj.
+    /// En cada actualización informativa del escaneo la línea se apaga <see cref="Duration"/> s y
+    /// vuelve tal como estaba; el primer trazado de un escaneo aparece directo, sin parpadeo. Apaga la
+    /// línea entera —nunca por índice— y es independiente del framerate: un paso largo consume el
+    /// parpadeo completo.
+    /// </summary>
+    public struct ContourBlink
+    {
+        /// <summary>Duración (s) del parpadeo en cada actualización informativa del escaneo (S3-07).</summary>
+        public const float Duration = 0.1f;
+
+        private float remaining;
+
+        /// <summary>True mientras la línea de contorno está apagada por el parpadeo.</summary>
+        public bool IsBlinking => remaining > 0f;
+
+        /// <summary>
+        /// Notifica un trazado del contorno: si es una actualización informativa del escaneo
+        /// (<paramref name="isInformationUpdate"/>), arranca el parpadeo completo. El primer trazado de
+        /// un escaneo aparece directo, sin parpadeo (S3-07): solo parpadean las actualizaciones.
+        /// </summary>
+        public void OnScanDrawn(bool isInformationUpdate)
+        {
+            if (isInformationUpdate)
+            {
+                remaining = Duration;
+            }
+        }
+
+        /// <summary>
+        /// Termina cualquier parpadeo pendiente: al acabar el escaneo o perder el foco la línea no
+        /// queda apagada y el siguiente escaneo arranca limpio.
+        /// </summary>
+        public void Clear()
+        {
+            remaining = 0f;
+        }
+
+        /// <summary>
+        /// Avanza el parpadeo <paramref name="deltaTime"/> segundos. Independiente del framerate: un
+        /// paso más largo que la <see cref="Duration"/> consume el parpadeo completo en vez de dejar la
+        /// línea apagada.
+        /// </summary>
+        public void Tick(float deltaTime)
+        {
+            if (deltaTime <= 0f || remaining <= 0f)
+            {
+                return;
+            }
+
+            remaining = Mathf.Max(0f, remaining - deltaTime);
+        }
+
+        /// <summary>
+        /// Aplica la visibilidad efectiva al grupo del contorno: enciende cada barra que dibujó la
+        /// última actualización (la máscara) y apaga la línea entera mientras parpadea, nunca por
+        /// índice. Se aplica cada cuadro, porque el parpadeo cambia sin que cambie el escaneo.
+        /// </summary>
+        public void ApplyVisibility(Transform[] bars, bool[] drawnMask)
+        {
+            if (bars == null)
+            {
+                return;
+            }
+
+            bool lineVisible = !IsBlinking;
+            for (int i = 0; i < bars.Length; i++)
+            {
+                if (bars[i] == null)
+                {
+                    continue;
+                }
+
+                bool drawn = drawnMask != null && i < drawnMask.Length && drawnMask[i];
+                bars[i].gameObject.SetActive(lineVisible && drawn);
+            }
+        }
+    }
 }
