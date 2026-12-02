@@ -75,6 +75,8 @@ public class SensorEffectsManagerTests
         Assert.AreEqual(3f, impact.ConsumptionRatio, Tolerance);
     }
 
+    // La aritmética usa el ratio del doble FakeEnergySource (3 u/s), un valor arbitrario del stub y
+    // no el ratio vigente del GDD (12 u/s, VehicleEnergySettings): no cambiar el 3 del doble.
     [TestCase(SensorType.Izquierdo, 3f)]   // 100% × 3 u/s × 1 s
     [TestCase(SensorType.Frente, 0.6f)]    // 20%  × 3 u/s × 1 s
     [TestCase(SensorType.Derecho, 1.5f)]   // 10%  × 3 u/s × 5 s

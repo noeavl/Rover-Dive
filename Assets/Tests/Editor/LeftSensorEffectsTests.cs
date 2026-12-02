@@ -246,9 +246,12 @@ public class LeftSensorEffectsTests
         StartScan();
 
         SensorImpactRecord impact = manager.GetLastImpact(SensorType.Izquierdo);
-        Assert.AreEqual(3f, impact.ConsumptionRatio, Tolerance, "Ratio base del GDD: 3 u/s");
-        Assert.AreEqual(3f, impact.EnergyRatePerSecond, Tolerance, "100 % de 3 u/s");
-        Assert.AreEqual(3f, impact.EnergyPlanned, Tolerance, "3 u/s durante 1 s");
+        // El doble FakeEnergySource fija su CurrentConsumptionRatio en 3 u/s: es un valor arbitrario
+        // del stub (el ratio vigente del GDD es 12 u/s, VehicleEnergySettings). Toda esta aritmética
+        // depende de ese 3, así que no se toca.
+        Assert.AreEqual(3f, impact.ConsumptionRatio, Tolerance, "Ratio del doble FakeEnergySource (3 u/s): valor arbitrario del stub, no el del GDD");
+        Assert.AreEqual(3f, impact.EnergyRatePerSecond, Tolerance, "100 % del ratio del doble (3 u/s)");
+        Assert.AreEqual(3f, impact.EnergyPlanned, Tolerance, "3 u/s durante 1 s (valor del doble, no del GDD)");
 
         Advance(1f);
         Assert.AreEqual(3f, impact.EnergyConsumed, Tolerance);

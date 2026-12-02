@@ -41,7 +41,8 @@ public class EnergyGaugeDialTests
 
     private void DrainAll()
     {
-        // Reversa drena 30 u/s: 1000 s vacían el tanque usando solo la API pública de S2-03.
+        // Reversa drena 30 u/s (12 u/s de base × 250 %), así que los 1000 u del tanque se vacían en
+        // ~33 s. Se pasan 1000 s para asegurar el vaciado, que topa en 0 (piso de la API pública de S2-03).
         controller.ConsumeStep(Marcha.Reversa, DireccionPalanca.Ninguna, 1000f);
         Assert.AreEqual(0f, controller.CurrentEnergy, 1e-4f);
     }

@@ -486,13 +486,4 @@ public class Mision1TutorialTests
         Assert.IsNotNull(prefab, $"Falta el prefab {Mision1TutorialBuilder.PrefabPath} (Tools/Rover-Dive/Niveles)");
         return prefab;
     }
-
-    private static GameObject CreateVehicle()
-    {
-        var vehicle = new GameObject("Vehicle_S5-11_Test");
-        var box = vehicle.AddComponent<BoxCollider>();
-        box.size = new Vector3(2.4f, 2f, 3.5f);
-        box.center = new Vector3(0f, 1f, 0f);
-        return vehicle;
-    }
 }
