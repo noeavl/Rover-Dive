@@ -1,4 +1,5 @@
 // Assets/Tests/Editor/Mision2PlanoTests.cs
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -103,6 +104,14 @@ public class Mision2PlanoTests
         }
 
         Assert.LessOrEqual(cells.Count / (float)CountFloor(layout), 0.2f, "Obstáculos dispersos, no un muro");
+
+        // Celdas exactas de la lectura aprobada (rejilla-lectura.md, sección Misión 2). Los conteos no bastan:
+        // una roca intercambiada por otra del mismo tipo seguiría sumando 17 y movería el trazado del jugador.
+        // En el croquis la fila va de A (norte) a AG; en el JSON, desde el sur, y la columna desde 0.
+        CollectionAssert.AreEquivalent(
+            SketchRocks.Select(SketchCell).ToList(),
+            rocks.Select(r => new Vector2Int(r.col, r.row)).ToList(),
+            "Las 17 rocas en las celdas del croquis (K8 es La Roca)");
     }
 
     [Test]
@@ -124,9 +133,45 @@ public class Mision2PlanoTests
                 Assert.AreEqual(1, step, $"La pared {run[0]} tiene un hueco en {run[i]}");
             }
         }
+
+        // Tramos exactos de la lectura aprobada, enderezados al eje dominante como en el JSON. Cada tramo se
+        // compara celda a celda: 12 tramos del largo correcto pero corridos una celda también fallan.
+        CollectionAssert.AreEquivalent(
+            SketchWallRuns.Select(run => SketchRunKey(run.Select(SketchCell))).ToList(),
+            runs.Select(SketchRunKey).ToList(),
+            "Los 12 tramos de pared, celda a celda");
     }
 
     // ================================================================= Escenario 3 — La meta se alcanza por cualquier ruta
+
+    // Con una sola meta ya no aplica «varias salidas», pero «varios caminos hacia la meta» sigue vivo:
+    // Mision2PlanoLayout promete «la ruta que el jugador elija» y el nivel no tiene un único camino obligado.
+    // Esta prueba cubre eso —que haya más de una ruta hasta la meta—, no que haya varias salidas.
+
+    [Test]
+    public void Scenario3_NoSingleRouteIsMandatory_ThereAreDisjointWaysToTheGoal()
+    {
+        Vector2Int goal = layout.Exits().Single();
+        List<Vector2Int> first = layout.FindRoute(layout.Start, goal);
+        Assert.IsNotNull(first, $"Ruta de {layout.Start} a {goal}");
+
+        // Sin ninguna celda intermedia de la primera ruta sigue habiendo otra ruta completa a la misma meta.
+        var blocked = new HashSet<Vector2Int>(first.Skip(1).Take(first.Count - 2));
+        List<Vector2Int> second = layout.FindRoute(layout.Start, goal, blocked);
+        Assert.IsNotNull(second, $"Segunda ruta a {goal}, sin compartir celdas intermedias con la primera");
+        Assert.LessOrEqual(second.Count, first.Count * 1.3f, $"{goal}: la ruta alterna no es un rodeo enorme");
+    }
+
+    [Test]
+    public void Scenario3_ThereAreMultipleRoutesStartingInDifferentDirections()
+    {
+        Vector2Int goal = layout.Exits().Single();
+        List<Vector2Int> west = layout.FindRoute(layout.Start, goal, ColumnsAtOrAbove(layout.Start.x));
+        List<Vector2Int> east = layout.FindRoute(layout.Start, goal, ColumnsAtOrBelow(layout.Start.x));
+        Assert.IsNotNull(west, $"Ruta por el oeste hasta {goal}");
+        Assert.IsNotNull(east, $"Ruta por el este hasta {goal}");
+        Assert.AreNotEqual(west[1].x, east[1].x, "Salen del inicio en direcciones distintas");
+    }
 
     [Test]
     public void Scenario3_NoTraps_EveryFloorCellKeepsAWayToTheGoal()
@@ -238,6 +283,94 @@ public class Mision2PlanoTests
     }
 
     // ================================================================= Ayudas
+
+    /// <summary>Las 17 rocas de la lectura aprobada (rejilla-lectura.md, Misión 2); K8 es La Roca.</summary>
+    private static readonly string[] SketchRocks =
+    {
+        "B1", "B14", "B3", "C5", "C15", "C2", "E10", "H2", "K8", "L12", "N7", "N1", "S13", "S6",
+        "AC7", "AD12", "AD1"
+    };
+
+    /// <summary>
+    /// Las 12 paredes de la lectura aprobada, ya enderezadas al eje dominante como en el JSON (los trazos
+    /// diagonales del croquis se convierten en el tramo recto de la fila o columna con más celdas).
+    /// </summary>
+    private static readonly string[][] SketchWallRuns =
+    {
+        new[] { "B5", "B6", "B7", "B8" },                          // A5→C8
+        new[] { "A12", "B12", "C12" },                             // A12→C12
+        new[] { "D2", "E2" },                                      // D1→E2
+        new[] { "G6", "G7", "G8", "G9", "G10", "G11", "G12", "G13" }, // F6→H13
+        new[] { "K13", "K14", "K15", "K16" },                      // J13→K16
+        new[] { "L2", "L3", "L4", "L5" },                          // K2→L5
+        new[] { "Q6", "Q7", "Q8", "Q9", "Q10", "Q11", "Q12" },     // P6→Q12
+        new[] { "S3", "T3", "U3", "V3", "W3" },                    // S3→W3
+        new[] { "V11", "V12", "V13", "V14" },                      // V11→X14
+        new[] { "Z1", "AA1" },                                     // Z1→AA2
+        new[] { "AA4", "AA5", "AA6", "AA7", "AA8", "AA9", "AA10" }, // Z9→AC5
+        new[] { "AB14", "AB15", "AB16" }                           // AA14→AC16
+    };
+
+    /// <summary>
+    /// Celda del croquis («AC12»: letras = fila desde el norte, número = columna desde 1) en las coordenadas
+    /// internas del mapa (fila desde el sur, columna desde 0).
+    /// </summary>
+    private Vector2Int SketchCell(string label)
+    {
+        int split = 0;
+        while (split < label.Length && char.IsLetter(label[split]))
+        {
+            split++;
+        }
+
+        int rowFromNorth = 0;
+        for (int i = 0; i < split; i++)
+        {
+            rowFromNorth = rowFromNorth * 26 + (label[i] - 'A' + 1);
+        }
+
+        int col = int.Parse(label.Substring(split));
+        return new Vector2Int(col - 1, layout.Height - 1 - (rowFromNorth - 1));
+    }
+
+    /// <summary>Etiqueta del croquis de una celda interna («A10»), para comparar tramos de pared.</summary>
+    private string SketchLabel(Vector2Int cell)
+    {
+        int row = layout.Height - cell.y;
+        string letters = "";
+        while (row > 0)
+        {
+            letters = (char)('A' + (row - 1) % 26) + letters;
+            row = (row - 1) / 26;
+        }
+
+        return letters + (cell.x + 1);
+    }
+
+    private string SketchRunKey(IEnumerable<Vector2Int> cells) =>
+        string.Join(" ", cells.Select(SketchLabel).OrderBy(l => l, StringComparer.Ordinal));
+
+    /// <summary>Celdas de suelo al este de <paramref name="col"/> en las filas interiores (la prueba del oeste las evita).</summary>
+    private HashSet<Vector2Int> ColumnsAtOrAbove(int col) => new HashSet<Vector2Int>(FloorCells().Where(c => c.x >= col));
+
+    /// <summary>Celdas de suelo al oeste de <paramref name="col"/> en las filas interiores (la prueba del este las evita).</summary>
+    private HashSet<Vector2Int> ColumnsAtOrBelow(int col) => new HashSet<Vector2Int>(FloorCells().Where(c => c.x <= col));
+
+    /// <summary>Suelo de las filas interiores: deja libres la fila del inicio y la de la meta, que son el paso obligado.</summary>
+    private IEnumerable<Vector2Int> FloorCells()
+    {
+        for (int y = 2; y < layout.Height - 2; y++)
+        {
+            for (int x = 0; x < layout.Width; x++)
+            {
+                var cell = new Vector2Int(x, y);
+                if (layout.IsFloor(cell))
+                {
+                    yield return cell;
+                }
+            }
+        }
+    }
 
     private static LevelDefinition LoadPrefab()
     {

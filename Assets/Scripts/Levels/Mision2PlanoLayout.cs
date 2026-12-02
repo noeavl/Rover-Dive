@@ -4,8 +4,8 @@ using UnityEngine;
 /// <summary>
 /// Mapa fijo de la Misión 2 — planicie abierta con obstáculos (S5-12, GDD «Contenido» y 16.1). Es una planicie
 /// amplia a un solo nivel, sin pasillos ni un único camino: el vehículo se mueve en cualquier dirección, solo
-/// lo delimitan los bordes del mapa, y la meta —una puerta de siete celdas al norte— se alcanza por la ruta
-/// que el jugador elija. Los peñascos están repartidos y separados entre sí (nunca se encadenan
+/// lo delimitan los bordes del mapa, y la meta —declarada en los datos, celda A10 al norte— se alcanza por la
+/// ruta que el jugador elija. Los peñascos están repartidos y separados entre sí (nunca se encadenan
 /// en corredores) y La Roca sigue colocada en medio del trayecto.
 /// <para>
 /// El mapa vive en <c>StreamingAssets/Config/Levels/Mision2_Plano.json</c> (dimensiones, obstáculos, límites,
