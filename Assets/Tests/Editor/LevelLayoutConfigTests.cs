@@ -49,4 +49,59 @@ public class LevelLayoutConfigTests
             Directory.Delete(tempDir, true);
         }
     }
+
+    [Test]
+    public void Loader_RejectsAGoal_ThatDeclaresOnlyOneCoordinate()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "RoverDive_goal_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            string path = Path.Combine(tempDir, "Mision1_Tutorial.json");
+
+            File.WriteAllText(path,
+                "{ \"id\": \"SoloColumna\", \"missionNumber\": 1, \"displayName\": \"Test\", " +
+                "\"cellSize\": 24.0, \"worldOrigin\": { \"x\": 0.0, \"y\": 0.0, \"z\": 0.0 }, " +
+                "\"goalCol\": 1, \"rows\": [\"S00\", \"000\"], \"rocks\": [], \"ramps\": [], \"lessons\": [] }");
+            Assert.Throws<InvalidOperationException>(() => LevelLayoutLoader.LoadTutorial(tempDir),
+                "Media meta (solo goalCol) debe fallar, no caer en silencio a la fila del norte");
+
+            File.WriteAllText(path,
+                "{ \"id\": \"SoloFila\", \"missionNumber\": 1, \"displayName\": \"Test\", " +
+                "\"cellSize\": 24.0, \"worldOrigin\": { \"x\": 0.0, \"y\": 0.0, \"z\": 0.0 }, " +
+                "\"goalRow\": 1, \"rows\": [\"S00\", \"000\"], \"rocks\": [], \"ramps\": [], \"lessons\": [] }");
+            Assert.Throws<InvalidOperationException>(() => LevelLayoutLoader.LoadTutorial(tempDir),
+                "Media meta (solo goalRow) debe fallar, no caer en silencio a la fila del norte");
+        }
+        finally
+        {
+            Directory.Delete(tempDir, true);
+        }
+    }
+
+    [Test]
+    public void Loader_WithoutADeclaredGoal_FallsBackToTheNorthEdge()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "RoverDive_nogoal_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            File.WriteAllText(Path.Combine(tempDir, "Mision1_Tutorial.json"),
+                "{ \"id\": \"SinMeta\", \"missionNumber\": 1, \"displayName\": \"Test\", " +
+                "\"cellSize\": 24.0, \"worldOrigin\": { \"x\": 0.0, \"y\": 0.0, \"z\": 0.0 }, " +
+                "\"rows\": [\"S00\", \"000\"], \"rocks\": [], \"ramps\": [], \"lessons\": [] }");
+
+            LevelLayout layout = LevelLayoutLoader.LoadTutorial(tempDir);
+
+            Assert.IsFalse(layout.Goal.HasValue, "Sin meta declarada no hay celda de meta fija");
+            CollectionAssert.AreEquivalent(
+                new[] { new Vector2Int(0, 1), new Vector2Int(1, 1), new Vector2Int(2, 1) },
+                layout.Exits().ToArray(),
+                "La meta cae al borde norte: las tres celdas de suelo de la última fila");
+        }
+        finally
+        {
+            Directory.Delete(tempDir, true);
+        }
+    }
 }

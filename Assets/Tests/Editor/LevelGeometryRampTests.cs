@@ -55,4 +55,43 @@ public class LevelGeometryRampTests
             Object.DestroyImmediate(level.gameObject);
         }
     }
+
+    [Test]
+    public void BuildFlatCollisionMesh_RejectsAMap_WithRampsOrTwoLevels()
+    {
+        LevelLayout withRamp = new LevelLayout(
+            "PlanoConRampa", 10f,
+            new[] { "S00", "010", "000" },
+            System.Array.Empty<LevelRock>(),
+            System.Array.Empty<LevelLesson>(),
+            new[] { new LevelRamp(1, 1, RampDirection.North, 1) });
+        Assert.Throws<InvalidOperationException>(() => LevelGeometryBuilder.BuildFlatCollisionMesh(withRamp),
+            "Un nivel con rampas no es plano: la malla de una sola superficie dejaría huecos verticales");
+
+        LevelLayout twoLevels = new LevelLayout(
+            "DosNiveles", 10f,
+            new[] { "S00", "000", "010" },
+            System.Array.Empty<LevelRock>(),
+            System.Array.Empty<LevelLesson>());
+        Assert.Throws<InvalidOperationException>(() => LevelGeometryBuilder.BuildFlatCollisionMesh(twoLevels),
+            "Suelo por encima del nivel 0 no es plano: la malla dejaría huecos verticales");
+    }
+
+    [Test]
+    public void BuildFlatCollisionMesh_BuildsBothShippedFlatLevels()
+    {
+        foreach (LevelLayout layout in new[] { Mision1TutorialLayout.Create(), Mision2PlanoLayout.Create() })
+        {
+            Mesh mesh = LevelGeometryBuilder.BuildFlatCollisionMesh(layout);
+            try
+            {
+                Assert.IsNotNull(mesh, $"{layout.Id}: los dos niveles actuales son planos");
+                Assert.Greater(mesh.vertexCount, 0, $"{layout.Id}: la malla plana tiene geometría");
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+        }
+    }
 }

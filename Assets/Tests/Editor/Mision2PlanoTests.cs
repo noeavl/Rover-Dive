@@ -22,6 +22,9 @@ public class Mision2PlanoTests
     private const float MinSessionSeconds = 5.9f * 60f;
     private const float MaxSessionSeconds = 8.8f * 60f;
 
+    /// <summary>Margen (m) a cada lado del filo de la celda para sondear el terreno de un borde.</summary>
+    private const float EdgeProbe = 0.4f;
+
     private LevelLayout layout;
 
     [SetUp]
@@ -191,6 +194,26 @@ public class Mision2PlanoTests
         }
     }
 
+    [Test]
+    public void Scenario3_TheMapIsFixed_AndEveryFloorCellReachesTheGoal()
+    {
+        LevelLayout again = Mision2PlanoLayout.Create();
+        CollectionAssert.AreEqual(layout.Rows.ToArray(), again.Rows.ToArray(), "Idéntico en cada partida");
+
+        Vector2Int goal = layout.Exits().Single();
+        Assert.AreEqual(0, layout.LevelOf(layout.Start), "El inicio está al nivel 0");
+
+        HashSet<Vector2Int> reachable = layout.ReachableFrom(layout.Start);
+        Assert.AreEqual(CountFloor(layout), reachable.Count, "Todo el suelo es alcanzable");
+        Assert.IsTrue(reachable.Contains(goal), "La meta es alcanzable desde el inicio");
+
+        // Celda a celda: ninguna celda de suelo es una trampa sin salida — desde todas se llega a la meta.
+        foreach (Vector2Int cell in reachable)
+        {
+            Assert.IsTrue(layout.ReachableFrom(cell).Contains(goal), $"La celda {cell} es una trampa sin salida");
+        }
+    }
+
     // ================================================================= Escenario 4 — La Roca conservada
 
     [Test]
@@ -249,6 +272,55 @@ public class Mision2PlanoTests
         Assert.That(session, Is.InRange(MinSessionSeconds, MaxSessionSeconds), $"Sesión de {session:F0} s");
         TestContext.WriteLine(
             $"{result.RouteMeters:F0} m, conducción {result.DriveSeconds:F0} s, sesión estimada {session:F0} s");
+    }
+
+    // ================================================================= Escenario 7 — El terreno coincide con la línea del mapa
+
+    [Test]
+    public void Scenario7_EveryCliffSide_IsWhereTheTerrainSays()
+    {
+        LevelDefinition level = Object.Instantiate(LoadPrefab());
+        GameObject vehicle = LevelTestDriver.CreateVehicle();
+        var lateral = vehicle.AddComponent<LateralTerrainScanner>();
+        try
+        {
+            int checkedSides = 0;
+            foreach (Vector2Int cell in layout.ReachableFrom(layout.Start))
+            {
+                foreach (Vector2Int next in LevelLayout.Neighbours(cell))
+                {
+                    LevelEdge edge = layout.EdgeBetween(cell, next);
+                    if (edge != LevelEdge.Cliff && edge != LevelEdge.StepDown)
+                    {
+                        continue;
+                    }
+
+                    Vector2Int d = next - cell;
+                    float yaw = Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg - 90f;
+                    vehicle.transform.SetPositionAndRotation(
+                        level.transform.TransformPoint(layout.CellCenter(cell)),
+                        Quaternion.Euler(0f, yaw, 0f));
+                    Physics.SyncTransforms();
+
+                    float half = layout.CellSize * 0.5f;
+                    Assert.AreEqual(TerrainKind.Firm, TerrainGround.Classify(vehicle.transform, half - EdgeProbe, 0f, ~0),
+                        $"{cell}→{next}: antes del borde hay suelo");
+                    Assert.AreEqual(edge == LevelEdge.Cliff ? TerrainKind.Cliff : TerrainKind.Firm,
+                        TerrainGround.Classify(vehicle.transform, half + EdgeProbe, 0f, ~0),
+                        $"{cell}→{next}: el filo coincide con la línea");
+                    Assert.IsTrue(lateral.IsInCoverage(new Vector3(half + EdgeProbe, 0f, 0f)));
+                    checkedSides++;
+                }
+            }
+
+            // El rectángulo plano de 16 × 33 deja 98 lados de barranco en todo el perímetro del mapa.
+            Assert.Greater(checkedSides, 80);
+        }
+        finally
+        {
+            Object.DestroyImmediate(vehicle);
+            Object.DestroyImmediate(level.gameObject);
+        }
     }
 
     // ================================================================= Escenario 6 — Mapa ajustable desde la configuración
