@@ -643,17 +643,24 @@ public class RearSensorScreenViewTests
         Solve();
         view.Refresh();
         Assert.IsTrue(view.IsSectorOutlineVisible);
+        int drawn = view.CurrentScan.ContourSegments.Count;
+        Assert.Greater(drawn, 0);
+        Assert.AreEqual(drawn, view.VisibleContourSegmentCount, "La línea del borde se ve al empezar el escaneo");
 
         // Salir y volver a enfocar mientras el escaneo sigue activo (cambio de sensor).
         rearScreen.EndFocus();
         view.Refresh();
         Assert.IsFalse(view.IsMapVisible, "Sin foco el mapa se apaga");
+        // Perder el foco limpia el parpadeo: la línea no puede quedar colgada apagada al volver.
+        Assert.IsFalse(view.IsContourBlinking, "Sin foco no queda ningún parpadeo pendiente");
         rearScreen.BeginFocus();
         view.Refresh();
 
         Assert.IsTrue(view.IsMapVisible, "El mapa se restaura al volver al sensor");
         Assert.IsTrue(view.IsSectorOutlineVisible, "El contorno de sector se restaura");
         Assert.Greater(view.VisibleFillSegmentCount, 0, "El relleno se restaura");
+        Assert.AreEqual(view.CurrentScan.ContourSegments.Count, view.VisibleContourSegmentCount,
+            "La línea del borde vuelve encendida, sin parpadeo colgado");
     }
 
     [Test]

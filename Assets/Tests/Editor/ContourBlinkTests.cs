@@ -118,6 +118,26 @@ public class ContourBlinkTests
     }
 
     [Test]
+    public void ContourBlink_KeepsASeparationFloorBetweenFlashes()
+    {
+        var blink = new SensorMapView.ContourBlink();
+        blink.OnScanDrawn(true);
+        Assert.IsTrue(blink.IsBlinking, "La primera actualización destella de inmediato");
+
+        // A los 0.15 s ya terminó el destello (0.1 s) pero todavía no pasó el piso (0.4 s): una
+        // actualización aquí no debe rearmarlo.
+        blink.Tick(0.15f);
+        Assert.IsFalse(blink.IsBlinking);
+        blink.OnScanDrawn(true);
+        Assert.IsFalse(blink.IsBlinking, "El piso de separación evita destellos pegados");
+
+        // Pasado el piso (0.15 + 0.25 = 0.4 s desde el primer destello), la siguiente sí destella.
+        blink.Tick(0.25f);
+        blink.OnScanDrawn(true);
+        Assert.IsTrue(blink.IsBlinking, "Pasado el piso, la siguiente actualización destella");
+    }
+
+    [Test]
     public void ContourBlink_ApplyVisibility_TurnsTheWholeLineOffAndRestoresIt()
     {
         var blink = new SensorMapView.ContourBlink();

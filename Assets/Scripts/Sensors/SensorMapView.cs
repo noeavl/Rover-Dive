@@ -738,53 +738,72 @@ public static class SensorMapView
     /// En cada actualización informativa del escaneo la línea se apaga <see cref="Duration"/> s y
     /// vuelve tal como estaba; el primer trazado de un escaneo aparece directo, sin parpadeo. Apaga la
     /// línea entera —nunca por índice— y es independiente del framerate: un paso largo consume el
-    /// parpadeo completo.
+    /// parpadeo completo. Los destellos guardan la <see cref="Separation"/> mínima (R-S6), así que un
+    /// escaneo con muchas actualizaciones seguidas —el Trasero emite 40 por segundo— parpadea a un
+    /// ritmo perceptible en vez de quedarse con la línea apagada sin parar.
     /// </summary>
     public struct ContourBlink
     {
         /// <summary>Duración (s) del parpadeo en cada actualización informativa del escaneo (S3-07).</summary>
         public const float Duration = 0.1f;
 
+        /// <summary>
+        /// Separación mínima (s) entre el arranque de un destello y el siguiente (R-S6). Sin ella, cada
+        /// actualización del Trasero (una cada 0.025 s) rearmaría el parpadeo de <see cref="Duration"/>
+        /// antes de que termine y la línea del borde quedaría invisible durante todo el escaneo.
+        /// </summary>
+        public const float Separation = 0.4f;
+
         private float remaining;
+        private float untilNextFlash;
 
         /// <summary>True mientras la línea de contorno está apagada por el parpadeo.</summary>
         public bool IsBlinking => remaining > 0f;
 
         /// <summary>
-        /// Notifica un trazado del contorno: si es una actualización informativa del escaneo
-        /// (<paramref name="isInformationUpdate"/>), arranca el parpadeo completo. El primer trazado de
-        /// un escaneo aparece directo, sin parpadeo (S3-07): solo parpadean las actualizaciones.
+        /// Notifica un trazado del contorno. El primer trazado de un escaneo aparece directo, sin
+        /// parpadeo (S3-07): solo parpadean las actualizaciones informativas
+        /// (<paramref name="isInformationUpdate"/>). Una actualización arranca un destello completo solo
+        /// si no hay uno en curso y ya pasó la <see cref="Separation"/> desde el destello anterior
+        /// (R-S6). El contador del piso arranca en cero —«hace mucho tiempo»—, así que la primera
+        /// actualización de un escaneo siempre destella.
         /// </summary>
         public void OnScanDrawn(bool isInformationUpdate)
         {
-            if (isInformationUpdate)
+            if (!isInformationUpdate || remaining > 0f || untilNextFlash > 0f)
             {
-                remaining = Duration;
+                return;
             }
+
+            remaining = Duration;
+            untilNextFlash = Separation;
         }
 
         /// <summary>
         /// Termina cualquier parpadeo pendiente: al acabar el escaneo o perder el foco la línea no
-        /// queda apagada y el siguiente escaneo arranca limpio.
+        /// queda apagada y el siguiente escaneo arranca limpio (con el piso listo para destellar de
+        /// inmediato en su primera actualización).
         /// </summary>
         public void Clear()
         {
             remaining = 0f;
+            untilNextFlash = 0f;
         }
 
         /// <summary>
         /// Avanza el parpadeo <paramref name="deltaTime"/> segundos. Independiente del framerate: un
         /// paso más largo que la <see cref="Duration"/> consume el parpadeo completo en vez de dejar la
-        /// línea apagada.
+        /// línea apagada. El piso de separación (<see cref="Separation"/>) también avanza con el reloj.
         /// </summary>
         public void Tick(float deltaTime)
         {
-            if (deltaTime <= 0f || remaining <= 0f)
+            if (deltaTime <= 0f)
             {
                 return;
             }
 
             remaining = Mathf.Max(0f, remaining - deltaTime);
+            untilNextFlash = Mathf.Max(0f, untilNextFlash - deltaTime);
         }
 
         /// <summary>

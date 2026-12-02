@@ -7,10 +7,11 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 /// <summary>
-/// S3-09 — Pruebas de efectos del Sensor Trasero:
-/// Consumo de energía (40% durante 3s), incremento de Atracción (+5%),
-/// incremento de Reacción (+2%), y modificación del Área de Atracción (+100% durante 10s),
-/// ciclo de escaneo de 13s con actualización continua a 40 fps e idempotencia de efectos.
+/// Pruebas del Sensor Trasero. S3-09: efectos del escaneo —consumo de energía (40 % durante 3 s),
+/// incremento de Atracción (+5 %), incremento de Reacción (+2 %), modificación del Área de Atracción
+/// (+100 % durante 10 s), ciclo de escaneo de 13 s con actualización continua a 40 fps e idempotencia
+/// de efectos—. S3-07: el parpadeo de la línea del borde (el mismo efecto del Izquierdo), incluida su
+/// cadencia real a 40 fps (R-S6).
 /// </summary>
 public class RearSensorEffectsTests
 {
@@ -312,5 +313,57 @@ public class RearSensorEffectsTests
         Assert.IsFalse(RearSensor.IsScanActive);
         Assert.IsFalse(view.IsContourBlinking, "El parpadeo no sobrevive al final del escaneo");
         Assert.IsFalse(view.IsMapVisible, "Y el mapa se apaga sin dejar la línea colgada");
+    }
+
+    [Test]
+    public void RearContourBlink_AtFortyFps_KeepsTheLineVisibleMostOfTheTime()
+    {
+        // El Trasero emite una actualización informativa cada 0.025 s (40 fps). Sin un piso de
+        // separación entre destellos, cada una rearmaría el parpadeo de 0.1 s antes de que termine y la
+        // línea quedaría apagada durante todo el escaneo. Con el piso (R-S6) destella a un ritmo
+        // perceptible y se ve el resto del tiempo. Esta prueba intercala las actualizaciones reales del
+        // sensor a su cadencia (las otras avanzan el reloj a mano sin intercalarlas, y por eso no
+        // detectaban el defecto).
+        scanner.ConfigureCoverage(40f, 70f);
+        AddRearCliff();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        int drawn = view.CurrentScan.ContourSegments.Count;
+        Assert.Greater(drawn, 0, "Con el barranco, el Trasero dibuja la línea del borde");
+
+        const float step = 0.025f; // un cuadro a 40 fps
+        const int frames = 80;     // 2 s de escaneo
+        int visibleFrames = 0;
+        int flashes = 0;
+        bool wasBlinking = false;
+        for (int i = 0; i < frames; i++)
+        {
+            sensors.TickSensors(step);
+            view.Tick(step);
+            view.Refresh();
+
+            bool blinking = view.IsContourBlinking;
+            if (blinking)
+            {
+                Assert.AreEqual(0, view.VisibleContourSegmentCount, "El destello apaga la línea entera");
+            }
+            else
+            {
+                visibleFrames++;
+            }
+
+            if (blinking && !wasBlinking)
+            {
+                flashes++;
+            }
+
+            wasBlinking = blinking;
+        }
+
+        Assert.IsTrue(RearSensor.IsScanActive, "Los 2 s caben en el escaneo de 13 s");
+        Assert.Greater(visibleFrames, frames / 2, "La línea del borde se ve la mayor parte del tiempo");
+        Assert.GreaterOrEqual(flashes, 4, "Destella a un ritmo perceptible (≈2 veces por segundo)");
+        Assert.LessOrEqual(flashes, 6, "Y no más rápido que el piso de separación (0.4 s)");
     }
 }
