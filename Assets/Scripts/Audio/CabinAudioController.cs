@@ -784,10 +784,13 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     public float RadarVolume => radarVolume;
 
     /// <summary>
-    /// Disparos del radar acumulados (S5-16). Telemetría para las pruebas —mismo criterio que
-    /// <see cref="MonsterAudioGateway.PlayCount"/>—: cuenta cuántas veces se disparó el sondeo, para
-    /// comprobar que el Frente suena una sola vez por escaneo resuelto y que el Trasero no suena dos
-    /// veces por compartir la condición (R-S3). No altera el comportamiento del audio.
+    /// Peticiones de reproducción del radar acumuladas (S5-16). Telemetría para las pruebas —mismo
+    /// criterio que <see cref="MonsterAudioGateway.PlayCount"/>—: cuenta las llamadas a
+    /// <see cref="PlayRadar"/>, no las reproducciones reales. Se incrementa al entrar a
+    /// <see cref="PlayRadar"/>, antes de los guardas, así que también cuenta las peticiones en las que no
+    /// hay clip o fuente. Sirve para comprobar que el Frente pide el sondeo una sola vez por escaneo
+    /// resuelto y que el Trasero no lo pide dos veces por compartir la condición (R-S3). No altera el
+    /// comportamiento del audio.
     /// </summary>
     public int RadarPlayCount { get; private set; }
 

@@ -7,8 +7,9 @@ using UnityEngine;
 /// Al enviar la última figura el minijuego se resuelve y arranca el escaneo: la vista oculta el
 /// minijuego y muestra solo el mapa topográfico del cono frontal (Tarea 4), centrado en el display.
 /// Al terminar el escaneo el mapa se apaga y vuelve el minijuego. El terreno se sondea solo al iniciar
-/// cada escaneo: las actualizaciones informativas del sensor no vuelven a sondearlo, solo hacen
-/// parpadear la línea amarilla del borde (S3-07), igual que en el Izquierdo y el Trasero. Sin energía o
+/// cada escaneo. Como el escaneo del Frente no emite actualizaciones informativas, la línea amarilla del
+/// borde parpadea por cuadro mientras está a la vista (R-S8), con el mismo piso de separación que el
+/// Izquierdo y el Trasero (~2.5 destellos por segundo). Sin energía o
 /// sin foco todo queda a oscuras. Sin texto más allá del estado del sensor (S5-20). Solo lee el estado de
 /// <see cref="ShapeClassificationMinigame"/> y <see cref="SensorScreen"/>; no tiene lógica de juego.
 /// </summary>
@@ -528,15 +529,49 @@ public class FrontSensorScreenView : MonoBehaviour
             DrawScan();
             contourBlink.OnScanDrawn(false);
         }
-        else if (sensor.UpdateCountInCurrentScan != shownUpdateCount)
+        else
         {
-            // Actualización informativa del escaneo: la línea del borde parpadea al instante, igual
-            // que en el Izquierdo y el Trasero (S3-07); el terreno no se vuelve a sondear.
-            shownUpdateCount = sensor.UpdateCountInCurrentScan;
-            contourBlink.OnScanDrawn(true);
+            if (sensor.UpdateCountInCurrentScan != shownUpdateCount)
+            {
+                // Actualización informativa del escaneo (si la hubiera): la línea parpadea al instante.
+                shownUpdateCount = sensor.UpdateCountInCurrentScan;
+                contourBlink.OnScanDrawn(true);
+            }
+
+            // R-S8: el escaneo del Frente no emite actualizaciones informativas, así que su línea pide
+            // el destello en esta ruta —la misma que corre cada cuadro— mientras esté dibujada. Con el
+            // piso de separación del ayudante (R-S6) eso da ~2.5 destellos por segundo: la misma
+            // cadencia estable que el Trasero. El primer trazado queda sin parpadeo (R-S1): en ese
+            // cuadro todavía no se pide el destello.
+            if (IsContourDrawn)
+            {
+                contourBlink.RequestFlash();
+            }
         }
 
         ApplyContourVisibility();
+    }
+
+    /// <summary>True si el último trazado dejó alguna barra de la línea del borde dibujada (la máscara del contorno).</summary>
+    private bool IsContourDrawn
+    {
+        get
+        {
+            if (contourDrawnMask == null)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < contourDrawnMask.Length; i++)
+            {
+                if (contourDrawnMask[i])
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
     }
 
     /// <summary>

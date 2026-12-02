@@ -761,22 +761,35 @@ public static class SensorMapView
         public bool IsBlinking => remaining > 0f;
 
         /// <summary>
-        /// Notifica un trazado del contorno. El primer trazado de un escaneo aparece directo, sin
-        /// parpadeo (S3-07): solo parpadean las actualizaciones informativas
-        /// (<paramref name="isInformationUpdate"/>). Una actualización arranca un destello completo solo
-        /// si no hay uno en curso y ya pasó la <see cref="Separation"/> desde el destello anterior
-        /// (R-S6). El contador del piso arranca en cero —«hace mucho tiempo»—, así que la primera
-        /// actualización de un escaneo siempre destella.
+        /// Pide un destello ahora. Solo ocurre si no hay uno en curso y ya pasó la <see cref="Separation"/>
+        /// desde el destello anterior (R-S6), así que el piso lo limita a ~2.5 destellos por segundo.
+        /// Es la puerta que usa el Frente para parpadear por cuadro mientras su línea está a la vista
+        /// (R-S8: su escaneo no emite actualizaciones informativas).
         /// </summary>
-        public void OnScanDrawn(bool isInformationUpdate)
+        public void RequestFlash()
         {
-            if (!isInformationUpdate || remaining > 0f || untilNextFlash > 0f)
+            if (remaining > 0f || untilNextFlash > 0f)
             {
                 return;
             }
 
             remaining = Duration;
             untilNextFlash = Separation;
+        }
+
+        /// <summary>
+        /// Notifica un trazado del contorno. El primer trazado de un escaneo aparece directo, sin
+        /// parpadeo (S3-07): solo parpadean las actualizaciones informativas
+        /// (<paramref name="isInformationUpdate"/>), que piden un destello (<see cref="RequestFlash"/>).
+        /// Lo siguen llamando el Izquierdo y el Trasero; el Frente pide el destello por su cuenta cada
+        /// cuadro (R-S8).
+        /// </summary>
+        public void OnScanDrawn(bool isInformationUpdate)
+        {
+            if (isInformationUpdate)
+            {
+                RequestFlash();
+            }
         }
 
         /// <summary>

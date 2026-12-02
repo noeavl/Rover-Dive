@@ -11,8 +11,9 @@ using Object = UnityEngine.Object;
 /// (2 % de la cantidad actual, redondeada) aplicados una sola vez por activación válida, sin
 /// Reacción ni Área. Cubre además que la lectura de 3 s y el abandono no repiten ni devuelven los
 /// efectos ya aplicados. El minijuego se resuelve con el clasificador de figuras de la Tarea 2.
-/// S3-07: el parpadeo de la línea del borde (el mismo efecto del Izquierdo y el Trasero) y el sonido
-/// de sondeo del Frente, que suena una sola vez por escaneo resuelto (R-S3).
+/// S3-07/R-S8: el parpadeo de la línea del borde —el mismo efecto del Izquierdo y el Trasero, pero por
+/// cuadro, porque el escaneo del Frente no emite actualizaciones informativas— y el sonido de sondeo del
+/// Frente, que suena una sola vez por escaneo resuelto (R-S3).
 /// </summary>
 public class FrontSensorEffectsTests
 {
@@ -280,7 +281,11 @@ public class FrontSensorEffectsTests
         Assert.AreEqual(2, manager.AppliedScanCount);
     }
 
-    // ── S3-07: el parpadeo de la línea del borde (el mismo efecto del Izquierdo y el Trasero) ──
+    // ── S3-07/R-S8: el parpadeo de la línea del borde (el mismo efecto del Izquierdo y el Trasero) ──
+    // El Frente no emite actualizaciones informativas en el juego: su línea parpadea por cuadro mientras
+    // está a la vista, y eso lo prueba FrontContourBlink_AtSixtyFps_KeepsTheLineVisibleMostOfTheTime.
+    // Donde una prueba llama a TriggerInformationUpdate() a mano es solo una vía de prueba que en el
+    // juego no existe (R-S8).
 
     [Test]
     public void FrontContourBlink_FirstTrace_DoesNotBlink()
@@ -304,8 +309,9 @@ public class FrontSensorEffectsTests
         int drawn = view.CurrentScan.ContourSegments.Count;
         Assert.Greater(drawn, 0);
 
-        // Una actualización informativa del escaneo enciende el parpadeo (el Frente no emite
-        // actualizaciones propias; se dispara la misma que emite el sensor para ejercitar el enganche).
+        // El Frente no emite actualizaciones informativas en el juego (R-S8): el parpadeo real lo pide
+        // la vista cada cuadro. Aquí se dispara una actualización a mano solo para ejercitar la misma
+        // puerta (OnScanDrawn → RequestFlash) y comprobar que el destello dura 0.1 s y vuelve.
         FrontSensor.TriggerInformationUpdate();
         view.Refresh();
         Assert.IsTrue(view.IsContourBlinking, "Cada actualización marca el parpadeo");
@@ -382,6 +388,86 @@ public class FrontSensorEffectsTests
         Assert.IsFalse(view.IsContourBlinking, "La línea vuelve encendida, sin parpadeo colgado");
         Assert.AreEqual(view.CurrentScan.ContourSegments.Count, view.VisibleContourSegmentCount,
             "La línea del borde vuelve tal como estaba");
+    }
+
+    [Test]
+    public void FrontContourBlink_AtSixtyFps_KeepsTheLineVisibleMostOfTheTime()
+    {
+        // R-S8: el Frente no emite actualizaciones informativas, así que su línea parpadea por cuadro
+        // mientras está dibujada —la vista pide el destello en la ruta que corre cada cuadro— y el piso
+        // de separación del ayudante (R-S6) lo limita a ~2.5 destellos por segundo. Esta prueba maneja
+        // cuadros reales a 60 Hz: si se quita el RequestFlash() por cuadro, no hay ni un destello y falla.
+        AddFrontCliff();
+        Solve();
+        view.Refresh(); // primer trazado, sin parpadeo (R-S1)
+        int drawn = view.CurrentScan.ContourSegments.Count;
+        Assert.Greater(drawn, 0, "Con el borde delante, el Frente dibuja la línea amarilla");
+
+        const float step = 1f / 60f; // un cuadro a 60 fps
+        const int frames = 120;       // 2 s de escaneo
+        int visibleFrames = 0;
+        int flashes = 0;
+        bool wasBlinking = false;
+        for (int i = 0; i < frames; i++)
+        {
+            view.Tick(step);
+            view.Refresh();
+
+            bool blinking = view.IsContourBlinking;
+            if (blinking)
+            {
+                Assert.AreEqual(0, view.VisibleContourSegmentCount, "El destello apaga la línea entera");
+            }
+            else
+            {
+                visibleFrames++;
+            }
+
+            if (blinking && !wasBlinking)
+            {
+                flashes++;
+            }
+
+            wasBlinking = blinking;
+        }
+
+        Assert.IsTrue(FrontSensor.IsScanActive, "Los 2 s caben en el escaneo de 3 s");
+        Assert.Greater(visibleFrames, frames / 2, "La línea del borde se ve la mayor parte del tiempo");
+        Assert.GreaterOrEqual(flashes, 4, "Destella a un ritmo perceptible (≈2–3 por segundo)");
+        Assert.LessOrEqual(flashes, 6, "Y no más rápido que el piso de separación (0.4 s)");
+    }
+
+    [Test]
+    public void FrontContourBlink_EndsOff_WhenTheMapTurnsOff()
+    {
+        // R-S8: al terminar el escaneo (o al perderse el foco) la línea no queda apagada. Aquí se maneja
+        // un cuadro a la vez, como la ruta real, y se apaga el mapa con el escaneo terminado.
+        AddFrontCliff();
+        Solve();
+        view.Refresh(); // primer trazado, sin parpadeo
+        view.Tick(1f / 60f);
+        view.Refresh();
+        Assert.IsTrue(view.IsContourBlinking, "El parpadeo por cuadro ya está en marcha");
+
+        sensors.TickSensors(3.1f); // termina el escaneo de 3 s
+        view.Tick(1f / 60f);
+        view.Refresh();
+
+        Assert.IsFalse(FrontSensor.IsScanActive);
+        Assert.IsFalse(view.IsMapVisible, "El mapa se apaga");
+        Assert.IsFalse(view.IsContourBlinking, "La línea no queda colgada apagada");
+        Assert.AreEqual(0, view.VisibleContourSegmentCount, "Ni ningún segmento encendido fuera del mapa");
+
+        // Al perder el foco con el escaneo aún activo, tampoco queda apagada al volver.
+        minigame.Begin();
+        Solve();
+        view.Refresh();
+        view.Tick(1f / 60f);
+        view.Refresh();
+        Assert.IsTrue(view.IsContourBlinking);
+        frontScreen.EndFocus();
+        view.Refresh();
+        Assert.IsFalse(view.IsContourBlinking, "Sin foco no queda ningún parpadeo pendiente");
     }
 
     // ── R-S3: el sonido de sondeo del Frente, una sola vez por escaneo resuelto ──
