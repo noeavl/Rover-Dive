@@ -6,8 +6,10 @@ using UnityEngine;
 /// (<c>FrontMinigame</c>) centrado en el display, lo único visible mientras el intento está en curso.
 /// Al enviar la última figura el minijuego se resuelve y arranca el escaneo: la vista oculta el
 /// minijuego y muestra solo el mapa topográfico del cono frontal (Tarea 4), centrado en el display.
-/// Al terminar el escaneo el mapa se apaga y vuelve el minijuego. Sin energía o sin foco todo queda
-/// a oscuras. Sin texto más allá del estado del sensor (S5-20). Solo lee el estado de
+/// Al terminar el escaneo el mapa se apaga y vuelve el minijuego. El terreno se sondea solo al iniciar
+/// cada escaneo: las actualizaciones informativas del sensor no vuelven a sondearlo, solo hacen
+/// parpadear la línea amarilla del borde (S3-07), igual que en el Izquierdo y el Trasero. Sin energía o
+/// sin foco todo queda a oscuras. Sin texto más allá del estado del sensor (S5-20). Solo lee el estado de
 /// <see cref="ShapeClassificationMinigame"/> y <see cref="SensorScreen"/>; no tiene lógica de juego.
 /// </summary>
 public class FrontSensorScreenView : MonoBehaviour
@@ -74,6 +76,9 @@ public class FrontSensorScreenView : MonoBehaviour
     private bool goalSearchAttempted;
     private bool monsterSearchAttempted;
     private int shownScanId = -1;
+    private int shownUpdateCount = -1;
+    private bool[] contourDrawnMask;
+    private SensorMapView.ContourBlink contourBlink;
     private bool squareBoxLit;
     private bool triangleBoxLit;
 
@@ -173,6 +178,9 @@ public class FrontSensorScreenView : MonoBehaviour
     /// delimita la orilla con el relleno del terreno transitable y, además, con la línea amarilla.
     /// </summary>
     public int VisibleContourSegmentCount => IsMapVisible ? SensorMapView.CountActive(contourBars) : 0;
+
+    /// <summary>True mientras la línea de contorno está apagada por el parpadeo de una actualización del escaneo (S3-07).</summary>
+    public bool IsContourBlinking => contourBlink.IsBlinking;
 
     /// <summary>True si algún segmento del contorno del sector escaneado está visible.</summary>
     public bool IsSectorOutlineVisible => SensorMapView.AnyActive(sectorOutline);
@@ -395,7 +403,18 @@ public class FrontSensorScreenView : MonoBehaviour
 
     private void LateUpdate()
     {
+        Tick(Time.deltaTime);
         Refresh();
+    }
+
+    /// <summary>
+    /// Avanza el parpadeo de la línea de contorno, compartido con las vistas del Izquierdo y el Trasero
+    /// (S3-07). Independiente del framerate: un paso largo consume el parpadeo completo en vez de dejar
+    /// la línea apagada.
+    /// </summary>
+    public void Tick(float deltaTime)
+    {
+        contourBlink.Tick(deltaTime);
     }
 
     /// <summary>Pantalla a la que pertenece la vista (se resuelve sola si queda vacía).</summary>
@@ -450,6 +469,10 @@ public class FrontSensorScreenView : MonoBehaviour
         // Al perder el foco se olvida el último escaneo dibujado: al volver con el escaneo aún
         // activo (cambio de sensor) el mapa debe redibujarse completo.
         shownScanId = -1;
+        // Y no queda ningún parpadeo pendiente: la línea no puede quedar colgada apagada al volver (S3-07).
+        shownUpdateCount = -1;
+        contourDrawnMask = null;
+        contourBlink.Clear();
     }
 
     /// <summary>Enciende el grupo del minijuego y dibuja figura activa, pendientes y recuadros.</summary>
@@ -484,7 +507,7 @@ public class FrontSensorScreenView : MonoBehaviour
     /// <summary>
     /// Muestra el mapa topográfico mientras dura el escaneo y vuelve a sondear el terreno solo cuando
     /// cambia <see cref="SensorBase.CurrentScanId"/>: una muestra por escaneo, y las actualizaciones
-    /// informativas no vuelven a sondear ni a redibujar.
+    /// informativas hacen parpadear la línea del borde (S3-07) sin volver a sondear ni a redibujar.
     /// </summary>
     private void DrawMap(SensorBase sensor)
     {
@@ -493,16 +516,39 @@ public class FrontSensorScreenView : MonoBehaviour
             mapRoot.SetActive(true);
         }
 
-        if (sensor.CurrentScanId == shownScanId)
+        if (sensor.CurrentScanId != shownScanId)
         {
-            return;
+            // Primer trazado de un escaneo: el terreno se sondea una sola vez y la línea del borde
+            // aparece directa, sin parpadeo (S3-07).
+            shownScanId = sensor.CurrentScanId;
+            shownUpdateCount = sensor.UpdateCountInCurrentScan;
+            FrontTerrainScanner currentScanner = Scanner;
+            CurrentScan = currentScanner != null ? currentScanner.Scan() : null;
+            TerrainScanCount++;
+            DrawScan();
+            contourBlink.OnScanDrawn(false);
+        }
+        else if (sensor.UpdateCountInCurrentScan != shownUpdateCount)
+        {
+            // Actualización informativa del escaneo: la línea del borde parpadea al instante, igual
+            // que en el Izquierdo y el Trasero (S3-07); el terreno no se vuelve a sondear.
+            shownUpdateCount = sensor.UpdateCountInCurrentScan;
+            contourBlink.OnScanDrawn(true);
         }
 
-        shownScanId = sensor.CurrentScanId;
-        FrontTerrainScanner currentScanner = Scanner;
-        CurrentScan = currentScanner != null ? currentScanner.Scan() : null;
-        TerrainScanCount++;
-        DrawScan();
+        ApplyContourVisibility();
+    }
+
+    /// <summary>
+    /// Enciende o apaga la línea del borde según lo que dibujó la última actualización (la máscara del
+    /// contorno) y el parpadeo en curso. La visibilidad efectiva la aplica el ayudante compartido del
+    /// parpadeo (<see cref="SensorMapView.ContourBlink"/>): el parpadeo apaga la línea entera y la
+    /// vuelve a encender tal como estaba, sin apagar por índice. Se aplica cada cuadro, porque el
+    /// parpadeo cambia sin que cambie el escaneo.
+    /// </summary>
+    private void ApplyContourVisibility()
+    {
+        contourBlink.ApplyVisibility(contourBars, contourDrawnMask);
     }
 
     /// <summary>Apaga el mapa y deja el próximo escaneo listo para sondear desde cero.</summary>
@@ -518,6 +564,11 @@ public class FrontSensorScreenView : MonoBehaviour
         SensorMapView.SetActive(contourBars, false);
         SetScanAreaVisible(false);
         shownScanId = -1;
+        // Al acabar el escaneo no queda ningún parpadeo pendiente: la línea no se queda apagada y el
+        // próximo escaneo arranca limpio (S3-07).
+        shownUpdateCount = -1;
+        contourDrawnMask = null;
+        contourBlink.Clear();
     }
 
     /// <summary>
@@ -562,6 +613,9 @@ public class FrontSensorScreenView : MonoBehaviour
         SensorMapView.DrawFill(scan, fillBars, mapVehiclePosition, mapScale, mapBounds);
         SensorMapView.DrawSectorOutline(scan, sectorOutline, mapVehiclePosition, mapScale, mapBounds);
         SensorMapView.DrawEdgeContour(scan, contourBars, mapVehiclePosition, mapScale, mapBounds);
+        // La máscara guarda qué barras quedaron dibujadas para que el parpadeo (S3-07) apague la
+        // línea entera y la devuelva tal cual, sin apagarla por índice.
+        contourDrawnMask = SensorMapView.ActiveMask(contourBars);
     }
 
     /// <summary>

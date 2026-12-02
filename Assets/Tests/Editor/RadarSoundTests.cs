@@ -178,7 +178,7 @@ public class RadarSoundTests
     }
 
     [Test]
-    public void SolvingTheFrontPattern_StaysSilent()
+    public void SolvingTheFrontPattern_PlaysTheRadarSoundOnce()
     {
         var root = new GameObject("RadarTests_Root");
         var audio = NewAudioController(root);
@@ -186,11 +186,38 @@ public class RadarSoundTests
         SensorScreen front = NewScreen(root, SensorType.Frente);
         var minigame = front.gameObject.AddComponent<ProvisionalSensorMinigame>();
 
+        int before = audio.RadarPlayCount;
         front.BeginFocus();
         minigame.Begin();
-        minigame.Solve();
+        minigame.Solve();                          // resuelve
 
-        Assert.IsNull(RadarVoice(audio), "el radar es de las pantallas que exploran el terreno, no del frontal");
+        AudioSource voice = RadarVoice(audio);
+        Assert.IsNotNull(voice, "resolver el minijuego del Frente debe prender el radar (R-S3)");
+        Assert.AreEqual(LoadDesignClip(), voice.clip, "debe sonar el clip del diseño");
+        Assert.IsFalse(voice.loop, "es una confirmación, nunca un bucle");
+        Assert.AreEqual(before + 1, audio.RadarPlayCount, "suena una sola vez por escaneo resuelto");
+
+        Object.DestroyImmediate(root);
+    }
+
+    [Test]
+    public void SolvingTheRearSequence_PlaysTheRadarExactlyOnce()
+    {
+        var root = new GameObject("RadarTests_Root");
+        var audio = NewAudioController(root);
+        AssignClip(audio, LoadDesignClip());
+        SensorScreen rear = NewScreen(root, SensorType.Trasero);
+        var minigame = rear.gameObject.AddComponent<RearSensorMinigame>();
+
+        int before = audio.RadarPlayCount;
+        rear.BeginFocus();
+        minigame.Begin();
+        SelectNumber(minigame, 1);
+        SelectNumber(minigame, 2);
+        SelectNumber(minigame, 3);                // resuelve
+
+        Assert.AreEqual(before + 1, audio.RadarPlayCount,
+            "el Trasero no debe sonar dos veces por compartir la condición del sondeo (R-S3)");
 
         Object.DestroyImmediate(root);
     }

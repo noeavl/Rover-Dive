@@ -274,10 +274,11 @@ public class SensorScreen : MonoBehaviour, ICabinFocusTarget
 
     /// <summary>
     /// Radar del sensor topográfico (S5-16, GDD 12): suena cuando el jugador resuelve el minijuego de la
-    /// pantalla que explora el terreno. Lo tienen el Sensor Izquierdo y el Trasero, que comparten este
-    /// sonido; el frontal y la interferencia llevan su propio sonido en otras HUs, así que una pantalla
-    /// de otro tipo se queda callada. En la cabina sin <see cref="CabinAudioController"/> (tests, escena
-    /// de pruebas) no hace nada: el minijuego sigue funcionando igual.
+    /// pantalla que explora el terreno. Lo comparten el Sensor Izquierdo, el Trasero y el Frente (R-S3),
+    /// que suman este sonido a sus propios avisos de minijuego; la interferencia y el sensor Derecho
+    /// llevan su propio sonido en otras HUs, así que una pantalla de otro tipo se queda callada. En la
+    /// cabina sin <see cref="CabinAudioController"/> (tests, escena de pruebas) no hace nada: el
+    /// minijuego sigue funcionando igual.
     /// </summary>
     private void PlayRadarConfirmation()
     {
@@ -294,13 +295,14 @@ public class SensorScreen : MonoBehaviour, ICabinFocusTarget
     }
 
     /// <summary>
-    /// True si esta pantalla lleva el radar de confirmación: el Sensor Izquierdo (topográfico lateral) y
-    /// el Trasero, que comparten el mismo sonido al resolver su minijuego. Las demás pantallas tienen su
-    /// propio sonido en otras HUs.
+    /// True si esta pantalla lleva el radar de confirmación: el Sensor Izquierdo (topográfico lateral), el
+    /// Trasero y el Frente, que comparten el mismo sonido al resolver su minijuego. La interferencia y el
+    /// sensor Derecho tienen su propio sonido en otras HUs.
     /// </summary>
     private bool HasRadarConfirmationSound =>
         sensorType == SensorType.Izquierdo ||
-        sensorType == SensorType.Trasero;
+        sensorType == SensorType.Trasero ||
+        sensorType == SensorType.Frente;
 
     /// <summary>
     /// La vista sale de la pantalla: un intento sin resolver se abandona y no inicia escaneo
