@@ -79,9 +79,18 @@ public static class LevelLayoutLoader
 
     private static LevelLayout ToLayout(LevelLayoutConfig config)
     {
-        Vector2Int? goal = config.goalCol >= 0 && config.goalRow >= 0
-            ? new Vector2Int(config.goalCol, config.goalRow)
-            : (Vector2Int?)null;
+        // La meta se declara con las dos coordenadas o con ninguna (y entonces se deduce de la última fila).
+        // Media meta —una sola de las dos— es un nivel roto: no se cae en silencio a la fila del norte.
+        bool hasGoalCol = config.goalCol >= 0;
+        bool hasGoalRow = config.goalRow >= 0;
+        if (hasGoalCol != hasGoalRow)
+        {
+            throw new InvalidOperationException(
+                $"[LevelLayoutLoader] Config '{config.id}' declares only one of goalCol ({config.goalCol}) / " +
+                $"goalRow ({config.goalRow}); a goal needs both, or neither to fall back to the north edge.");
+        }
+
+        Vector2Int? goal = hasGoalCol ? new Vector2Int(config.goalCol, config.goalRow) : (Vector2Int?)null;
 
         return new LevelLayout(
             config.id,

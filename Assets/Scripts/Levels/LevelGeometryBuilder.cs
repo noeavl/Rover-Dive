@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 /// <summary>
 /// Arma la geometría de un nivel a partir de su <see cref="LevelLayout"/> (S4-06): bloques de suelo
@@ -158,6 +160,31 @@ public static class LevelGeometryBuilder
     /// </summary>
     public static Mesh BuildFlatCollisionMesh(LevelLayout layout)
     {
+        // Esta malla solo vale para un mapa plano de un solo nivel: omite la cara lateral donde el vecino es
+        // suelo, que es justo lo que engancha el chasis al cruzar. Con rampas o con dos alturas distintas esa
+        // omisión dejaría huecos verticales silenciosos, así que se rechaza el nivel en vez de construirla mal.
+        if (layout.Ramps.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"[LevelGeometryBuilder] '{layout.Id}' has {layout.Ramps.Count} ramp(s): BuildFlatCollisionMesh " +
+                "only builds flat, single-level maps. Use the per-rectangle collision boxes instead.");
+        }
+
+        for (int y = 0; y < layout.Height; y++)
+        {
+            for (int x = 0; x < layout.Width; x++)
+            {
+                var cell = new Vector2Int(x, y);
+                if (layout.IsFloor(cell) && layout.LevelOf(cell) != 0)
+                {
+                    throw new InvalidOperationException(
+                        $"[LevelGeometryBuilder] '{layout.Id}' has floor at level {layout.LevelOf(cell)} in {cell}: " +
+                        "BuildFlatCollisionMesh only builds flat, single-level maps. Use the per-rectangle " +
+                        "collision boxes instead.");
+                }
+            }
+        }
+
         var vertices = new List<Vector3>();
         var triangles = new List<int>();
         float size = layout.CellSize;
