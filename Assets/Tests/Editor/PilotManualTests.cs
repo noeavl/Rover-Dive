@@ -164,22 +164,34 @@ public class PilotManualTests
 
         foreach (PilotManualPage page in manual.Pages)
         {
+            bool isDiagram = page.Data.Diagram != ManualDiagramLevel.None;
+
             Assert.IsFalse(string.IsNullOrWhiteSpace(page.Data.Title), "página " + page.Index + " sin título");
-            Assert.IsFalse(string.IsNullOrWhiteSpace(page.Data.Body), "página " + page.Index + " sin cuerpo");
 
-            // Solo la hoja abierta se dibuja; se enciende un momento para medir su texto.
-            bool wasActive = page.gameObject.activeSelf;
-            page.gameObject.SetActive(true);
+            if (isDiagram)
+            {
+                // Hoja de nivel: título y dibujo, sin cuerpo que medir.
+                Assert.IsNotNull(page.Diagram, "página " + page.Index + " sin diagrama");
+            }
+            else
+            {
+                Assert.IsFalse(string.IsNullOrWhiteSpace(page.Data.Body), "página " + page.Index + " sin cuerpo");
 
-            Bounds text = page.BodyText.GetComponent<MeshRenderer>().bounds;
-            Bounds sheet = page.Paper.bounds;
+                // Solo la hoja abierta se dibuja; se enciende un momento para medir su texto.
+                bool wasActive = page.gameObject.activeSelf;
+                page.gameObject.SetActive(true);
 
-            page.gameObject.SetActive(wasActive);
+                Bounds text = page.BodyText.GetComponent<MeshRenderer>().bounds;
+                Bounds sheet = page.Paper.bounds;
 
-            Assert.GreaterOrEqual(text.min.y, sheet.min.y + 0.008f, "el texto se sale por abajo: " + page.Index);
-            Assert.LessOrEqual(text.max.y, sheet.max.y - 0.008f, "el texto se sale por arriba: " + page.Index);
-            Assert.GreaterOrEqual(text.min.x, sheet.min.x + 0.008f, "el texto se sale a la izquierda: " + page.Index);
-            Assert.LessOrEqual(text.max.x, sheet.max.x - 0.008f, "el texto se sale a la derecha: " + page.Index);
+                page.gameObject.SetActive(wasActive);
+
+                Assert.GreaterOrEqual(text.min.y, sheet.min.y + 0.008f, "el texto se sale por abajo: " + page.Index);
+                Assert.LessOrEqual(text.max.y, sheet.max.y - 0.008f, "el texto se sale por arriba: " + page.Index);
+                Assert.GreaterOrEqual(text.min.x, sheet.min.x + 0.008f, "el texto se sale a la izquierda: " + page.Index);
+                Assert.LessOrEqual(text.max.x, sheet.max.x - 0.008f, "el texto se sale a la derecha: " + page.Index);
+            }
+
             Assert.GreaterOrEqual(page.GlyphHeight, PilotManual.MinGlyphHeight, "letra ilegible en la página " + page.Index);
         }
     }

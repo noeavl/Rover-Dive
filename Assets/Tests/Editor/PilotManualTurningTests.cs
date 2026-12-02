@@ -123,6 +123,30 @@ public class PilotManualTurningTests
     }
 
     [Test]
+    public void CanLeafFromElRoverThroughNivel1ToNivel2_AndLoopsToCover()
+    {
+        Turn(1);
+        Assert.AreEqual(1, manual.CurrentPage);
+        Turn(1);
+        Assert.AreEqual(2, manual.CurrentPage);
+        Turn(1);
+        Assert.AreEqual(3, manual.CurrentPage);
+
+        Assert.IsTrue(manual.TurnForward(), "en Nivel 2 el clic cierra el manual");
+        manual.Tick(PilotManual.TurnDuration + 0.01f);
+        Assert.AreEqual(0, manual.CurrentPage);
+    }
+
+    [Test]
+    public void Nivel2IsLast_DoesNotAdvanceToAnEmptyPage()
+    {
+        Assert.AreEqual(4, manual.Pages.Length);
+        Turn(PilotManual.PageCount - 1);
+        Assert.AreEqual(3, manual.CurrentPage);
+        Assert.IsTrue(manual.CanTurnForward);
+    }
+
+    [Test]
     public void ClickingTheSheet_Advances()
     {
         var look = cameraGO.GetComponent<CabinCameraLook>();
