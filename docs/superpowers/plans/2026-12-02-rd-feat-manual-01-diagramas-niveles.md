@@ -29,7 +29,7 @@
 
 Cinco clases de entrada/fallo que la petición implica y que ninguna prueba cubre hoy; cada una se ancla a la tarea que posee el código.
 
-1. **El Nivel 2 es mucho más alto que el ancho de la hoja** (34 filas × 16 columnas): el diagrama debe encajarse por aspecto (bandas libres), nunca estirarse ni recortarse. → Task 2.
+1. **El Nivel 2 es mucho más alto que el ancho de la hoja** (33 filas × 16 columnas en el JSON; el spec dice 34): el diagrama debe encajarse por aspecto (bandas libres), nunca estirarse ni recortarse. → Task 2.
 2. **El jugador hace clic o arrastra sobre el dibujo**: no debe mover el mapa, seleccionar símbolos, iniciar el nivel ni activar el rover; el único efecto es pasar la hoja, como en el resto del papel. → Task 2.
 3. **El contador de páginas**: debe reflejar el nuevo total («3 / 4», «4 / 4») sin imprimir números dentro del arte. → Task 2.
 4. **El contorno del Nivel 1 es irregular y el del Nivel 2 rectangular**: el suelo, el vacío y cada bloque deben coincidir con el `LevelLayout`; nada añadido, omitido ni desplazado. → Task 1.
@@ -39,7 +39,7 @@ Cinco clases de entrada/fallo que la petición implica y que ninguna prueba cubr
 
 Supuestos que la petición no resuelve y que este plan fija. Ninguno se aplica en silencio; los ratifica el PM.
 
-- **Fuente de verdad del dibujo: los JSON del repo.** El HTML/blueprint y las capturas no están en el repositorio. Las dimensiones y coordenadas de la petición (Nivel 1: 17×23, inicio (1,22), meta (6,0); Nivel 2: 17×34, inicio (8,33), meta (9,0)) **no coinciden** con los datos reales (Nivel 1: 23 columnas × 16 filas; Nivel 2: 16 × 34; inicio/meta en otras celdas). El diagrama se genera desde `LevelLayout`, que es lo que el juego usa y lo que las pruebas pueden verificar. Si el PM entrega el HTML, solo cambia `ManualDiagram`; la integración no se toca.
+- **Fuente de verdad del dibujo: los JSON del repo.** El HTML/blueprint y las capturas no están en el repositorio. Las dimensiones y coordenadas de la petición (Nivel 1: 17×23, inicio (1,22), meta (6,0); Nivel 2: 17×34, inicio (8,33), meta (9,0)) **no coinciden** con los datos reales (Nivel 1: 23 columnas × 16 filas; Nivel 2: 16 × 33; inicio/meta en otras celdas). El diagrama se genera desde `LevelLayout`, que es lo que el juego usa y lo que las pruebas pueden verificar. Si el PM entrega el HTML, solo cambia `ManualDiagram`; la integración no se toca.
 - **Navegación hacia atrás: no existe en el visor actual.** `PilotManual` solo tiene `TurnForward()` y en la última hoja el clic vuelve a la portada (bucle). La petición pide «al retroceder, orden inverso», pero también prohíbe añadir botones o gestos. Se conserva el bucle hacia delante y se documenta la limitación; si el PM exige retroceso, es una tarea aparte que rompe la restricción de «no nuevos controles».
 - **Título «manuscrito»:** el proyecto no tiene fuente manuscrita (usa `LegacyRuntime.ttf`). Se usa el mismo `TextMesh` en itálica y tinta oscura; el acabado puede cambiar, la lectura no.
 - **Rótulos «Inicio»/«Meta»:** dos `TextMesh` pequeños dentro del dibujo, junto a su marcador; no son una leyenda aparte.
@@ -125,7 +125,7 @@ public class ManualDiagramTests
     {
         int x = Mathf.Clamp((cell.x * 2 + 1) * ManualDiagram.CellPixels / 2, 0, tex.width - 1);
         int y = Mathf.Clamp((cell.y * 2 + 1) * ManualDiagram.CellPixels / 2, 0, tex.height - 1);
-        return tex.GetPixel(x, y).a > 0.1f;
+        return tex.GetPixel(x, y).a > 0.5f;
     }
 
     private static Vector2Int FirstVoid(LevelLayout layout)
@@ -412,5 +412,5 @@ git commit -m "test(manual): el manual tiene cuatro hojas y Nivel 2 cierra el bu
 - **Orden de las hojas:** `Pages` = [portada, «EL ROVER», «Nivel 1», «Nivel 2»]; `HandprintPageIndex = 1` no se mueve.
 - **Contador:** `PilotManualPage` ya pinta `(index + 1) + " / " + pageCount`; con cuatro hojas salen «3 / 4» y «4 / 4».
 - **Solo-lectura:** el `Quad` del diagrama no lleva collider; el clic llega al `BoxCollider` de la hoja y solo pasa página.
-- **Aspecto:** el Nivel 2 (16×34) se ajusta por alto y deja bandas a los lados; el Nivel 1 (23×16) se ajusta por ancho. Nunca se recorta.
+- **Aspecto:** el Nivel 2 (16×33) se ajusta por alto y deja bandas a los lados; el Nivel 1 (23×16) se ajusta por ancho. Nunca se recorta.
 - **Si el PM entrega el HTML/blueprint:** cambiar únicamente `ManualDiagram.Create`/`LayoutFor` para consumir esas coordenadas; las hojas y la navegación no cambian.
