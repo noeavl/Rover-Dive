@@ -43,6 +43,12 @@ public static class LevelTestDriver
         public float RouteMeters;
         public Vector3 FinalPosition;
         public Vector2Int FinalCell;
+
+        /// <summary>Índice del waypoint que el piloto seguía al terminar (diagnóstico de atascos).</summary>
+        public int FinalWaypointIndex;
+
+        /// <summary>Waypoint que el piloto seguía al terminar (diagnóstico de atascos).</summary>
+        public Vector3 FinalTarget;
     }
 
     /// <summary>
@@ -160,6 +166,8 @@ public static class LevelTestDriver
                 RouteMeters = meters,
                 FinalPosition = vehicle.transform.position,
                 FinalCell = CellOf(layout, local),
+                FinalWaypointIndex = index,
+                FinalTarget = index < waypoints.Count ? waypoints[index] : Vector3.zero,
             };
         }
         finally

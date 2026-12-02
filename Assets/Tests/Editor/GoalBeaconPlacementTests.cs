@@ -13,9 +13,9 @@ public class GoalBeaconPlacementTests
         Assert.AreEqual(1, beacons.Length, "un solo diamante por nivel");
 
         Vector3 p = beacons[0].transform.localPosition;
-        Assert.AreEqual(78f, p.x, 0.01f, "columna 6 de celdas de 12 m");
+        Assert.AreEqual(6f, p.x, 0.01f, "columna 1 de celdas de 12 m (meta J1)");
         Assert.AreEqual(0f, p.y, 0.01f, "el tutorial fue aplanado: la salida está al nivel 0");
-        Assert.AreEqual(210f, p.z, 0.01f, "fila 17 (el segundo recorte quitó seis filas)");
+        Assert.AreEqual(78f, p.z, 0.01f, "fila J (seis celdas desde el sur) de la meta J1");
 
         Assert.AreEqual(LevelGeometryBuilder.GoalsName, beacons[0].transform.parent.name);
         Assert.AreEqual(GoalBeacon.DefaultHoverHeight,

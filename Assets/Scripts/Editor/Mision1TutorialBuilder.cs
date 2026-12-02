@@ -10,6 +10,7 @@ using UnityEngine;
 public static class Mision1TutorialBuilder
 {
     public const string PrefabPath = "Assets/Resources/Levels/" + Mision1TutorialLayout.LevelId + ".prefab";
+    public const string CollisionMeshPath = "Assets/Resources/Levels/" + Mision1TutorialLayout.LevelId + "_Collision.asset";
     public const string GroundMaterialPath = "Assets/Materials/M_Ground_Terrain.mat";
     public const string RockMaterialPath = "Assets/Materials/Level/M_Level_Rock.mat";
     public const string PresenceLoopPath = "Assets/Audio/Ambient/ambient_1_loop.wav";
@@ -37,6 +38,11 @@ public static class Mision1TutorialBuilder
             Debug.LogWarning("[Mision1TutorialBuilder] No se encontró el prefab del monstruo; genera «Generate Monster Prefab».");
         }
 
+        Mesh collisionMesh = LevelGeometryBuilder.BuildFlatCollisionMesh(layout);
+        EnsureFolder(Path.GetDirectoryName(CollisionMeshPath));
+        AssetDatabase.DeleteAsset(CollisionMeshPath);
+        AssetDatabase.CreateAsset(collisionMesh, CollisionMeshPath);
+
         LevelDefinition level = LevelGeometryBuilder.Build(
             layout,
             Mision1TutorialLayout.MissionNumber,
@@ -51,7 +57,8 @@ public static class Mision1TutorialBuilder
             monsterSpawnLocal: new Vector3(0f, 0f, -20f),
             beaconFaceMaterial: metaFace,
             beaconEdgeMaterial: metaEdge,
-            beaconHaloMaterial: metaHalo);
+            beaconHaloMaterial: metaHalo,
+            terrainCollisionMesh: collisionMesh);
 
         EnsureFolder(Path.GetDirectoryName(PrefabPath));
         PrefabUtility.SaveAsPrefabAsset(level.gameObject, PrefabPath, out bool success);

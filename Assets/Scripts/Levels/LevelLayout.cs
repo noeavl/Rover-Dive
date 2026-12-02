@@ -76,8 +76,8 @@ public struct LevelLesson
 /// <item>un nivel más abajo: escalón de 0.5 m, transitable solo bajando (el vehículo no sube escalones);</item>
 /// <item>dos o más niveles de diferencia (≥ 1 m) o vacío: barranco, la caída destruye el vehículo (S4-05).</item>
 /// </list>
-/// Las filas se escriben de sur (fila 0) a norte; el norte es +Z del nivel. Las celdas de la última fila
-/// con suelo son las salidas (metas).
+/// Las filas se escriben de sur (fila 0) a norte; el norte es +Z del nivel. La meta es la celda
+/// declarada en los datos o, si no hay, las celdas de la última fila con suelo (borde norte).
 /// </summary>
 public sealed class LevelLayout
 {
@@ -97,7 +97,8 @@ public sealed class LevelLayout
         string[] southToNorthRows,
         IEnumerable<LevelRock> rocks,
         IEnumerable<LevelLesson> lessons,
-        IEnumerable<LevelRamp> ramps = null)
+        IEnumerable<LevelRamp> ramps = null,
+        Vector2Int? goal = null)
     {
         if (southToNorthRows == null || southToNorthRows.Length == 0)
         {
@@ -128,6 +129,12 @@ public sealed class LevelLayout
         Lessons = new List<LevelLesson>(lessons ?? Array.Empty<LevelLesson>());
         Ramps = new List<LevelRamp>(ramps ?? Array.Empty<LevelRamp>());
 
+        Goal = goal;
+        if (Goal.HasValue && !IsFloor(Goal.Value))
+        {
+            throw new ArgumentException($"La meta {Goal.Value} debe estar sobre una celda de suelo.", nameof(goal));
+        }
+
         // O(1) ramp lookup by low cell
         rampByCell = new Dictionary<Vector2Int, LevelRamp>(Ramps.Count);
         foreach (LevelRamp ramp in Ramps)
@@ -147,6 +154,12 @@ public sealed class LevelLayout
 
     /// <summary>Celda de inicio (marcada con 'S', nivel 0). El vehículo arranca mirando al norte.</summary>
     public Vector2Int Start { get; }
+
+    /// <summary>
+    /// Meta declarada en los datos, o null si se deduce de la última fila (borde norte). La Misión 1
+    /// termina en un bolsillo interior (J1), así que su meta viene declarada.
+    /// </summary>
+    public Vector2Int? Goal { get; }
 
     public IReadOnlyList<LevelRock> Rocks { get; }
 
@@ -253,9 +266,15 @@ public sealed class LevelLayout
         return new Vector3((cell.x + 0.5f) * CellSize, FloorHeight(cell), (cell.y + 0.5f) * CellSize);
     }
 
-    /// <summary>Celdas de salida: las de la última fila (norte) con suelo.</summary>
+    /// <summary>Celdas de salida: la meta declarada, o las de la última fila (norte) con suelo.</summary>
     public IEnumerable<Vector2Int> Exits()
     {
+        if (Goal.HasValue)
+        {
+            yield return Goal.Value;
+            yield break;
+        }
+
         for (int c = 0; c < Width; c++)
         {
             var cell = new Vector2Int(c, Height - 1);
@@ -266,7 +285,8 @@ public sealed class LevelLayout
         }
     }
 
-    public bool IsExit(Vector2Int cell) => cell.y == Height - 1 && IsFloor(cell);
+    public bool IsExit(Vector2Int cell)
+        => Goal.HasValue ? cell == Goal.Value : cell.y == Height - 1 && IsFloor(cell);
 
     /// <summary>Rocas colocadas en la celda indicada.</summary>
     public IEnumerable<LevelRock> RocksIn(Vector2Int cell)

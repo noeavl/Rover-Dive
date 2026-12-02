@@ -30,6 +30,16 @@ public class LevelLayoutConfig
     /// </summary>
     public string[] rows;
 
+    /// <summary>
+    /// Celda de la meta (número de columna, base 1 en el croquis, aquí base 0) o -1 si la meta se
+    /// deduce de la última fila. La Misión 1 termina en un bolsillo interior (J1), no en el borde norte,
+    /// así que la meta se declara explícitamente.
+    /// </summary>
+    public int goalCol = -1;
+
+    /// <summary>Fila de la meta (base 0, sur = 0) o -1 si la meta se deduce de la última fila.</summary>
+    public int goalRow = -1;
+
     /// <summary>Rocas colocadas a mano en celdas del mapa.</summary>
     public LevelRock[] rocks;
 

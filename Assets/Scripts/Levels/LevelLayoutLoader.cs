@@ -79,13 +79,18 @@ public static class LevelLayoutLoader
 
     private static LevelLayout ToLayout(LevelLayoutConfig config)
     {
+        Vector2Int? goal = config.goalCol >= 0 && config.goalRow >= 0
+            ? new Vector2Int(config.goalCol, config.goalRow)
+            : (Vector2Int?)null;
+
         return new LevelLayout(
             config.id,
             config.cellSize,
             config.rows,
             config.rocks,
             config.lessons,
-            config.ramps
+            config.ramps,
+            goal
         );
     }
 

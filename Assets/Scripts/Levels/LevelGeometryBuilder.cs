@@ -54,12 +54,13 @@ public static class LevelGeometryBuilder
         Vector3 monsterSpawnLocal = default,
         Material beaconFaceMaterial = null,
         Material beaconEdgeMaterial = null,
-        Material beaconHaloMaterial = null)
+        Material beaconHaloMaterial = null,
+        Mesh terrainCollisionMesh = null)
     {
         var root = new GameObject(layout.Id);
         root.transform.position = worldOrigin;
 
-        BuildTerrain(layout, root.transform, groundMaterial);
+        BuildTerrain(layout, root.transform, groundMaterial, terrainCollisionMesh);
         BuildRocks(layout, root.transform, rockMaterial, laRocaMaterial != null ? laRocaMaterial : rockMaterial);
         Transform start = BuildStart(layout, root.transform);
         LevelGoal[] goals = BuildGoals(layout, root.transform);
@@ -150,10 +151,141 @@ public static class LevelGeometryBuilder
         return true;
     }
 
-    private static void BuildTerrain(LevelLayout layout, Transform root, Material material)
+    /// <summary>
+    /// Malla de colisión de un nivel plano: una sola superficie continua en vez de una caja por
+    /// rectángulo. Las cajas contiguas dejan una cara vertical en cada encuentro que el chasis engancha
+    /// al cruzar de frente; la malla no tiene esas caras interiores.
+    /// </summary>
+    public static Mesh BuildFlatCollisionMesh(LevelLayout layout)
+    {
+        var vertices = new List<Vector3>();
+        var triangles = new List<int>();
+        float size = layout.CellSize;
+
+        for (int y = 0; y < layout.Height; y++)
+        {
+            for (int x = 0; x < layout.Width; x++)
+            {
+                var cell = new Vector2Int(x, y);
+                if (!layout.IsFloor(cell))
+                {
+                    continue;
+                }
+
+                float top = layout.FloorHeight(cell);
+                float x0 = x * size;
+                float x1 = (x + 1) * size;
+                float z0 = y * size;
+                float z1 = (y + 1) * size;
+
+                AddQuad(vertices, triangles,
+                    new Vector3(x0, top, z0), new Vector3(x1, top, z0),
+                    new Vector3(x1, top, z1), new Vector3(x0, top, z1), Vector3.up);
+
+                AddSide(vertices, triangles, new Vector2Int(0, -1), cell, layout, x0, x1, z0, z1, top);
+                AddSide(vertices, triangles, new Vector2Int(0, 1), cell, layout, x0, x1, z0, z1, top);
+                AddSide(vertices, triangles, new Vector2Int(-1, 0), cell, layout, x0, x1, z0, z1, top);
+                AddSide(vertices, triangles, new Vector2Int(1, 0), cell, layout, x0, x1, z0, z1, top);
+            }
+        }
+
+        var mesh = new Mesh { name = layout.Id + "_Colision" };
+        mesh.SetVertices(vertices);
+        mesh.SetTriangles(triangles, 0);
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    private static void AddSide(
+        List<Vector3> vertices,
+        List<int> triangles,
+        Vector2Int direction,
+        Vector2Int cell,
+        LevelLayout layout,
+        float x0,
+        float x1,
+        float z0,
+        float z1,
+        float top)
+    {
+        if (layout.IsFloor(cell + direction))
+        {
+            return;
+        }
+
+        Vector3 a;
+        Vector3 b;
+        Vector3 normal;
+        if (direction == new Vector2Int(0, -1))
+        {
+            a = new Vector3(x0, top, z0);
+            b = new Vector3(x1, top, z0);
+            normal = Vector3.back;
+        }
+        else if (direction == new Vector2Int(0, 1))
+        {
+            a = new Vector3(x1, top, z1);
+            b = new Vector3(x0, top, z1);
+            normal = Vector3.forward;
+        }
+        else if (direction == new Vector2Int(-1, 0))
+        {
+            a = new Vector3(x0, top, z1);
+            b = new Vector3(x0, top, z0);
+            normal = Vector3.left;
+        }
+        else
+        {
+            a = new Vector3(x1, top, z0);
+            b = new Vector3(x1, top, z1);
+            normal = Vector3.right;
+        }
+
+        AddQuad(vertices, triangles, a, b, b + Vector3.down * (top - SlabBottom), a + Vector3.down * (top - SlabBottom), normal);
+    }
+
+    private static void AddQuad(
+        List<Vector3> vertices,
+        List<int> triangles,
+        Vector3 a,
+        Vector3 b,
+        Vector3 c,
+        Vector3 d,
+        Vector3 expectedNormal)
+    {
+        int i = vertices.Count;
+        vertices.Add(a);
+        vertices.Add(b);
+        vertices.Add(c);
+        vertices.Add(d);
+
+        Vector3 normal = Vector3.Cross(b - a, c - a);
+        if (Vector3.Dot(normal, expectedNormal) >= 0f)
+        {
+            triangles.Add(i);
+            triangles.Add(i + 1);
+            triangles.Add(i + 2);
+            triangles.Add(i);
+            triangles.Add(i + 2);
+            triangles.Add(i + 3);
+        }
+        else
+        {
+            triangles.Add(i);
+            triangles.Add(i + 2);
+            triangles.Add(i + 1);
+            triangles.Add(i);
+            triangles.Add(i + 3);
+            triangles.Add(i + 2);
+        }
+    }
+
+    private static void BuildTerrain(LevelLayout layout, Transform root, Material material, Mesh collisionMesh)
     {
         var terrain = new GameObject(TerrainName).transform;
         terrain.SetParent(root, false);
+        bool useCollisionMesh = collisionMesh != null;
         foreach (RectInt rect in MergeFloorRects(layout))
         {
             var corner = new Vector2Int(rect.x, rect.y);
@@ -172,10 +304,25 @@ public static class LevelGeometryBuilder
                     (rect.x + rect.width * 0.5f) * layout.CellSize,
                     top - thickness * 0.5f,
                     (rect.y + rect.height * 0.5f) * layout.CellSize);
-                slab.transform.localScale = new Vector3(rect.width * layout.CellSize, thickness, rect.height * layout.CellSize);
+                slab.transform.localScale = new Vector3(
+                    rect.width * layout.CellSize,
+                    thickness,
+                    rect.height * layout.CellSize);
                 slab.isStatic = true;
                 ApplyMaterial(slab, material);
+                if (useCollisionMesh)
+                {
+                    // La colisión la lleva una sola malla: las losas quedan solo como imagen.
+                    Object.DestroyImmediate(slab.GetComponent<Collider>());
+                }
             }
+        }
+
+        if (useCollisionMesh)
+        {
+            MeshCollider collider = terrain.gameObject.AddComponent<MeshCollider>();
+            collider.sharedMesh = collisionMesh;
+            collider.convex = false;
         }
     }
 
