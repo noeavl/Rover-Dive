@@ -47,7 +47,7 @@ public class ManualDiagramTests
     {
         int x = Mathf.Clamp((cell.x * 2 + 1) * ManualDiagram.CellPixels / 2, 0, tex.width - 1);
         int y = Mathf.Clamp((cell.y * 2 + 1) * ManualDiagram.CellPixels / 2, 0, tex.height - 1);
-        return tex.GetPixel(x, y).a > 0.1f;
+        return tex.GetPixel(x, y).a > 0.5f;
     }
 
     private static Vector2Int FirstVoid(LevelLayout layout)

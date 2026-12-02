@@ -268,8 +268,11 @@ public static class ManualDiagram
 
             for (int t = 0; t < thickness; t++)
             {
-                int ox = px + Mathf.RoundToInt(perpendicular.x * t);
-                int oy = py + Mathf.RoundToInt(perpendicular.y * t);
+                // El grosor se centra en el trazo: así la línea cubre siempre su propio eje (el jitter
+                // perpendicular puede mover el trazo ±0.8 px y un grosor de un solo lado se salta el centro).
+                int offset = t - (thickness - 1) / 2;
+                int ox = px + Mathf.RoundToInt(perpendicular.x * offset);
+                int oy = py + Mathf.RoundToInt(perpendicular.y * offset);
                 Blend(pixels, width, height, ox, oy, Ink);
             }
         }
