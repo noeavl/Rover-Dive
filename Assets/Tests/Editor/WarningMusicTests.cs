@@ -190,21 +190,21 @@ public class WarningMusicTests
     }
 
     [Test]
-    public void EnergyBelowTwentyPercent_CountsAsCritical()
+    public void LowEnergy_DoesNotPlayTheWarningMusic()
     {
+        // La energía dejó de ser disparador: el componente ya no expone referencia al tanque y, con
+        // oxígeno sano y sin monstruo, no suena ninguna pista aunque la energía esté por los suelos.
+        Assert.IsNull(typeof(CriticalWarningMusic).GetProperty("Energy"),
+            "el aviso de recurso ya no lee energía");
+
         using (var rig = new WarningRig())
         {
-            rig.Energy.ConsumeExternal(801f);            // 1000 → 199 u = 19.9 %
             rig.Music.Poll();
             rig.Music.Tick(1f);
 
-            Assert.AreEqual(CriticalWarningMusic.Track.Resource, rig.Music.ActiveTrack,
-                "la energía al límite es el mismo estado crítico que el oxígeno");
-            Assert.IsTrue(rig.Music.OxygenSource.isPlaying);
-
-            rig.Energy.RestoreEnergy(1f);                 // 200 u = 20 %: deja de ser crítico
-            rig.Music.Poll();
-            Assert.AreEqual(CriticalWarningMusic.Track.None, rig.Music.ActiveTrack);
+            Assert.AreEqual(CriticalWarningMusic.Track.None, rig.Music.ActiveTrack,
+                "la energía baja ya no enciende la canción de aviso");
+            Assert.IsFalse(rig.Music.OxygenSource != null && rig.Music.OxygenSource.isPlaying);
         }
     }
 
@@ -312,25 +312,6 @@ public class WarningMusicTests
     // ── Revisión final: fin de partida ───────────────────────────────────
 
     [Test]
-    public void EnergyBelowTheThreshold_WithThePlayerAlreadyDead_StaysSilent()
-    {
-        using (var rig = new WarningRig())
-        {
-            rig.Energy.ConsumeExternal(910f);             // 90 u = 9 %: energía crítica
-            rig.Oxygen.Tick(1601f);                       // 199.5 u: entra en crítico
-            rig.Oxygen.Tick(400f);                        // y muere por asfixia
-            Assert.IsTrue(rig.Oxygen.IsDead);
-
-            rig.Music.Poll();
-            rig.Music.Tick(2f);
-
-            Assert.AreEqual(CriticalWarningMusic.Track.None, rig.Music.ActiveTrack,
-                "la energía baja no puede resucitar la música sobre la muerte");
-            Assert.IsFalse(rig.Music.OxygenSource != null && rig.Music.OxygenSource.isPlaying);
-        }
-    }
-
-    [Test]
     public void EndOfTheRun_StopsTheMusic()
     {
         using (var rig = new WarningRig())
@@ -384,7 +365,6 @@ public class WarningMusicTests
         public readonly CabinAudioController Cabin;
         public readonly CriticalWarningMusic Music;
         public readonly VehicleOxygenController Oxygen;
-        public readonly VehicleEnergyController Energy;
 
         public WarningRig(bool assignClips = true)
         {
@@ -414,18 +394,12 @@ public class WarningMusicTests
             Oxygen.RandomRange = (min, max) => 100000f;
             Oxygen.Initialize();
             Music.Oxygen = Oxygen;
-
-            var energyGo = new GameObject("Energy_S6-02_Test");
-            Energy = energyGo.AddComponent<VehicleEnergyController>();
-            Energy.Initialize();
-            Music.Energy = Energy;
         }
 
         public void Dispose()
         {
             if (CabinAudioController.Instance != null) Object.DestroyImmediate(CabinAudioController.Instance.gameObject);
             if (Oxygen != null) Object.DestroyImmediate(Oxygen.gameObject);
-            if (Energy != null) Object.DestroyImmediate(Energy.gameObject);
         }
 
         private static void Assign(Object target, string field, AudioClip clip)

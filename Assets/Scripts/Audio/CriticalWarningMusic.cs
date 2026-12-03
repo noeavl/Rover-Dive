@@ -7,10 +7,10 @@ using UnityEngine.Audio;
 /// estado. No sustituye a la alarma, que sigue siendo el aviso puntual y desagradable.
 /// <para>
 /// Es un componente de <b>solo lectura</b>: no cambia umbrales, consumo ni estado de juego (Regla 4).
-/// Lee <see cref="VehicleOxygenController.IsCritical"/>, la fracción de
-/// <see cref="VehicleEnergyController"/> y <see cref="CabinAudioController.AmbientTension"/> —la misma
-/// señal de cercanía que ya mueve el ambiente, así que no hay una segunda definición de «cerca»— y
-/// decide <b>una sola pista activa</b> con prioridad monstruo &gt; recurso.
+/// Lee <see cref="VehicleOxygenController.IsCritical"/> y
+/// <see cref="CabinAudioController.AmbientTension"/> —la misma señal de cercanía que ya mueve el
+/// ambiente, así que no hay una segunda definición de «cerca»— y decide <b>una sola pista activa</b>
+/// con prioridad monstruo &gt; recurso. La energía no dispara este aviso.
 /// </para>
 /// <para>
 /// Entrada y salida se funden sobre la voz propia (<see cref="Tick"/>), nunca sobre el grupo del mixer:
@@ -39,14 +39,8 @@ public class CriticalWarningMusic : MonoBehaviour
     /// <summary>Tensión por debajo de la cual el aviso se apaga (histéresis: evita el tartamudeo en el borde).</summary>
     public const float DefaultMonsterReleaseTension = 0.50f;
 
-    /// <summary>
-    /// Fracción de energía que cuenta como crítica. <b>Provisional</b>: el GDD solo define 0 como corte
-    /// total de energía; 20 % copia el umbral del oxígeno y es calibrable en el Inspector.
-    /// </summary>
-    public const float DefaultEnergyCriticalPercent = 20f;
-
     [Header("Clips del diseño (GDD § 12)")]
-    [Tooltip("Warning 1: estado crítico de oxígeno o energía, sostenido.")]
+    [Tooltip("Warning 1: estado crítico de oxígeno, sostenido.")]
     [SerializeField] private AudioClip oxygenWarningClip;
 
     [Tooltip("Warning 3: el monstruo muy cerca.")]
@@ -68,12 +62,8 @@ public class CriticalWarningMusic : MonoBehaviour
     [SerializeField, Range(0f, 1f)] private float monsterCloseTension = DefaultMonsterCloseTension;
     [SerializeField, Range(0f, 1f)] private float monsterReleaseTension = DefaultMonsterReleaseTension;
 
-    [Header("Disparo de la energía (provisional)")]
-    [SerializeField, Range(0f, 100f)] private float energyCriticalPercent = DefaultEnergyCriticalPercent;
-
     [Header("Referencias (vacías = se resuelven solas)")]
     [SerializeField] private VehicleOxygenController oxygen;
-    [SerializeField] private VehicleEnergyController energy;
 
     private bool resourceCritical;
     private bool monsterClose;
@@ -92,7 +82,6 @@ public class CriticalWarningMusic : MonoBehaviour
     public float WarningVolume => warningVolume;
 
     public VehicleOxygenController Oxygen { get => oxygen; set => oxygen = value; }
-    public VehicleEnergyController Energy { get => energy; set => energy = value; }
     public AudioMixerGroup MusicGroup { get => musicGroup; set => musicGroup = value; }
 
     /// <summary>
@@ -168,7 +157,6 @@ public class CriticalWarningMusic : MonoBehaviour
     {
         // Una liberación por encima de la entrada haría apagar y encender la música en el mismo borde.
         monsterReleaseTension = Mathf.Min(monsterReleaseTension, monsterCloseTension);
-        energyCriticalPercent = Mathf.Clamp(energyCriticalPercent, 0f, 100f);
     }
 
     private void Evaluate()
@@ -255,21 +243,10 @@ public class CriticalWarningMusic : MonoBehaviour
     {
         if (oxygen != null && oxygen.IsDead)
         {
-            return false;   // murió por asfixia: la energía baja no puede reabrir el aviso sobre la muerte
+            return false;   // murió por asfixia: nada puede reabrir el aviso sobre la muerte
         }
 
-        if (oxygen != null && oxygen.IsCritical)
-        {
-            return true;
-        }
-
-        if (energy != null && energy.MaxEnergy > 0f &&
-            energy.CurrentEnergy / energy.MaxEnergy * 100f < energyCriticalPercent)
-        {
-            return true;
-        }
-
-        return false;
+        return oxygen != null && oxygen.IsCritical;
     }
 
     /// <summary>
@@ -317,7 +294,7 @@ public class CriticalWarningMusic : MonoBehaviour
 
     private void ResolveControllers()
     {
-        if (oxygen != null && energy != null)
+        if (oxygen != null)
         {
             return;
         }
@@ -329,14 +306,6 @@ public class CriticalWarningMusic : MonoBehaviour
 
         nextSearchTime = Time.unscaledTime + 1f;
 
-        if (oxygen == null)
-        {
-            oxygen = FindFirstObjectByType<VehicleOxygenController>();
-        }
-
-        if (energy == null)
-        {
-            energy = FindFirstObjectByType<VehicleEnergyController>();
-        }
+        oxygen = FindFirstObjectByType<VehicleOxygenController>();
     }
 }
