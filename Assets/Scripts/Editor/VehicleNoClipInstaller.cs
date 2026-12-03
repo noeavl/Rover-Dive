@@ -8,7 +8,8 @@ using UnityEngine.SceneManagement;
 /// componente ya existe solo se vuelven a resolver sus referencias, así que se puede ejecutar las
 /// veces que haga falta (mismo patrón que <see cref="VehiclePowerInstaller"/>).
 ///
-/// El modo no-clip se activa en Play Mode con <b>Ctrl + Shift + N</b>.
+/// El modo no-clip se activa en Play Mode desde el menú de debug (<b>Ctrl + Shift + N</b>, opción
+/// «Vuelo libre»).
 /// </summary>
 public static class VehicleNoClipInstaller
 {

@@ -95,7 +95,8 @@ public class PauseMenuHost : MonoBehaviour
     {
         GameFlowPhase phase = GameFlow.Instance != null ? GameFlow.Instance.Phase : GameFlowPhase.Idle;
         bool startMenuOpen = StartMenuHost.Instance != null && StartMenuHost.Instance.IsOpen;
-        return PauseMenu.CanPause(phase, startMenuOpen);
+        bool debugMenuOpen = DebugMenuHost.Instance != null && DebugMenuHost.Instance.IsOpen;
+        return !debugMenuOpen && PauseMenu.CanPause(phase, startMenuOpen);
     }
 
     /// <summary>Abre la pausa y congela la partida.</summary>

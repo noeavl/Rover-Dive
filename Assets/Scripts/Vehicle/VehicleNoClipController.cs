@@ -3,11 +3,12 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Modo no-clip del vehículo (S2-02 / debug de vuelo). Con <b>Ctrl + Shift + N</b> el jugador
-/// alterna un modo de vuelo libre: el <see cref="Rigidbody"/> pasa a cinemático, se desactivan
-/// todos los colisionadores del vehículo (atraviesa el escenario), se ocultan las paredes y
-/// pantallas de la cabina, y se pausa el consumo de energía y oxígeno. El vehículo se mantiene
-/// erguido (solo yaw); el pitch lo aplica la cámara localmente.
+/// Modo no-clip del vehículo (S2-02 / debug de vuelo). Se alterna desde el menú de debug
+/// (<see cref="DebugMenuHost"/>, Ctrl + Shift + N): el jugador elige «Vuelo libre» y el vehículo pasa a
+/// un modo de vuelo libre — el <see cref="Rigidbody"/> pasa a cinemático, se desactivan todos los
+/// colisionadores del vehículo (atraviesa el escenario), se ocultan las paredes y pantallas de la
+/// cabina, y se pausa el consumo de energía y oxígeno. El vehículo se mantiene erguido (solo yaw); el
+/// pitch lo aplica la cámara localmente.
 ///
 /// Al salir se restaura el snapshot (cinemático, gravedad, restricciones, colisionadores), se
 /// depenetra si el vehículo quedó dentro de la geometría y se reactivan movimiento, cámara,
@@ -100,8 +101,6 @@ public class VehicleNoClipController : MonoBehaviour
 
     private void Update()
     {
-        HandleToggleInput();
-
         if (!isActive)
             return;
 
@@ -145,20 +144,6 @@ public class VehicleNoClipController : MonoBehaviour
         if (keyboard.spaceKey.isPressed) input.y += 1f;
         if (keyboard.cKey.isPressed) input.y -= 1f;
         return input;
-    }
-
-    private void HandleToggleInput()
-    {
-        Keyboard keyboard = Keyboard.current;
-        if (keyboard == null)
-            return;
-
-        bool ctrl = keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed;
-        bool shift = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
-        if (ctrl && shift && keyboard.nKey.wasPressedThisFrame)
-        {
-            ToggleNoClip();
-        }
     }
 
     private void HandleMouseLook()
