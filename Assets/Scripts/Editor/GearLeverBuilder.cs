@@ -208,6 +208,10 @@ public static class GearLeverBuilder
         shaft.GetComponent<Renderer>().sharedMaterial = matHandle;
         SafeDestroyCollider(shaft);
 
+        // Montaje de la palanca en la ranura: base, buje, collar y pernos (piezas nuevas, sin tocar
+        // el vástago ni el mango existentes).
+        EnsureLeverMount(movingLever.transform);
+
         // Mango en T (Lever_Handle)
         GameObject handle = new GameObject("Lever_Handle");
         handle.transform.SetParent(movingLever.transform, false);
@@ -326,6 +330,48 @@ public static class GearLeverBuilder
         plate.transform.localScale = scale;
         plate.GetComponent<Renderer>().sharedMaterial = mat;
         SafeDestroyCollider(plate);
+    }
+
+    /// <summary>
+    /// Montaje de la palanca de marchas en su ranura: una base que se apoya en el bezel, un buje que
+    /// rodea el vástago y un collar biselado con cuatro pernos. Cuelga de <paramref name="movingLever"/>,
+    /// así que acompaña a la palanca en todo su recorrido. Idempotente: si ya existe, no hace nada.
+    /// No mueve ni toca el vástago, el mango ni el puntero.
+    /// </summary>
+    public static void EnsureLeverMount(Transform movingLever)
+    {
+        if (movingLever == null || movingLever.Find("Lever_Mount") != null)
+        {
+            return;
+        }
+
+        Material housing = AssetDatabase.LoadAssetAtPath<Material>(MatHousingPath);
+        Material bezel = AssetDatabase.LoadAssetAtPath<Material>(MatBezelPath);
+
+        GameObject mount = new GameObject("Lever_Mount");
+        mount.transform.SetParent(movingLever, false);
+        mount.transform.localPosition = Vector3.zero;
+        mount.transform.localRotation = Quaternion.identity;
+
+        CreateSubPlate(mount.transform, "Mount_Base", new Vector3(0f, -0.030f, 0f), new Vector3(0.040f, 0.014f, 0.040f), housing);
+        CreateMountCylinder(mount.transform, "Mount_Sleeve", new Vector3(0f, -0.008f, 0f), 0.034f, 0.026f, housing);
+        CreateMountCylinder(mount.transform, "Mount_Collar", new Vector3(0f, 0.006f, 0f), 0.038f, 0.008f, bezel);
+        CreateMountCylinder(mount.transform, "Mount_Bolt_FL", new Vector3(-0.015f, -0.026f, 0.015f), 0.010f, 0.004f, bezel);
+        CreateMountCylinder(mount.transform, "Mount_Bolt_FR", new Vector3(0.015f, -0.026f, 0.015f), 0.010f, 0.004f, bezel);
+        CreateMountCylinder(mount.transform, "Mount_Bolt_RL", new Vector3(-0.015f, -0.026f, -0.015f), 0.010f, 0.004f, bezel);
+        CreateMountCylinder(mount.transform, "Mount_Bolt_RR", new Vector3(0.015f, -0.026f, -0.015f), 0.010f, 0.004f, bezel);
+    }
+
+    private static void CreateMountCylinder(Transform parent, string name, Vector3 localPos, float diameter, float height, Material mat)
+    {
+        GameObject cylinder = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        cylinder.name = name;
+        cylinder.transform.SetParent(parent, false);
+        cylinder.transform.localPosition = localPos;
+        cylinder.transform.localRotation = Quaternion.identity;
+        cylinder.transform.localScale = new Vector3(diameter, height, diameter);
+        if (mat != null) cylinder.GetComponent<Renderer>().sharedMaterial = mat;
+        SafeDestroyCollider(cylinder);
     }
 
     private static void CreateBevelCap(Transform parent, string name, Vector3 localPos, Material mat)

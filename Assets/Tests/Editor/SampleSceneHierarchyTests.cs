@@ -685,6 +685,33 @@ public class SampleSceneHierarchyTests
         Assert.IsNotNull(gearInteractable, "GearLeverConsole prefab debe tener CabinInteractable");
         Assert.AreEqual(-0.08f, gearInteractable.CurrentOffset, 1e-4f, "GearLeverConsole prefab debe tener initialOffset = -0.08f (Neutral)");
         Assert.AreEqual(-0.08f, gearMoving.localPosition.z, 1e-4f, "GearLeverConsole prefab Moving_Lever debe iniciar en Z = -0.08f");
+        Assert.IsNotNull(gearMoving.Find("Lever_Mount"), "GearLeverConsole.prefab debe contener el montaje Lever_Mount");
+    }
+
+    /// <summary>
+    /// Comprueba que la palanca de marchas en SampleScene tenga su montaje en la ranura (base, buje y
+    /// collar) sin colisionadores y sin haber movido el puntero existente.
+    /// </summary>
+    [Test]
+    public void SampleScene_GearLeverConsoleHasLeverMount()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+
+        var vehicle = GameObject.Find("Rover_Vehicle");
+        Assert.IsNotNull(vehicle, "Rover_Vehicle debe existir en SampleScene");
+
+        Transform moving = vehicle.transform.Find("GearLeverConsole/Moving_Lever");
+        Assert.IsNotNull(moving, "GearLeverConsole/Moving_Lever debe existir");
+
+        Transform mount = moving.Find("Lever_Mount");
+        Assert.IsNotNull(mount, "La palanca de marchas debe tener su montaje en la ranura");
+        Assert.IsNotNull(mount.Find("Mount_Base"));
+        Assert.IsNotNull(mount.Find("Mount_Sleeve"));
+        Assert.IsNotNull(mount.Find("Mount_Collar"));
+        Assert.AreEqual(0, mount.GetComponentsInChildren<Collider>().Length);
+
+        Assert.AreEqual(-0.025f, moving.Find("Position_Pointer").localPosition.x, 1e-4f,
+            "El montaje no debe mover el puntero existente");
     }
 
     /// <summary>

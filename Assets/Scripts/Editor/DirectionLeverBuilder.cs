@@ -406,6 +406,10 @@ public static class DirectionLeverBuilder
                 gearMoving.localRotation = Quaternion.identity;
                 EditorUtility.SetDirty(gearMoving);
 
+                // La consola de marchas es un GameObject plano: el montaje se añade aquí para que la
+                // escena no dependa de regenerar el objeto desde el prefab.
+                GearLeverBuilder.EnsureLeverMount(gearMoving);
+
                 CabinInteractable gearInteractable = gearMoving.GetComponent<CabinInteractable>();
                 if (gearInteractable != null)
                 {
