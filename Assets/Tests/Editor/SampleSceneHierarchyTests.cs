@@ -500,12 +500,11 @@ public class SampleSceneHierarchyTests
     }
 
     /// <summary>
-    /// Comprueba que DirectionLeverConsole en SampleScene cuente con los 4 badges cardinales indicadores
-    /// (Badge_3_Frente, Badge_4_Detras, Badge_1_Derecha, Badge_2_Izquierda) con material amarillo industrial
-    /// de alta visibilidad y sin colisionadores.
+    /// Comprueba que DirectionLeverConsole en SampleScene ya no tenga los discos amarillos cardinales:
+    /// la palanca perdió las flechas de alta visibilidad y conserva solo su geometría funcional.
     /// </summary>
     [Test]
-    public void SampleScene_DirectionLeverConsole_HasFourCardinalBadgesWithNoColliders()
+    public void SampleScene_DirectionLeverConsole_HasNoCardinalBadges()
     {
         var scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
         try
@@ -516,23 +515,11 @@ public class SampleSceneHierarchyTests
             var dir = vehicle.transform.Find("DirectionLeverConsole");
             Assert.IsNotNull(dir, "DirectionLeverConsole debe existir bajo Rover_Vehicle");
 
-            string[] badgeNames =
+            string[] badgeNames = { "Badge_3_Frente", "Badge_4_Detras", "Badge_1_Derecha", "Badge_2_Izquierda" };
+            foreach (string badgeName in badgeNames)
             {
-                DirectionLeverBuilder.BadgeFrontName,
-                DirectionLeverBuilder.BadgeBackName,
-                DirectionLeverBuilder.BadgeRightName,
-                DirectionLeverBuilder.BadgeLeftName
-            };
-
-            foreach (var badgeName in badgeNames)
-            {
-                var badge = dir.Find(badgeName);
-                Assert.IsNotNull(badge, $"DirectionLeverConsole debe poseer el badge cardinal '{badgeName}'");
-                Assert.IsNull(badge.GetComponent<Collider>(), $"El badge '{badgeName}' no debe poseer Collider para evitar bloquear interacción");
-                var rend = badge.GetComponent<Renderer>();
-                Assert.IsNotNull(rend, $"El badge '{badgeName}' debe tener Renderer");
-                Assert.IsNotNull(rend.sharedMaterial, $"El badge '{badgeName}' debe tener material asignado");
-                Assert.AreEqual("M_Lever_YellowBadge", rend.sharedMaterial.name, $"El badge '{badgeName}' debe usar M_Lever_YellowBadge");
+                Assert.IsNull(dir.Find(badgeName),
+                    $"DirectionLeverConsole ya no debe tener el disco amarillo '{badgeName}'");
             }
         }
         finally

@@ -421,50 +421,20 @@ public class DirectionLeverBuilderTests
     }
 
     /// <summary>
-    /// Verifica que DirectionLeverConsole contenga los 4 badges cardinales amarillos con flechas
-    /// en las 4 direcciones correspondientes (3 Frente en +Z, 4 Detras en -Z, 1 Derecha en +X, 2 Izquierda en -X).
+    /// Verifica que DirectionLeverConsole ya no lleve los cuatro discos amarillos cardinales:
+    /// la palanca pierde las flechas de alta visibilidad y conserva solo su geometría funcional.
     /// </summary>
     [Test]
-    public void BuildDirectionLeverHierarchy_CreatesFourCardinalBadgesWithArrows()
+    public void BuildDirectionLeverHierarchy_HasNoCardinalBadges()
     {
         GameObject console = null;
         try
         {
             console = DirectionLeverBuilder.BuildDirectionLeverHierarchy();
-            Assert.IsNotNull(console, "La consola no debe ser nula");
-
-            var badgeFront = console.transform.Find(DirectionLeverBuilder.BadgeFrontName);
-            Assert.IsNotNull(badgeFront, "Badge_3_Frente debe existir en DirectionLeverConsole");
-            Assert.Greater(badgeFront.localPosition.z, 0.05f, "Badge_3_Frente debe situarse en +Z");
-            Assert.IsNull(badgeFront.GetComponent<Collider>(), "Badge_3_Frente no debe poseer Collider");
-
-            var badgeBack = console.transform.Find(DirectionLeverBuilder.BadgeBackName);
-            Assert.IsNotNull(badgeBack, "Badge_4_Detras debe existir en DirectionLeverConsole");
-            Assert.Less(badgeBack.localPosition.z, -0.05f, "Badge_4_Detras debe situarse en -Z");
-            Assert.IsNull(badgeBack.GetComponent<Collider>(), "Badge_4_Detras no debe poseer Collider");
-
-            var badgeRight = console.transform.Find(DirectionLeverBuilder.BadgeRightName);
-            Assert.IsNotNull(badgeRight, "Badge_1_Derecha debe existir en DirectionLeverConsole");
-            Assert.Greater(badgeRight.localPosition.x, 0.05f, "Badge_1_Derecha debe situarse en +X");
-            Assert.IsNull(badgeRight.GetComponent<Collider>(), "Badge_1_Derecha no debe poseer Collider");
-
-            var badgeLeft = console.transform.Find(DirectionLeverBuilder.BadgeLeftName);
-            Assert.IsNotNull(badgeLeft, "Badge_2_Izquierda debe existir en DirectionLeverConsole");
-            Assert.Less(badgeLeft.localPosition.x, -0.05f, "Badge_2_Izquierda debe situarse en -X");
-            Assert.IsNull(badgeLeft.GetComponent<Collider>(), "Badge_2_Izquierda no debe poseer Collider");
-
-            Transform[] badges = { badgeFront, badgeBack, badgeRight, badgeLeft };
-            foreach (var b in badges)
+            foreach (string badge in new[] { "Badge_3_Frente", "Badge_4_Detras", "Badge_1_Derecha", "Badge_2_Izquierda" })
             {
-                var rend = b.GetComponent<Renderer>();
-                Assert.IsNotNull(rend, $"Badge '{b.name}' debe poseer un Renderer");
-                Assert.IsNotNull(rend.sharedMaterial, $"Badge '{b.name}' debe poseer un sharedMaterial");
-                Assert.AreEqual("M_Lever_YellowBadge", rend.sharedMaterial.name, $"Badge '{b.name}' debe usar M_Lever_YellowBadge");
-
-                // Verificar que tenga flecha direccional decorativa
-                var arrow = b.Find("Arrow");
-                Assert.IsNotNull(arrow, $"Badge '{b.name}' debe poseer flecha direccional");
-                Assert.IsNull(arrow.GetComponent<Collider>(), $"La flecha de '{b.name}' no debe tener Collider");
+                Assert.IsNull(console.transform.Find(badge),
+                    $"'{badge}' ya no debe existir: la palanca no lleva discos ni flechas amarillas");
             }
         }
         finally
@@ -521,10 +491,10 @@ public class DirectionLeverBuilderTests
         Assert.IsNotNull(movingLever.Find(DirectionLeverBuilder.JoystickHeadName), "Moving_Direction_Lever debe contener Joystick_Head");
         Assert.IsNotNull(movingLever.Find(DirectionLeverBuilder.ButtonAccentName), "Moving_Direction_Lever debe contener Button_Accent");
         Assert.IsNotNull(movingLever.Find(DirectionLeverBuilder.ButtonCoreName), "Moving_Direction_Lever debe contener Button_Core");
-        Assert.IsNotNull(loaded.transform.Find(DirectionLeverBuilder.BadgeFrontName), "El prefab guardado debe contener Badge_3_Frente");
-        Assert.IsNotNull(loaded.transform.Find(DirectionLeverBuilder.BadgeBackName), "El prefab guardado debe contener Badge_4_Detras");
-        Assert.IsNotNull(loaded.transform.Find(DirectionLeverBuilder.BadgeRightName), "El prefab guardado debe contener Badge_1_Derecha");
-        Assert.IsNotNull(loaded.transform.Find(DirectionLeverBuilder.BadgeLeftName), "El prefab guardado debe contener Badge_2_Izquierda");
+        Assert.IsNull(loaded.transform.Find("Badge_3_Frente"), "El prefab guardado ya no debe contener Badge_3_Frente");
+        Assert.IsNull(loaded.transform.Find("Badge_4_Detras"), "El prefab guardado ya no debe contener Badge_4_Detras");
+        Assert.IsNull(loaded.transform.Find("Badge_1_Derecha"), "El prefab guardado ya no debe contener Badge_1_Derecha");
+        Assert.IsNull(loaded.transform.Find("Badge_2_Izquierda"), "El prefab guardado ya no debe contener Badge_2_Izquierda");
     }
 
     /// <summary>

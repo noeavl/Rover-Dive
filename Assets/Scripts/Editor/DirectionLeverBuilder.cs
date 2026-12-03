@@ -34,11 +34,6 @@ public static class DirectionLeverBuilder
     public const string ButtonAccentName = "Button_Accent";
     public const string ButtonCoreName = "Button_Core";
 
-    public const string BadgeFrontName = "Badge_3_Frente";
-    public const string BadgeBackName = "Badge_4_Detras";
-    public const string BadgeRightName = "Badge_1_Derecha";
-    public const string BadgeLeftName = "Badge_2_Izquierda";
-
     public const string MarkingsPanelName = "Markings_Panel";
     public const string PanelBaseName = "Panel_Base";
     public const string PositionPointerName = "Position_Pointer";
@@ -669,12 +664,6 @@ public static class DirectionLeverBuilder
             SafeDestroyCollider(ring);
         }
 
-        // 4. Badges / Marcas cardinales amarillas con flechas direccionales (3 Frente, 4 Detras, 1 Derecha, 2 Izquierda)
-        CreateCardinalBadge(root.transform, BadgeFrontName, new Vector3(0f, 0.025f, 0.095f), new Vector3(0f, 0.003f, 0.008f), new Vector3(0.012f, 0.002f, 0.016f), matYellowBadge, matHousing);
-        CreateCardinalBadge(root.transform, BadgeBackName, new Vector3(0f, 0.025f, -0.095f), new Vector3(0f, 0.003f, -0.008f), new Vector3(0.012f, 0.002f, 0.016f), matYellowBadge, matHousing);
-        CreateCardinalBadge(root.transform, BadgeRightName, new Vector3(0.085f, 0.025f, 0f), new Vector3(0.008f, 0.003f, 0f), new Vector3(0.016f, 0.002f, 0.012f), matYellowBadge, matHousing);
-        CreateCardinalBadge(root.transform, BadgeLeftName, new Vector3(-0.085f, 0.025f, 0f), new Vector3(-0.008f, 0.003f, 0f), new Vector3(0.016f, 0.002f, 0.012f), matYellowBadge, matHousing);
-
         // 5. Palanca Móvil (Moving_Direction_Lever) y Mango Ergonómico Industrial Conectado
         GameObject movingLever = new GameObject("Moving_Direction_Lever");
         movingLever.transform.SetParent(root.transform, false);
@@ -847,29 +836,6 @@ public static class DirectionLeverBuilder
         dirController.ConfigureDirectionLever(snapper);
 
         return root;
-    }
-
-    private static GameObject CreateCardinalBadge(Transform parent, string name, Vector3 localPos, Vector3 arrowLocalPos, Vector3 arrowScale, Material matBadge, Material matArrow)
-    {
-        GameObject badge = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        badge.name = name;
-        badge.transform.SetParent(parent, false);
-        badge.transform.localPosition = localPos;
-        badge.transform.localRotation = Quaternion.identity;
-        badge.transform.localScale = new Vector3(0.038f, 0.004f, 0.038f);
-        if (matBadge != null) badge.GetComponent<Renderer>().sharedMaterial = matBadge;
-        SafeDestroyCollider(badge);
-
-        GameObject arrow = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        arrow.name = "Arrow";
-        arrow.transform.SetParent(badge.transform, false);
-        arrow.transform.localPosition = arrowLocalPos;
-        arrow.transform.localRotation = Quaternion.identity;
-        arrow.transform.localScale = arrowScale;
-        if (matArrow != null) arrow.GetComponent<Renderer>().sharedMaterial = matArrow;
-        SafeDestroyCollider(arrow);
-
-        return badge;
     }
 
     private static void CreateSideBolt(Transform parent, Vector3 localPos, Material mat, string name)
