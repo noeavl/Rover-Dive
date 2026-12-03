@@ -267,7 +267,7 @@ MonoBehaviour:
   crankDrag: 0
   crankPivot: {fileID: 0}
   crankRadius: 0.26
-  worksWithoutPower: 0
+  worksWithoutPower: 1
   outlineHighlighter: {fileID: 0}
 --- !u!114 &3973272664830387411
 MonoBehaviour:

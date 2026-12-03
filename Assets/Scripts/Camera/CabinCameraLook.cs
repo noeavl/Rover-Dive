@@ -87,11 +87,12 @@ public class CabinCameraLook : MonoBehaviour
     private bool manualActionsOnly;
 
     /// <summary>
-    /// Con el vehículo apagado por energía 0 (S4-02) solo responden las acciones manuales de la pared
-    /// trasera: la retícula únicamente resalta y arrastra interactuables marcados con
-    /// <see cref="CabinInteractable.WorksWithoutPower"/> —la manivela hoy, la palanca de vaivén en
-    /// S4-03— y ninguna pantalla de sensor se resalta ni se puede abrir. La cámara sigue girando entre
-    /// paredes con normalidad: el jugador tiene que poder darse la vuelta hasta la manivela.
+    /// Con el vehículo apagado por energía 0 (S4-02 revisado) solo responden las acciones manuales de la
+    /// pared trasera y las palancas: la retícula resalta y arrastra interactuables marcados con
+    /// <see cref="CabinInteractable.WorksWithoutPower"/> —la manivela, la palanca de vaivén y las
+    /// palancas de marchas y dirección (que se mueven sin propulsar ni encender el motor)— y ninguna
+    /// pantalla de sensor se resalta ni se puede abrir. La cámara sigue girando entre paredes con
+    /// normalidad: el jugador tiene que poder darse la vuelta hasta la manivela.
     /// </summary>
     public bool ManualActionsOnly
     {
@@ -438,11 +439,10 @@ public class CabinCameraLook : MonoBehaviour
     /// en la que estuviera el jugador.
     ///
     /// Hace falta porque <see cref="Update"/> retorna antes de <see cref="UpdateHover"/> mientras hay un
-    /// arrastre o se está en una pantalla: sin esto, quien estuviera moviendo la palanca de marchas en
-    /// el frame exacto del apagado seguiría moviéndola, y quien estuviera dentro de una pantalla se
-    /// quedaría con el cursor liberado frente a una pantalla muerta, sin poder girarse a la manivela.
-    /// El arrastre cancelado se encaja en su muesca más cercana, igual que al soltar el clic, para no
-    /// dejar la palanca a medio camino ni el <see cref="LeverSnapper"/> con una muesca obsoleta.
+    /// arrastre o se está en una pantalla: las acciones manuales y las palancas siguen su curso, y quien
+    /// estuviera dentro de una pantalla se sale con el cursor liberado en vez de quedarse frente a una
+    /// pantalla muerta. Solo se sueltan los mandos que necesitan energía; el arrastre de una palanca
+    /// <see cref="CabinInteractable.WorksWithoutPower"/> no se cancela.
     ///
     /// Al volver no hace falta ninguna traba extra: iniciar un arrastre exige
     /// <c>wasPressedThisFrame</c>, así que el botón que siga pulsado no vuelve a enganchar nada.
@@ -485,9 +485,9 @@ public class CabinCameraLook : MonoBehaviour
 
     /// <summary>
     /// Toma posesión de un mando resaltado para arrastrarlo. Con el vehículo apagado por energía 0
-    /// (S4-02) solo se puede agarrar una acción manual: es la segunda línea de defensa, por detrás del
-    /// filtro de la retícula, para que marchas y dirección no respondan de ninguna manera.
-    /// Devuelve false si no se tomó el mando.
+    /// (S4-02 revisado) solo se puede agarrar una acción manual o una palanca: la manivela, la palanca de
+    /// vaivén y las de marchas y dirección siguen respondiendo (estas últimas sin propulsar); el resto
+    /// del equipo eléctrico no. Devuelve false si no se tomó el mando.
     /// </summary>
     public bool BeginDrag(CabinInteractable interactable)
     {

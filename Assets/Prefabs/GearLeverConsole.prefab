@@ -1790,6 +1790,11 @@ MonoBehaviour:
   initialPlanarOffset: {x: 0, y: 0}
   pivotDrag: 0
   maxTiltAngle: 22
+  crankDrag: 0
+  crankPivot: {fileID: 0}
+  crankRadius: 0.26
+  worksWithoutPower: 1
+  outlineHighlighter: {fileID: 0}
 --- !u!114 &1000000103
 MonoBehaviour:
   m_ObjectHideFlags: 0

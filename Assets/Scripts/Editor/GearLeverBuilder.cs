@@ -269,6 +269,7 @@ public static class GearLeverBuilder
         soInteractable.FindProperty("initialOffset").floatValue = -0.08f;
         soInteractable.ApplyModifiedPropertiesWithoutUndo();
         interactable.AnchorLocalPosition = new Vector3(0f, 0.05f, 0f);
+        interactable.SetWorksWithoutPower(true);   // con energía 0 la palanca se mueve, pero no propulsa
 
         LeverSnapper snapper = movingLever.AddComponent<LeverSnapper>();
         SerializedObject soSnapper = new SerializedObject(snapper);

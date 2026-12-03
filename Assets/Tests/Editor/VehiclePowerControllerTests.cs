@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -39,6 +40,10 @@ public class VehiclePowerControllerTests
     private HandCrankController handCrank;
     private CabinInteractable gearLever;
     private LeverSnapper gearSnapper;
+    private GameObject directionGO;
+    private CabinInteractable directionLever;
+
+    private const BindingFlags NonPublicInstance = BindingFlags.Instance | BindingFlags.NonPublic;
 
     [SetUp]
     public void SetUp()
@@ -107,14 +112,24 @@ public class VehiclePowerControllerTests
         handCrank.Config = new VehicleStorageConfig { energyPerTurn = 74f };
         handCrank.ConfigureCrank(crank, null);
 
-        // Palanca de marchas: mando que sí necesita energía.
+        // Palanca de marchas: se mueve con el vehículo apagado, pero no propulsa.
         gearGO = new GameObject("GearLever_Test");
         gearGO.transform.SetParent(vehicleGO.transform, false);
         gearGO.AddComponent<BoxCollider>();
         gearLever = gearGO.AddComponent<CabinInteractable>();
         gearLever.ConfigureDrag(Vector3.forward, -0.2f, 0.2f);
+        gearLever.SetWorksWithoutPower(true);
         gearSnapper = gearGO.AddComponent<LeverSnapper>();
         gearSnapper.ConfigureNotches(GearNotches);
+
+        // Palanca de dirección: misma regla que la de marchas.
+        directionGO = new GameObject("DirectionLever_Test");
+        directionGO.transform.SetParent(vehicleGO.transform, false);
+        directionGO.AddComponent<BoxCollider>();
+        directionLever = directionGO.AddComponent<CabinInteractable>();
+        directionLever.ConfigurePivotDrag(Vector3.right, Vector3.forward,
+            new Vector2(-0.18f, -0.18f), new Vector2(0.18f, 0.18f));
+        directionLever.SetWorksWithoutPower(true);
 
         power.ResolveDependencies();
         power.Evaluate();   // Estado inicial: tanque lleno, vehículo encendido.
@@ -206,10 +221,11 @@ public class VehiclePowerControllerTests
     }
 
     [Test]
-    public void TheCrankIsAManualActionThatWorksWithoutPower()
+    public void TheCrankAndTheLeversWorkWithoutPower()
     {
         Assert.IsTrue(crank.WorksWithoutPower, "La manivela nunca se apaga (GDD 16.8.1).");
-        Assert.IsFalse(gearLever.WorksWithoutPower, "La palanca de marchas sí necesita energía.");
+        Assert.IsTrue(gearLever.WorksWithoutPower, "marchas se mueve con energía 0, aunque no propulse");
+        Assert.IsTrue(directionLever.WorksWithoutPower, "dirección se mueve con energía 0, aunque no gire");
     }
 
     [Test]
@@ -460,16 +476,29 @@ public class VehiclePowerControllerTests
     }
 
     [Test]
-    public void ManualActionsOnly_RejectsTheLeversAndTheScreens()
+    public void ManualActionsOnly_KeepsTheGearLeverHoverableAndDraggable()
     {
         Drain();
 
         CabinCameraLook.ResolvePointerTarget(gearGO.GetComponent<Collider>(), true,
-            out CabinInteractable target, out SensorScreen screen);
+            out CabinInteractable gear, out SensorScreen screen);
 
-        Assert.IsNull(target, "La palanca de marchas no se resalta con el vehículo apagado.");
+        Assert.AreSame(gearLever, gear, "La palanca de marchas se resalta con el vehículo apagado.");
         Assert.IsNull(screen);
-        Assert.IsFalse(look.BeginDrag(gearLever), "Y tampoco se puede agarrar.");
+        Assert.IsTrue(look.BeginDrag(gearLever), "Y se puede agarrar, aunque no propulse.");
+    }
+
+    [Test]
+    public void ManualActionsOnly_KeepsTheDirectionLeverHoverableAndDraggable()
+    {
+        Drain();
+
+        CabinCameraLook.ResolvePointerTarget(directionGO.GetComponent<Collider>(), true,
+            out CabinInteractable direction, out SensorScreen screen);
+
+        Assert.AreSame(directionLever, direction, "La palanca de dirección se resalta con el vehículo apagado.");
+        Assert.IsNull(screen);
+        Assert.IsTrue(look.BeginDrag(directionLever), "Y se puede agarrar, aunque no gire.");
     }
 
     [Test]
@@ -512,32 +541,32 @@ public class VehiclePowerControllerTests
     }
 
     [Test]
-    public void Shutdown_CancelsADragAlreadyInProgressOnTheGearLever()
+    public void Shutdown_KeepsADragInProgressOnTheGearLever()
     {
         Assert.IsTrue(look.BeginDrag(gearLever), "Precondición: el jugador está moviendo la palanca.");
 
         Drain();
 
-        Assert.IsNull(look.DraggedInteractable, "El arrastre de un mando sin energía se suelta de golpe.");
+        Assert.AreSame(gearLever, look.DraggedInteractable, "El apagado no suelta la palanca.");
     }
 
     [Test]
-    public void Shutdown_SnapsTheCancelledLeverIntoItsNearestNotch()
+    public void Shutdown_LeavesAHeldLeverWhereThePlayerLeftIt()
     {
         gearLever.SetOffset(0.15f);   // entre la muesca 3 (0.08) y la 4 (0.16)
         Assert.IsTrue(look.BeginDrag(gearLever));
 
         Drain();
 
-        Assert.AreEqual(4, gearSnapper.CurrentNotch, "La palanca no puede quedarse a medio camino.");
-        Assert.AreEqual(0.16f, gearLever.CurrentOffset, Tolerance);
+        Assert.AreEqual(0.15f, gearLever.CurrentOffset, Tolerance,
+            "La palanca se queda donde el jugador la tiene: el apagado no la encaja.");
     }
 
     [Test]
-    public void Shutdown_SettlesTheCancelledLeverBeforeAnnouncingTheShutdown()
+    public void Shutdown_DoesNotFireALeverChangeWhileThePlayerHoldsTheLever()
     {
-        // El encaje de la palanca dispara OnLeverChanged y, con él, el audio de la marcha. Si ocurriera
-        // después de cortar el motor, el motor volvería a arrancar sobre un vehículo muerto.
+        // Sin cancelar el arrastre no hay encaje, así que el apagado no dispara OnLeverChanged y el
+        // motor no puede reaparecer por el sonido de la marcha.
         List<string> order = new List<string>();
         gearSnapper.OnLeverChanged += _ => order.Add("lever");
         power.ShutdownChanged += _ => order.Add("shutdown");
@@ -547,7 +576,47 @@ public class VehiclePowerControllerTests
 
         Drain();
 
-        CollectionAssert.AreEqual(new[] { "lever", "shutdown" }, order);
+        CollectionAssert.AreEqual(new[] { "shutdown" }, order);
+    }
+
+    [Test]
+    public void Shutdown_GearChangeAfterShutdown_DoesNotMoveNorRestartTheEngine()
+    {
+        if (CabinAudioController.Instance != null)
+            Object.DestroyImmediate(CabinAudioController.Instance.gameObject);
+
+        var audioGO = new GameObject("Audio_S4-02_Test");
+        AudioClip clip = AudioClip.Create("engine", 4410, 1, 44100, false);
+        try
+        {
+            var audio = audioGO.AddComponent<CabinAudioController>();
+            var source = audioGO.AddComponent<AudioSource>();
+            typeof(CabinAudioController).GetField("engineSource", NonPublicInstance).SetValue(audio, source);
+            typeof(CabinAudioController).GetField("engineLoop", NonPublicInstance).SetValue(audio, clip);
+            typeof(CabinAudioController).GetMethod("Awake", NonPublicInstance).Invoke(audio, null);
+
+            Drain();
+            InvokeHandleGearChanged(movement, 3);          // índice 3 = Marcha.Dos
+            Assert.AreEqual(Marcha.Dos, movement.CurrentMarcha);
+            Assert.IsFalse((bool)typeof(CabinAudioController)
+                    .GetField("engineRunning", NonPublicInstance).GetValue(audio),
+                "el motor no puede arrancar sobre un vehículo con energía 0");
+
+            for (int i = 0; i < 60; i++) movement.ApplyMovementStep(0.02f);
+            Assert.AreEqual(0f, Horizontal(movement.Rigidbody.linearVelocity).magnitude, Tolerance,
+                "mover la palanca con energía 0 no puede propulsar el vehículo");
+        }
+        finally
+        {
+            Object.DestroyImmediate(audioGO);
+            Object.DestroyImmediate(clip);
+        }
+    }
+
+    private static void InvokeHandleGearChanged(VehicleMovementController target, int notchIndex)
+    {
+        typeof(VehicleMovementController).GetMethod("HandleGearChanged", NonPublicInstance)
+            .Invoke(target, new object[] { notchIndex });
     }
 
     [Test]

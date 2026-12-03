@@ -90,8 +90,9 @@ public class VehicleMovementController : MonoBehaviour
     private BoxCollider Chassis => chasis ??= GetComponent<BoxCollider>();
 
     /// <summary>
-    /// Permite o suprime la propulsión del vehículo sin tocar las palancas (S4-02). Con energía 0 el
-    /// vehículo queda apagado: <see cref="ApplyMovementStep"/> resuelve entonces como
+    /// Permite o suprime la propulsión del vehículo sin bloquear las palancas (S4-02 revisado): con
+    /// energía 0 el vehículo queda apagado y las palancas de marchas y dirección se pueden seguir
+    /// moviendo —decisión de PM—, pero <see cref="ApplyMovementStep"/> resuelve entonces como
     /// <see cref="Marcha.N"/> + <see cref="DireccionPalanca.Ninguna"/>, que anula de golpe la velocidad
     /// lineal y angular conservando la gravedad en Y. La marcha y la dirección seleccionadas no se
     /// modifican, de modo que al volver la energía el vehículo retoma exactamente lo que el jugador
@@ -326,7 +327,9 @@ public class VehicleMovementController : MonoBehaviour
         currentMarcha = GearLeverController.GetMarchaForIndex(notchIndex);
 
         // --- CONEXIÓN CON EL AUDIO (HU S2-05) ---
-        if (CabinAudioController.Instance != null)
+        // Con la energía en 0 la palanca se mueve, pero el motor no debe arrancar: el aviso de marcha
+        // solo suena si la propulsión sigue viva.
+        if (propulsionEnabled && CabinAudioController.Instance != null)
         {
             CabinAudioController.Instance.SetMarcha(currentMarcha);
         }

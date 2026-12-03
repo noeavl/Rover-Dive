@@ -12,9 +12,11 @@ using UnityEngine;
 /// en runtime lo consultan: la cámara recibe una bandera neutra y las pantallas preguntan por
 /// <see cref="IsShutdown"/>. Ningún sistema existente aprende nada sobre energía.
 ///
-/// La manivela no aparece por ningún lado a propósito: vive en su propio GameObject y solo depende del
-/// arrastre que despacha la cámara, así que sigue girando sola mientras el resto está muerto. Esa es la
-/// vía de salida que exige la historia, y por eso el apagado nunca puede dejar la partida bloqueada.
+/// La manivela y las palancas no aparecen por ningún lado a propósito: la manivela vive en su propio
+/// GameObject y solo depende del arrastre que despacha la cámara, así que sigue girando sola mientras el
+/// resto está muerto; las palancas de marchas y dirección también se pueden mover con el vehículo
+/// apagado, pero no propulsan ni encienden el motor (decisión de PM sobre S4-02). Esas son las vías de
+/// salida que exige la historia, y por eso el apagado nunca puede dejar la partida bloqueada.
 /// </summary>
 [DisallowMultipleComponent]
 public class VehiclePowerController : MonoBehaviour
@@ -147,8 +149,8 @@ public class VehiclePowerController : MonoBehaviour
         {
             PushState(false);
 
-            // El motor vuelve con la marcha que el jugador había dejado puesta: las palancas no se
-            // tocaron durante el apagado, así que todo retoma con las reglas de siempre.
+            // El motor vuelve con la marcha que el jugador había dejado puesta: mover las palancas durante
+            // el apagado no propulsó nada, así que todo retoma con las reglas de siempre.
             if (CanOperate && CabinAudioController.Instance != null)
             {
                 CabinAudioController.Instance.SetMarcha(movementController != null ? movementController.CurrentMarcha : Marcha.N);

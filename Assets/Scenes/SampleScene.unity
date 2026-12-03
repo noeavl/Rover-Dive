@@ -1051,6 +1051,10 @@ MonoBehaviour:
   vehiclePhysicMaterial: {fileID: 13400000, guid: e100c313c5624e9db359d11f67b565b8, type: 2}
   gearLever: {fileID: 1400000104}
   directionLever: {fileID: 1400000202}
+  terrainLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  limitEdgeMargin: 0.35
 --- !u!65 &783399353
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1925,9 +1929,7 @@ MonoBehaviour:
   fadeOutSeconds: 1.2
   monsterCloseTension: 0.6
   monsterReleaseTension: 0.5
-  energyCriticalPercent: 20
   oxygen: {fileID: 0}
-  energy: {fileID: 0}
 --- !u!1 &1400000001
 GameObject:
   m_ObjectHideFlags: 0
@@ -3681,7 +3683,7 @@ MonoBehaviour:
   crankDrag: 0
   crankPivot: {fileID: 0}
   crankRadius: 0.26
-  worksWithoutPower: 0
+  worksWithoutPower: 1
   outlineHighlighter: {fileID: 0}
 --- !u!114 &1400000103
 MonoBehaviour:

@@ -529,6 +529,33 @@ public class SampleSceneHierarchyTests
     }
 
     /// <summary>
+    /// Comprueba que las palancas de marchas y dirección sigan disponibles con energía 0 (S4-02
+    /// revisado): se mueven, pero no propulsan ni encienden el motor.
+    /// </summary>
+    [Test]
+    public void SampleScene_GearAndDirectionLeversWorkWithoutPower()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+
+        var vehicle = GameObject.Find("Rover_Vehicle");
+        Assert.IsNotNull(vehicle, "Rover_Vehicle debe existir en SampleScene");
+
+        Transform gear = vehicle.transform.Find("GearLeverConsole/Moving_Lever");
+        Assert.IsNotNull(gear, "GearLeverConsole/Moving_Lever debe existir");
+        var gearInteractable = gear.GetComponent<CabinInteractable>();
+        Assert.IsNotNull(gearInteractable);
+        Assert.IsTrue(gearInteractable.WorksWithoutPower,
+            "La palanca de marchas se mueve con energía 0, aunque no propulse.");
+
+        Transform direction = vehicle.transform.Find("DirectionLeverConsole/Moving_Direction_Lever");
+        Assert.IsNotNull(direction, "DirectionLeverConsole/Moving_Direction_Lever debe existir");
+        var directionInteractable = direction.GetComponent<CabinInteractable>();
+        Assert.IsNotNull(directionInteractable);
+        Assert.IsTrue(directionInteractable.WorksWithoutPower,
+            "La palanca de dirección se mueve con energía 0, aunque no gire.");
+    }
+
+    /// <summary>
     /// Comprueba que Moving_Direction_Lever en SampleScene posea los componentes anatómicos del joystick
     /// (Joystick_Shaft, Joystick_Grip, Joystick_Head, Button_Accent), el BoxCollider optimizado de interacción
     /// y los scripts CabinInteractable, LeverSnapper (planar) y DirectionLeverController.

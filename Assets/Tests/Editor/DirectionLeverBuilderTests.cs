@@ -19,6 +19,8 @@ public class DirectionLeverBuilderTests
 
             var interactable = movingLever.GetComponent<CabinInteractable>();
             Assert.IsNotNull(interactable, "Must have CabinInteractable");
+            Assert.IsTrue(interactable.WorksWithoutPower,
+                "La dirección se mueve con energía 0 (sin propulsar).");
 
             var snapper = movingLever.GetComponent<LeverSnapper>();
             Assert.IsNotNull(snapper, "Must have LeverSnapper");

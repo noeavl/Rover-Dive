@@ -417,6 +417,7 @@ public static class DirectionLeverBuilder
                     soGearInteractable.ApplyModifiedPropertiesWithoutUndo();
                     gearInteractable.AnchorLocalPosition = new Vector3(0f, 0.05f, 0f);
                     gearInteractable.SetOffset(-0.08f);
+                    gearInteractable.SetWorksWithoutPower(true);   // la escena conserva la palanca movible con energía 0
                     EditorUtility.SetDirty(gearInteractable);
                 }
 
@@ -520,6 +521,7 @@ public static class DirectionLeverBuilder
                 soDirInteractable.ApplyModifiedPropertiesWithoutUndo();
 
                 dirInteractable.AnchorLocalPosition = new Vector3(0f, 0.05f, 0f);
+                dirInteractable.SetWorksWithoutPower(true);   // la escena conserva la palanca movible con energía 0
                 dirInteractable.ConfigurePivotDrag(
                     Vector3.right,
                     Vector3.forward,
@@ -785,6 +787,7 @@ public static class DirectionLeverBuilder
         if (initOffsetProp != null) initOffsetProp.floatValue = 0f;
         soInteractable.ApplyModifiedPropertiesWithoutUndo();
         interactable.AnchorLocalPosition = new Vector3(0f, 0.05f, 0f);
+        interactable.SetWorksWithoutPower(true);   // con energía 0 la palanca se mueve, pero no gira el vehículo
         interactable.ConfigurePivotDrag(
             Vector3.right,
             Vector3.forward,
