@@ -523,4 +523,24 @@ public class LeftSensorScreenViewTests
         view.Refresh();
         Assert.IsFalse(view.IsMonsterMarkerVisible);
     }
+
+    [Test]
+    public void MonsterMarker_AppearsWhenMonsterSpawnsAfterTheFirstRefresh()
+    {
+        AddFlatGround();
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+        Assert.IsFalse(view.IsMonsterMarkerVisible);
+
+        var go = new GameObject("Monster_World_Test");
+        go.transform.SetParent(vehicleGO.transform, false);
+        go.transform.localPosition = new Vector3(-30f, 0f, 0f);
+        go.AddComponent<RearSensorMonster>();
+        // No se asigna view.Monster: la vista debe encontrarlo en la escena.
+
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible, "el marcador aparece al reintentar la búsqueda");
+        Object.DestroyImmediate(go);
+    }
 }

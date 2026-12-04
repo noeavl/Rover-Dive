@@ -289,8 +289,11 @@ public class LeftSensorScreenView : MonoBehaviour
         {
             if (monster == null && !monsterSearchAttempted)
             {
-                monsterSearchAttempted = true;
                 monster = FindFirstObjectByType<RearSensorMonster>();
+                if (monster != null)
+                {
+                    monsterSearchAttempted = true;
+                }
             }
 
             return monster;
@@ -498,6 +501,13 @@ public class LeftSensorScreenView : MonoBehaviour
         if (sensor.CurrentScanId != shownScanId || sensor.UpdateCountInCurrentScan != shownUpdateCount)
         {
             bool isInformationUpdate = sensor.CurrentScanId == shownScanId;
+            if (sensor.CurrentScanId != shownScanId)
+            {
+                // Nuevo escaneo: se olvida el monstruo anterior y se vuelve a resolver.
+                monster = null;
+                monsterSearchAttempted = false;
+            }
+
             shownScanId = sensor.CurrentScanId;
             shownUpdateCount = sensor.UpdateCountInCurrentScan;
 
@@ -663,15 +673,21 @@ public class LeftSensorScreenView : MonoBehaviour
                 SensorMapView.FirstMapMaterial(sectorOutline, coverageDots, fillBars));
         }
 
-        RearSensorMonster target = Monster;
-        LateralTerrainScanner currentScanner = Scanner;
-        if (!IsMapVisible || monsterMarker == null || target == null || currentScanner == null)
+        if (!IsMapVisible || monsterMarker == null)
         {
             if (monsterMarker != null)
             {
                 monsterMarker.gameObject.SetActive(false);
             }
 
+            return;
+        }
+
+        RearSensorMonster target = Monster;
+        LateralTerrainScanner currentScanner = Scanner;
+        if (target == null || currentScanner == null)
+        {
+            monsterMarker.gameObject.SetActive(false);
             return;
         }
 

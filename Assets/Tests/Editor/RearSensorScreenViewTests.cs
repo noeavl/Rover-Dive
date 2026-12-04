@@ -803,6 +803,26 @@ public class RearSensorScreenViewTests
         Assert.IsTrue(view.IsMonsterMarkerVisible, "al volver refleja la detección vigente");
     }
 
+    [Test]
+    public void MonsterMarker_AppearsWhenMonsterSpawnsAfterTheFirstRefresh()
+    {
+        AddFlatGround();
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.IsFalse(view.IsMonsterMarkerVisible);
+
+        var go = new GameObject("Monster_World_Test");
+        go.transform.SetParent(vehicleGO.transform, false);
+        go.transform.localPosition = new Vector3(0f, 0f, -25f);
+        go.AddComponent<RearSensorMonster>();
+        // No se asigna view.Monster: la vista debe encontrarlo en la escena.
+
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible, "el marcador aparece al reintentar la búsqueda");
+        Object.DestroyImmediate(go);
+    }
+
     /// <summary>El punto del monstruo es azul, como el que ya dibujaba el Trasero.</summary>
     private static void AssertMonsterDot(Transform marker)
     {
