@@ -679,7 +679,7 @@ public class LeftSensorScreenView : MonoBehaviour
 
         Vector3 local = currentScanner.transform.InverseTransformPoint(target.transform.position);
         Vector2 point = SensorMapView.MapPoint(mapVehiclePosition, mapScale, new Vector2(local.x, local.z));
-        SensorMapView.PlaceMonsterMarker(monsterMarker, mapVehiclePosition, point, MapClipBounds, currentScanner.IsInCoverage(local));
+        SensorMapView.PlaceMonsterMarker(monsterMarker, point, MapClipBounds, currentScanner.IsInCoverage(local));
     }
 
     /// <summary>True si alguna barra activa tiene extremos fuera del rectángulo del mapa.</summary>

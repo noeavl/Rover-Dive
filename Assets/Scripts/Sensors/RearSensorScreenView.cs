@@ -552,7 +552,7 @@ public class RearSensorScreenView : MonoBehaviour
 
         Vector3 local = currentScanner.transform.InverseTransformPoint(target.transform.position);
         Vector2 point = SensorMapView.MapPoint(mapVehiclePosition, mapScale, new Vector2(local.x, local.z));
-        SensorMapView.PlaceMonsterMarker(monsterMarker, mapVehiclePosition, point, mapBounds, currentScanner.IsInCoverage(local));
+        SensorMapView.PlaceMonsterMarker(monsterMarker, point, mapBounds, currentScanner.IsInCoverage(local));
     }
 
     /// <summary>
