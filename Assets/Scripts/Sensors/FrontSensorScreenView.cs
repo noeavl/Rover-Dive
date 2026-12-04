@@ -767,7 +767,9 @@ public class FrontSensorScreenView : MonoBehaviour
 
         Vector3 local = currentScanner.transform.InverseTransformPoint(target.transform.position);
         Vector2 point = SensorMapView.MapPoint(mapVehiclePosition, mapScale, new Vector2(local.x, local.z));
-        SensorMapView.PlaceMonsterMarker(monsterMarker, point, mapBounds, currentScanner.IsInCoverage(local));
+        bool inside = CurrentScan != null
+            && CurrentScan.IsInCoverage(new Vector2(local.x, local.z), currentScanner.InnerRadius);
+        SensorMapView.PlaceMonsterMarker(monsterMarker, point, mapBounds, inside);
     }
 
     /// <summary>

@@ -720,10 +720,8 @@ public class FrontSensorScreenViewTests
     }
 
     [Test]
-    public void MonsterMarker_OutsideTheFrontCone_SticksToTheEdge_OnTheMonstersSide()
+    public void MonsterMarker_OutsideTheFrontCone_IsHidden()
     {
-        // Fuera del cono (aquí, detrás del vehículo) el monstruo no desaparece: se marca pegado al borde
-        // del mapa en su dirección, como la brújula de la meta, para que se vea siempre.
         AddFlatGround();
         AddMonster(new Vector3(0f, 0f, -30f));
 
@@ -731,13 +729,8 @@ public class FrontSensorScreenViewTests
         SolveMinigame();
         view.Refresh();
 
-        Assert.IsTrue(view.IsMonsterMarkerVisible, "Fuera del cono se marca en el borde");
-        Vector3 p = view.MonsterMarker.localPosition;
-        Rect bounds = view.MapBounds;
-        Assert.IsTrue(bounds.Contains(new Vector2(p.x, p.y)), "El punto nunca se sale del panel");
-        Assert.Less(p.y, view.MapVehiclePosition.y, "Queda del lado del monstruo (detrás)");
-        Assert.AreEqual(bounds.yMin + SensorMapView.MonsterMarkerRadius, p.y, 1e-3f, "Pegado al borde del mapa");
-        Assert.AreEqual(view.MapVehiclePosition.x, p.x, 1e-3f, "En la vertical del icono");
+        Assert.IsFalse(view.IsMonsterMarkerVisible, "Fuera del cono se oculta");
+        Assert.IsFalse(view.MonsterMarker.gameObject.activeSelf, "el punto no queda pegado al borde");
     }
 
     [Test]
@@ -761,5 +754,50 @@ public class FrontSensorScreenViewTests
         view.Refresh();
         Assert.IsFalse(view.IsMonsterMarkerVisible, "Sin foco, todo apagado");
         Assert.IsNotNull(monster);
+    }
+
+    [Test]
+    public void MonsterMarker_BeyondTheEffectiveRange_IsHidden()
+    {
+        AddFlatGround();
+        AddMonster(new Vector3(0f, 0f, 55f));
+        frontScreen.BeginFocus();
+        SolveMinigame();
+        view.Refresh();
+        Assert.IsFalse(view.IsMonsterMarkerVisible, "más allá del alcance efectivo no se marca");
+    }
+
+    [Test]
+    public void MonsterMarker_ReentersDuringTheSameScan()
+    {
+        AddFlatGround();
+        RearSensorMonster monster = AddMonster(new Vector3(0f, 0f, 30f));
+        frontScreen.BeginFocus();
+        SolveMinigame();
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible);
+
+        monster.transform.localPosition = new Vector3(0f, 0f, -30f);
+        view.Refresh();
+        Assert.IsFalse(view.IsMonsterMarkerVisible);
+
+        monster.transform.localPosition = new Vector3(0f, 0f, 30f);
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible, "reaparece sin un nuevo escaneo");
+    }
+
+    [Test]
+    public void MonsterMarker_HidesWhenTheScanEnds()
+    {
+        AddFlatGround();
+        AddMonster(new Vector3(0f, 0f, 30f));
+        frontScreen.BeginFocus();
+        SolveMinigame();
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible);
+
+        sensors.TickSensors(14f);
+        view.Refresh();
+        Assert.IsFalse(view.IsMonsterMarkerVisible);
     }
 }

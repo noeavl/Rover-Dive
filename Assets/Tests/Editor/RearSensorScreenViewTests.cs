@@ -379,25 +379,17 @@ public class RearSensorScreenViewTests
     }
 
     [Test]
-    public void Screen_PinsTheMonsterMarker_ToTheEdge_WhenOutsideTheRearFan()
+    public void Screen_HidesTheMonsterMarker_WhenOutsideTheRearFan()
     {
-        // Contrato nuevo del punto azul: fuera de la cobertura el monstruo no desaparece. Se marca
-        // pegado al borde del mapa en su dirección —la misma regla que la brújula de la meta— para que
-        // se vea siempre.
         scanner.ConfigureCoverage(62.5f, 45f);
         AddFlatGround();
         AddMonster(new Vector3(0f, 0f, 25f)); // delante del vehículo: fuera del abanico trasero
+
         rearScreen.BeginFocus();
         Solve();
         view.Refresh();
 
-        Assert.IsTrue(view.IsMonsterMarkerVisible, "Fuera de la cobertura se marca en el borde");
-        Vector3 p = view.MonsterMarker.localPosition;
-        Rect bounds = view.MapBounds;
-        Assert.IsTrue(bounds.Contains(new Vector2(p.x, p.y)), "El punto nunca se sale del panel");
-        Assert.Greater(p.y, view.MapVehiclePosition.y, "Queda del lado del monstruo (delante)");
-        Assert.AreEqual(bounds.yMax - SensorMapView.MonsterMarkerRadius, p.y, 1e-3f, "Pegado al borde del mapa");
-        Assert.AreEqual(view.MapVehiclePosition.x, p.x, 1e-3f, "En la vertical del icono");
+        Assert.IsFalse(view.IsMonsterMarkerVisible, "Fuera de la cobertura se oculta");
     }
 
     [Test]
@@ -716,17 +708,99 @@ public class RearSensorScreenViewTests
         view.Refresh();
         int scans = view.TerrainScanCount;
         Assert.IsTrue(view.IsMonsterMarkerVisible, "Dentro del abanico trasero se ve");
-        float insideY = view.MonsterMarker.localPosition.y;
 
         monster.transform.localPosition = new Vector3(0f, 0f, 25f);
         view.Refresh();
         Assert.AreEqual(scans, view.TerrainScanCount, "El punto sigue al monstruo sin volver a sondear");
-        Assert.IsTrue(view.IsMonsterMarkerVisible, "Fuera del abanico se marca en el borde");
-        Assert.Greater(view.MonsterMarker.localPosition.y, insideY, "El punto saltó al lado del monstruo");
+        Assert.IsFalse(view.IsMonsterMarkerVisible, "Fuera del abanico se oculta");
+
+        monster.transform.localPosition = new Vector3(0f, 0f, -25f);
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible, "al volver al abanico reaparece");
 
         sensors.TickSensors(14f);
         view.Refresh();
         Assert.IsFalse(view.IsMonsterMarkerVisible, "Al terminar el escaneo se oculta");
+    }
+
+    [Test]
+    public void MonsterMarker_BeyondTheEffectiveRange_IsHidden()
+    {
+        scanner.ConfigureCoverage(62.5f, 45f);
+        AddFlatGround();
+        AddMonster(new Vector3(0f, 0f, -70f));
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.IsFalse(view.IsMonsterMarkerVisible, "más allá del alcance efectivo no se marca");
+    }
+
+    [Test]
+    public void MonsterMarker_ReentersDuringTheSameScan()
+    {
+        scanner.ConfigureCoverage(62.5f, 45f);
+        AddFlatGround();
+        RearSensorMonster monster = AddMonster(new Vector3(0f, 0f, -25f));
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible);
+
+        monster.transform.localPosition = new Vector3(0f, 0f, 25f);
+        view.Refresh();
+        Assert.IsFalse(view.IsMonsterMarkerVisible);
+
+        monster.transform.localPosition = new Vector3(0f, 0f, -25f);
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible, "reaparece sin un nuevo escaneo");
+    }
+
+    [Test]
+    public void MonsterMarker_FollowsTheRoverRotation()
+    {
+        scanner.ConfigureCoverage(62.5f, 45f);
+        AddFlatGround();
+        var go = new GameObject("Monster_World_Test");
+        go.transform.position = vehicleGO.transform.position - vehicleGO.transform.forward * 25f;
+        var monster = go.AddComponent<RearSensorMonster>();
+        view.Monster = monster;
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible, "el monstruo está detrás del rover");
+
+        vehicleGO.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+        Physics.SyncTransforms();
+        view.Refresh();
+        Assert.IsFalse(view.IsMonsterMarkerVisible, "el monstruo queda delante, fuera del abanico");
+
+        vehicleGO.transform.rotation = Quaternion.identity;
+        Physics.SyncTransforms();
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible, "al girar de vuelta reaparece");
+        Object.DestroyImmediate(go);
+    }
+
+    [Test]
+    public void LeavingTheScreenDoesNotExtendTheScan()
+    {
+        scanner.ConfigureCoverage(62.5f, 45f);
+        AddFlatGround();
+        AddMonster(new Vector3(0f, 0f, -25f));
+        rearScreen.BeginFocus();
+        Solve();
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible);
+        float total = sensors.RearSensor.TotalScanDuration;
+
+        rearScreen.EndFocus();
+        sensors.TickSensors(5f);
+        Assert.AreEqual(total, sensors.RearSensor.TotalScanDuration, "alejarse no cambia la duración");
+        Assert.IsTrue(sensors.RearSensor.IsScanActive);
+
+        rearScreen.BeginFocus();
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible, "al volver refleja la detección vigente");
     }
 
     /// <summary>El punto del monstruo es azul, como el que ya dibujaba el Trasero.</summary>
