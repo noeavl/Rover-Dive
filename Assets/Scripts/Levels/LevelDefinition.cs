@@ -39,6 +39,9 @@ public class LevelDefinition : MonoBehaviour
     [Tooltip("Posición local del monstruo dentro del nivel.")]
     [SerializeField] private Vector3 monsterSpawnLocal = new Vector3(0f, 0f, -30f);
 
+    [Tooltip("Loop de ambiente propio del nivel. Vacío: suena el ambiente base del AudioManager.")]
+    [SerializeField] private AudioClip ambientLoop;
+
     [Tooltip("Pose de inicio del vehículo (posición sobre el suelo y orientación).")]
     [SerializeField] private Transform startPoint;
 
@@ -65,6 +68,15 @@ public class LevelDefinition : MonoBehaviour
 
     /// <summary>Posición local de aparición del monstruo.</summary>
     public Vector3 MonsterSpawnLocal => monsterSpawnLocal;
+
+    /// <summary>Loop de ambiente propio del nivel, o null si usa el ambiente base del AudioManager.</summary>
+    public AudioClip AmbientLoop => ambientLoop;
+
+    /// <summary>Fija el loop de ambiente del nivel (lo usa el constructor del prefab).</summary>
+    public void SetAmbientLoop(AudioClip clip)
+    {
+        ambientLoop = clip;
+    }
 
     /// <summary>Posición mundial de aparición del monstruo.</summary>
     public Vector3 MonsterSpawnWorld => transform.TransformPoint(monsterSpawnLocal);

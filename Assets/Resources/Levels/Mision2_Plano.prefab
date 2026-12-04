@@ -2148,52 +2148,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 41c220572ddba4ff28a750a3b0b7412d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
---- !u!1 &1775671644593777150
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 4167221463484965530}
-  - component: {fileID: 3199632088895364357}
-  m_Layer: 0
-  m_Name: LaRoca
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &4167221463484965530
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1775671644593777150}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 126, y: 0, z: 150}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 4301694579815014511}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &3199632088895364357
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1775671644593777150}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6e3c36bd87d1f42abbe10637e8530530, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  description: "La Roca: obst\xE1culo \xFAnico con Atracci\xF3n propia (120 m) en
-    medio de la planicie."
 --- !u!1 &1867645899716110100
 GameObject:
   m_ObjectHideFlags: 0
@@ -2336,7 +2290,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7419ee888db1e4d0da1b6ebd75b809fb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  presenceLoop: {fileID: 8300000, guid: 8e7db23a8556f40a192a7b65f3ed33e3, type: 3}
+  presenceLoop: {fileID: 8300000, guid: 2b5829ca929ff4c71ac302bf9641da09, type: 3}
   minDistance: 45
   maxDistance: 90
   pauseRange: {x: 25, y: 55}
@@ -2344,6 +2298,52 @@ MonoBehaviour:
   peakVolume: 0.3
   pitch: 0.65
   driftSpeed: 2
+--- !u!1 &1963609030612003149
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7312664309121823071}
+  - component: {fileID: 8077338100957486522}
+  m_Layer: 0
+  m_Name: LaRoca
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7312664309121823071
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1963609030612003149}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 126, y: 0, z: 150}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4301694579815014511}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8077338100957486522
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1963609030612003149}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e3c36bd87d1f42abbe10637e8530530, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  description: "La Roca: obst\xE1culo \xFAnico con Atracci\xF3n propia (120 m) en
+    medio de la planicie."
 --- !u!1 &1992527618900667441
 GameObject:
   m_ObjectHideFlags: 0
@@ -7549,7 +7549,7 @@ Transform:
   m_Children:
   - {fileID: 8441755828396311874}
   - {fileID: 447550528690286597}
-  - {fileID: 4167221463484965530}
+  - {fileID: 7312664309121823071}
   - {fileID: 8077060719056770141}
   m_Father: {fileID: 8551979973173049703}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -8873,6 +8873,7 @@ MonoBehaviour:
   monster: 2
   monsterPrefab: {fileID: 3094228975370180598, guid: 05badbd580c7d474791b788dd450500d, type: 3}
   monsterSpawnLocal: {x: 0, y: 0, z: -40}
+  ambientLoop: {fileID: 8300000, guid: 2b5829ca929ff4c71ac302bf9641da09, type: 3}
   startPoint: {fileID: 200753472046351908}
   goals:
   - {fileID: 9015502648516079320}

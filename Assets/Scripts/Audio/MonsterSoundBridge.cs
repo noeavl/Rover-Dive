@@ -68,9 +68,6 @@ public class MonsterSoundBridge : MonoBehaviour
             case MonsterSoundEvent.Impact:
                 MonsterAudioGateway.MonsterImpact();
                 break;
-            case MonsterSoundEvent.Death:
-                MonsterAudioGateway.MonsterDeath();
-                break;
         }
     }
 }

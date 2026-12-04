@@ -5,30 +5,26 @@ using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// S6-02 — Los clips de la música del aviso crítico (GDD § 12, «Warning Music») y su instalación en la
-/// escena. Configura la importación de los dos audios del diseño para que su lazo empalme sin hueco de
-/// codificador y añade <see cref="CriticalWarningMusic"/> al mismo GameObject del
-/// <see cref="CabinAudioController"/>, con los clips y el grupo del mixer ya asignados.
+/// S6-02 — El clip de la música del monstruo (GDD § 12, «Warning Music») y su instalación en la escena.
+/// Configura la importación del audio del diseño para que su lazo empalme sin hueco de codificador y
+/// añade <see cref="CriticalWarningMusic"/> al mismo GameObject del <see cref="CabinAudioController"/>,
+/// con el clip y el grupo del mixer ya asignados. El aviso musical de oxígeno crítico se retiró.
 /// Sigue el patrón de <c>AlarmClipInstaller</c>: re-ejecutable, nunca edita el YAML a mano.
 /// </summary>
 public static class WarningMusicInstaller
 {
-    /// <summary>Warning 1 (GDD § 12): el estado crítico de oxígeno o energía, sostenido.</summary>
-    public const string OxygenClipPath = "Assets/Audio/Music/warning_1_loop.wav";
-
     /// <summary>Warning 3 (GDD § 12): el monstruo muy cerca. Warning 2 comparte enlace con este en el GDD.</summary>
     public const string MonsterClipPath = "Assets/Audio/Music/warning_3_loop.wav";
 
     private const string ScenePath = "Assets/Scenes/SampleScene.unity";
 
-    [MenuItem("Tools/Rover-Dive/Audio/Importar música de aviso crítico")]
+    [MenuItem("Tools/Rover-Dive/Audio/Importar música del monstruo")]
     public static void ConfigureClips()   // idempotente: reescribe los mismos valores
     {
-        ConfigureClip(OxygenClipPath);
         ConfigureClip(MonsterClipPath);
     }
 
-    [MenuItem("Tools/Rover-Dive/Audio/Instalar música de aviso crítico en SampleScene")]
+    [MenuItem("Tools/Rover-Dive/Audio/Instalar música del monstruo en SampleScene")]
     public static void InstallInSampleScene()
     {
         ConfigureClips();
@@ -50,16 +46,15 @@ public static class WarningMusicInstaller
 
     /// <summary>
     /// Añade (idempotente) el componente al GameObject del audio de cabina de <paramref name="scene"/> y le
-    /// asigna los dos clips y el grupo <c>SFX</c>. Si falta el audio, un clip o el grupo, registra el error
-    /// y devuelve <c>null</c> sin lanzar.
+    /// asigna el clip del monstruo y el grupo <c>SFX</c>. Si falta el audio, el clip o el grupo, registra
+    /// el error y devuelve <c>null</c> sin lanzar.
     /// </summary>
     public static CriticalWarningMusic InstallInScene(Scene scene)
     {
-        AudioClip oxygenClip = AssetDatabase.LoadAssetAtPath<AudioClip>(OxygenClipPath);
         AudioClip monsterClip = AssetDatabase.LoadAssetAtPath<AudioClip>(MonsterClipPath);
-        if (oxygenClip == null || monsterClip == null)
+        if (monsterClip == null)
         {
-            Debug.LogError("[WarningMusicInstaller] Faltan los clips en " + OxygenClipPath + " / " + MonsterClipPath + ".");
+            Debug.LogError("[WarningMusicInstaller] Falta el clip en " + MonsterClipPath + ".");
             return null;
         }
 
@@ -87,7 +82,6 @@ public static class WarningMusicInstaller
         }
 
         var serialized = new SerializedObject(music);
-        serialized.FindProperty("oxygenWarningClip").objectReferenceValue = oxygenClip;
         serialized.FindProperty("monsterWarningClip").objectReferenceValue = monsterClip;
         serialized.FindProperty("musicGroup").objectReferenceValue = sfx;
         serialized.ApplyModifiedProperties();

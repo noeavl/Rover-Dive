@@ -173,11 +173,9 @@ public class FluorescentLightTests
     public void FluorescentVolume_StaysBelowTheCriticalAlerts()
     {
         float alarm = ReadVolume("alarmVolume");
-        float death = ReadVolume("deathVolume");
         float fluorescent = FluorescentVolume();
 
         Assert.Less(fluorescent, alarm, "El zumbido debe quedar por debajo de la alarma de oxígeno");
-        Assert.Less(fluorescent, death, "El zumbido debe quedar por debajo del golpe de muerte");
     }
 
     [Test]

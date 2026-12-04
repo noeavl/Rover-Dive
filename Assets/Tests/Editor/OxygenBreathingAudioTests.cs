@@ -139,7 +139,7 @@ public class OxygenBreathingAudioTests
     }
 
     [Test]
-    public void DeathAtZero_CutsTheBreathingBeforeTheDeathHit()
+    public void DeathAtZero_CutsTheBreathing()
     {
         var root = new GameObject("Audio_S6-08_Test");
         var audio = root.AddComponent<CabinAudioController>();
@@ -192,7 +192,6 @@ public class OxygenBreathingAudioTests
         Assert.Greater(audio.BreathingVolume, audio.AmbientVolume, "por encima del ambiente");
         Assert.Greater(audio.BreathingVolume, audio.EngineVolume, "por encima del motor");
         Assert.Less(audio.BreathingVolume, ReadVolume(audio, "alarmVolume"), "por debajo de la alarma");
-        Assert.Less(audio.BreathingVolume, ReadVolume(audio, "deathVolume"), "por debajo de la muerte");
 
         Object.DestroyImmediate(root);
     }

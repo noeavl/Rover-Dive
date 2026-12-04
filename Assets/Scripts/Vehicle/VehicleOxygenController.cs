@@ -354,7 +354,6 @@ public class VehicleOxygenController : MonoBehaviour
         }
 
         audioController.SetMarcha(Marcha.N);
-        audioController.PlayDeath();
         audioController.FadeOutLevel();
     }
 

@@ -128,11 +128,26 @@ public static class LevelSession
             EnsureVehicleAttraction(vehicle);
             LevelGoalWatcher.Attach(level, vehicle);
             MonsterSpawner.Spawn(level);
+            ApplyAmbient(level);
             Debug.Log($"[LevelSession] {level.DisplayName} instalado.");
             Installed?.Invoke(level);
         }
 
         return level;
+    }
+
+    /// <summary>
+    /// Cambia el loop de ambiente al del nivel instalado. El AudioManager arranca en el primer <c>Start</c>,
+    /// así que esta llamada (AfterSceneLoad) llega antes de que suene; si el nivel no trae loop, el
+    /// controlador vuelve a su ambiente base.
+    /// </summary>
+    private static void ApplyAmbient(LevelDefinition level)
+    {
+        CabinAudioController audio = CabinAudioController.Instance;
+        if (audio != null)
+        {
+            audio.SetAmbientLoop(level != null ? level.AmbientLoop : null);
+        }
     }
 
     /// <summary>Convierte el vehículo en emisor de Atracción al instalar un nivel (S5-04).</summary>

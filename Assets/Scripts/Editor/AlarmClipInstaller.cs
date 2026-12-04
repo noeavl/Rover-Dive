@@ -4,18 +4,15 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// S6-07 — Clip de la alarma del sistema (GDD § 12, «Alarma (Sistema Único)») y del golpe del instante
-/// de la muerte. Configura la importación de la alarma y asigna los dos clips al
-/// <see cref="CabinAudioController"/> de la escena. Sigue el patrón de <c>OxygenBreathingInstaller</c>:
-/// re-ejecutable, nunca edita el YAML a mano.
+/// S6-07 — Clip de la alarma del sistema (GDD § 12, «Alarma (Sistema Único)»). Configura la importación
+/// de la alarma y la asigna al <see cref="CabinAudioController"/> de la escena. El golpe de muerte se
+/// retiró por decisión de producto. Sigue el patrón de <c>OxygenBreathingInstaller</c>: re-ejecutable,
+/// nunca edita el YAML a mano.
 /// </summary>
 public static class AlarmClipInstaller
 {
     /// <summary>Clip del diseño (GDD § 12, «Alarm Effect»).</summary>
     public const string ClipPath = "Assets/Audio/SFX/alarm_effect.wav";
-
-    /// <summary>Golpe del instante de la muerte: el mismo archivo que usa la destrucción del vehículo.</summary>
-    public const string DeathClipPath = "Assets/Audio/SFX/death_effect.wav";
 
     private const string ScenePath = "Assets/Scenes/SampleScene.unity";
 
@@ -63,9 +60,8 @@ public static class AlarmClipInstaller
     }
 
     /// <summary>
-    /// Asigna la alarma y el golpe de muerte al <see cref="CabinAudioController"/> de
-    /// <paramref name="scene"/>. Si el controlador o alguno de los campos no existen, registra el error y
-    /// devuelve <c>null</c> sin lanzar.
+    /// Asigna la alarma al <see cref="CabinAudioController"/> de <paramref name="scene"/>. Si el
+    /// controlador o el campo no existen, registra el error y devuelve <c>null</c> sin lanzar.
     /// </summary>
     public static CabinAudioController InstallInScene(Scene scene)
     {
@@ -76,8 +72,6 @@ public static class AlarmClipInstaller
             return null;
         }
 
-        AudioClip deathClip = AssetDatabase.LoadAssetAtPath<AudioClip>(DeathClipPath);
-
         CabinAudioController audio = Object.FindFirstObjectByType<CabinAudioController>();
         if (audio == null)
         {
@@ -87,27 +81,15 @@ public static class AlarmClipInstaller
 
         var serialized = new SerializedObject(audio);
         SerializedProperty alarm = serialized.FindProperty("alarmClip");
-        SerializedProperty death = serialized.FindProperty("deathClip");
-        if (alarm == null || death == null)
+        if (alarm == null)
         {
-            Debug.LogError("CabinAudioController no declara 'alarmClip' o 'deathClip'");
+            Debug.LogError("CabinAudioController no declara 'alarmClip'");
             return null;
         }
 
         if (alarm.objectReferenceValue != alarmClip)
         {
             alarm.objectReferenceValue = alarmClip;
-        }
-
-        // El golpe de muerte se oye cuando el oxígeno llega a 0; hasta ahora caía al provisional
-        // sintetizado porque la escena nunca asignó el clip del diseño.
-        if (deathClip != null && death.objectReferenceValue != deathClip)
-        {
-            death.objectReferenceValue = deathClip;
-        }
-        else if (deathClip == null)
-        {
-            Debug.LogWarning("[AlarmClipInstaller] Falta " + DeathClipPath + ": el golpe de muerte sigue en el provisional.");
         }
 
         serialized.ApplyModifiedProperties();

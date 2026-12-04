@@ -2,11 +2,11 @@ using UnityEngine;
 
 /// <summary>
 /// Sonidos provisionales sintetizados del soporte vital (S4-03) mientras no existan los clips
-/// definitivos en Assets/Audio/SFX: solo queda el golpe de la muerte. La alarma ya tiene clip de diseño
-/// (S6-07) y la respiración del estado crítico también (S6-08); esta versión suena únicamente si el
-/// controlador no tiene `deathClip` asignado. Misma técnica que <see cref="TerrainAudioPlaceholders"/>
-/// (<see cref="AudioClip.Create"/> sobre muestras generadas), y se reemplaza igual: basta con asignar
-/// el clip real en <see cref="CabinAudioController"/>.
+/// definitivos en Assets/Audio/SFX: solo queda la respiración del estado crítico. La alarma tiene clip de
+/// diseño (S6-07) y la respiración también (S6-08); este respaldo suena únicamente si el controlador no
+/// tiene `breathingClip` asignado. El golpe de muerte se retiró por decisión de producto.
+/// Misma técnica que <see cref="TerrainAudioPlaceholders"/> (<see cref="AudioClip.Create"/> sobre muestras
+/// generadas), y se reemplaza igual: basta con asignar el clip real en <see cref="CabinAudioController"/>.
 ///
 /// La mezcla y el ajuste final son de audio y quedan fuera de estas historias; lo que aquí importa es que
 /// los momentos se perciban en Play Mode.
@@ -16,7 +16,6 @@ public static class OxygenAudioPlaceholders
     private const int SampleRate = 44100;
 
     private static AudioClip breathing;
-    private static AudioClip death;
 
     /// <summary>
     /// Respaldo sintetizado de la respiración del estado crítico: bucle de inhalación y exhalación de
@@ -26,11 +25,6 @@ public static class OxygenAudioPlaceholders
     public static AudioClip Breathing => breathing != null
         ? breathing
         : (breathing = BuildBreathing("SFX_OxygenBreathing_Placeholder", 3.6f));
-
-    /// <summary>Golpe seco y grave del instante de la muerte.</summary>
-    public static AudioClip Death => death != null
-        ? death
-        : (death = BuildDeath("SFX_OxygenDeath_Placeholder", 1.1f));
 
     /// <summary>
     /// Ruido grave filtrado con dos jorobas por ciclo (inhalar y exhalar). La envolvente es
@@ -56,32 +50,6 @@ public static class OxygenAudioPlaceholders
             float body = Mathf.Sin(2f * Mathf.PI * 95f * t) * 0.18f;
 
             data[i] = Mathf.Clamp((lowPassed * 3.4f + body) * envelope * 0.8f, -1f, 1f);
-        }
-
-        return Create(name, data);
-    }
-
-    /// <summary>Impacto grave con caída rápida: el final llega de golpe, no se apaga poco a poco.</summary>
-    private static AudioClip BuildDeath(string name, float seconds)
-    {
-        int samples = Mathf.CeilToInt(seconds * SampleRate);
-        var data = new float[samples];
-        var random = new System.Random(7);
-        float lowPassed = 0f;
-        float phase = 0f;
-
-        for (int i = 0; i < samples; i++)
-        {
-            float t = i / (float)SampleRate;
-            float envelope = Mathf.Exp(-5.5f * t);
-
-            float white = (float)(random.NextDouble() * 2.0 - 1.0);
-            lowPassed += (white - lowPassed) * 0.05f;
-
-            float frequency = 58f * (1f - 0.55f * Mathf.Clamp01(t / seconds));
-            phase += 2f * Mathf.PI * frequency / SampleRate;
-
-            data[i] = Mathf.Clamp((lowPassed * 2.6f * 0.45f + Mathf.Sin(phase) * 0.55f) * envelope, -1f, 1f);
         }
 
         return Create(name, data);

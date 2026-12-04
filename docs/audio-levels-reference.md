@@ -146,15 +146,15 @@ Medidos con `loudnorm`. "Resultante" = LUFS del clip + 20·log10(volumen del Ins
 
 | Clip | LUFS | True Peak | Volumen Inspector | Grupo | Resultante |
 |---|---|---|---|---|---|
-| `Assets/Audio/Ambient/ambient_1_loop.wav` | −23.0 | −9.11 | 0.45 | Ambient | −38.9 LUFS |
+| `Assets/Audio/Ambient/ambient_1_loop.wav` | −23.0 | −9.11 | 0.42 | Ambient | −39.5 LUFS |
+| `Assets/Audio/Ambient/ambient_loop_2.wav` | −23.1 | −2.86 | 0.42 | Ambient | −39.6 LUFS |
 | `Assets/Audio/Cabin/cabin_loop.wav` | −23.1 | −13.01 | 0.55 | Cabin | −39.3 LUFS |
 | `Assets/Audio/Engine/engine_loop.wav` | −25.5 | −14.73 | 0.60 | Engine | −38.9 LUFS |
 | `Assets/Audio/Engine/reverse_loop.wav` | −25.3 | −11.80 | 0.60 | Engine | −38.7 LUFS |
 | `Assets/Audio/SFX/crank_electric_loop.wav` | −20.6 | −9.90 | 0.50 | SFX | −29.7 LUFS |
 | `Assets/Audio/SFX/fluorescent_light.wav` | −20.4 | −7.08 | 0.55 | SFX | −28.6 LUFS |
 | `Assets/Audio/SFX/metal_impact_effect.wav` | −24.0 | −3.37 | 0.95 | SFX | −27.5 |
-| `Assets/Audio/SFX/suffocating_effect.wav` | −23.8 | −2.98 | 0.70 | SFX | −29.8 |
-| `Assets/Audio/SFX/death_effect.wav` | −25.1 | −3.00 | 1.00 | SFX | −28.1 |
+| `Assets/Audio/SFX/suffocating_effect.wav` | −23.8 | −2.98 | 0.65 | SFX | −30.5 (cama de cercanía S5-19) |
 | `Assets/Audio/SFX/breathing_effect.wav` | −23.0 | −5.4 | 0.70 | SFX | −29.1 LUFS |
 | `Assets/Audio/SFX/alarm_effect.wav` | −21.0 | −11.0 | 0.85 | SFX | −25.4 LUFS |
 | `Assets/Audio/SFX/impact_1_effect.wav` | −25.0 | −6.19 | 0.80 | SFX | −29.9 LUFS |
@@ -168,7 +168,6 @@ Medidos con `loudnorm`. "Resultante" = LUFS del clip + 20·log10(volumen del Ins
 | `Assets/Resources/Audio/Manual/page_turn_1.wav` | −26.0 | −8.57 | 0.70 | SFX | −29.1 LUFS |
 | `Assets/Resources/Audio/Manual/page_turn_2.wav` | −26.0 | −9.66 | 0.70 | SFX | −29.1 LUFS |
 | `Assets/Resources/Audio/Manual/page_turn_3.wav` | −26.0 | −9.14 | 0.70 | SFX | −29.1 LUFS |
-| `Assets/Audio/Music/warning_1_loop.wav` | −24.0 | −7.3 | 0.65 | SFX | −30.7 LUFS |
 | `Assets/Audio/Music/warning_3_loop.wav` | −24.0 | −6.5 | 0.65 | SFX | −30.7 LUFS |
 
 ### Cómo leer esta tabla
@@ -176,8 +175,8 @@ Medidos con `loudnorm`. "Resultante" = LUFS del clip + 20·log10(volumen del Ins
 - **Loops de fondo** (ambient, cabina, motor, reversa) alrededor de **−39 LUFS** en la mezcla.
 - **Efectos de interfaz** (crank, zumbido) alrededor de **−29 LUFS**: unos 10 dB por encima del fondo,
   para que la acción siempre se oiga sin tapar el ambiente.
-- **Avisos críticos** (alarma de oxígeno, muerte) van por encima de todo: son volumen 0.85 y 1.0 en la
-  fuente, con su propio punto en la cadena.
+- **Avisos críticos** (la alarma de oxígeno) van por encima de todo: volumen 0.85 en la fuente, con su
+  propio punto en la cadena. La muerte es silenciosa desde que se retiró el golpe pregrabado.
 - **La música de menú** (S6-01) es la cama más baja del juego a propósito: **−33 LUFS**, sin ningún otro
   sonido compitiendo en la pantalla de arranque. Un efecto de interfaz a 0.70 (≈ −29 LUFS) queda unos
   6 dB por encima, así que elegir, confirmar o borrar siempre se oye sobre la música.
@@ -203,24 +202,27 @@ crea en runtime y no puede recibir el clip por serialización.
   arranque no se da por cumplido hasta que hay un oyente y la voz se reinicia una sola vez cuando aparece.
   Antes de este ajuste el tema solo se oía al volver al menú desde la partida.
 
-## Música del aviso crítico (S6-02)
+## Música del monstruo (S6-02)
 
-Dos clips del diseño (GDD § 12, «Warning Music»), estéreo PCM 44.1 kHz, normalizados en dos pasadas a
-−24.0 LUFS: `warning_1_loop.wav` (127.97 s, −7.3 dBTP) para el estado crítico de oxígeno o energía, y
+Decisión de producto: **la música del aviso por oxígeno crítico no se usa y no suena.** Con el recurso
+bajo sonaba artificial y tapaba la respiración del jugador, así que se retiró del componente; el aviso
+puntual (la alarma) sigue intacto. El campo `oxygenWarningClip` ya no existe y el clip
+`warning_1_loop.wav` queda sin uso en `Assets/Audio/Music/` (no se borra el archivo del diseño por si se
+reaprovecha; no está referenciado por nada).
+
+Queda un solo clip (GDD § 12, «Warning Music»), estéreo PCM 44.1 kHz, normalizado a −24.0 LUFS:
 `warning_3_loop.wav` (19.14 s, −6.5 dBTP) para el monstruo muy cerca. El GDD lista tres avisos, pero
-«Warning 2» y «Warning 3» comparten enlace: existen dos audios distintos.
+«Warning 2» y «Warning 3» comparten enlace.
 
-- **Empalme:** `warning_1` termina en silencio (últimos 100 ms a −55 dBFS) y empalma sin retoque;
-  `warning_3` cortaba en mitad del contenido con un salto de 0.0346 (el mayor del archivo), así que se
-  cerró con un crossfade circular de 60 ms y el salto pasó a ser un paso normal de muestra.
+- **Empalme:** `warning_3` cortaba en mitad del contenido con un salto de 0.0346 (el mayor del archivo),
+  así que se cerró con un crossfade circular de 60 ms y el salto pasó a ser un paso normal de muestra.
 - **DC:** el MP3 del diseño traía −0.037 y el WAV +0.019; un `highpass=f=15` los dejó en 0.000012.
 - **Balance:** `warningVolume = 0.65` (ambiente 0.45 < motor 0.60 < **0.65** < efectos 0.70 < alarma 0.85)
   → −30.7 LUFS: 8.2 dB sobre el ambiente calmado (−38.9), 3.2 dB sobre el ambiente tenso (−33.9),
   1.6 dB bajo la respiración crítica (−29.1) y 5.3 dB bajo la alarma (−25.4).
 - **Calibración en el Inspector de `CriticalWarningMusic`:** `fadeInSeconds 0.8`, `fadeOutSeconds 1.2`,
   `monsterCloseTension 0.60` y `monsterReleaseTension 0.50` (histéresis sobre la tensión del ambiente,
-  ≈ 6 m con el radio de 15 m), `energyCriticalPercent 20` (provisional: el GDD no define estado crítico
-  de energía, solo 0 como corte total).
+  ≈ 3.2 m con el radio de cercanía de 8 m).
 
 ## Grupos del mixer
 
@@ -286,6 +288,46 @@ Normalizado en dos pasadas a −23 LUFS; el empalme del bucle salta 13/32768 (�
 necesita recorte ni crossfade. A 0.70 en la fuente queda en −29.1 LUFS: por encima del ambiente y del
 motor y por debajo de la alarma (0.85).
 
+## Cercanía del monstruo (S5-19, calibrada de nuevo)
+
+La estática de radio (`ui_static.wav` en bucle, 0.75) se retiró por decisión de producto: era
+demasiado —quedaba a −25.3 LUFS, casi al nivel de la alarma− y sonaba a aviso de sensor roto, no a
+presencia. En su lugar suena la **respiración asfixiante del monstruo**,
+`Assets/Audio/SFX/suffocating_effect.wav` (el clip de 3:05 de la asfixia), en bucle mientras el monstruo
+está a **8 m o menos** del vehículo.
+
+- **Radio:** 8 m (`MonsterInterferenceWatcher.DefaultRadius`), calibración del PM; el borde exacto cuenta
+  como cerca. La escena lo serializa a 8 y el instalador lo reescribe si vuelve a 15.
+- **Nivel:** clip a −23.8 LUFS, fader 0.65 y grupo SFX → **−30.5 LUFS**: 5.2 dB por debajo de la estática
+  anterior, por debajo de la respiración crítica (−29.1) y del impacto (−29.9), y por encima del ambiente
+  tenso (−33.9) y del motor (−38.9).
+- **En bucle, nunca one-shot:** una fuente propia (`interferenceSource`) y `SetInterference` idempotente;
+  al salir del radio corta en seco. El watcher sigue siendo provisional: cuando exista el aviso real de
+  cercanía (Reacciones 1–5), se borra.
+- **El clip de asfixia ya no es la interacción del monstruo:** la Reacción 2 se queda con el provisional
+  corto de presencia, para que la misma cama no suene dos veces con offsets distintos.
+- `ui_static.wav` sigue en el proyecto para la pantalla sin señal del sensor descartado.
+
+## Ambiente por nivel (Misión 2)
+
+El nivel 2 estrena su propio loop de ambiente: `Assets/Audio/Ambient/ambient_loop_2.wav`, estéreo PCM
+44.1 kHz, **36.17 s**, **−23.1 LUFS / −2.86 dBTP**. No se asigna a la escena: lo lleva el prefab de la
+Misión 2 (`LevelDefinition.ambientLoop`) y <c>LevelSession</c> lo cambia en el AudioManager al instalar el
+nivel; sin loop propio, el controlador vuelve a su ambiente base.
+
+- **Del archivo del diseño:** 36.23 s estéreo 32-bit, −21.62 LUFS, TP −0.28. Ganancia lineal de −1.38 dB
+  (sin limitador, para no bombear), `highpass=f=15` (DC −0.0045) y crossfade circular de 60 ms: el canal
+  izquierdo terminaba en mitad del contenido (salto 3550 contra un p99 de 75). Queda en 36.17 s con un
+  salto de empalme de 69/9, un paso normal de muestra.
+- **Nivel:** la escena quedó baja desde el audio base (S1-05): serializaba `ambientVolume 0.35`. Se subió a
+  **0.42** (+1.7 dB): los dos loops quedan en **−39.5 / −39.6 LUFS** a ese fader, por debajo de las camas de
+  cabina y motor del Inspector (0.42 < 0.45 < 0.50), sin empatar con la cabina como haría 0.45.
+- **Regla Sony (ASWG-R001):** el clip queda a **−23.1 LUFS** (dentro de −24 ±2) y **−2.86 dBTP** (bajo el
+  techo de −1 dBTP). Subir la cama mueve el fader, no el clip, así que el techo y la diana siguen intactos;
+  a −39.6 LUFS la cama queda ~15 dB por debajo de la diana de programa y no la roza.
+- **Presencia lejana:** el mismo loop es la presencia de `LevelAtmosphere` del nivel 2 (misma cama, más
+  grave y en 3D).
+
 ## Alarma del sistema (S6-07)
 
 `Assets/Audio/SFX/alarm_effect.wav` — clip del diseño (GDD § 12, «Alarm Effect»), mono 44.1 kHz, 4.25 s.
@@ -293,13 +335,12 @@ Normalizado en dos pasadas a −21 LUFS; el clip tiene un factor de cresta alto,
 −11.0 dBTP, muy por debajo del techo de −1.5 y sin DC. Un solo clip para los dos disparos (muerte
 inminente por oxígeno y choques repetidos contra la misma pared) y `loop = false`: es un aviso puntual.
 A 0.85 en la fuente queda en −25.4 LUFS: el punto más alto del proyecto, 3.7 dB sobre la respiración
-crítica (−29.1) y 2.7 dB sobre la muerte (−28.1). La música de aviso crítica aún no existe; el balance
-contra ella se re-mide en la mezcla final.
+crítica (−29.1). La música de aviso crítica por oxígeno se retiró (ver más abajo).
 
-En el mismo momento se cableó el golpe de muerte del diseño: `Assets/Audio/SFX/death_effect.wav`
-(mono 44.1 kHz, 6.44 s, −25.1 LUFS) es ahora `deathClip` en la escena, suena en una voz propia con
-`ignoreListenerPause = true` (el menú de fin de partida pausa el `AudioListener` en el mismo frame y en la
-fuente compartida de SFX el golpe quedaba mudo) y se corta la alarma antes de dispararlo.
+Decisión de producto: el golpe de muerte no suena. `death_effect.wav` (mono 44.1 kHz, 6.44 s,
+−25.1 LUFS) se retiró del juego —sonaba artificial en el instante de la muerte— y queda sin uso en
+`Assets/Audio/SFX/`. La alarma se corta al morir y la partida termina en silencio, sin golpe pregrabado
+ni provisional sintetizado.
 
 ## Impacto del terreno (S6-06)
 
@@ -315,9 +356,9 @@ fuente compartida de SFX el golpe quedaba mudo) y se corta la alarma antes de di
   siempre empezando por el primero, en una voz propia (`impactSource`) con `Stop()` + `Play()`:
   `loop = false` y nunca dos voces encimadas. Con un solo clip asignado suena ese en cada choque.
 - **Balance:** `impactVolume = 0.80` → **−29.9 LUFS**: 9.0 dB sobre el ambiente y el motor (−38.9 y
-  −38.9), 4.0 dB sobre el ambiente tenso (−33.9), 0.8 dB bajo la respiración crítica (−29.1), 1.8 dB bajo
-  la muerte (−28.1) y 4.5 dB bajo la alarma (−25.4). La escalera de faders queda 0.45 ambiente <
-  0.60 motor < 0.70 interfaz/respiración < **0.80 impacto** < 0.85 alarma < 1.00 muerte.
+  −38.9), 4.0 dB sobre el ambiente tenso (−33.9), 0.8 dB bajo la respiración crítica (−29.1) y 4.5 dB
+  bajo la alarma (−25.4). La escalera de faders queda 0.45 ambiente < 0.60 motor < 0.70
+  interfaz/respiración < **0.80 impacto** < 0.85 alarma.
 - **Sin provisional:** si los clips faltan no suena nada. `TerrainAudioPlaceholders` sigue vivo porque su
   `Crash` sirve al estruendo de la caída y su `Impact` al chasquido del balancín y al golpe del monstruo
   como último recurso; ninguno está en el alcance de esta HU.
@@ -344,8 +385,8 @@ en los primeros 50 ms, 74 % de su energía en el primer 30 %) y 16.23→17.03.
   motor (−38.9) y el ambiente calmado (−38.9), 1.2–2.4 dB sobre el ambiente tenso (−33.9), y por debajo
   de la respiración crítica (−29.1), el impacto (−29.9) y la alarma (−25.4). El recorrido de volumen es
   corto a propósito (1.2 dB): la intensidad se nota sobre todo en **cuántas veces** tintinea. En el fader
-  empata con la estática de interferencia (0.75): el GDD no ordena esos dos efectos entre sí, y los dos
-  quedan por debajo de la alarma (0.85).
+  empata con la respiración de cercanía del monstruo (0.65, −30.5 LUFS): el GDD no ordena esos dos
+  efectos entre sí, y los dos quedan por debajo de la alarma (0.85).
 - **Alternancia:** los dos clips se alternan tintineo a tintineo en una sola voz (`chainRattleSource`),
   `loop = false` siempre. Sin clips del diseño no suena nada: no se sintetiza un sustituto.
 
@@ -375,12 +416,12 @@ en los primeros 50 ms, 74 % de su energía en el primer 30 %) y 16.23→17.03.
   la vista se detiene, no desde que el clip termina.
 - **Balance:** volumen **0.45** → **−35.9 LUFS**: 3.0 dB sobre el motor (−38.9) por ser un transitorio
   corto, y en el fader empata con el ambiente (0.45) y queda por debajo de la cabina (0.55), el motor
-  (0.60), la cadena (0.65), la interfaz (0.70), el impacto (0.80), la alarma (0.85) y la muerte (1.00).
+  (0.60), la cadena (0.65), la interfaz (0.70), el impacto (0.80) y la alarma (0.85).
 
 ## Pendiente para la mezcla final
 
-Los sonidos que aún se sintetizan en código (`OxygenAudioPlaceholders` para el golpe de muerte de
-respaldo —solo si `deathClip` falta—, `TerrainAudioPlaceholders`, `FlowAudioPlaceholders`), no son
+Los sonidos que aún se sintetizan en código (`OxygenAudioPlaceholders` para la respiración de
+respaldo —solo si `breathingClip` falta—, `TerrainAudioPlaceholders`, `FlowAudioPlaceholders`), no son
 archivos, así que `loudnorm` no los mide. Sus amplitudes van de 0.45 a 0.8 sobre la envolvente, con
 `Mathf.Clamp` a ±1, así que no saturan, pero su balance fino es parte de la mezcla final del juego —
 fuera del alcance de S5-17.

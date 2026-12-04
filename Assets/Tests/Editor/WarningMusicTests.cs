@@ -4,20 +4,10 @@ using UnityEngine;
 using UnityEngine.Audio;
 using Object = UnityEngine.Object;
 
-/// <summary>S6-02 — La música del aviso crítico: clips del diseño, lazo, importación y enganche.</summary>
+/// <summary>S6-02 — La música del monstruo: clip del diseño, lazo, importación y enganche.</summary>
 public class WarningMusicTests
 {
-    // ── Task 1: clips del diseño e importación ─────────────────────────────
-
-    [Test]
-    public void OxygenClip_IsTheTwoMinuteDesignPiece()
-    {
-        AudioClip clip = LoadDesignClip(WarningMusicInstaller.OxygenClipPath);
-        Assert.AreEqual(2, clip.channels, "es música: conserva el estéreo");
-        Assert.AreEqual(44100, clip.frequency, "44.1 kHz");
-        Assert.Greater(clip.length, 127f, "la pieza de oxígeno dura 2:07.97");
-        Assert.Less(clip.length, 129f);
-    }
+    // ── Task 1: clip del diseño e importación ─────────────────────────────
 
     [Test]
     public void MonsterClip_IsTheShortDesignLoop()
@@ -30,71 +20,80 @@ public class WarningMusicTests
     }
 
     [Test]
-    public void BothClips_StayUnderTheProjectPeakCeiling()
+    public void MonsterClip_StaysUnderTheProjectPeakCeiling()
     {
-        foreach (string path in new[] { WarningMusicInstaller.OxygenClipPath, WarningMusicInstaller.MonsterClipPath })
-        {
-            AudioClip clip = LoadDesignClip(path);
-            var data = new float[clip.samples * clip.channels];
-            Assert.IsTrue(clip.GetData(data, 0), "no se pudo leer " + path);
-            float peak = 0f;
-            foreach (float sample in data) peak = Mathf.Max(peak, Mathf.Abs(sample));
-            Assert.Less(peak, 0.9f, "techo del proyecto: −1 dBFS en " + path);
-        }
+        AudioClip clip = LoadDesignClip(WarningMusicInstaller.MonsterClipPath);
+        var data = new float[clip.samples * clip.channels];
+        Assert.IsTrue(clip.GetData(data, 0), "no se pudo leer el clip");
+        float peak = 0f;
+        foreach (float sample in data) peak = Mathf.Max(peak, Mathf.Abs(sample));
+        Assert.Less(peak, 0.9f, "techo del proyecto: −1 dBFS");
     }
 
     [Test]
-    public void BothClips_LoopWithoutAClick()
+    public void MonsterClip_LoopsWithoutAClick()
     {
-        // warning_1 termina en silencio; warning_3 cierra con crossfade: en los dos el salto
-        // de empalme debe ser un paso normal de muestra, no un transitorio.
-        foreach (string path in new[] { WarningMusicInstaller.OxygenClipPath, WarningMusicInstaller.MonsterClipPath })
-        {
-            AudioClip clip = LoadDesignClip(path);
-            var data = new float[clip.samples * clip.channels];
-            Assert.IsTrue(clip.GetData(data, 0));
-            int ch = clip.channels;
-            Assert.Less(Mathf.Abs(data[0] - data[data.Length - ch]), 0.05f,
-                "el empalme de " + path + " no puede oírse");
-        }
+        // warning_3 cierra con crossfade: el salto de empalme debe ser un paso normal de muestra.
+        AudioClip clip = LoadDesignClip(WarningMusicInstaller.MonsterClipPath);
+        var data = new float[clip.samples * clip.channels];
+        Assert.IsTrue(clip.GetData(data, 0));
+        int ch = clip.channels;
+        Assert.Less(Mathf.Abs(data[0] - data[data.Length - ch]), 0.05f,
+            "el empalme del lazo no puede oírse");
     }
 
     [Test]
-    public void ConfigureClips_LeavesBothImportersReadyForASeamlessLoop()
+    public void ConfigureClips_LeavesTheImporterReadyForASeamlessLoop()
     {
         WarningMusicInstaller.ConfigureClips();   // idempotente
 
-        foreach (string path in new[] { WarningMusicInstaller.OxygenClipPath, WarningMusicInstaller.MonsterClipPath })
-        {
-            AudioImporter importer = (AudioImporter)AssetImporter.GetAtPath(path);
-            Assert.IsNotNull(importer, "el clip debe existir: " + path);
-            AudioImporterSampleSettings s = importer.defaultSampleSettings;
-            Assert.AreEqual(AudioClipLoadType.DecompressOnLoad, s.loadType);
-            Assert.AreEqual(AudioCompressionFormat.PCM, s.compressionFormat, "PCM: el lazo no lleva hueco de codificador");
-            Assert.AreEqual(AudioSampleRateSetting.OverrideSampleRate, s.sampleRateSetting);
-            Assert.AreEqual(44100, s.sampleRateOverride);
-            Assert.IsTrue(s.preloadAudioData);
-            Assert.IsFalse(importer.forceToMono, "la música no se aplana a mono");
-        }
+        AudioImporter importer = (AudioImporter)AssetImporter.GetAtPath(WarningMusicInstaller.MonsterClipPath);
+        Assert.IsNotNull(importer, "el clip debe existir: " + WarningMusicInstaller.MonsterClipPath);
+        AudioImporterSampleSettings s = importer.defaultSampleSettings;
+        Assert.AreEqual(AudioClipLoadType.DecompressOnLoad, s.loadType);
+        Assert.AreEqual(AudioCompressionFormat.PCM, s.compressionFormat, "PCM: el lazo no lleva hueco de codificador");
+        Assert.AreEqual(AudioSampleRateSetting.OverrideSampleRate, s.sampleRateSetting);
+        Assert.AreEqual(44100, s.sampleRateOverride);
+        Assert.IsTrue(s.preloadAudioData);
+        Assert.IsFalse(importer.forceToMono, "la música no se aplana a mono");
     }
 
     // ── Task 2: el componente y sus transiciones ──────────────────────────
 
     [Test]
-    public void ResourceCritical_PlaysTheOxygenWarningInLoop()
+    public void OxygenCritical_DoesNotPlayAnyWarningMusic()
+    {
+        // Decisión de producto: la música bajo el oxígeno bajo se retiró. El aviso puntual (alarma) sigue;
+        // aquí se fija que este componente no enciende ninguna pista por oxígeno crítico.
+        using (var rig = new WarningRig())
+        {
+            rig.Oxygen.Tick(1601f);                      // 199.5 u: crítico
+            Assert.IsTrue(rig.Oxygen.IsCritical, "precondición: el oxígeno está crítico");
+
+            rig.Music.Poll();
+            rig.Music.Tick(1f);
+
+            Assert.AreEqual(CriticalWarningMusic.Track.None, rig.Music.ActiveTrack,
+                "el oxígeno crítico ya no enciende música");
+            Assert.IsNull(rig.Music.MonsterSource, "sin monstruo cerca no se crea ninguna voz");
+        }
+    }
+
+    [Test]
+    public void MonsterClose_PlaysTheMonsterWarningInLoop()
     {
         using (var rig = new WarningRig())
         {
-            rig.Music.SetResourceCritical(true);
+            rig.Music.SetMonsterClose(true);
             rig.Music.Tick(1f);
 
-            AudioSource voice = rig.Music.OxygenSource;
-            Assert.IsNotNull(voice, "entrar en crítico debe prender una voz");
-            Assert.AreEqual(LoadDesignClip(WarningMusicInstaller.OxygenClipPath), voice.clip);
+            AudioSource voice = rig.Music.MonsterSource;
+            Assert.IsNotNull(voice, "entrar en cercanía debe prender una voz");
+            Assert.AreEqual(LoadDesignClip(WarningMusicInstaller.MonsterClipPath), voice.clip);
             Assert.IsTrue(voice.loop, "es música sostenida, no un aviso puntual");
             Assert.IsTrue(voice.isPlaying);
             Assert.AreEqual(CriticalWarningMusic.DefaultWarningVolume, voice.volume, 1e-3f);
-            Assert.AreEqual(CriticalWarningMusic.Track.Resource, rig.Music.ActiveTrack);
+            Assert.AreEqual(CriticalWarningMusic.Track.Monster, rig.Music.ActiveTrack);
         }
     }
 
@@ -103,16 +102,16 @@ public class WarningMusicTests
     {
         using (var rig = new WarningRig())
         {
-            rig.Music.SetResourceCritical(true);
+            rig.Music.SetMonsterClose(true);
             rig.Music.Tick(1f);
-            rig.Music.OxygenSource.time = 3f;            // semilla: en batchmode el reloj no avanza
-            float before = rig.Music.OxygenSource.time;
+            rig.Music.MonsterSource.time = 3f;           // semilla: en batchmode el reloj no avanza
+            float before = rig.Music.MonsterSource.time;
 
-            rig.Music.SetResourceCritical(true);
-            rig.Music.SetResourceCritical(true);
+            rig.Music.SetMonsterClose(true);
+            rig.Music.SetMonsterClose(true);
             rig.Music.Tick(1f);
 
-            Assert.AreEqual(before, rig.Music.OxygenSource.time, 1e-3f,
+            Assert.AreEqual(before, rig.Music.MonsterSource.time, 1e-3f,
                 "el estado se consulta por frame: repetirlo no puede rebobinar el lazo");
         }
     }
@@ -122,46 +121,16 @@ public class WarningMusicTests
     {
         using (var rig = new WarningRig())
         {
-            rig.Music.SetResourceCritical(true);
+            rig.Music.SetMonsterClose(true);
             rig.Music.Tick(1f);
-            AudioSource voice = rig.Music.OxygenSource;
+            AudioSource voice = rig.Music.MonsterSource;
 
-            rig.Music.SetResourceCritical(false);
+            rig.Music.SetMonsterClose(false);
             rig.Music.Tick(1.2f);                        // fadeOutSeconds
 
             Assert.IsFalse(voice.isPlaying, "al salir del estado la música baja y se corta");
             Assert.AreEqual(0f, voice.volume, 1e-3f, "no queda cama bajo el ambiente normal");
             Assert.AreEqual(CriticalWarningMusic.Track.None, rig.Music.ActiveTrack);
-        }
-    }
-
-    [Test]
-    public void MonsterClose_TakesOverAndTheResourceResumesAfterItLeaves()
-    {
-        using (var rig = new WarningRig())
-        {
-            rig.Music.SetResourceCritical(true);
-            rig.Music.Tick(1f);
-            AudioSource oxygen = rig.Music.OxygenSource;
-
-            rig.Music.SetMonsterClose(true);
-            rig.Music.Tick(1f);
-
-            Assert.AreEqual(CriticalWarningMusic.Track.Monster, rig.Music.ActiveTrack,
-                "la amenaza inmediata manda: una sola pista activa");
-            Assert.AreEqual(LoadDesignClip(WarningMusicInstaller.MonsterClipPath), rig.Music.MonsterSource.clip);
-            Assert.IsTrue(rig.Music.MonsterSource.isPlaying);
-            Assert.AreEqual(CriticalWarningMusic.DefaultWarningVolume, rig.Music.MonsterSource.volume, 1e-3f);
-
-            rig.Music.Tick(1.2f);
-            Assert.IsFalse(oxygen.isPlaying, "el tema del recurso baja mientras el monstruo está encima");
-
-            rig.Music.SetMonsterClose(false);
-            rig.Music.Tick(2f);                          // fade de entrada del recurso + salida del monstruo
-
-            Assert.AreEqual(CriticalWarningMusic.Track.Resource, rig.Music.ActiveTrack);
-            Assert.IsTrue(oxygen.isPlaying, "al irse el monstruo vuelve el tema del recurso");
-            Assert.IsFalse(rig.Music.MonsterSource.isPlaying);
         }
     }
 
@@ -190,46 +159,6 @@ public class WarningMusicTests
     }
 
     [Test]
-    public void LowEnergy_DoesNotPlayTheWarningMusic()
-    {
-        // La energía dejó de ser disparador: el componente ya no expone referencia al tanque y, con
-        // oxígeno sano y sin monstruo, no suena ninguna pista aunque la energía esté por los suelos.
-        Assert.IsNull(typeof(CriticalWarningMusic).GetProperty("Energy"),
-            "el aviso de recurso ya no lee energía");
-
-        using (var rig = new WarningRig())
-        {
-            rig.Music.Poll();
-            rig.Music.Tick(1f);
-
-            Assert.AreEqual(CriticalWarningMusic.Track.None, rig.Music.ActiveTrack,
-                "la energía baja ya no enciende la canción de aviso");
-            Assert.IsFalse(rig.Music.OxygenSource != null && rig.Music.OxygenSource.isPlaying);
-        }
-    }
-
-    [Test]
-    public void DeathWhileCritical_CutsTheMusic()
-    {
-        using (var rig = new WarningRig())
-        {
-            rig.Oxygen.Tick(1601f);                       // 199.5 u: crítico
-            rig.Music.Poll();
-            rig.Music.Tick(1f);
-            Assert.IsTrue(rig.Music.OxygenSource.isPlaying);
-
-            rig.Oxygen.Tick(400f);                        // muere; IsCritical sigue en true
-            Assert.IsTrue(rig.Oxygen.IsDead);
-            rig.Music.Poll();
-            rig.Music.Tick(1.2f);
-
-            Assert.IsFalse(rig.Music.OxygenSource.isPlaying,
-                "la música no puede seguir sonando sobre el golpe de muerte");
-            Assert.AreEqual(CriticalWarningMusic.Track.None, rig.Music.ActiveTrack);
-        }
-    }
-
-    [Test]
     public void Volumes_AreBelowTheAlarmAndTheEffects_AndAboveAmbientAndEngine()
     {
         using (var rig = new WarningRig())
@@ -245,7 +174,7 @@ public class WarningMusicTests
     }
 
     [Test]
-    public void Voices_RouteToTheSfxGroup()
+    public void Voice_RoutesToTheSfxGroup()
     {
         using (var rig = new WarningRig())
         {
@@ -254,23 +183,23 @@ public class WarningMusicTests
             AudioMixerGroup sfx = mixer.FindMatchingGroups("SFX")[0];
             rig.Music.MusicGroup = sfx;
 
-            rig.Music.SetResourceCritical(true);
+            rig.Music.SetMonsterClose(true);
             rig.Music.Tick(1f);
 
-            Assert.AreEqual(sfx, rig.Music.OxygenSource.outputAudioMixerGroup,
+            Assert.AreEqual(sfx, rig.Music.MonsterSource.outputAudioMixerGroup,
                 "una fuente sin grupo no baja con el master");
         }
     }
 
     [Test]
-    public void WithoutClips_StaysSilentAndDoesNotThrow()
+    public void WithoutClip_StaysSilentAndDoesNotThrow()
     {
-        using (var rig = new WarningRig(assignClips: false))
+        using (var rig = new WarningRig(assignClip: false))
         {
-            Assert.DoesNotThrow(() => rig.Music.SetResourceCritical(true));
+            Assert.DoesNotThrow(() => rig.Music.SetMonsterClose(true));
             rig.Music.Tick(2f);
-            Assert.IsFalse(rig.Music.OxygenSource != null && rig.Music.OxygenSource.isPlaying,
-                "sin clips instalados: silencio, no un sustituto inventado");
+            Assert.IsFalse(rig.Music.MonsterSource != null && rig.Music.MonsterSource.isPlaying,
+                "sin clip instalado: silencio, no un sustituto inventado");
         }
     }
 
@@ -288,7 +217,7 @@ public class WarningMusicTests
     // ── Task 3: instalación en la escena ──────────────────────────────────
 
     [Test]
-    public void SampleScene_InstallsTheWarningMusicWithBothClipsAndTheSfxGroup()
+    public void SampleScene_InstallsTheMonsterMusicWithItsClipAndGroup()
     {
         string sceneYaml = System.IO.File.ReadAllText("Assets/Scenes/SampleScene.unity");
 
@@ -298,13 +227,12 @@ public class WarningMusicTests
         StringAssert.Contains(scriptGuid, sceneYaml,
             "el componente debe estar instalado en la escena, no solo en las pruebas");
 
-        foreach (string path in new[] { WarningMusicInstaller.OxygenClipPath, WarningMusicInstaller.MonsterClipPath })
-        {
-            string clipGuid = AssetDatabase.AssetPathToGUID(path);
-            string field = path == WarningMusicInstaller.OxygenClipPath ? "oxygenWarningClip:" : "monsterWarningClip:";
-            Assert.That(sceneYaml, Does.Contain(field + " {fileID: 8300000, guid: " + clipGuid),
-                field + " sin asignar en la escena");
-        }
+        string clipGuid = AssetDatabase.AssetPathToGUID(WarningMusicInstaller.MonsterClipPath);
+        Assert.That(sceneYaml, Does.Contain("monsterWarningClip: {fileID: 8300000, guid: " + clipGuid),
+            "monsterWarningClip sin asignar en la escena");
+
+        Assert.That(sceneYaml, Does.Not.Contain("oxygenWarningClip:"),
+            "el campo de la música de oxígeno ya no existe: la escena no debe conservarlo");
 
         Assert.That(sceneYaml, Does.Contain("musicGroup:"), "la fuente de música debe quedar dentro del mixer");
     }
@@ -316,10 +244,9 @@ public class WarningMusicTests
     {
         using (var rig = new WarningRig())
         {
-            rig.Oxygen.Tick(1601f);                       // crítico de verdad: si no, Poll lo apaga solo
-            rig.Music.Poll();
+            rig.Music.SetMonsterClose(true);
             rig.Music.Tick(1f);
-            Assert.IsTrue(rig.Music.OxygenSource.isPlaying);
+            Assert.IsTrue(rig.Music.MonsterSource.isPlaying);
 
             GameFlow flow = GameFlow.EnsureExists();
             try
@@ -340,7 +267,7 @@ public class WarningMusicTests
                 rig.Music.Tick(1.2f);
 
                 Assert.AreEqual(CriticalWarningMusic.Track.None, rig.Music.ActiveTrack);
-                Assert.IsFalse(rig.Music.OxygenSource.isPlaying,
+                Assert.IsFalse(rig.Music.MonsterSource.isPlaying,
                     "la urgencia no puede sonar sobre el jingle de nivel superado ni sobre el estruendo");
             }
             finally
@@ -359,14 +286,14 @@ public class WarningMusicTests
         return clip;
     }
 
-    /// <summary>Componente + audio de cabina + tanques inyectados, todo en GameObjects desechables.</summary>
+    /// <summary>Componente + audio de cabina + tanque de oxígeno, todo en GameObjects desechables.</summary>
     private sealed class WarningRig : System.IDisposable
     {
         public readonly CabinAudioController Cabin;
         public readonly CriticalWarningMusic Music;
         public readonly VehicleOxygenController Oxygen;
 
-        public WarningRig(bool assignClips = true)
+        public WarningRig(bool assignClip = true)
         {
             var root = new GameObject("Audio_S6-02_Test");
             Cabin = root.AddComponent<CabinAudioController>();
@@ -378,9 +305,8 @@ public class WarningMusicTests
             Music.MusicGroup = AssetDatabase
                 .LoadAssetAtPath<AudioMixer>("Assets/Scripts/Audio/Resources/RoverAudioMixer.mixer")
                 .FindMatchingGroups("SFX")[0];
-            if (assignClips)
+            if (assignClip)
             {
-                Assign(Music, "oxygenWarningClip", LoadDesignClip(WarningMusicInstaller.OxygenClipPath));
                 Assign(Music, "monsterWarningClip", LoadDesignClip(WarningMusicInstaller.MonsterClipPath));
             }
 
@@ -393,7 +319,6 @@ public class WarningMusicTests
             Oxygen.Config = config;
             Oxygen.RandomRange = (min, max) => 100000f;
             Oxygen.Initialize();
-            Music.Oxygen = Oxygen;
         }
 
         public void Dispose()

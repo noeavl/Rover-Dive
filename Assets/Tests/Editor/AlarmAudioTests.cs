@@ -60,10 +60,8 @@ public class AlarmAudioTests
         Assert.That(scene, Does.Contain("alarmVolume: 0.85"),
             "el fader de la alarma se queda en 0.85: es el aviso más alto");
 
-        string deathGuid = AssetDatabase.AssetPathToGUID(AlarmClipInstaller.DeathClipPath);
-        Assert.AreNotEqual(string.Empty, deathGuid, AlarmClipInstaller.DeathClipPath);
-        Assert.That(scene, Does.Contain("deathClip: {fileID: 8300000, guid: " + deathGuid),
-            "deathClip sin asignar: el golpe de muerte volvería al provisional sintetizado");
+        // El golpe de muerte se retiró por decisión de producto: la escena no debe conservar el campo.
+        Assert.That(scene, Does.Not.Contain("deathClip:"), "la escena no debe Serializar el golpe de muerte");
     }
 
     // ── Task 2: la alarma en el controlador ──────────────────────────────
@@ -117,49 +115,31 @@ public class AlarmAudioTests
     }
 
     [Test]
-    public void Death_CutsTheAlarmBeforeTheDeathHit()
+    public void DeathAtZero_CutsTheAlarm_AndPlaysNoDeathHit()
     {
         var root = new GameObject("Audio_S6-07_Test");
         var audio = root.AddComponent<CabinAudioController>();
         EnsureAwake(audio);
         AssignClip(audio, LoadDesignClip());
-        AssignDeathClip(audio, LoadDeathClip());
         VehicleOxygenController oxygen = NewOxygen();
 
         for (int i = 0; i < 9; i++) oxygen.Tick(10f);   // novena subida: suena la alarma
         Assert.IsTrue(Voice(audio).isPlaying, "la alarma debía estar sonando en el noveno incremento");
 
         oxygen.Tick(5000f);                             // el tanque llega a 0: muerte
-        Assert.IsFalse(Voice(audio).isPlaying, "la alarma no debe seguir sobre el golpe de muerte");
-        Assert.IsTrue(DeathVoice(audio).isPlaying, "el golpe de muerte sí debe oírse");
+        Assert.IsFalse(Voice(audio).isPlaying, "la alarma no debe seguir sobre la muerte");
+
+        // Decisión de producto: la muerte es silenciosa, sin golpe pregrabado.
+        Assert.That(typeof(CabinAudioController).GetField("deathSource",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic),
+            Is.Null, "el controlador ya no declara una voz de muerte");
 
         Object.DestroyImmediate(oxygen.gameObject);
         Object.DestroyImmediate(root);
     }
 
     [Test]
-    public void Death_PlaysTheDesignClipOnAVoiceThatSurvivesTheGameOverPause()
-    {
-        var root = new GameObject("Audio_S6-07_Test");
-        var audio = root.AddComponent<CabinAudioController>();
-        EnsureAwake(audio);
-        AssignDeathClip(audio, LoadDeathClip());
-
-        audio.PlayDeath();
-
-        AudioSource voice = DeathVoice(audio);
-        Assert.IsNotNull(voice, "el golpe de muerte debe tener su propia voz");
-        Assert.AreEqual(LoadDeathClip(), voice.clip, "el clip del diseño, no el provisional");
-        Assert.IsTrue(voice.isPlaying, "el golpe de muerte debe estar sonando");
-        Assert.IsFalse(voice.loop, "es un golpe puntual");
-        Assert.AreEqual(1f, voice.volume, 1e-3f, "volumen de la muerte (1.0)");
-        Assert.IsTrue(voice.ignoreListenerPause,
-            "el menú de fin de partida pausa el AudioListener: el golpe tiene que seguir sonando");
-        Object.DestroyImmediate(root);
-    }
-
-    [Test]
-    public void Volumes_AlarmIsTheLoudestInterfaceWarning_BelowTheDeathFader()
+    public void Volumes_AlarmIsTheLoudestInterfaceWarning()
     {
         var root = new GameObject("Audio_S6-07_Test");
         var audio = root.AddComponent<CabinAudioController>();
@@ -172,7 +152,6 @@ public class AlarmAudioTests
         Assert.Greater(audio.AlarmVolume, ReadVolume(audio, "fluorescentVolume"), "por encima del zumbido");
         Assert.Greater(audio.AlarmVolume, audio.AmbientVolume, "por encima del ambiente");
         Assert.Greater(audio.AlarmVolume, audio.EngineVolume, "por encima del motor");
-        Assert.Less(audio.AlarmVolume, ReadVolume(audio, "deathVolume"), "por debajo del golpe de muerte");
 
         Object.DestroyImmediate(root);
     }
@@ -429,9 +408,6 @@ public class AlarmAudioTests
     private static AudioClip LoadDesignClip() =>
         AssetDatabase.LoadAssetAtPath<AudioClip>(AlarmClipInstaller.ClipPath);
 
-    private static AudioClip LoadDeathClip() =>
-        AssetDatabase.LoadAssetAtPath<AudioClip>(AlarmClipInstaller.DeathClipPath);
-
     /// <summary>Tanque de 1000 u con subidas cada 10 s y sin sorpresas: nueve <c>Tick(10f)</c> son nueve incrementos.</summary>
     private static VehicleOxygenController NewOxygen()
     {
@@ -470,9 +446,6 @@ public class AlarmAudioTests
     private static void AssignClip(CabinAudioController controller, AudioClip clip) =>
         Assign(controller, "alarmClip", clip);
 
-    private static void AssignDeathClip(CabinAudioController controller, AudioClip clip) =>
-        Assign(controller, "deathClip", clip);
-
     private static void AssignSfxGroup(CabinAudioController controller, AudioMixerGroup group) =>
         Assign(controller, "sfxGroup", group);
 
@@ -486,12 +459,6 @@ public class AlarmAudioTests
     private static AudioSource Voice(CabinAudioController controller) =>
         (AudioSource)typeof(CabinAudioController)
             .GetField("alarmSource", System.Reflection.BindingFlags.Instance |
-                                      System.Reflection.BindingFlags.NonPublic)
-            .GetValue(controller);
-
-    private static AudioSource DeathVoice(CabinAudioController controller) =>
-        (AudioSource)typeof(CabinAudioController)
-            .GetField("deathSource", System.Reflection.BindingFlags.Instance |
                                       System.Reflection.BindingFlags.NonPublic)
             .GetValue(controller);
 

@@ -2,15 +2,17 @@ using UnityEngine;
 using UnityEngine.Audio;
 
 /// <summary>
-/// S6-02 — La música del aviso crítico (GDD § 12, «Warning Music»): una cama sostenida que entra cuando
-/// el oxígeno o la energía están al límite, o cuando el monstruo está muy cerca, y baja al salir del
-/// estado. No sustituye a la alarma, que sigue siendo el aviso puntual y desagradable.
+/// S6-02 — La música del monstruo (GDD § 12, «Warning Music»): una cama sostenida que entra cuando el
+/// monstruo está muy cerca y baja al alejarse. No sustituye a la alarma, que sigue siendo el aviso
+/// puntual y desagradable.
+/// <para>
+/// El aviso musical por oxígeno crítico se retiró por decisión de producto: la música bajo el recurso
+/// bajo sonaba artificial y tapaba la respiración del jugador. Queda solo la pista del monstruo.
+/// </para>
 /// <para>
 /// Es un componente de <b>solo lectura</b>: no cambia umbrales, consumo ni estado de juego (Regla 4).
-/// Lee <see cref="VehicleOxygenController.IsCritical"/> y
-/// <see cref="CabinAudioController.AmbientTension"/> —la misma señal de cercanía que ya mueve el
-/// ambiente, así que no hay una segunda definición de «cerca»— y decide <b>una sola pista activa</b>
-/// con prioridad monstruo &gt; recurso. La energía no dispara este aviso.
+/// Lee <see cref="CabinAudioController.AmbientTension"/> —la misma señal de cercanía que ya mueve el
+/// ambiente, así que no hay una segunda definición de «cerca»— y decide una sola pista activa.
 /// </para>
 /// <para>
 /// Entrada y salida se funden sobre la voz propia (<see cref="Tick"/>), nunca sobre el grupo del mixer:
@@ -26,7 +28,6 @@ public class CriticalWarningMusic : MonoBehaviour
     public enum Track
     {
         None,
-        Resource,
         Monster
     }
 
@@ -40,14 +41,11 @@ public class CriticalWarningMusic : MonoBehaviour
     public const float DefaultMonsterReleaseTension = 0.50f;
 
     [Header("Clips del diseño (GDD § 12)")]
-    [Tooltip("Warning 1: estado crítico de oxígeno, sostenido.")]
-    [SerializeField] private AudioClip oxygenWarningClip;
-
     [Tooltip("Warning 3: el monstruo muy cerca.")]
     [SerializeField] private AudioClip monsterWarningClip;
 
     [Header("Mezcla")]
-    [Tooltip("Grupo del mixer de las dos voces. Una fuente sin grupo se salta el master.")]
+    [Tooltip("Grupo del mixer de la voz. Una fuente sin grupo se salta el master.")]
     [SerializeField] private AudioMixerGroup musicGroup;
 
     [SerializeField, Range(0f, 1f)] private float warningVolume = DefaultWarningVolume;
@@ -62,18 +60,10 @@ public class CriticalWarningMusic : MonoBehaviour
     [SerializeField, Range(0f, 1f)] private float monsterCloseTension = DefaultMonsterCloseTension;
     [SerializeField, Range(0f, 1f)] private float monsterReleaseTension = DefaultMonsterReleaseTension;
 
-    [Header("Referencias (vacías = se resuelven solas)")]
-    [SerializeField] private VehicleOxygenController oxygen;
-
-    private bool resourceCritical;
     private bool monsterClose;
-    private float nextSearchTime;
 
     /// <summary>Pista activa en este momento.</summary>
     public Track ActiveTrack { get; private set; } = Track.None;
-
-    /// <summary>Voz del aviso de recurso (nula hasta que el estado entra por primera vez).</summary>
-    public AudioSource OxygenSource { get; private set; }
 
     /// <summary>Voz del aviso del monstruo (nula hasta que el estado entra por primera vez).</summary>
     public AudioSource MonsterSource { get; private set; }
@@ -81,23 +71,7 @@ public class CriticalWarningMusic : MonoBehaviour
     /// <summary>Volumen de la cama musical (lectura para pruebas y calibración).</summary>
     public float WarningVolume => warningVolume;
 
-    public VehicleOxygenController Oxygen { get => oxygen; set => oxygen = value; }
     public AudioMixerGroup MusicGroup { get => musicGroup; set => musicGroup = value; }
-
-    /// <summary>
-    /// Fija si el recurso (oxígeno o energía) está en estado crítico. Idempotente: el estado se consulta
-    /// por frame y repetirlo no reinicia la música.
-    /// </summary>
-    public void SetResourceCritical(bool active)
-    {
-        if (resourceCritical == active)
-        {
-            return;
-        }
-
-        resourceCritical = active;
-        Evaluate();
-    }
 
     /// <summary>Fija si el monstruo está muy cerca. Idempotente.</summary>
     public void SetMonsterClose(bool active)
@@ -112,23 +86,19 @@ public class CriticalWarningMusic : MonoBehaviour
     }
 
     /// <summary>
-    /// Lee el estado del juego en solo lectura y actualiza las dos banderas. Sin vehículo, sin audio o
-    /// sin monstruo no lanza: el juego sigue funcionando en silencio.
+    /// Lee el estado del juego en solo lectura y actualiza la bandera. Sin audio o sin monstruo no lanza:
+    /// el juego sigue funcionando en silencio.
     /// </summary>
     public void Poll()
     {
-        ResolveControllers();
-
         if (AttemptEnded())
         {
             // Victoria, choque o derrota: la urgencia ya no tiene sentido y no puede sonar sobre el
             // jingle de nivel superado ni sobre el estruendo del accidente.
-            SetResourceCritical(false);
             SetMonsterClose(false);
             return;
         }
 
-        SetResourceCritical(IsResourceCritical());
         SetMonsterClose(IsMonsterClose());
     }
 
@@ -143,7 +113,6 @@ public class CriticalWarningMusic : MonoBehaviour
             return;
         }
 
-        TickSource(OxygenSource, ActiveTrack == Track.Resource ? warningVolume : 0f, deltaTime);
         TickSource(MonsterSource, ActiveTrack == Track.Monster ? warningVolume : 0f, deltaTime);
     }
 
@@ -161,7 +130,7 @@ public class CriticalWarningMusic : MonoBehaviour
 
     private void Evaluate()
     {
-        Track desired = monsterClose ? Track.Monster : (resourceCritical ? Track.Resource : Track.None);
+        Track desired = monsterClose ? Track.Monster : Track.None;
         if (desired == ActiveTrack)
         {
             return;
@@ -174,13 +143,13 @@ public class CriticalWarningMusic : MonoBehaviour
             return;   // la voz que sale la baja Tick
         }
 
-        AudioClip clip = ClipFor(desired);
+        AudioClip clip = monsterWarningClip;
         if (clip == null)
         {
             return;   // sin clip instalado: silencio, no un sustituto inventado
         }
 
-        AudioSource source = EnsureSource(desired);
+        AudioSource source = EnsureSource();
         if (source.clip != clip)
         {
             source.clip = clip;
@@ -210,43 +179,21 @@ public class CriticalWarningMusic : MonoBehaviour
         }
     }
 
-    private AudioSource EnsureSource(Track track)
+    private AudioSource EnsureSource()
     {
-        AudioSource source = track == Track.Monster ? MonsterSource : OxygenSource;
-        if (source != null)
+        if (MonsterSource != null)
         {
-            return source;
+            return MonsterSource;
         }
 
-        source = gameObject.AddComponent<AudioSource>();
+        AudioSource source = gameObject.AddComponent<AudioSource>();
         source.playOnAwake = false;
         source.loop = true;
         source.spatialBlend = 0f;
         source.outputAudioMixerGroup = musicGroup;
 
-        if (track == Track.Monster)
-        {
-            MonsterSource = source;
-        }
-        else
-        {
-            OxygenSource = source;
-        }
-
+        MonsterSource = source;
         return source;
-    }
-
-    private AudioClip ClipFor(Track track) =>
-        track == Track.Monster ? monsterWarningClip : oxygenWarningClip;
-
-    private bool IsResourceCritical()
-    {
-        if (oxygen != null && oxygen.IsDead)
-        {
-            return false;   // murió por asfixia: nada puede reabrir el aviso sobre la muerte
-        }
-
-        return oxygen != null && oxygen.IsCritical;
     }
 
     /// <summary>
@@ -290,22 +237,5 @@ public class CriticalWarningMusic : MonoBehaviour
         }
 
         return monsterClose;
-    }
-
-    private void ResolveControllers()
-    {
-        if (oxygen != null)
-        {
-            return;
-        }
-
-        if (Time.unscaledTime < nextSearchTime)
-        {
-            return;
-        }
-
-        nextSearchTime = Time.unscaledTime + 1f;
-
-        oxygen = FindFirstObjectByType<VehicleOxygenController>();
     }
 }

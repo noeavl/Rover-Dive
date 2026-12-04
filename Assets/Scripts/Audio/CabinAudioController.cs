@@ -91,17 +91,12 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     [SerializeField] private AudioClip alarmClip;
     [Tooltip("Respiración de apoyo del estado crítico (bucle). Sin clip se usa un provisional sintetizado.")]
     [SerializeField] private AudioClip breathingClip;
-    [Tooltip("Golpe del instante de la muerte. Sin clip se usa un provisional sintetizado.")]
-    [SerializeField] private AudioClip deathClip;
     [Tooltip("Fuente de la alarma. Vacía: se crea una al arrancar, para no tener que tocar la escena.")]
     [SerializeField] private AudioSource alarmSource;
     [Tooltip("Fuente en bucle de la respiración. Vacía: se crea una al arrancar.")]
     [SerializeField] private AudioSource breathingSource;
-    [Tooltip("Fuente del golpe de muerte. Vacía: se crea una al arrancar. Ignora la pausa del AudioListener para sonar sobre el menú de fin de partida.")]
-    [SerializeField] private AudioSource deathSource;
     [SerializeField, Range(0f, 1f)] private float alarmVolume = 0.85f;
     [SerializeField, Range(0f, 1f)] private float breathingVolume = 0.7f;
-    [SerializeField, Range(0f, 1f)] private float deathVolume = 1f;
 
     [Header("Pantallas de sensores (S5-17)")]
     [Tooltip("Zumbido de luz fluorescente del Sensor Frente y del Sensor Trasero (GDD 12). Suena al activar o revisar la pantalla.")]
@@ -133,33 +128,32 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     [Tooltip("Volumen de interfaz del radar: por encima del ambiente y del motor, por debajo de los avisos críticos.")]
     [SerializeField, Range(0f, 1f)] private float radarVolume = 0.7f;
 
-    [Header("Estática de interferencia (S5-19)")]
-    [Tooltip("Estática de la UI (GDD 12, «Interferencia / Fallo»): suena en bucle mientras el monstruo está cerca de la cabina. Es el mismo clip que la UI.")]
-    [SerializeField] private AudioClip staticInterferenceClip;
-    [Tooltip("Fuente de la estática. Vacía: se crea una al arrancar, para no tener que tocar la escena.")]
+    [Header("Respiración de cercanía del monstruo (S5-19)")]
+    [Tooltip("Respiración asfixiante del monstruo (GDD 12, «Interferencia / Fallo»): suena en bucle mientras está cerca de la cabina. Sustituye a la estática de radio.")]
+    [SerializeField] private AudioClip interferenceClip;
+    [Tooltip("Fuente de la respiración. Vacía: se crea una al arrancar, para no tener que tocar la escena.")]
     [SerializeField] private AudioSource interferenceSource;
-    [Tooltip("Volumen de la estática: por encima del ambiente y del motor, por debajo de los avisos críticos.")]
-    [SerializeField, Range(0f, 1f)] private float interferenceVolume = 0.75f;
+    /// <summary>Volumen por defecto de la respiración de cercanía (ver el docstring de <see cref="SetInterference"/>).</summary>
+    public const float DefaultInterferenceVolume = 0.65f;
+    [Tooltip("Volumen de la respiración: por encima del ambiente y del motor, por debajo de los avisos críticos.")]
+    [SerializeField, Range(0f, 1f)] private float interferenceVolume = DefaultInterferenceVolume;
 
     [Header("Familia de efectos de monstruo y roca (S5-10)")]
     [Tooltip("Sonido de la interacción del monstruo (Reacción 2): se detiene junto al vehículo. Sin clip se usa un provisional sintetizado.")]
     [SerializeField] private AudioClip monsterInteractClip;
     [Tooltip("Golpe metálico de la abolladura de cabina (Reacción 4). Sin clip se usa un provisional sintetizado.")]
     [SerializeField] private AudioClip monsterImpactClip;
-    [Tooltip("Sonido de la destrucción del vehículo (Reacción 5). Sin clip se usa un provisional sintetizado.")]
-    [SerializeField] private AudioClip monsterDeathClip;
     [Tooltip("Ruptura de la roca al desactivar sus frutos (Acción 2). Sin clip se usa un provisional sintetizado.")]
     [SerializeField] private AudioClip rockBreakClip;
     [Tooltip("Fuentes dedicadas. Vacías: se crean una al arrancar, para no tener que tocar la escena.")]
     [SerializeField] private AudioSource monsterInteractSource;
     [SerializeField] private AudioSource monsterImpactSource;
-    [SerializeField] private AudioSource monsterDeathSource;
     [SerializeField] private AudioSource rockBreakSource;
     [SerializeField, Range(0f, 1f)] private float monsterInteractVolume = 0.70f;
     [SerializeField, Range(0f, 1f)] private float monsterImpactVolume = 0.95f;
-    [SerializeField, Range(0f, 1f)] private float monsterDeathVolume = 1f;
     [SerializeField, Range(0f, 1f)] private float rockBreakVolume = 0.85f;
 
+    private AudioClip defaultAmbientLoop;
     private Coroutine ambientFadeCo;
     private bool ambientTensionActive;      // S5-10: true en cuanto hubo tensión; hasta entonces no se pisa el fade de entrada
     private float ambientTensionCurrent;    // S5-10: tensión suavizada (0..1) que modula el volumen del ambiente
@@ -186,6 +180,7 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
         }
 
         Instance = this;
+        defaultAmbientLoop = ambientLoop;
 
         SetupSource(ambientSource, ambientGroup, true);
         SetupSource(cabinSource, cabinGroup, true);
@@ -653,33 +648,6 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     }
 
     /// <summary>
-    /// Instante exacto en que el jugador muere (S4-03: el oxígeno llegó a 0). Va en su fuente dedicada,
-    /// con el clip del diseño y con <c>ignoreListenerPause</c>: el menú de fin de partida pausa el
-    /// <see cref="AudioListener"/>, y el golpe tiene que oírse completo aunque el menú aparezca mientras
-    /// suena. El provisional sintetizado queda solo como respaldo si falta el clip.
-    /// </summary>
-    public void PlayDeath()
-    {
-        EnsureLifeSupportSources();
-        if (deathSource == null)
-        {
-            return;
-        }
-
-        AudioClip clip = deathClip != null ? deathClip : OxygenAudioPlaceholders.Death;
-        if (clip == null)
-        {
-            return;
-        }
-
-        deathSource.Stop();
-        deathSource.clip = clip;
-        deathSource.loop = false;
-        deathSource.volume = deathVolume;
-        deathSource.Play();
-    }
-
-    /// <summary>
     /// Zumbido de luz fluorescente de las pantallas del Sensor Frente y del Sensor Trasero (S5-17,
     /// GDD 12): suena al activar o revisar cualquiera de las dos. Es el mismo clip para los dos sensores
     /// porque son la misma máquina vista en dos paredes (Regla 2), y suena una sola vez por acción, nunca
@@ -844,9 +812,6 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     /// <summary>Volumen del golpe de abolladura (S5-10), por debajo de la muerte.</summary>
     public float MonsterImpactVolume => monsterImpactVolume;
 
-    /// <summary>Volumen de la destrucción del vehículo (S5-10): el aviso más alto.</summary>
-    public float MonsterDeathVolume => monsterDeathVolume;
-
     /// <summary>Volumen de la ruptura de la roca (S5-10), por debajo de la muerte.</summary>
     public float RockBreakVolume => rockBreakVolume;
 
@@ -864,12 +829,6 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     public void PlayMonsterImpact()
     {
         PlayEffect(ref monsterImpactSource, monsterImpactClip, monsterImpactVolume, TerrainAudioPlaceholders.Impact);
-    }
-
-    /// <summary>Destrucción del vehículo (Reacción 5, GDD 16.6): el sonido de la derrota.</summary>
-    public void PlayMonsterDeath()
-    {
-        PlayEffect(ref monsterDeathSource, monsterDeathClip, monsterDeathVolume, OxygenAudioPlaceholders.Death);
     }
 
     /// <summary>Ruptura de la roca al desactivar sus frutos (Acción 2, GDD 16.7).</summary>
@@ -919,31 +878,31 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
         SetupSource(source, sfxGroup, false);
     }
 
-    /// <summary>Volumen de la estática de interferencia (S5-19), por debajo de los avisos críticos.</summary>
+    /// <summary>Volumen de la respiración de cercanía (S5-19), por debajo de los avisos críticos.</summary>
     public float InterferenceVolume => interferenceVolume;
 
     /// <summary>
-    /// Enciende o apaga la estática de interferencia (S5-19, GDD 12). Mientras <paramref name="active"/>
-    /// sea true, la estática suena en bucle sobre las pantallas; en cuanto pasa a false, corta en seco:
-    /// el clip dura lo que dura la interferencia, no más (Regla 1).
+    /// Enciende o apaga la respiración asfixiante del monstruo (S5-19, GDD 12). Mientras
+    /// <paramref name="active"/> sea true, el clip suena en bucle; en cuanto pasa a false, corta en seco
+    /// (Regla 1). Es una cama de cercanía, no un aviso puntual: el clip del diseño dura minutos y suena
+    /// mientras el monstruo ronda la cabina.
     ///
     /// Va en su propia fuente y no por <see cref="PlaySFX"/>: un <c>PlayOneShot</c> de la fuente
-    /// compartida mezcla voces y no se puede cortar, así que la estática no podría detenerse al terminar
-    /// el evento. Con fuente propia, una reentrada rápida (jitter en el borde del radio) reutiliza la
-    /// misma voz en vez de encimar otra.
+    /// compartida mezcla voces y no se puede cortar, así que no podría apagarse al salir del radio. Con
+    /// fuente propia, una reentrada rápida (jitter en el borde) reutiliza la misma voz en vez de encimar
+    /// otra.
     ///
-    /// Volumen de interfaz (<see cref="interferenceVolume"/>) por encima del ambiente y del motor, por
-    /// debajo de los avisos críticos: la alarma de oxígeno y la muerte suenan a 0.85 y 1.0, de modo que
-    /// la estática se oye sobre el exterior sin taparlos (Escenario 4, Regla 3). Es el efecto de interfaz
-    /// más alto (0.75 > radar 0.7 > ui 0.7 > fluorescente 0.55): cuando la interferencia entra, domina
-    /// al resto de la interfaz a propósito —es el pánico de perder los ojos—, sin llegar a los avisos
-    /// críticos.
+    /// Nivel resultante: el clip mide −23.75 LUFS; a 0.65 y con el grupo SFX son ≈ −30.5 LUFS en el oído,
+    /// 5.2 dB por debajo de la estática anterior (−25.3, casi al nivel de la alarma y por eso demasiado),
+    /// por debajo de la respiración crítica (−29.1) y del impacto (−29.9), y por encima del ambiente
+    /// tenso (−33.9) y del motor (−38.9): es la presencia del monstruo dominando la cabina sin tapar
+    /// ningún aviso crítico.
     /// </summary>
     public void SetInterference(bool active)
     {
         if (!active)
         {
-            // Apagar: si no hay fuente, nunca hubo estática que cortar (no se crea una al apagar).
+            // Apagar: si no hay fuente, nunca hubo respiración que cortar (no se crea una al apagar).
             if (interferenceSource != null && interferenceSource.isPlaying)
             {
                 interferenceSource.Stop();
@@ -958,7 +917,7 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
             return;
         }
 
-        if (staticInterferenceClip == null)
+        if (interferenceClip == null)
         {
             return;
         }
@@ -969,7 +928,7 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
             return;
         }
 
-        interferenceSource.clip = staticInterferenceClip;
+        interferenceSource.clip = interferenceClip;
         interferenceSource.loop = true;
         interferenceSource.volume = interferenceVolume;
         interferenceSource.Play();
@@ -1007,18 +966,8 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
             breathingSource = gameObject.AddComponent<AudioSource>();
         }
 
-        if (deathSource == null)
-        {
-            deathSource = gameObject.AddComponent<AudioSource>();
-        }
-
         SetupSource(alarmSource, sfxGroup, false);
         SetupSource(breathingSource, sfxGroup, true);
-        SetupSource(deathSource, sfxGroup, false);
-
-        // El menú de fin de partida hace AudioListener.pause = true en el mismo frame de la muerte:
-        // sin esto, el golpe del instante final no se oye.
-        deathSource.ignoreListenerPause = true;
     }
 
     /// <summary>
@@ -1109,6 +1058,32 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
 
     /// <summary>Fuente del ambiente (S5-10, lectura para pruebas y calibración).</summary>
     public AudioSource AmbientSource => ambientSource;
+
+    /// <summary>Loop de ambiente que suena ahora mismo (el del nivel o el base del AudioManager).</summary>
+    public AudioClip AmbientLoop => ambientLoop;
+
+    /// <summary>
+    /// Cambia el loop de ambiente sin recargar el nivel (ambiente propio de cada misión). Un clip nulo
+    /// vuelve al ambiente base del AudioManager. Antes del primer <see cref="StartLevelAudio"/> solo cambia
+    /// el clip; si el nivel ya arrancó, relanza la fuente con el mismo fundido de entrada.
+    /// </summary>
+    public void SetAmbientLoop(AudioClip clip)
+    {
+        AudioClip resolved = clip != null ? clip : defaultAmbientLoop;
+        if (resolved == null || ambientLoop == resolved)
+        {
+            return;
+        }
+
+        ambientLoop = resolved;
+
+        if (!levelStarted || ambientSource == null)
+        {
+            return;
+        }
+
+        PlayLoopWithFade(ambientSource, ambientLoop, ambientVolume, ambientFadeIn, ref ambientFadeCo);
+    }
 
     /// <summary>Volumen de calma del ambiente (S5-10, lectura para verificar la mezcla).</summary>
     public float AmbientVolume => ambientVolume;

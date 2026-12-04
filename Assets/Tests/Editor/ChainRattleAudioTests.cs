@@ -136,7 +136,6 @@ public class ChainRattleAudioTests
         Assert.Greater(audio.ChainRattleMinVolume, audio.EngineVolume, "por encima del motor");
         Assert.Greater(audio.ChainRattleMinVolume, audio.AmbientVolume, "por encima del ambiente");
         Assert.Less(audio.ChainRattleMaxVolume, audio.AlarmVolume, "sin tapar la alarma");
-        Assert.Less(audio.ChainRattleMaxVolume, audio.MonsterDeathVolume, "sin tapar la muerte");
         Assert.Less(audio.ChainRattleMaxVolume, ReadVolume("impactVolume"), "por debajo del impacto");
     }
 

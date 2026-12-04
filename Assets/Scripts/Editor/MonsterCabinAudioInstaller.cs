@@ -6,6 +6,7 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// S5-10 — Configuración de los clips de monstruo y cabina (GDD 12) y su asignación al
 /// <see cref="CabinAudioController"/> de la escena. Sigue el patrón de <c>RadarSoundInstaller</c>.
+/// El golpe de muerte (del jugador y del monstruo) se retiró por decisión de producto.
 /// </summary>
 public static class MonsterCabinAudioInstaller
 {
@@ -14,10 +15,6 @@ public static class MonsterCabinAudioInstaller
 
     /// <summary>Clip de asfixia / proximidad del monstruo (GDD 12).</summary>
     public const string ClipSuffocatingPath = "Assets/Audio/SFX/suffocating_effect.wav";
-
-    /// <summary>Clip de muerte (GDD 12).</summary>
-    public const string ClipDeathPath = "Assets/Audio/SFX/death_effect.wav";
-
     private const string ScenePath = "Assets/Scenes/SampleScene.unity";
 
     [MenuItem("Tools/Rover-Dive/Audio/Importar sonidos monstruo y cabina")]
@@ -25,7 +22,6 @@ public static class MonsterCabinAudioInstaller
     {
         ConfigureClip(ClipImpactPath);
         ConfigureClip(ClipSuffocatingPath);
-        ConfigureClip(ClipDeathPath);
     }
 
     private static void ConfigureClip(string path)
@@ -72,11 +68,10 @@ public static class MonsterCabinAudioInstaller
     {
         AudioClip impact = AssetDatabase.LoadAssetAtPath<AudioClip>(ClipImpactPath);
         AudioClip suffocating = AssetDatabase.LoadAssetAtPath<AudioClip>(ClipSuffocatingPath);
-        AudioClip death = AssetDatabase.LoadAssetAtPath<AudioClip>(ClipDeathPath);
-        if (impact == null || suffocating == null || death == null)
+        if (impact == null || suffocating == null)
         {
             Debug.LogError("[MonsterCabinAudioInstaller] No se encontraron los clips en " +
-                           ClipImpactPath + ", " + ClipSuffocatingPath + " o " + ClipDeathPath + ".");
+                           ClipImpactPath + " o " + ClipSuffocatingPath + ".");
             return null;
         }
 
@@ -88,9 +83,11 @@ public static class MonsterCabinAudioInstaller
         }
 
         var serialized = new SerializedObject(audio);
-        Assign(serialized, "monsterInteractClip", suffocating);
+        // El clip de asfixia pasó a ser la cama de cercanía del monstruo (S5-19): la interacción ya no lo
+        // reutiliza, o la misma cama sonaría dos veces con offsets distintos. Se deja vacía para que use
+        // el provisional corto de presencia hasta que exista un clip de interacción del diseño.
+        Assign(serialized, "monsterInteractClip", null);
         Assign(serialized, "monsterImpactClip", impact);
-        Assign(serialized, "monsterDeathClip", death);
         Assign(serialized, "rockBreakClip", impact);
         serialized.ApplyModifiedProperties();
 

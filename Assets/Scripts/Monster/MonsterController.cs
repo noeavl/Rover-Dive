@@ -2,17 +2,14 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Sonidos que el monstruo puede disparar (S5-10, GDD 16.6: Reacciones 2, 4 y 5).</summary>
+/// <summary>Sonidos que el monstruo puede disparar (S5-10, GDD 16.6: Reacciones 2 y 4).</summary>
 public enum MonsterSoundEvent
 {
     /// <summary>Reacción 2: se detiene junto al vehículo.</summary>
     Interact = 0,
 
     /// <summary>Reacción 4: abolla la cabina.</summary>
-    Impact = 1,
-
-    /// <summary>Reacción 5: destruye el vehículo.</summary>
-    Death = 2
+    Impact = 1
 }
 
 /// <summary>

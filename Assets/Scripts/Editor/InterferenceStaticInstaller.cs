@@ -4,18 +4,19 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// S5-19 — Configuración del clip de estática de interferencia (GDD 12, «Interferencia / Fallo»).
-/// Reutiliza el mismo clip que la UI (<c>Assets/Audio/UI/ui_static.wav</c>): es el ruido de radio
-/// quebrada que avisa que las pantallas dejaron de ser confiables.
+/// S5-19 — Configuración del sonido de cercanía del monstruo (GDD 12, «Interferencia / Fallo») y su
+/// asignación al <see cref="CabinAudioController"/>. Sustituye a la estática de radio por la respiración
+/// asfixiante del monstruo: la misma cama de 3 minutos que el diseño provee para la asfixia, sonando en
+/// bucle mientras el monstruo ronda la cabina.
 /// </summary>
 public static class InterferenceStaticInstaller
 {
-    /// <summary>Clip del diseño (GDD 12, «Interferencia / Fallo»). Es el mismo de la UI.</summary>
-    public const string ClipPath = "Assets/Audio/UI/ui_static.wav";
+    /// <summary>Clip del diseño (GDD 12, «Interferencia / Fallo»): respiración asfixiante, 3:05.</summary>
+    public const string ClipPath = "Assets/Audio/SFX/suffocating_effect.wav";
 
     private const string ScenePath = "Assets/Scenes/SampleScene.unity";
 
-    [MenuItem("Tools/Rover-Dive/Audio/Importar estática de interferencia")]
+    [MenuItem("Tools/Rover-Dive/Audio/Importar respiración de cercanía")]
     public static void ConfigureClip()   // idempotente
     {
         AudioImporter importer = AssetImporter.GetAtPath(ClipPath) as AudioImporter;
@@ -38,7 +39,7 @@ public static class InterferenceStaticInstaller
         importer.SaveAndReimport();
     }
 
-    [MenuItem("Tools/Rover-Dive/Audio/Instalar estática de interferencia")]
+    [MenuItem("Tools/Rover-Dive/Audio/Instalar respiración de cercanía en SampleScene")]
     public static void InstallInSampleScene()
     {
         ConfigureClip();
@@ -51,7 +52,10 @@ public static class InterferenceStaticInstaller
         }
     }
 
-    /// <summary>Asigna el clip de estática al <see cref="CabinAudioController"/> de <paramref name="scene"/>.</summary>
+    /// <summary>
+    /// Asigna la respiración de cercanía al <see cref="CabinAudioController"/> de <paramref name="scene"/> y
+    /// deja el radio del watcher en la calibración por defecto (8 m).
+    /// </summary>
     public static CabinAudioController InstallInScene(Scene scene)
     {
         AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(ClipPath);
@@ -69,26 +73,48 @@ public static class InterferenceStaticInstaller
         }
 
         var serialized = new SerializedObject(audio);
-        SerializedProperty property = serialized.FindProperty("staticInterferenceClip");
+        SerializedProperty property = serialized.FindProperty("interferenceClip");
         if (property == null)
         {
-            Debug.LogError("[InterferenceStaticInstaller] CabinAudioController no declara 'staticInterferenceClip'.");
+            Debug.LogError("[InterferenceStaticInstaller] CabinAudioController no declara 'interferenceClip'.");
             return null;
         }
 
         if (property.objectReferenceValue != clip)
         {
             property.objectReferenceValue = clip;
-            serialized.ApplyModifiedProperties();
-            Debug.Log("[InterferenceStaticInstaller] Clip de estática asignado al CabinAudioController.");
         }
 
-        // El watcher de cercanía (provisional, S5-19) debe vivir en la escena o la estática nunca suena.
+        // El volumen también va serializado en la escena: el valor por defecto del campo no aplica al
+        // componente ya guardado (venía a 0.75 de la estática anterior).
+        SerializedProperty volume = serialized.FindProperty("interferenceVolume");
+        if (volume != null && !Mathf.Approximately(volume.floatValue, CabinAudioController.DefaultInterferenceVolume))
+        {
+            volume.floatValue = CabinAudioController.DefaultInterferenceVolume;
+        }
+
+        serialized.ApplyModifiedProperties();
+        Debug.Log("[InterferenceStaticInstaller] Respiración de cercanía asignada al CabinAudioController.");
+
+        // El watcher de cercanía (provisional, S5-19) debe vivir en la escena o el sonido nunca suena.
         // Se cuelga del mismo GameObject que el CabinAudioController (el AudioManager).
         if (audio.GetComponent<MonsterInterferenceWatcher>() == null)
         {
             audio.gameObject.AddComponent<MonsterInterferenceWatcher>();
             Debug.Log("[InterferenceStaticInstaller] MonsterInterferenceWatcher instalado en el AudioManager.");
+        }
+
+        // El radio va serializado en la escena: los valores por defecto del campo no aplican al
+        // componente ya guardado, así que el instalador los pone a la calibración vigente.
+        MonsterInterferenceWatcher watcher = audio.GetComponent<MonsterInterferenceWatcher>();
+        var watcherSerialized = new SerializedObject(watcher);
+        SerializedProperty radius = watcherSerialized.FindProperty("interferenceRadius");
+        if (radius != null && !Mathf.Approximately(radius.floatValue, MonsterInterferenceWatcher.DefaultRadius))
+        {
+            radius.floatValue = MonsterInterferenceWatcher.DefaultRadius;
+            watcherSerialized.ApplyModifiedProperties();
+            Debug.Log("[InterferenceStaticInstaller] Radio de cercanía calibrado a " +
+                      MonsterInterferenceWatcher.DefaultRadius + " m.");
         }
 
         EditorUtility.SetDirty(audio);

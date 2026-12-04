@@ -2111,7 +2111,7 @@ MonoBehaviour:
   cabinGroup: {fileID: 6106143073568541625, guid: 6cf48cb7942b140068f728e652c44466, type: 2}
   engineGroup: {fileID: -3086461275900497602, guid: 6cf48cb7942b140068f728e652c44466, type: 2}
   sfxGroup: {fileID: -414215134709619256, guid: 6cf48cb7942b140068f728e652c44466, type: 2}
-  ambientVolume: 0.35
+  ambientVolume: 0.42
   cabinVolume: 0.45
   engineVolume: 0.5
   ambientFadeIn: 1.5
@@ -2142,13 +2142,10 @@ MonoBehaviour:
   chairSqueakVolume: 0.45
   alarmClip: {fileID: 8300000, guid: d6a7ef902a09f4b1099bccb4b97d5ce6, type: 3}
   breathingClip: {fileID: 8300000, guid: 32afb64b684f140d6af7093b5aeaab5a, type: 3}
-  deathClip: {fileID: 8300000, guid: 5c96932f5e7b74d0d93bc394117272e2, type: 3}
   alarmSource: {fileID: 0}
   breathingSource: {fileID: 0}
-  deathSource: {fileID: 0}
   alarmVolume: 0.85
   breathingVolume: 0.7
-  deathVolume: 1
   fluorescentClip: {fileID: 8300000, guid: 86fe0dcf5a29642159aa1b184737cbea, type: 3}
   fluorescentSource: {fileID: 0}
   fluorescentVolume: 0.55
@@ -2162,20 +2159,17 @@ MonoBehaviour:
   radarClip: {fileID: 8300000, guid: ffedd0f116d8a4879b381e969d1bb213, type: 3}
   radarSource: {fileID: 0}
   radarVolume: 0.7
-  staticInterferenceClip: {fileID: 8300000, guid: 825d93dd9b7464834aeb2a7fd4d13bc3, type: 3}
+  interferenceClip: {fileID: 8300000, guid: b666184b5ed014f47b733d4cd111186b, type: 3}
   interferenceSource: {fileID: 0}
-  interferenceVolume: 0.75
-  monsterInteractClip: {fileID: 8300000, guid: b666184b5ed014f47b733d4cd111186b, type: 3}
+  interferenceVolume: 0.65
+  monsterInteractClip: {fileID: 0}
   monsterImpactClip: {fileID: 8300000, guid: dbad56ba2341647069c47a2a9f8b8813, type: 3}
-  monsterDeathClip: {fileID: 8300000, guid: 5c96932f5e7b74d0d93bc394117272e2, type: 3}
   rockBreakClip: {fileID: 8300000, guid: dbad56ba2341647069c47a2a9f8b8813, type: 3}
   monsterInteractSource: {fileID: 0}
   monsterImpactSource: {fileID: 0}
-  monsterDeathSource: {fileID: 0}
   rockBreakSource: {fileID: 0}
   monsterInteractVolume: 0.7
   monsterImpactVolume: 0.95
-  monsterDeathVolume: 1
   rockBreakVolume: 0.85
 --- !u!114 &1216299436
 MonoBehaviour:
@@ -2189,7 +2183,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: dfbc65a4502bd4678bbc101a16084959, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  interferenceRadius: 15
+  interferenceRadius: 8
   monster: {fileID: 0}
   vehicle: {fileID: 0}
 --- !u!114 &1216299437
@@ -2217,7 +2211,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 41be300b3bd7b43b3b7f149c04aeb69c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  oxygenWarningClip: {fileID: 8300000, guid: e68e796caed8a42eab1331d233a9b0e2, type: 3}
   monsterWarningClip: {fileID: 8300000, guid: 658cbf4c28fde4746bc841b278de796a, type: 3}
   musicGroup: {fileID: -414215134709619256, guid: 6cf48cb7942b140068f728e652c44466, type: 2}
   warningVolume: 0.65
@@ -2225,7 +2218,6 @@ MonoBehaviour:
   fadeOutSeconds: 1.2
   monsterCloseTension: 0.6
   monsterReleaseTension: 0.5
-  oxygen: {fileID: 0}
 --- !u!1 &1375112093
 GameObject:
   m_ObjectHideFlags: 0

@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// S5-19 — Puente provisional entre la cercanía del monstruo y la estática de interferencia de la cabina.
+/// S5-19 — Puente provisional entre la cercanía del monstruo y la respiración asfixiante de la cabina.
 /// <para>
 /// <b>Es lógica provisional, no la interferencia real.</b> La HU asume que el juego ya avisa cuándo el
 /// monstruo interfiere o está cerca de la cabina, pero ese aviso no existe todavía: las Reacciones 1–5
@@ -18,11 +18,15 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public class MonsterInterferenceWatcher : MonoBehaviour
 {
-    // PROVISIONAL (S5-19): 15 m es un valor de calibración, no sale del GDD (Sección 12 no da distancia).
-    // Cuando llegue el aviso real de interferencia (S5-03/S5-04), BORRAR este watcher y enganchar el
-    // audio a ese evento: si no, el juego tendría dos definiciones de «cerca» compitiendo.
+    /// <summary>Radio (m) de calibración por defecto: el monstruo se considera encima de la cabina a 8 m o menos.</summary>
+    public const float DefaultRadius = 8f;
+
+    // PROVISIONAL (S5-19): el radio es un valor de calibración, no sale del GDD (Sección 12 no da
+    // distancia); 8 m es la calibración del PM. Cuando llegue el aviso real de interferencia
+    // (S5-03/S5-04), BORRAR este watcher y enganchar el audio a ese evento: si no, el juego tendría dos
+    // definiciones de «cerca» compitiendo.
     [Tooltip("Radio (m) alrededor del vehículo dentro del cual el monstruo cuenta como «cerca de la cabina».")]
-    [SerializeField] private float interferenceRadius = 15f;
+    [SerializeField] private float interferenceRadius = DefaultRadius;
 
     [Tooltip("Monstruo a vigilar. Vacío: se busca en la escena al evaluar.")]
     [SerializeField] private MonsterController monster;

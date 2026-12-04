@@ -11,7 +11,6 @@ public class MonsterCabinAudioTests
     {
         AssertClip(MonsterCabinAudioInstaller.ClipImpactPath, 2.5f);
         AssertClip(MonsterCabinAudioInstaller.ClipSuffocatingPath, 180f);
-        AssertClip(MonsterCabinAudioInstaller.ClipDeathPath, 6f);
     }
 
     [Test]
@@ -21,7 +20,6 @@ public class MonsterCabinAudioTests
 
         AssertImporter(MonsterCabinAudioInstaller.ClipImpactPath);
         AssertImporter(MonsterCabinAudioInstaller.ClipSuffocatingPath);
-        AssertImporter(MonsterCabinAudioInstaller.ClipDeathPath);
     }
 
     // ── Task 2: familia de efectos con fuente propia ────────────────────────
@@ -55,9 +53,7 @@ public class MonsterCabinAudioTests
 
         Assert.Greater(c.MonsterInteractVolume, ReadVolume(c, "ambientVolume"), "interacción por encima del ambiente");
         Assert.Greater(c.MonsterImpactVolume, ReadVolume(c, "ambientVolume"), "golpe por encima del ambiente");
-        Assert.Less(c.MonsterInteractVolume, c.MonsterDeathVolume, "interacción por debajo de la muerte");
-        Assert.Less(c.MonsterImpactVolume, c.MonsterDeathVolume, "golpe por debajo de la muerte");
-        Assert.Less(c.RockBreakVolume, c.MonsterDeathVolume, "roca por debajo de la muerte");
+        Assert.LessOrEqual(c.RockBreakVolume, c.AlarmVolume, "la roca no pasa del aviso crítico");
 
         Object.DestroyImmediate(go);
     }
@@ -79,7 +75,7 @@ public class MonsterCabinAudioTests
     {
         var root = new GameObject("Root");
         var c = NewAudioController(root);
-        AssignClip(c, "monsterDeathClip", Load(MonsterCabinAudioInstaller.ClipDeathPath));
+        AssignClip(c, "monsterImpactClip", Load(MonsterCabinAudioInstaller.ClipImpactPath));
 
         // El grupo SFX del mixer del proyecto: sin él la aserción sería null == null y no probaría nada.
         var mixer = AssetDatabase.LoadAssetAtPath<AudioMixer>("Assets/Scripts/Audio/Resources/RoverAudioMixer.mixer");
@@ -88,9 +84,9 @@ public class MonsterCabinAudioTests
         Assert.Greater(groups.Length, 0, "el mixer debe tener un grupo SFX");
         AssignSfxGroup(c, groups[0]);
 
-        c.PlayMonsterDeath();
-        AudioSource voice = Voice(c, "monsterDeathSource");
-        Assert.IsNotNull(voice, "PlayMonsterDeath debe prender su voz");
+        c.PlayMonsterImpact();
+        AudioSource voice = Voice(c, "monsterImpactSource");
+        Assert.IsNotNull(voice, "PlayMonsterImpact debe prender su voz");
         Assert.AreEqual(groups[0], voice.outputAudioMixerGroup, "el efecto debe ir al grupo SFX");
         Assert.AreEqual(0f, voice.spatialBlend, 1e-3f, "es un sonido de cabina, no del mundo");
 
@@ -106,18 +102,15 @@ public class MonsterCabinAudioTests
         var c = NewAudioController(root);
         AssignClip(c, "monsterInteractClip", Load(MonsterCabinAudioInstaller.ClipSuffocatingPath));
         AssignClip(c, "monsterImpactClip", Load(MonsterCabinAudioInstaller.ClipImpactPath));
-        AssignClip(c, "monsterDeathClip", Load(MonsterCabinAudioInstaller.ClipDeathPath));
 
         MonsterAudioGateway.MonsterInteract();
         Assert.IsNotNull(Voice(c, "monsterInteractSource"), "la interacción debe sonar por el gateway");
         MonsterAudioGateway.MonsterImpact();
         Assert.IsNotNull(Voice(c, "monsterImpactSource"), "el golpe debe sonar por el gateway");
-        MonsterAudioGateway.MonsterDeath();
-        Assert.IsNotNull(Voice(c, "monsterDeathSource"), "la muerte debe sonar por el gateway");
         MonsterAudioGateway.RockBreak();
         Assert.IsNotNull(Voice(c, "rockBreakSource"), "la roca debe sonar por el gateway");
 
-        Assert.AreEqual(4, MonsterAudioGateway.PlayCount, "los cuatro sonidos pasan por el gateway");
+        Assert.AreEqual(3, MonsterAudioGateway.PlayCount, "los tres sonidos pasan por el gateway");
 
         Object.DestroyImmediate(root);
     }
@@ -250,10 +243,10 @@ public class MonsterCabinAudioTests
 
         Assert.Less(c.AmbientVolume, c.MonsterInteractVolume, "los efectos por encima del fondo ambiente");
         Assert.Less(c.EngineVolume, c.MonsterImpactVolume, "el golpe por encima del motor");
-        Assert.LessOrEqual(c.MonsterDeathVolume, 1f, "nada pasa de 1 en el inspector");
-        Assert.Less(c.AmbientTenseVolume, c.MonsterDeathVolume, "ni siquiera el ambiente tenso tapa la derrota");
+        Assert.LessOrEqual(c.MonsterImpactVolume, 1f, "nada pasa de 1 en el inspector");
+        Assert.Less(c.AmbientTenseVolume, c.MonsterImpactVolume, "ni siquiera el ambiente tenso tapa el golpe");
 
-        float peak = PeakOf(Load(MonsterCabinAudioInstaller.ClipDeathPath));
+        float peak = PeakOf(Load(MonsterCabinAudioInstaller.ClipImpactPath));
         Assert.Less(peak, 0.9f, "el clip más fuerte del diseño no satura: techo del proyecto −1 dBTP");
 
         Object.DestroyImmediate(go);

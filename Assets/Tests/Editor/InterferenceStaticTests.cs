@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.Audio;
 using Object = UnityEngine.Object;
 
-/// <summary>S5-19 — La estática de interferencia: clip, mezcla, enganche y escena.</summary>
+/// <summary>S5-19 — El sonido de cercanía del monstruo: clip, mezcla, enganche y escena.</summary>
 public class InterferenceStaticTests
 {
     private const BindingFlags AnyInstance =
@@ -21,7 +21,7 @@ public class InterferenceStaticTests
         Assert.IsNotNull(clip, "Falta " + InterferenceStaticInstaller.ClipPath);
         Assert.AreEqual(1, clip.channels, "mono");
         Assert.AreEqual(44100, clip.frequency, "44.1 kHz");
-        Assert.Greater(clip.length, 8f, "la estática del diseño dura 12 s, no es un tick");
+        Assert.Greater(clip.length, 120f, "la respiración del diseño es una cama de 3 min, no un tick");
     }
 
     // ── Task 2: SetInterference — fuente dedicada en bucle ─────────────────
@@ -31,18 +31,18 @@ public class InterferenceStaticTests
     {
         var go = new GameObject("Audio_S5-19_Test");
         var c = go.AddComponent<CabinAudioController>();
-        AssignStaticClip(c, LoadDesignClip());
+        AssignInterferenceClip(c, LoadDesignClip());
 
         c.SetInterference(true);
         AudioSource v = InterferenceVoice(c);
         Assert.IsNotNull(v, "activar debe prender la voz de la estática");
         Assert.AreEqual(LoadDesignClip(), v.clip, "debe sonar el clip del diseño");
-        Assert.IsTrue(v.loop, "la estática es un bucle mientras dura la interferencia");
+        Assert.IsTrue(v.loop, "la respiración es un bucle mientras dura la cercanía");
         Assert.AreEqual(c.InterferenceVolume, v.volume, 1e-3f);
+        Assert.AreEqual(0.65f, c.InterferenceVolume, 1e-3f, "volumen de la respiración de cercanía");
         Assert.Greater(c.InterferenceVolume, ReadVolume(c, "engineVolume"), "por encima del motor");
         Assert.Greater(c.InterferenceVolume, ReadVolume(c, "ambientVolume"), "por encima del ambiente");
         Assert.Less(c.InterferenceVolume, ReadVolume(c, "alarmVolume"), "por debajo de la alarma");
-        Assert.Less(c.InterferenceVolume, ReadVolume(c, "deathVolume"), "por debajo de la muerte");
         Object.DestroyImmediate(go);
     }
 
@@ -51,7 +51,7 @@ public class InterferenceStaticTests
     {
         var go = new GameObject("Audio_S5-19_Test");
         var c = go.AddComponent<CabinAudioController>();
-        AssignStaticClip(c, LoadDesignClip());
+        AssignInterferenceClip(c, LoadDesignClip());
 
         c.SetInterference(true);
         c.SetInterference(false);
@@ -65,7 +65,7 @@ public class InterferenceStaticTests
     {
         var go = new GameObject("Audio_S5-19_Test");
         var c = go.AddComponent<CabinAudioController>();
-        AssignStaticClip(c, LoadDesignClip());
+        AssignInterferenceClip(c, LoadDesignClip());
 
         c.SetInterference(true);
         AudioSource first = InterferenceVoice(c);
@@ -81,7 +81,7 @@ public class InterferenceStaticTests
     {
         var go = new GameObject("Audio_S5-19_Test");
         var c = go.AddComponent<CabinAudioController>();
-        AssignStaticClip(c, LoadDesignClip());
+        AssignInterferenceClip(c, LoadDesignClip());
 
         c.SetInterference(true);
         AudioSource v = InterferenceVoice(c);
@@ -100,7 +100,7 @@ public class InterferenceStaticTests
     {
         var root = new GameObject("Root");
         var c = NewAudioController(root);
-        AssignStaticClip(c, LoadDesignClip());
+        AssignInterferenceClip(c, LoadDesignClip());
         var mixer = AssetDatabase.LoadAssetAtPath<AudioMixer>("Assets/Scripts/Audio/Resources/RoverAudioMixer.mixer");
         Assert.IsNotNull(mixer, "falta el mixer del proyecto");
         AudioMixerGroup[] groups = mixer.FindMatchingGroups("SFX");
@@ -120,8 +120,10 @@ public class InterferenceStaticTests
         string sceneYaml = System.IO.File.ReadAllText("Assets/Scenes/SampleScene.unity");
         string guid = AssetDatabase.AssetPathToGUID(InterferenceStaticInstaller.ClipPath);
         Assert.AreNotEqual(string.Empty, guid, InterferenceStaticInstaller.ClipPath);
-        Assert.That(sceneYaml, Does.Contain("staticInterferenceClip:"), "staticInterferenceClip sin serializar en la escena");
-        Assert.That(sceneYaml, Does.Contain("guid: " + guid), "staticInterferenceClip sin asignar en la escena");
+        Assert.That(sceneYaml, Does.Contain("interferenceClip:"), "interferenceClip sin serializar en la escena");
+        Assert.That(sceneYaml, Does.Contain("guid: " + guid), "interferenceClip sin asignar en la escena");
+        Assert.That(sceneYaml, Does.Contain("interferenceVolume: 0.65"),
+            "el volumen serializado debe ser 0.65: la escena conservaba el 0.75 de la estática");
     }
 
     [Test]
@@ -141,8 +143,8 @@ public class InterferenceStaticTests
     {
         var root = new GameObject("Root");
         var c = NewAudioController(root);
-        AssignStaticClip(c, LoadDesignClip());
-        var w = NewWatcher(root, new Vector3(5f, 0f, 0f), Vector3.zero, 15f);
+        AssignInterferenceClip(c, LoadDesignClip());
+        var w = NewWatcher(root, new Vector3(5f, 0f, 0f), Vector3.zero, 8f);
 
         w.Evaluate();
 
@@ -155,8 +157,8 @@ public class InterferenceStaticTests
     {
         var root = new GameObject("Root");
         var c = NewAudioController(root);
-        AssignStaticClip(c, LoadDesignClip());
-        var w = NewWatcher(root, new Vector3(50f, 0f, 0f), Vector3.zero, 15f);
+        AssignInterferenceClip(c, LoadDesignClip());
+        var w = NewWatcher(root, new Vector3(50f, 0f, 0f), Vector3.zero, 8f);
 
         w.Evaluate();
 
@@ -168,7 +170,28 @@ public class InterferenceStaticTests
     public void MonsterExactlyAtTheRadius_CountsAsNear()
     {
         Assert.IsTrue(MonsterInterferenceWatcher.IsWithinCabin(
-            new Vector3(15f, 0f, 0f), Vector3.zero, 15f), "el borde exacto cuenta como dentro");
+            new Vector3(8f, 0f, 0f), Vector3.zero, 8f), "el borde exacto cuenta como dentro");
+    }
+
+    [Test]
+    public void FreshWatcher_DefaultsToTheCalibratedRadius_EightMeters()
+    {
+        var go = new GameObject("Watcher_S5-19_Default");
+        var watcher = go.AddComponent<MonsterInterferenceWatcher>();
+
+        Assert.AreEqual(8f, watcher.InterferenceRadius, 1e-3f,
+            "la calibración por defecto del radio es 8 m");
+        Assert.AreEqual(8f, MonsterInterferenceWatcher.DefaultRadius, 1e-3f);
+        Object.DestroyImmediate(go);
+    }
+
+    [Test]
+    public void SampleScene_SerializesTheRadiusAtEightMeters()
+    {
+        string sceneYaml = System.IO.File.ReadAllText("Assets/Scenes/SampleScene.unity");
+
+        Assert.That(sceneYaml, Does.Contain("interferenceRadius: 8"),
+            "el radio serializado del watcher debe ser 8 m, no el 15 m anterior");
     }
 
     [Test]
@@ -176,7 +199,7 @@ public class InterferenceStaticTests
     {
         var root = new GameObject("Root");
         NewAudioController(root);   // hay audio, pero no hay monstruo
-        var w = NewWatcher(root, null, Vector3.zero, 15f);
+        var w = NewWatcher(root, null, Vector3.zero, 8f);
 
         Assert.DoesNotThrow(w.Evaluate);
         Object.DestroyImmediate(root);
@@ -187,7 +210,7 @@ public class InterferenceStaticTests
     {
         var root = new GameObject("Root");
         NewAudioController(root);   // hay audio y hay monstruo, pero no hay vehículo (tutorial)
-        var w = NewWatcher(root, new Vector3(1f, 0f, 0f), null, 15f);
+        var w = NewWatcher(root, new Vector3(1f, 0f, 0f), null, 8f);
 
         Assert.DoesNotThrow(w.Evaluate);
         Assert.IsFalse(HasVoice(CabinAudioController.Instance),
@@ -200,7 +223,7 @@ public class InterferenceStaticTests
     {
         ClearSingleton();
         var root = new GameObject("Root");
-        var w = NewWatcher(root, new Vector3(1f, 0f, 0f), Vector3.zero, 15f);
+        var w = NewWatcher(root, new Vector3(1f, 0f, 0f), Vector3.zero, 8f);
 
         Assert.DoesNotThrow(w.Evaluate);
         Object.DestroyImmediate(root);
@@ -236,10 +259,10 @@ public class InterferenceStaticTests
     private static AudioClip LoadDesignClip() =>
         AssetDatabase.LoadAssetAtPath<AudioClip>(InterferenceStaticInstaller.ClipPath);
 
-    private static void AssignStaticClip(CabinAudioController controller, AudioClip clip)
+    private static void AssignInterferenceClip(CabinAudioController controller, AudioClip clip)
     {
         var serialized = new SerializedObject(controller);
-        serialized.FindProperty("staticInterferenceClip").objectReferenceValue = clip;
+        serialized.FindProperty("interferenceClip").objectReferenceValue = clip;
         serialized.ApplyModifiedProperties();
     }
 

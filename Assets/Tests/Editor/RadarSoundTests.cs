@@ -55,7 +55,7 @@ public class RadarSoundTests
         Assert.Greater(controller.RadarVolume, ReadVolume(controller, "ambientVolume"), "por encima del ambiente");
         Assert.Greater(controller.RadarVolume, ReadVolume(controller, "engineVolume"), "por encima del motor");
         Assert.Less(controller.RadarVolume, ReadVolume(controller, "alarmVolume"), "por debajo de la alarma");
-        Assert.Less(controller.RadarVolume, ReadVolume(controller, "deathVolume"), "por debajo de la muerte");
+        Assert.Less(controller.RadarVolume, controller.AlarmVolume, "por debajo de la alarma");
 
         Object.DestroyImmediate(go);
     }

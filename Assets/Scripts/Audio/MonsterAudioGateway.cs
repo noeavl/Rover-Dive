@@ -43,19 +43,6 @@ public static class MonsterAudioGateway
         PlayCount++;
     }
 
-    /// <summary>El monstruo destruye el vehículo (Reacción 5).</summary>
-    public static void MonsterDeath()
-    {
-        CabinAudioController audio = CabinAudioController.Instance;
-        if (audio == null)
-        {
-            return;
-        }
-
-        audio.PlayMonsterDeath();
-        PlayCount++;
-    }
-
     /// <summary>La roca se desactiva al destruir sus frutos (Acción 2).</summary>
     public static void RockBreak()
     {

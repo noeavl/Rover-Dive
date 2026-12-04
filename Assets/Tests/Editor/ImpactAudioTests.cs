@@ -149,7 +149,6 @@ public class ImpactAudioTests
         Assert.Greater(audio.ImpactVolume, ReadVolume("ambientVolume"), "por encima del ambiente");
         Assert.Greater(audio.ImpactVolume, ReadVolume("engineVolume"), "por encima del motor");
         Assert.Less(audio.ImpactVolume, audio.AlarmVolume, "sin tapar la alarma");
-        Assert.Less(audio.ImpactVolume, audio.MonsterDeathVolume, "sin tapar la muerte");
     }
 
     [Test]

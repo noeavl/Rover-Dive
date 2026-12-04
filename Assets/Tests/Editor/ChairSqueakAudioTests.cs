@@ -164,7 +164,6 @@ public class ChairSqueakAudioTests
         Assert.Less(audio.ChairSqueakVolume, audio.ChainRattleMinVolume, "por debajo de la cadena");
         Assert.Less(audio.ChairSqueakVolume, ReadVolume("impactVolume"), "por debajo del impacto");
         Assert.Less(audio.ChairSqueakVolume, audio.AlarmVolume, "sin tapar la alarma");
-        Assert.Less(audio.ChairSqueakVolume, audio.MonsterDeathVolume, "sin tapar la muerte");
     }
 
     [Test]

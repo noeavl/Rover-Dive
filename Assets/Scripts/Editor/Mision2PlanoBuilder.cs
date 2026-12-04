@@ -12,6 +12,9 @@ public static class Mision2PlanoBuilder
     public const string CollisionMeshPath = "Assets/Resources/Levels/" + Mision2PlanoLayout.LevelId + "_Collision.asset";
     public const string LaRocaMaterialPath = "Assets/Materials/Level/M_LaRoca.mat";
 
+    /// <summary>Loop de ambiente propio del nivel 2 (GDD 12): sustituye al ambiente base del AudioManager.</summary>
+    public const string AmbientLoopPath = "Assets/Audio/Ambient/ambient_loop_2.wav";
+
     // Basalto rojizo: La Roca se distingue de los peñascos grises a simple vista.
     private static readonly Color LaRocaColor = new Color(0.42f, 0.2f, 0.14f);
 
@@ -22,6 +25,16 @@ public static class Mision2PlanoBuilder
         Material rock = Mision1TutorialBuilder.EnsureRockMaterial();
         Material laRoca = EnsureLaRocaMaterial();
         AudioClip presence = AssetDatabase.LoadAssetAtPath<AudioClip>(Mision1TutorialBuilder.PresenceLoopPath);
+        AudioClip ambient = AssetDatabase.LoadAssetAtPath<AudioClip>(AmbientLoopPath);
+        if (ambient == null)
+        {
+            Debug.LogWarning($"[Mision2PlanoBuilder] No se encontró '{AmbientLoopPath}': el nivel usará el ambiente base.");
+        }
+        else
+        {
+            // El ambiente del nivel 2 es también su presencia lejana: es la misma cama, más grave y en 3D.
+            presence = ambient;
+        }
 
         GameObject monsterPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(MonsterBuilder.PrefabPath);
         if (monsterPrefab == null)
@@ -57,6 +70,7 @@ public static class Mision2PlanoBuilder
             terrainCollisionMesh: collisionMesh);
 
         AddNaturalAttractionPoints(level);
+        level.SetAmbientLoop(ambient);
 
         Mision1TutorialBuilder.EnsureFolder(Path.GetDirectoryName(PrefabPath));
         PrefabUtility.SaveAsPrefabAsset(level.gameObject, PrefabPath, out bool success);
