@@ -87,7 +87,6 @@ public static class CrankBuilder
         Material steel = EnergyTankBuilder.FinishOf("Assets/Pipes/Prefabs/PipeShort.prefab", 0);
         Material plateMat = EnergyTankBuilder.GetOrCreateFlatMaterial("M_Crank_Plate", new Color(0.13f, 0.14f, 0.15f), 0f, 0.1f, Color.black);
         Material gripMat = EnergyTankBuilder.GetOrCreateFlatMaterial("M_Crank_Grip", new Color(0.85f, 0.62f, 0.08f), 0f, 0.25f, new Color(0.30f, 0.20f, 0.01f));
-        Material arrowMat = EnergyTankBuilder.GetOrCreateFlatMaterial("M_Crank_Arrow", new Color(0.95f, 0.70f, 0.10f), 0f, 0.2f, new Color(0.55f, 0.36f, 0.02f));
 
         GameObject crank = new GameObject(CrankName);
 
@@ -112,13 +111,6 @@ public static class CrankBuilder
             new Vector3(0.07f, 0.15f, 0.07f), steel);
         EnergyTankBuilder.Piece(face, "Bushing", KitDisc, new Vector3(0f, 0f, 0.225f), discFacing,
             new Vector3(0.12f, 0.05f, 0.12f), steel);
-
-        // ── Chevrones antihorarios sobre la placa, fuera del aro ──
-        Transform arrows = EnergyTankBuilder.Group(face, "CounterClockwiseArrows", new Vector3(0f, 0f, 0.25f), Quaternion.identity);
-        float arrowRadius = RimRadius + 0.095f;
-        float[] arrowAngles = { 70f, 0f, -70f };
-        for (int i = 0; i < arrowAngles.Length; i++)
-            BuildChevron(arrows, "Chevron_" + i, arrowAngles[i], arrowRadius, arrowMat);
 
         // ── Rueda (pivote Wheel, gira sobre Z): aro poligonal, rayos, cubo y empuñadura ──
         Transform wheel = EnergyTankBuilder.Group(face, WheelName, new Vector3(0f, 0f, 0.15f), Quaternion.identity);
@@ -189,35 +181,5 @@ public static class CrankBuilder
         controller.ConfigureCrank(interactable, loopSource);
 
         return crank;
-    }
-
-    /// <summary>
-    /// Chevrón "›" (dos brazos) con la punta en el aro de radio <paramref name="radius"/>, apuntando en sentido
-    /// antihorario visto de frente: la tangente hacia ángulos decrecientes es (-cos θ, sen θ).
-    /// </summary>
-    private static void BuildChevron(Transform parent, string name, float angle, float radius, Material mat)
-    {
-        float rad = angle * Mathf.Deg2Rad;
-        Vector3 tip = new Vector3(Mathf.Sin(rad), Mathf.Cos(rad), 0f) * radius;
-        Vector3 forward = new Vector3(-Mathf.Cos(rad), Mathf.Sin(rad), 0f); // dirección antihoraria
-        Transform chevron = EnergyTankBuilder.Group(parent, name, tip, Quaternion.identity);
-
-        // Cola de la flecha: un trazo hacia atrás que la distingue de una simple escuadra.
-        Vector3 tail = -forward;
-        float tailAngle = Mathf.Atan2(tail.y, tail.x) * Mathf.Rad2Deg - 90f;
-        EnergyTankBuilder.Piece(chevron, "Shaft", KitBlock, tail * 0.06f, Quaternion.Euler(0f, 0f, tailAngle),
-            new Vector3(0.022f, 0.12f, 0.012f), mat);
-
-        const float armLength = 0.095f;
-        const float armThickness = 0.032f;
-        for (int side = -1; side <= 1; side += 2)
-        {
-            // Cada brazo sale hacia atrás desde la punta, abierto 40° a cada lado de la dirección de marcha.
-            Vector3 back = Quaternion.Euler(0f, 0f, side * 38f) * -forward;
-            Vector3 center = back * (armLength * 0.5f);
-            float zAngle = Mathf.Atan2(back.y, back.x) * Mathf.Rad2Deg - 90f;
-            EnergyTankBuilder.Piece(chevron, side < 0 ? "Arm_A" : "Arm_B", KitBlock, center, Quaternion.Euler(0f, 0f, zAngle),
-                new Vector3(armThickness, armLength, 0.012f), mat);
-        }
     }
 }

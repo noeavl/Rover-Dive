@@ -177,19 +177,26 @@ public class RearWallTests
     }
 
     [Test]
-    public void Crank_ChevronsPointCounterClockwiseAsSeenByThePlayer()
+    public void Crank_HasNoYellowArrows()
     {
-        Transform arrows = crank.transform.Find("Face/CounterClockwiseArrows");
-        Assert.IsNotNull(arrows);
-        Assert.AreEqual(3, arrows.childCount);
-        foreach (Transform chevron in arrows)
-        {
-            Vector2 tip = chevron.localPosition;
-            Vector2 arms = (Vector2)(chevron.Find("Arm_A").localPosition + chevron.Find("Arm_B").localPosition) * 0.5f;
-            Vector2 travel = -arms; // los brazos quedan detrás de la punta
-            float cross = tip.x * travel.y - tip.y * travel.x; // >0 = antihorario con +X a la derecha y +Y arriba
-            Assert.Greater(cross, 0f, $"{chevron.name} debe apuntar en sentido antihorario.");
-        }
+        Assert.IsNull(crank.transform.Find("Face/CounterClockwiseArrows"),
+            "La manivela ya no lleva chevrones amarillos: el giro se entiende por la rueda.");
+    }
+
+    [Test]
+    public void Prefabs_CrankAndSeesawHaveNoYellowArrows()
+    {
+        GameObject crankPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Crank.prefab");
+        Assert.IsNotNull(crankPrefab, "Crank.prefab debe existir");
+        Assert.IsNull(crankPrefab.transform.Find("Face/CounterClockwiseArrows"),
+            "Crank.prefab ya no debe contener CounterClockwiseArrows");
+
+        GameObject seesawPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/SeesawLever.prefab");
+        Assert.IsNotNull(seesawPrefab, "SeesawLever.prefab debe existir");
+        Assert.IsNull(seesawPrefab.transform.Find("Face/Chevron_Down"),
+            "SeesawLever.prefab ya no debe contener Chevron_Down");
+        Assert.IsNull(seesawPrefab.transform.Find("Face/Chevron_Down_Low"),
+            "SeesawLever.prefab ya no debe contener Chevron_Down_Low");
     }
 
     [Test]

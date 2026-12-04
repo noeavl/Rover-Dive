@@ -81,7 +81,6 @@ public static class SeesawLeverBuilder
         Material plateMat = EnergyTankBuilder.GetOrCreateFlatMaterial("M_Seesaw_Plate", new Color(0.13f, 0.14f, 0.15f), 0f, 0.1f, Color.black);
         Material slotMat = EnergyTankBuilder.GetOrCreateFlatMaterial("M_Seesaw_Slot", new Color(0.05f, 0.05f, 0.06f), 0f, 0.05f, Color.black);
         Material gripMat = EnergyTankBuilder.GetOrCreateFlatMaterial("M_Seesaw_Grip", new Color(0.85f, 0.62f, 0.08f), 0f, 0.25f, new Color(0.30f, 0.20f, 0.01f));
-        Material arrowMat = EnergyTankBuilder.GetOrCreateFlatMaterial("M_Seesaw_Arrow", new Color(0.95f, 0.70f, 0.10f), 0f, 0.2f, new Color(0.55f, 0.36f, 0.02f));
         Material markMat = EnergyTankBuilder.GetOrCreateFlatMaterial("M_Seesaw_Mark", new Color(0.72f, 0.74f, 0.76f), 0f, 0.2f, Color.black);
 
         GameObject lever = new GameObject(LeverName);
@@ -116,10 +115,6 @@ public static class SeesawLeverBuilder
                 new Vector3(0f, side * (Travel + 0.055f), SlotPlateZ - 0.03f), Quaternion.identity,
                 new Vector3(0.14f, 0.016f, 0.012f), markMat);
         }
-
-        // Chevrón hacia abajo junto a la ranura: el movimiento concluye en la parte de abajo (GDD 16.8.1).
-        BuildDownChevron(face, "Chevron_Down", new Vector3(0.115f, -Travel * 0.35f, SlotPlateZ - 0.03f), arrowMat);
-        BuildDownChevron(face, "Chevron_Down_Low", new Vector3(0.115f, -Travel * 0.95f, SlotPlateZ - 0.03f), arrowMat);
 
         // ── Empuñadura móvil: es el objeto interactuable y se desliza sobre su eje Y local ──
         Transform handle = EnergyTankBuilder.Group(face, HandleName, new Vector3(0f, -Travel, 0f), Quaternion.identity);
@@ -167,24 +162,5 @@ public static class SeesawLeverBuilder
         controller.ConfigureLever(interactable, clack);
 
         return lever;
-    }
-
-    /// <summary>Chevrón «v» de dos brazos apuntando hacia abajo, con la punta en <paramref name="tip"/>.</summary>
-    private static void BuildDownChevron(Transform parent, string name, Vector3 tip, Material mat)
-    {
-        Transform chevron = EnergyTankBuilder.Group(parent, name, tip, Quaternion.identity);
-
-        const float armLength = 0.055f;
-        const float armThickness = 0.018f;
-
-        for (int side = -1; side <= 1; side += 2)
-        {
-            // Cada brazo sube desde la punta, abierto 38° a cada lado de la vertical.
-            Vector3 back = Quaternion.Euler(0f, 0f, side * 38f) * Vector3.up;
-            Vector3 center = back * (armLength * 0.5f);
-            float zAngle = Mathf.Atan2(back.y, back.x) * Mathf.Rad2Deg - 90f;
-            EnergyTankBuilder.Piece(chevron, side < 0 ? "Arm_A" : "Arm_B", KitBlock, center, Quaternion.Euler(0f, 0f, zAngle),
-                new Vector3(armThickness, armLength, 0.012f), mat);
-        }
     }
 }
