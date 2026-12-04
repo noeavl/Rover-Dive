@@ -185,7 +185,14 @@ public class LeverPedestalTests
     [Test]
     public void SetupVehicleRootInScene_AddsPedestalsToBothConsoles()
     {
+        // Escena desechable propia: el sincronizador busca objetos por toda la escena cargada, así que
+        // no debe correr nunca sobre SampleScene.
+        Scene working = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        Assert.AreNotEqual("Assets/Scenes/SampleScene.unity", working.path,
+            "el sincronizador debe correr en una escena vacía, no sobre la escena guardada");
+
         GameObject synced = null;
+        GameObject gear = GearLeverBuilder.BuildConsoleHierarchy();
         try
         {
             synced = DirectionLeverBuilder.SetupVehicleRootInScene();
@@ -200,33 +207,71 @@ public class LeverPedestalTests
             var terrain = GameObject.Find("Ground_Terrain");
             if (terrain != null) Object.DestroyImmediate(terrain);
             if (synced != null) Object.DestroyImmediate(synced);
+            if (gear != null) Object.DestroyImmediate(gear);
         }
     }
 
     [Test]
     public void SampleScene_HasPedestalsUnderBothConsoles()
     {
-        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        VerifySavedSampleScenePedestals();
+    }
 
-        GameObject sceneVehicle = GameObject.Find("Rover_Vehicle");
-        Assert.IsNotNull(sceneVehicle, "SampleScene debe tener Rover_Vehicle");
+    /// <summary>
+    /// La comprobación de la escena no puede quedarse con SampleScene cargada: en esta clase hay pruebas
+    /// que crean objetos en la escena activa y, si la activa es la guardada, se destruyen objetos reales.
+    /// </summary>
+    [Test]
+    public void SceneCheck_LeavesTheCallerSceneLoaded()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-        Transform gearPedestal = sceneVehicle.transform.Find(LeverPedestalBuilder.GearPedestalName);
-        Transform directionPedestal = sceneVehicle.transform.Find(LeverPedestalBuilder.DirectionPedestalName);
+        VerifySavedSampleScenePedestals();
 
-        Assert.IsNotNull(gearPedestal, "la escena guardada debe tener el soporte de la consola de marchas");
-        Assert.IsNotNull(directionPedestal, "la escena guardada debe tener el soporte de la consola de dirección");
+        Assert.AreNotEqual("Assets/Scenes/SampleScene.unity", SceneManager.GetActiveScene().path,
+            "la comprobación de la escena no puede dejar SampleScene como escena activa");
+    }
 
-        foreach (Transform pedestal in new[] { gearPedestal, directionPedestal })
+    private static void VerifySavedSampleScenePedestals()
+    {
+        // La escena activa se devuelve como se encontró: el sincronizador y las pruebas de esta clase
+        // crean objetos en la escena activa, y dejar SampleScene cargada los destruiría de verdad.
+        string previousScene = SceneManager.GetActiveScene().path;
+        try
         {
-            Transform foot = pedestal.Find("Pedestal_Foot");
-            Assert.IsNotNull(foot, pedestal.name + " debe tener su plato de piso");
-            Assert.AreEqual(0.02f, LeverPedestalBuilder.FaceCenter(foot, false).y, 0.002f,
-                pedestal.name + " debe tocar el piso visible de la cabina");
-        }
+            EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
 
-        Transform gear = sceneVehicle.transform.Find("GearLeverConsole");
-        Assert.AreEqual(new Vector3(0.32f, 0.68f, 1.15f), gear.localPosition,
-            "la consola conserva su desplazamiento dentro de la cabina");
+            GameObject sceneVehicle = GameObject.Find("Rover_Vehicle");
+            Assert.IsNotNull(sceneVehicle, "SampleScene debe tener Rover_Vehicle");
+
+            Transform gearPedestal = sceneVehicle.transform.Find(LeverPedestalBuilder.GearPedestalName);
+            Transform directionPedestal = sceneVehicle.transform.Find(LeverPedestalBuilder.DirectionPedestalName);
+
+            Assert.IsNotNull(gearPedestal, "la escena guardada debe tener el soporte de la consola de marchas");
+            Assert.IsNotNull(directionPedestal, "la escena guardada debe tener el soporte de la consola de dirección");
+
+            foreach (Transform pedestal in new[] { gearPedestal, directionPedestal })
+            {
+                Transform foot = pedestal.Find("Pedestal_Foot");
+                Assert.IsNotNull(foot, pedestal.name + " debe tener su plato de piso");
+                Assert.AreEqual(0.02f, LeverPedestalBuilder.FaceCenter(foot, false).y, 0.002f,
+                    pedestal.name + " debe tocar el piso visible de la cabina");
+            }
+
+            Transform gear = sceneVehicle.transform.Find("GearLeverConsole");
+            Assert.AreEqual(new Vector3(0.32f, 0.68f, 1.15f), gear.localPosition,
+                "la consola conserva su desplazamiento dentro de la cabina");
+        }
+        finally
+        {
+            if (!string.IsNullOrEmpty(previousScene))
+            {
+                EditorSceneManager.OpenScene(previousScene, OpenSceneMode.Single);
+            }
+            else
+            {
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            }
+        }
     }
 }
