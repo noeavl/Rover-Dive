@@ -214,7 +214,13 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
         levelStarted = true;
 
         PlayLoopWithFade(ambientSource, ambientLoop, ambientVolume, ambientFadeIn, ref ambientFadeCo);
-        PlayLoopWithFade(cabinSource, cabinLoop, cabinVolume, cabinFadeIn, ref cabinFadeCo);
+
+        // El zumbido de cabina es equipo eléctrico: no arranca si el vehículo ya está apagado.
+        VehiclePowerController power = FindFirstObjectByType<VehiclePowerController>();
+        if (power == null || !power.IsShutdown)
+        {
+            PlayLoopWithFade(cabinSource, cabinLoop, cabinVolume, cabinFadeIn, ref cabinFadeCo);
+        }
 
         // El motor inicia apagado (Marcha N)
         if (engineSource != null)
@@ -1208,6 +1214,45 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     {
         engineRunning = false;
         FadeEngine(0f, true); // Fade out y luego Stop
+    }
+
+    /// <summary>
+    /// Corta el zumbido de cabina en seco con energía 0. El ambiente exterior sigue sonando: la cabina
+    /// se queda sin su ruido eléctrico, no sin el mundo.
+    /// </summary>
+    public void CutCabinLoop()
+    {
+        if (cabinFadeCo != null)
+        {
+            StopCoroutine(cabinFadeCo);
+            cabinFadeCo = null;
+        }
+
+        if (cabinSource != null)
+        {
+            cabinSource.volume = 0f;
+            cabinSource.Stop();
+        }
+    }
+
+    /// <summary>Devuelve el zumbido de cabina cuando la manivela restaura la energía.</summary>
+    public void ResumeCabinLoop()
+    {
+        if (!levelStarted || cabinSource == null || cabinLoop == null)
+        {
+            return;
+        }
+
+        if (Application.isPlaying)
+        {
+            PlayLoopWithFade(cabinSource, cabinLoop, cabinVolume, cabinFadeIn, ref cabinFadeCo);
+            return;
+        }
+
+        cabinSource.clip = cabinLoop;
+        cabinSource.loop = true;
+        cabinSource.volume = cabinVolume;
+        cabinSource.Play();
     }
 
     /// <summary>

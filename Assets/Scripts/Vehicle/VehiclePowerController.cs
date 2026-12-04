@@ -139,10 +139,12 @@ public class VehiclePowerController : MonoBehaviour
                 effectsManager.ClearActiveConsumptions();
             }
 
-            // 4. El motor calla de golpe: es la señal del apagado, sin interfaz nueva.
+            // 4. El motor calla de golpe: es la señal del apagado, sin interfaz nueva. El zumbido de cabina
+            //    también es eléctrico y se apaga con él; el ambiente exterior sigue.
             if (CabinAudioController.Instance != null)
             {
                 CabinAudioController.Instance.CutEngine();
+                CabinAudioController.Instance.CutCabinLoop();
             }
         }
         else
@@ -154,6 +156,7 @@ public class VehiclePowerController : MonoBehaviour
             if (CanOperate && CabinAudioController.Instance != null)
             {
                 CabinAudioController.Instance.SetMarcha(movementController != null ? movementController.CurrentMarcha : Marcha.N);
+                CabinAudioController.Instance.ResumeCabinLoop();
             }
         }
 
@@ -212,6 +215,13 @@ public class VehiclePowerController : MonoBehaviour
         isShutdown = energyController != null && ResolveShutdown(energyController.CurrentEnergy);
         stateApplied = true;
         PushState(isShutdown);
+
+        // Si el nivel arranca con el tanque vacío, el zumbido de cabina no debe quedar sonando aunque
+        // el AudioManager haya empezado antes que este controlador.
+        if (isShutdown && CabinAudioController.Instance != null)
+        {
+            CabinAudioController.Instance.CutCabinLoop();
+        }
     }
 
     /// <summary>
