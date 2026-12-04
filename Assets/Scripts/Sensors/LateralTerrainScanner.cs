@@ -248,14 +248,24 @@ public sealed class TerrainEdgeScan
 
             float a0 = angles[i];
             float a1 = angles[i + 1];
-            float min = Mathf.Min(a0, a1);
-            float max = Mathf.Max(a0, a1);
-            if (angle < min - 1e-3f || angle > max + 1e-3f)
+            // El ángulo del punto viene de Atan2 (−180..180) y las muestras pueden pasar de 180°
+            // (Izquierdo 250–330, Trasero 110–250). Se compara con el arco firmado más corto entre
+            // las dos muestras, no con un min/max crudo, para no perder el tramo que cruza ±180°.
+            float span = Mathf.DeltaAngle(a0, a1);
+            float toPoint = Mathf.DeltaAngle(a0, angle);
+            if (span >= 0f)
+            {
+                if (toPoint < -1e-3f || toPoint > span + 1e-3f)
+                {
+                    continue;
+                }
+            }
+            else if (toPoint > 1e-3f || toPoint < span - 1e-3f)
             {
                 continue;
             }
 
-            float t = Mathf.Abs(a1 - a0) < 1e-6f ? 0f : (angle - a0) / (a1 - a0);
+            float t = Mathf.Abs(span) < 1e-6f ? 0f : toPoint / span;
             float radius = Mathf.Lerp(coverageRadii[i], coverageRadii[i + 1], t);
             return distance <= radius;
         }

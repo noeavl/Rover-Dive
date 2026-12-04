@@ -59,4 +59,29 @@ public class TerrainEdgeScanCoverageTests
         TerrainEdgeScan scan = Scan(0f, 5f, 10f);
         Assert.IsFalse(scan.IsInCoverage(new Vector2(0f, 1f), 2.2f));
     }
+
+    [Test]
+    public void BetweenContiguousSamplesInLeftWindow_IsCovered()
+    {
+        TerrainEdgeScan scan = Scan(
+            250f, 255f, 260f, 265f, 270f, 275f, 280f, 285f, 290f, 295f,
+            300f, 305f, 310f, 315f, 320f, 325f, 330f);
+        float radians = 262.5f * Mathf.Deg2Rad;
+        Assert.IsTrue(
+            scan.IsInCoverage(new Vector2(Mathf.Sin(radians) * 10f, Mathf.Cos(radians) * 10f), 2.2f),
+            "262.5° cae entre 260° y 265°, dentro de la ventana izquierda");
+    }
+
+    [Test]
+    public void BetweenContiguousSamplesInRearHalf_IsCovered()
+    {
+        TerrainEdgeScan scan = Scan(
+            110f, 115f, 120f, 125f, 130f, 135f, 140f, 145f, 150f, 155f,
+            160f, 165f, 170f, 175f, 180f, 185f, 190f, 195f, 200f, 205f,
+            210f, 215f, 220f, 225f, 230f, 235f, 240f, 245f, 250f);
+        float radians = 202.5f * Mathf.Deg2Rad;
+        Assert.IsTrue(
+            scan.IsInCoverage(new Vector2(Mathf.Sin(radians) * 10f, Mathf.Cos(radians) * 10f), 2.2f),
+            "202.5° cae entre 200° y 205°, dentro del abanico trasero");
+    }
 }
