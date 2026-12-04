@@ -444,25 +444,16 @@ public class LeftSensorScreenViewTests
     }
 
     [Test]
-    public void MonsterMarker_OutsideTheLeftWindows_SticksToTheEdge_OnTheMonstersSide()
+    public void MonsterMarker_OutsideTheLeftWindows_IsHidden()
     {
-        // Fuera de las dos ventanas laterales (aquí, delante del vehículo) el monstruo no desaparece: se
-        // marca pegado al borde del mapa en su dirección, como la brújula de la meta, para que se vea
-        // siempre.
         AddFlatGround();
-        AddMonster(new Vector3(0f, 0f, 30f)); // delante: el hueco que el Izquierdo no mira
+        AddMonster(new Vector3(0f, 0f, 30f));
 
         leftScreen.BeginFocus();
         SolveWithPointer();
         view.Refresh();
 
-        Assert.IsTrue(view.IsMonsterMarkerVisible, "Fuera de las ventanas se marca en el borde");
-        Vector3 p = view.MonsterMarker.localPosition;
-        Rect bounds = view.MapClipBounds;
-        Assert.IsTrue(bounds.Contains(new Vector2(p.x, p.y)), "El punto nunca se sale del panel");
-        Assert.Greater(p.y, view.MapVehiclePosition.y, "Queda del lado del monstruo (delante)");
-        Assert.AreEqual(bounds.yMax - SensorMapView.MonsterMarkerRadius, p.y, 1e-3f, "Pegado al borde del mapa");
-        Assert.AreEqual(view.MapVehiclePosition.x, p.x, 1e-3f, "En la vertical del icono");
+        Assert.IsFalse(view.IsMonsterMarkerVisible, "Fuera de las ventanas se oculta");
     }
 
     [Test]
@@ -486,5 +477,70 @@ public class LeftSensorScreenViewTests
         view.Refresh();
         Assert.IsFalse(view.IsMonsterMarkerVisible, "Sin foco, todo apagado");
         Assert.IsNotNull(monster);
+    }
+
+    [Test]
+    public void MonsterMarker_BeyondTheEffectiveRange_IsHidden()
+    {
+        AddFlatGround();
+        AddMonster(new Vector3(-55f, 0f, 0f));
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+        Assert.IsFalse(view.IsMonsterMarkerVisible, "más allá del alcance efectivo no se marca");
+    }
+
+    [Test]
+    public void MonsterMarker_ReentersDuringTheSameScan()
+    {
+        AddFlatGround();
+        RearSensorMonster monster = AddMonster(new Vector3(-30f, 0f, 0f));
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible);
+
+        monster.transform.localPosition = new Vector3(0f, 0f, 30f);
+        view.Refresh();
+        Assert.IsFalse(view.IsMonsterMarkerVisible);
+
+        monster.transform.localPosition = new Vector3(-30f, 0f, 0f);
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible, "reaparece sin un nuevo escaneo");
+    }
+
+    [Test]
+    public void MonsterMarker_HidesWhenTheScanEnds()
+    {
+        AddFlatGround();
+        AddMonster(new Vector3(-30f, 0f, 0f));
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible);
+
+        sensors.TickSensors(14f);
+        view.Refresh();
+        Assert.IsFalse(view.IsMonsterMarkerVisible);
+    }
+
+    [Test]
+    public void MonsterMarker_AppearsWhenMonsterSpawnsAfterTheFirstRefresh()
+    {
+        AddFlatGround();
+        leftScreen.BeginFocus();
+        SolveWithPointer();
+        view.Refresh();
+        Assert.IsFalse(view.IsMonsterMarkerVisible);
+
+        var go = new GameObject("Monster_World_Test");
+        go.transform.SetParent(vehicleGO.transform, false);
+        go.transform.localPosition = new Vector3(-30f, 0f, 0f);
+        go.AddComponent<RearSensorMonster>();
+        // No se asigna view.Monster: la vista debe encontrarlo en la escena.
+
+        view.Refresh();
+        Assert.IsTrue(view.IsMonsterMarkerVisible, "el marcador aparece al reintentar la búsqueda");
+        Object.DestroyImmediate(go);
     }
 }

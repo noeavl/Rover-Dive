@@ -5,10 +5,10 @@ using UnityEngine;
 /// S3-08): pasa los puntos del terreno al plano del panel, coloca y recorta las barras del relleno y del
 /// contorno del sector, arma el área que el sensor puede escanear y cuenta lo que quedó a la vista.
 /// También construye y coloca en ejecución los dos marcadores de la pantalla: el triángulo blanco de la
-/// meta y el punto azul del monstruo, que se ve en su posición real dentro de la cobertura y pegado al
-/// borde del mapa cuando queda fuera. Solo dibuja: el rectángulo de recorte lo decide cada vista y se
-/// recibe como parámetro, porque el Izquierdo lo deriva del escáner y la escala mientras el Frente y el
-/// Trasero usan el rectángulo fijo del panel.
+/// meta y el punto azul del monstruo, que se ve en su posición real dentro de la cobertura y se oculta
+/// cuando queda fuera. Solo dibuja: el rectángulo de recorte lo decide cada vista y se recibe como
+/// parámetro, porque el Izquierdo lo deriva del escáner y la escala mientras el Frente y el Trasero usan
+/// el rectángulo fijo del panel.
 /// </summary>
 public static class SensorMapView
 {
@@ -656,16 +656,13 @@ public static class SensorMapView
     }
 
     /// <summary>
-    /// Coloca el punto azul del monstruo: en su <b>posición real</b> del mapa cuando
-    /// <paramref name="insideCoverage"/> es true y, cuando el monstruo queda fuera del área escaneada,
-    /// <b>pegado al borde</b> del rectángulo en su dirección —la misma regla que la brújula de la meta—
-    /// para que se vea siempre. En ambos casos el punto se corre hacia dentro lo justo para que el disco
-    /// completo quede dentro del panel. Lo oculta si el monstruo cae sobre el vehículo (no hay
-    /// dirección que dibujar). Devuelve true si quedó visible.
+    /// Coloca el punto azul del monstruo en su <b>posición real</b> del mapa cuando
+    /// <paramref name="insideCoverage"/> es true. Cuando es false, <b>oculta</b> el marcador: fuera de
+    /// la cobertura del escaneo no hay detección y el punto no se fija al borde. En ambos casos el disco
+    /// queda dentro del panel. Devuelve true si quedó visible.
     /// </summary>
     public static bool PlaceMonsterMarker(
         Transform marker,
-        Vector2 vehiclePosition,
         Vector2 monsterPoint,
         Rect bounds,
         bool insideCoverage)
@@ -675,41 +672,15 @@ public static class SensorMapView
             return false;
         }
 
-        Vector2 position;
-        if (insideCoverage)
+        if (!insideCoverage)
         {
-            // Dentro del área escaneada: el punto se marca donde el monstruo está de verdad. Si la
-            // cobertura llega más allá que el rectángulo del mapa, se recorta al borde para que el
-            // punto no se salga de la pantalla.
-            position = monsterPoint;
-        }
-        else
-        {
-            Vector2 delta = monsterPoint - vehiclePosition;
-            float distance = delta.magnitude;
-            if (distance < 1e-5f)
-            {
-                marker.gameObject.SetActive(false);
-                return false;
-            }
-
-            Vector2 direction = delta / distance;
-            Vector2 origin = new Vector2(
-                Mathf.Clamp(vehiclePosition.x, bounds.xMin, bounds.xMax),
-                Mathf.Clamp(vehiclePosition.y, bounds.yMin, bounds.yMax));
-            float reach = bounds.width + bounds.height;
-            if (!TryClipToBounds(origin, origin + direction * reach, bounds, out _, out Vector2 edge))
-            {
-                marker.gameObject.SetActive(false);
-                return false;
-            }
-
-            position = edge - direction * MonsterMarkerRadius;
+            marker.gameObject.SetActive(false);
+            return false;
         }
 
-        position = new Vector2(
-            ClampWithMargin(position.x, bounds.xMin, bounds.xMax, MonsterMarkerRadius),
-            ClampWithMargin(position.y, bounds.yMin, bounds.yMax, MonsterMarkerRadius));
+        Vector2 position = new Vector2(
+            ClampWithMargin(monsterPoint.x, bounds.xMin, bounds.xMax, MonsterMarkerRadius),
+            ClampWithMargin(monsterPoint.y, bounds.yMin, bounds.yMax, MonsterMarkerRadius));
 
         marker.localPosition = new Vector3(position.x, position.y, marker.localPosition.z);
         marker.gameObject.SetActive(true);

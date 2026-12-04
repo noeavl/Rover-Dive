@@ -9,7 +9,7 @@ using UnityEngine;
 /// mapa, centrado. El mapa muestra las dos ventanas laterales con el relleno del terreno transitable y
 /// el contorno de cada ventana, cortado en el hueco del frente y del abanico trasero; se sondea al
 /// iniciar cada escaneo. El monstruo se marca con un punto azul, en su posición real si cae dentro de
-/// alguna ventana y pegado al borde del mapa en su dirección si queda fuera. Sin energía o sin foco,
+/// alguna ventana y oculto si queda fuera. Sin energía o sin foco,
 /// todo apagado.
 /// </summary>
 public class LeftSensorScreenView : MonoBehaviour
@@ -289,8 +289,11 @@ public class LeftSensorScreenView : MonoBehaviour
         {
             if (monster == null && !monsterSearchAttempted)
             {
-                monsterSearchAttempted = true;
                 monster = FindFirstObjectByType<RearSensorMonster>();
+                if (monster != null)
+                {
+                    monsterSearchAttempted = true;
+                }
             }
 
             return monster;
@@ -498,6 +501,13 @@ public class LeftSensorScreenView : MonoBehaviour
         if (sensor.CurrentScanId != shownScanId || sensor.UpdateCountInCurrentScan != shownUpdateCount)
         {
             bool isInformationUpdate = sensor.CurrentScanId == shownScanId;
+            if (sensor.CurrentScanId != shownScanId)
+            {
+                // Nuevo escaneo: se olvida el monstruo anterior y se vuelve a resolver.
+                monster = null;
+                monsterSearchAttempted = false;
+            }
+
             shownScanId = sensor.CurrentScanId;
             shownUpdateCount = sensor.UpdateCountInCurrentScan;
 
@@ -650,11 +660,9 @@ public class LeftSensorScreenView : MonoBehaviour
 
     /// <summary>
     /// Dibuja el punto azul del monstruo: en su posición real del mapa si cae dentro de alguna de las dos
-    /// ventanas laterales y, si queda fuera, pegado al borde de <see cref="MapClipBounds"/> en su
-    /// dirección —la misma regla que la brújula de la meta— para que se vea siempre. El monstruo se busca
-    /// una vez; su posición se pasa al plano del vehículo con el escáner y de ahí al del panel. Solo se ve
-    /// mientras el mapa está visible (fuera del escaneo, sin energía o sin foco, oculto); sin monstruo no
-    /// se dibuja.
+    /// ventanas laterales y oculto si queda fuera. El monstruo se busca una vez; su posición se pasa al
+    /// plano del vehículo con el escáner y de ahí al del panel. Solo se ve mientras el mapa está visible
+    /// (fuera del escaneo, sin energía o sin foco, oculto); sin monstruo no se dibuja.
     /// </summary>
     private void DrawMonster()
     {
@@ -665,9 +673,7 @@ public class LeftSensorScreenView : MonoBehaviour
                 SensorMapView.FirstMapMaterial(sectorOutline, coverageDots, fillBars));
         }
 
-        RearSensorMonster target = Monster;
-        LateralTerrainScanner currentScanner = Scanner;
-        if (!IsMapVisible || monsterMarker == null || target == null || currentScanner == null)
+        if (!IsMapVisible || monsterMarker == null)
         {
             if (monsterMarker != null)
             {
@@ -677,9 +683,19 @@ public class LeftSensorScreenView : MonoBehaviour
             return;
         }
 
+        RearSensorMonster target = Monster;
+        LateralTerrainScanner currentScanner = Scanner;
+        if (target == null || currentScanner == null)
+        {
+            monsterMarker.gameObject.SetActive(false);
+            return;
+        }
+
         Vector3 local = currentScanner.transform.InverseTransformPoint(target.transform.position);
         Vector2 point = SensorMapView.MapPoint(mapVehiclePosition, mapScale, new Vector2(local.x, local.z));
-        SensorMapView.PlaceMonsterMarker(monsterMarker, mapVehiclePosition, point, MapClipBounds, currentScanner.IsInCoverage(local));
+        bool inside = CurrentScan != null
+            && CurrentScan.IsInCoverage(new Vector2(local.x, local.z), currentScanner.InnerRadius);
+        SensorMapView.PlaceMonsterMarker(monsterMarker, point, MapClipBounds, inside);
     }
 
     /// <summary>True si alguna barra activa tiene extremos fuera del rectángulo del mapa.</summary>
