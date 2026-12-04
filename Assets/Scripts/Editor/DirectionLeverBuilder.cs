@@ -399,6 +399,10 @@ public static class DirectionLeverBuilder
             soGearTrans.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(gearConsole.transform);
 
+            // El soporte al piso se cuelga del vehículo, no de la consola inclinada.
+            LeverPedestalBuilder.EnsurePedestal(
+                vehicleRoot.transform, gearConsole.transform, LeverPedestalBuilder.GearPedestalName);
+
             Transform gearMoving = gearConsole.transform.Find("Moving_Lever");
             if (gearMoving != null)
             {
@@ -544,6 +548,9 @@ public static class DirectionLeverBuilder
 
         PrefabUtility.RecordPrefabInstancePropertyModifications(dirConsole.transform);
         EditorUtility.SetDirty(dirConsole.transform);
+
+        LeverPedestalBuilder.EnsurePedestal(
+            vehicleRoot.transform, dirConsole.transform, LeverPedestalBuilder.DirectionPedestalName);
 
         // 5. Configurar VehicleMovementController
         VehicleMovementController movement = vehicleRoot.GetComponent<VehicleMovementController>();
