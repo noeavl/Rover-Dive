@@ -258,8 +258,11 @@ public class FrontSensorScreenView : MonoBehaviour
         {
             if (monster == null && !monsterSearchAttempted)
             {
-                monsterSearchAttempted = true;
                 monster = FindFirstObjectByType<RearSensorMonster>();
+                if (monster != null)
+                {
+                    monsterSearchAttempted = true;
+                }
             }
 
             return monster;
@@ -519,6 +522,10 @@ public class FrontSensorScreenView : MonoBehaviour
 
         if (sensor.CurrentScanId != shownScanId)
         {
+            // Nuevo escaneo: se olvida el monstruo anterior y se vuelve a resolver.
+            monster = null;
+            monsterSearchAttempted = false;
+
             // Primer trazado de un escaneo: el terreno se sondea una sola vez y la línea del borde
             // aparece directa, sin parpadeo (S3-07).
             shownScanId = sensor.CurrentScanId;
@@ -738,11 +745,10 @@ public class FrontSensorScreenView : MonoBehaviour
     }
 
     /// <summary>
-    /// Dibuja el punto azul del monstruo: en su posición real del mapa si cae dentro del cono frontal y,
-    /// si queda fuera, pegado al borde de <see cref="mapBounds"/> en su dirección —la misma regla que la
-    /// brújula de la meta— para que se vea siempre. El monstruo se busca una vez; su posición se pasa al
-    /// plano del vehículo con el escáner y de ahí al del panel. Solo se ve mientras el mapa está visible
-    /// (fuera del escaneo, sin energía o sin foco, oculto); sin monstruo no se dibuja.
+    /// Dibuja el punto azul del monstruo: en su posición real del mapa si cae dentro del cono frontal y
+    /// oculto si queda fuera. El monstruo se busca una vez; su posición se pasa al plano del vehículo con
+    /// el escáner y de ahí al del panel. Solo se ve mientras el mapa está visible (fuera del escaneo, sin
+    /// energía o sin foco, oculto); sin monstruo no se dibuja.
     /// </summary>
     private void DrawMonster()
     {
@@ -753,9 +759,7 @@ public class FrontSensorScreenView : MonoBehaviour
                 SensorMapView.FirstMapMaterial(sectorOutline, coverageDots, fillBars));
         }
 
-        RearSensorMonster target = Monster;
-        FrontTerrainScanner currentScanner = Scanner;
-        if (!IsMapVisible || monsterMarker == null || target == null || currentScanner == null)
+        if (!IsMapVisible || monsterMarker == null)
         {
             if (monsterMarker != null)
             {
@@ -765,9 +769,19 @@ public class FrontSensorScreenView : MonoBehaviour
             return;
         }
 
+        RearSensorMonster target = Monster;
+        FrontTerrainScanner currentScanner = Scanner;
+        if (target == null || currentScanner == null)
+        {
+            monsterMarker.gameObject.SetActive(false);
+            return;
+        }
+
         Vector3 local = currentScanner.transform.InverseTransformPoint(target.transform.position);
         Vector2 point = SensorMapView.MapPoint(mapVehiclePosition, mapScale, new Vector2(local.x, local.z));
-        SensorMapView.PlaceMonsterMarker(monsterMarker, mapVehiclePosition, point, mapBounds, currentScanner.IsInCoverage(local));
+        bool inside = CurrentScan != null
+            && CurrentScan.IsInCoverage(new Vector2(local.x, local.z), currentScanner.InnerRadius);
+        SensorMapView.PlaceMonsterMarker(monsterMarker, point, mapBounds, inside);
     }
 
     /// <summary>
