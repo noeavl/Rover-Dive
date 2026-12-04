@@ -9,7 +9,7 @@ using UnityEngine;
 /// mapa, centrado. El mapa muestra las dos ventanas laterales con el relleno del terreno transitable y
 /// el contorno de cada ventana, cortado en el hueco del frente y del abanico trasero; se sondea al
 /// iniciar cada escaneo. El monstruo se marca con un punto azul, en su posición real si cae dentro de
-/// alguna ventana y pegado al borde del mapa en su dirección si queda fuera. Sin energía o sin foco,
+/// alguna ventana y oculto si queda fuera. Sin energía o sin foco,
 /// todo apagado.
 /// </summary>
 public class LeftSensorScreenView : MonoBehaviour
@@ -650,11 +650,9 @@ public class LeftSensorScreenView : MonoBehaviour
 
     /// <summary>
     /// Dibuja el punto azul del monstruo: en su posición real del mapa si cae dentro de alguna de las dos
-    /// ventanas laterales y, si queda fuera, pegado al borde de <see cref="MapClipBounds"/> en su
-    /// dirección —la misma regla que la brújula de la meta— para que se vea siempre. El monstruo se busca
-    /// una vez; su posición se pasa al plano del vehículo con el escáner y de ahí al del panel. Solo se ve
-    /// mientras el mapa está visible (fuera del escaneo, sin energía o sin foco, oculto); sin monstruo no
-    /// se dibuja.
+    /// ventanas laterales y oculto si queda fuera. El monstruo se busca una vez; su posición se pasa al
+    /// plano del vehículo con el escáner y de ahí al del panel. Solo se ve mientras el mapa está visible
+    /// (fuera del escaneo, sin energía o sin foco, oculto); sin monstruo no se dibuja.
     /// </summary>
     private void DrawMonster()
     {

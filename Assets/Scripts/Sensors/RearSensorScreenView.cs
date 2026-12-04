@@ -8,8 +8,8 @@ using UnityEngine;
 /// línea amarilla del borde que tocó cada rayo y el icono del vehículo. Sin leyenda: el estado del
 /// borde se lee en el relleno, el contorno y la línea amarilla, no en un texto. El
 /// <see cref="RearSensorMonster"/> se marca con un punto azul que sigue su
-/// posición cada cuadro: en su sitio real del mapa si cae dentro de la cobertura y pegado al borde del
-/// mapa en su dirección si queda fuera, para que se vea siempre. El terreno se sondea solo al iniciar
+/// posición cada cuadro: en su sitio real del mapa si cae dentro de la cobertura y oculto si queda
+/// fuera. El terreno se sondea solo al iniciar
 /// cada escaneo: las actualizaciones de 40 fps del Sensor Trasero
 /// (<see cref="SensorBase.UpdateCountInCurrentScan"/>) no vuelven a sondear el terreno, solo hacen
 /// parpadear la línea del borde (S3-07), igual que en el Izquierdo. Sin energía o sin foco, todo
@@ -524,10 +524,9 @@ public class RearSensorScreenView : MonoBehaviour
 
     /// <summary>
     /// Pinta el punto azul del monstruo mientras el mapa está visible: en su posición real del mapa si
-    /// cae dentro de la cobertura trasera y, si queda fuera, pegado al borde del mapa en su dirección
-    /// —la misma regla que la brújula de la meta— para que se vea siempre. El marcador sigue al
-    /// monstruo cada cuadro sin volver a sondear el terreno: solo consulta si su posición local cae
-    /// dentro de la cobertura. Sin monstruo, sin escáner o con el mapa oculto no se dibuja.
+    /// cae dentro de la cobertura trasera y oculto si queda fuera. El marcador sigue al monstruo cada
+    /// cuadro sin volver a sondear el terreno: solo consulta si su posición local cae dentro de la
+    /// cobertura. Sin monstruo, sin escáner o con el mapa oculto no se dibuja.
     /// </summary>
     private void DrawMonster()
     {

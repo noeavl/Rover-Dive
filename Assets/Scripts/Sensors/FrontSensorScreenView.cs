@@ -738,11 +738,10 @@ public class FrontSensorScreenView : MonoBehaviour
     }
 
     /// <summary>
-    /// Dibuja el punto azul del monstruo: en su posición real del mapa si cae dentro del cono frontal y,
-    /// si queda fuera, pegado al borde de <see cref="mapBounds"/> en su dirección —la misma regla que la
-    /// brújula de la meta— para que se vea siempre. El monstruo se busca una vez; su posición se pasa al
-    /// plano del vehículo con el escáner y de ahí al del panel. Solo se ve mientras el mapa está visible
-    /// (fuera del escaneo, sin energía o sin foco, oculto); sin monstruo no se dibuja.
+    /// Dibuja el punto azul del monstruo: en su posición real del mapa si cae dentro del cono frontal y
+    /// oculto si queda fuera. El monstruo se busca una vez; su posición se pasa al plano del vehículo con
+    /// el escáner y de ahí al del panel. Solo se ve mientras el mapa está visible (fuera del escaneo, sin
+    /// energía o sin foco, oculto); sin monstruo no se dibuja.
     /// </summary>
     private void DrawMonster()
     {
