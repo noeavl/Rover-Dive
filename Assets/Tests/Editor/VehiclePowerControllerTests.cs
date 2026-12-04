@@ -502,6 +502,29 @@ public class VehiclePowerControllerTests
     }
 
     [Test]
+    public void Shutdown_RefusesScreenFocusEvenWithoutTheManualFlag()
+    {
+        Drain();
+        look.ManualActionsOnly = false;   // simula una referencia de cámara perdida
+
+        Assert.IsFalse(look.EnterScreenFocus(ScreenOf(SensorType.Trasero)),
+            "Una pantalla sin energía no puede enfocarse aunque falte la bandera de acciones manuales.");
+    }
+
+    [Test]
+    public void Shutdown_UnpoweredScreenIsNeverHoverableEvenWithoutTheManualFlag()
+    {
+        Drain();
+        look.ManualActionsOnly = false;
+
+        CabinCameraLook.ResolvePointerTarget(ScreenOf(SensorType.Trasero).GetComponentInChildren<Collider>(), false,
+            out CabinInteractable target, out SensorScreen screen);
+
+        Assert.IsNull(screen, "Una pantalla sin energía no se resalta nunca.");
+        Assert.IsNull(target);
+    }
+
+    [Test]
     public void ManualActionsOnly_NeverResolvesASensorScreen()
     {
         Drain();

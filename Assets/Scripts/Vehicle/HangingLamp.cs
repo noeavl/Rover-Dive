@@ -393,6 +393,10 @@ public class HangingLamp : MonoBehaviour
 
         // La cadena suena con el mece del foco (S6-03); el disparador vive con el ancla y muere con ella.
         anchor.AddComponent<HangingLampRattle>().Configure(lamp);
+
+        // El foco se apaga por completo con energía 0 y vuelve con la manivela.
+        LampPower lampPower = root.gameObject.AddComponent<LampPower>();
+        lampPower.Configure(vehicle.GetComponent<VehiclePowerController>());
         return lamp;
     }
 }

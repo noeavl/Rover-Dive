@@ -10,6 +10,9 @@ public class CabinInteriorLightTests
 {
     private GameObject vehicle;
     private HangingLamp lamp;
+    private VehicleEnergyController energy;
+    private VehicleEnergySettings energySettings;
+    private VehiclePowerController power;
 
     [SetUp]
     public void SetUp()
@@ -18,6 +21,16 @@ public class CabinInteriorLightTests
         vehicle.transform.position = new Vector3(-1700f, 0f, -1700f);
         var body = vehicle.AddComponent<Rigidbody>();
         body.useGravity = false;
+
+        energy = vehicle.AddComponent<VehicleEnergyController>();
+        energySettings = ScriptableObject.CreateInstance<VehicleEnergySettings>();
+        energy.Settings = energySettings;
+        energy.Initialize();
+
+        power = vehicle.AddComponent<VehiclePowerController>();
+        power.EnergyController = energy;
+        power.ResolveDependencies();
+
         lamp = HangingLamp.CreatePlaceholder(body, vehicle.transform.position + Vector3.up * 2f, 1.55f);
     }
 
@@ -32,6 +45,42 @@ public class CabinInteriorLightTests
         if (vehicle != null)
         {
             Object.DestroyImmediate(vehicle);
+        }
+
+        if (energySettings != null)
+        {
+            Object.DestroyImmediate(energySettings);
+        }
+    }
+
+    [Test]
+    public void LampGoesCompletelyDarkWhenEnergyTankIsEmpty()
+    {
+        energy.ConsumeExternal(energy.MaxEnergy);
+        power.Evaluate();
+
+        Assert.IsTrue(power.IsShutdown, "Precondición: el tanque llegó a 0 y el vehículo se apagó.");
+        Light[] lights = lamp.LampBody.GetComponentsInChildren<Light>(true);
+        Assert.Greater(lights.Length, 0, "El foco debe tener luces.");
+        foreach (Light light in lights)
+        {
+            Assert.AreEqual(0f, light.intensity, 1e-4f,
+                $"'{light.name}' debe apagarse por completo con el tanque vacío.");
+        }
+    }
+
+    [Test]
+    public void LampComesBackWhenEnergyReturns()
+    {
+        energy.ConsumeExternal(energy.MaxEnergy);
+        power.Evaluate();
+        energy.RestoreEnergy(74f);
+        power.Evaluate();
+
+        Assert.IsFalse(power.IsShutdown);
+        foreach (Light light in lamp.LampBody.GetComponentsInChildren<Light>(true))
+        {
+            Assert.Greater(light.intensity, 0f, $"'{light.name}' debe volver a encenderse.");
         }
     }
 

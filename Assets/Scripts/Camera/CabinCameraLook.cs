@@ -431,6 +431,11 @@ public class CabinCameraLook : MonoBehaviour
 
         if (interactable == null)
             target = hitCollider.GetComponentInParent<ICabinFocusTarget>();
+
+        // Una pantalla sin energía no se resalta ni se enfoca jamás: la comprobación no depende de
+        // que el controlador de energía haya llegado a marcar manualActionsOnly.
+        if (target is SensorScreen screen && !screen.IsPowered)
+            target = null;
     }
 
     /// <summary>
@@ -511,6 +516,11 @@ public class CabinCameraLook : MonoBehaviour
     public bool EnterFocus(ICabinFocusTarget instrument)
     {
         if (instrument == null || IsAtScreen || dragged != null)
+            return false;
+
+        // Segunda línea de defensa: una pantalla sin energía no se abre aunque la bandera de acciones
+        // manuales no haya llegado (referencia perdida o estado a medio aplicar).
+        if (instrument is SensorScreen unpoweredScreen && !unpoweredScreen.IsPowered)
             return false;
 
         if (manualActionsOnly && !instrument.WorksWithoutPower)
