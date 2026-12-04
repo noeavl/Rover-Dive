@@ -16,6 +16,7 @@ public sealed class TerrainEdgeScan
     private readonly float[] fillRadii;
     private readonly TerrainKind[] edgeKinds;
     private readonly float contiguousAngleStep;
+    private readonly float innerRadius;
     private readonly List<KeyValuePair<Vector2, Vector2>> contour = new List<KeyValuePair<Vector2, Vector2>>();
 
     /// <summary>Segmentos de la única cota que se conserva: la de la orilla más cercana.</summary>
@@ -28,6 +29,7 @@ public sealed class TerrainEdgeScan
         this.edgeDistances = edgeDistances;
         this.edgeKinds = edgeKinds;
         this.contiguousAngleStep = contiguousAngleStep;
+        this.innerRadius = innerRadius;
 
         // Agrupa las muestras con borde en cadenas contiguas (una por cada caída/desnivel). Una cadena
         // nunca cruza un salto mayor que el paso angular: el Izquierdo barre dos ventanas laterales y
@@ -147,6 +149,9 @@ public sealed class TerrainEdgeScan
     /// <summary>Cantidad de direcciones sondeadas.</summary>
     public int SampleCount => angles.Length;
 
+    /// <summary>Radio interior (m) del barrido: por dentro no hay cobertura.</summary>
+    public float InnerRadius => innerRadius;
+
     /// <summary>Cantidad de direcciones en las que se encontró el borde del terreno firme.</summary>
     public int EdgeSampleCount { get; }
 
@@ -209,6 +214,53 @@ public sealed class TerrainEdgeScan
         }
 
         return Mathf.Abs(Mathf.DeltaAngle(angles[first], angles[second])) <= contiguousAngleStep + 1e-3f;
+    }
+
+    /// <summary>
+    /// True si el punto (plano local del vehículo) cae dentro de la cobertura del barrido: fuera del radio
+    /// interior, en un ángulo cubierto por una muestra o por el tramo contiguo entre dos muestras, y a una
+    /// distancia no mayor que el alcance interpolado de ese tramo. Los huecos entre ventanas no se rellenan.
+    /// </summary>
+    public bool IsInCoverage(Vector2 localPoint, float innerRadius)
+    {
+        float distance = localPoint.magnitude;
+        if (distance < innerRadius)
+        {
+            return false;
+        }
+
+        float angle = Mathf.Atan2(localPoint.x, localPoint.y) * Mathf.Rad2Deg;
+
+        for (int i = 0; i < SampleCount; i++)
+        {
+            if (Mathf.Abs(Mathf.DeltaAngle(angles[i], angle)) <= 1e-3f)
+            {
+                return distance <= coverageRadii[i];
+            }
+        }
+
+        for (int i = 0; i + 1 < SampleCount; i++)
+        {
+            if (!IsContiguousWith(i, i + 1))
+            {
+                continue;
+            }
+
+            float a0 = angles[i];
+            float a1 = angles[i + 1];
+            float min = Mathf.Min(a0, a1);
+            float max = Mathf.Max(a0, a1);
+            if (angle < min - 1e-3f || angle > max + 1e-3f)
+            {
+                continue;
+            }
+
+            float t = Mathf.Abs(a1 - a0) < 1e-6f ? 0f : (angle - a0) / (a1 - a0);
+            float radius = Mathf.Lerp(coverageRadii[i], coverageRadii[i + 1], t);
+            return distance <= radius;
+        }
+
+        return false;
     }
 
     /// <summary>
