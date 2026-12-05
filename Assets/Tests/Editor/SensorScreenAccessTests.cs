@@ -291,10 +291,11 @@ public class SensorScreenAccessTests
     [Test]
     public void ExitButton_ReturnsToWall_CentersReticle_AndKeepsScanRunning()
     {
-        // Pantalla con el minijuego provisional (el Frente usa su minijuego real desde S3-04).
+        // Pantalla con el minijuego de memoria del Derecho.
         SensorScreen front = ScreenOf(SensorType.Derecho);
         SensorBase sensor = sensors.GetSensor(SensorType.Derecho);
         EnterAndArrive(front);
+        Assert.IsTrue(front.StartMinigameAttempt());
         SolveRight(MinigameOf(front));
         Assert.IsTrue(sensor.IsScanActive);
 
@@ -356,6 +357,8 @@ public class SensorScreenAccessTests
         RightSensorMinigame minigame = MinigameOf(front);
 
         EnterAndArrive(front);
+        Assert.IsFalse(minigame.IsActive, "El juego espera a que el jugador pulse JUGAR");
+        Assert.IsTrue(front.StartMinigameAttempt());
         Assert.IsTrue(minigame.IsActive);
         ExitAndArrive();
 
@@ -364,6 +367,8 @@ public class SensorScreenAccessTests
         Assert.AreEqual(0, sensor.CurrentScanId);
 
         EnterAndArrive(front);
+        Assert.IsFalse(minigame.IsActive, "Al volver, espera otra vez el botón JUGAR");
+        Assert.IsTrue(front.StartMinigameAttempt());
         Assert.IsTrue(minigame.IsActive, "Nuevo intento al volver");
         Assert.AreEqual(2, minigame.AttemptsGenerated);
 

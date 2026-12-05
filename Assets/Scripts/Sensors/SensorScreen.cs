@@ -418,7 +418,7 @@ public class SensorScreen : MonoBehaviour, ICabinFocusTarget
             return;
         }
 
-        if (!current.IsActive && sensor.CanStartMinigame)
+        if (!current.IsActive && sensor.CanStartMinigame && sensor.StartsMinigameOnFocus)
         {
             current.Begin();
         }
@@ -428,6 +428,25 @@ public class SensorScreen : MonoBehaviour, ICabinFocusTarget
     public void RefreshAttempt()
     {
         EnsureMinigameAttempt();
+    }
+
+    /// <summary>Empieza un intento por orden del jugador (el botón JUGAR). Devuelve false si no procede.</summary>
+    public bool StartMinigameAttempt()
+    {
+        ISensorMinigame current = Minigame;
+        SensorBase sensor = Sensor;
+        if (!IsFocused || current == null || sensor == null || !IsPowered)
+        {
+            return false;
+        }
+
+        if (current.IsActive || !sensor.CanStartMinigame)
+        {
+            return false;
+        }
+
+        current.Begin();
+        return true;
     }
 
     private void HandleMinigameSolved(float scanParameter)

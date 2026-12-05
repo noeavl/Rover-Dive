@@ -27,6 +27,9 @@ public class RightSensor : SensorBase
     public override bool CanStartMinigame => !IsScanActive && rechargeRemaining <= 0f;
 
     /// <inheritdoc/>
+    public override bool StartsMinigameOnFocus => false;
+
+    /// <inheritdoc/>
     public override bool ShowsScanCountdown => false;
 
     /// <summary>True mientras el sensor está sin señal por recarga.</summary>

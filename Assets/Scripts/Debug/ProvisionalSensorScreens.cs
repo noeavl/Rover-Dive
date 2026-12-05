@@ -296,8 +296,36 @@ public static class ProvisionalSensorScreens
 
             mapPanel.gameObject.SetActive(false);
 
+            // Botón JUGAR: el jugador decide cuándo empieza la memoria. Vive en su propio grupo, delante
+            // del display, y la vista lo apaga en cuanto arranca el intento o el sensor queda sin señal.
+            Transform buttonPanel = new GameObject("RightPlayButton").transform;
+            buttonPanel.SetParent(root, false);
+            buttonPanel.localPosition = new Vector3(0f, 0f, depth);
+            buttonPanel.localRotation = Quaternion.Euler(0f, 180f, 0f);
+
+            Color buttonColor = new Color(0.15f, 0.85f, 0.35f);
+            CreatePart(
+                buttonPanel,
+                "Button",
+                Vector3.zero,
+                new Vector3(0.24f, 0.09f, 0.004f),
+                buttonColor,
+                keepCollider: true,
+                emission: buttonColor);
+
+            TextMesh buttonLabel = CreateText(
+                buttonPanel,
+                "ButtonLabel",
+                new Vector3(0f, 0f, 0.004f),
+                Quaternion.identity,
+                0.028f);
+            buttonLabel.text = "JUGAR";
+            buttonLabel.color = Color.black;
+            buttonPanel.gameObject.SetActive(false);
+
             RightSensorScreenView view = root.gameObject.AddComponent<RightSensorScreenView>();
             view.Configure(minigame, screen, padPanel.gameObject, pads, mapPanel.gameObject, marker, origin, scale);
+            view.ConfigurePlayButton(buttonPanel.gameObject);
         }
 
     /// <summary>

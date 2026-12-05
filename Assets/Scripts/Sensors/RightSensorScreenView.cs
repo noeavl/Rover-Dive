@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 /// <summary>
 /// Vista de la pantalla del Sensor Derecho: mientras hay un intento dibuja los 9 pads de la cuadrícula
@@ -22,10 +23,30 @@ public class RightSensorScreenView : MonoBehaviour
     [SerializeField] private Transform vehicleMarker;
     [SerializeField] private Vector2 mapOrigin;
     [SerializeField] private float mapScale = 0.002f;
+    [SerializeField] private GameObject playButtonRoot;
 
     private MaterialPropertyBlock block;
     private LevelDefinition level;
     private Transform vehicle;
+
+    /// <summary>True mientras se ve el botón JUGAR.</summary>
+    public bool IsPlayButtonVisible => playButtonRoot != null && playButtonRoot.activeSelf;
+
+    /// <summary>Conecta la vista con el botón JUGAR construido por <see cref="ProvisionalSensorScreens"/>.</summary>
+    public void ConfigurePlayButton(GameObject button)
+    {
+        playButtonRoot = button;
+        if (playButtonRoot != null)
+        {
+            playButtonRoot.SetActive(false);
+        }
+    }
+
+    /// <summary>Pulsa el botón JUGAR. Devuelve true si arrancó el intento.</summary>
+    public bool PressPlay()
+    {
+        return screen != null && screen.StartMinigameAttempt();
+    }
 
     /// <summary>True mientras se ve la cuadrícula del minijuego.</summary>
     public bool IsMinigameVisible => minigameRoot != null && minigameRoot.activeSelf;
@@ -95,10 +116,17 @@ public class RightSensorScreenView : MonoBehaviour
         RightSensor sensor = screen != null ? screen.Sensor as RightSensor : null;
         bool revealing = focused && sensor != null && sensor.IsRevealingMap;
         bool playing = focused && !revealing && minigame != null && minigame.IsActive;
+        bool ready = focused && !revealing && sensor != null && sensor.CanStartMinigame
+            && (minigame == null || !minigame.IsActive);
 
         if (minigameRoot != null)
         {
             minigameRoot.SetActive(playing);
+        }
+
+        if (playButtonRoot != null)
+        {
+            playButtonRoot.SetActive(ready);
         }
 
         if (mapRoot != null)
@@ -132,9 +160,41 @@ public class RightSensorScreenView : MonoBehaviour
         Refresh();
     }
 
+    private void Update()
+    {
+        if (playButtonRoot == null || !playButtonRoot.activeSelf || Time.timeScale <= 0f)
+        {
+            return;
+        }
+
+        Mouse mouse = Mouse.current;
+        if (mouse == null || !mouse.leftButton.wasPressedThisFrame)
+        {
+            return;
+        }
+
+        Camera cam = Camera.main;
+        if (cam == null)
+        {
+            return;
+        }
+
+        Ray ray = cam.ScreenPointToRay(mouse.position.ReadValue());
+        RaycastHit[] hits = Physics.RaycastAll(ray, float.PositiveInfinity, ~0, QueryTriggerInteraction.Ignore);
+        foreach (RaycastHit hit in hits)
+        {
+            if (hit.collider.gameObject == playButtonRoot)
+            {
+                PressPlay();
+                return;
+            }
+        }
+    }
+
     private void HideContent()
     {
         if (minigameRoot != null) minigameRoot.SetActive(false);
+        if (playButtonRoot != null) playButtonRoot.SetActive(false);
         if (mapRoot != null) mapRoot.SetActive(false);
     }
 
