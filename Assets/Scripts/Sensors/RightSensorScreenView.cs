@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// Vista de la pantalla del Sensor Derecho: mientras hay un intento dibuja los 9 pads de la cuadrícula
 /// (color fijo por pad y el paso encendido en emisión); al resolver enseña el minimapa completo del nivel
-/// durante los 3 s que el sensor lo revela y mueve el marcador del vehículo a su posición real. El
+/// durante los 6 s que el sensor lo revela y mueve el marcador del vehículo a su posición real. El
 /// cartel «SIN SEÑAL» lo sigue dibujando <see cref="NoSignalScreenView"/>, que se calla mientras esta
 /// vista tiene contenido.
 /// </summary>

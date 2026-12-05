@@ -119,7 +119,7 @@ public class RightSensorScreenViewTests
         Assert.IsTrue(view.IsMapVisible);
         Assert.IsFalse(view.IsMinigameVisible);
         Assert.IsFalse(view.IsPlayButtonVisible);
-        Assert.AreEqual("3.0 s", counterLabel.text);
+        Assert.AreEqual("6.0 s", counterLabel.text);
     }
 
     [Test]
@@ -131,9 +131,9 @@ public class RightSensorScreenViewTests
 
         sensors.TickSensors(1f);
         view.Refresh();
-        Assert.AreEqual("2.0 s", counterLabel.text);
+        Assert.AreEqual("5.0 s", counterLabel.text);
 
-        sensors.TickSensors(2.2f);
+        sensors.TickSensors(5.2f);
         view.Refresh();
         Assert.AreEqual(string.Empty, counterLabel.text);
         Assert.IsFalse(view.IsMapVisible);

@@ -7,7 +7,7 @@ using Object = UnityEngine.Object;
 
 /// <summary>
 /// Sensor Derecho: 15 s sin señal tras un fallo y 60 s de recarga tras resolver, con la vista del
-/// mapa durante los primeros 3 s. El escaneo pasivo de 9 s y su única actualización no cambian.
+/// mapa durante los primeros 6 s. El escaneo pasivo de 9 s y su única actualización no cambian.
 /// </summary>
 public class RightSensorLockoutTests
 {
@@ -61,25 +61,25 @@ public class RightSensorLockoutTests
     }
 
     [Test]
-    public void Solving_RevealsTheMapFor3Seconds_ThenLocksTheSensorFor60()
+    public void Solving_RevealsTheMapFor6Seconds_ThenLocksTheSensorFor60()
     {
         Assert.IsTrue(sensor.NotifyMinigameCompleted());
         Assert.IsTrue(sensor.IsScanActive);
         Assert.IsTrue(sensor.IsRevealingMap);
         Assert.IsTrue(sensor.IsRecharging);
 
-        sensors.TickSensors(2.9f);
-        Assert.IsTrue(sensor.IsRevealingMap, "A los 2.9 s el mapa sigue visible");
+        sensors.TickSensors(5.9f);
+        Assert.IsTrue(sensor.IsRevealingMap, "A los 5.9 s el mapa sigue visible");
 
         sensors.TickSensors(0.2f);
         Assert.IsFalse(sensor.IsRevealingMap);
         Assert.IsFalse(sensor.CanStartMinigame);
         Assert.IsTrue(sensor.IsScanActive, "El escaneo pasivo sigue su curso de 9 s");
 
-        sensors.TickSensors(55.8f); // 58.9 s desde el acierto
+        sensors.TickSensors(53.8f); // 59.9 s desde el acierto
         Assert.IsTrue(sensor.IsRecharging);
 
-        sensors.TickSensors(1.2f); // 60.1 s
+        sensors.TickSensors(0.2f); // 60.1 s
         Assert.IsFalse(sensor.IsRecharging);
         Assert.IsFalse(sensor.IsScanActive);
         Assert.IsTrue(sensor.CanStartMinigame);
