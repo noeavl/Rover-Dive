@@ -120,6 +120,7 @@ public class SensorScreen : MonoBehaviour, ICabinFocusTarget
                 if (minigame != null)
                 {
                     minigame.Solved += HandleMinigameSolved;
+                    minigame.Failed += HandleMinigameFailed;
                     MinigameUiAudio.Attach(minigame);
                 }
             }
@@ -403,6 +404,7 @@ public class SensorScreen : MonoBehaviour, ICabinFocusTarget
         if (minigame != null)
         {
             minigame.Solved -= HandleMinigameSolved;
+            minigame.Failed -= HandleMinigameFailed;
             MinigameUiAudio.Detach(minigame);
         }
     }
@@ -416,7 +418,7 @@ public class SensorScreen : MonoBehaviour, ICabinFocusTarget
             return;
         }
 
-        if (!current.IsActive && !sensor.IsScanActive)
+        if (!current.IsActive && sensor.CanStartMinigame)
         {
             current.Begin();
         }
@@ -446,6 +448,17 @@ public class SensorScreen : MonoBehaviour, ICabinFocusTarget
         RefreshStatus();
     }
 
+    private void HandleMinigameFailed()
+    {
+        SensorBase sensor = Sensor;
+        if (sensor != null)
+        {
+            sensor.NotifyMinigameFailed();
+        }
+
+        RefreshStatus();
+    }
+
     private string DescribeState()
     {
         if (!IsPowered)
@@ -459,7 +472,7 @@ public class SensorScreen : MonoBehaviour, ICabinFocusTarget
             return "Sin sensor conectado";
         }
 
-        if (sensor.IsScanActive)
+        if (sensor.IsScanActive && sensor.ShowsScanCountdown)
         {
             float remaining = Mathf.Max(0f, sensor.TotalScanDuration - sensor.CurrentScanElapsedTime);
             return Format(remaining) + " s";
