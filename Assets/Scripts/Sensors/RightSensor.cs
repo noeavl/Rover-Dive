@@ -3,7 +3,7 @@ using UnityEngine;
 /// <summary>
 /// Sensor Derecho (scanner electromagnético pasivo, GDD 16.8.3). Mantiene el escaneo pasivo de 9 s con
 /// una única actualización informativa y añade el ciclo de la pantalla: tras resolver el minijuego de
-/// memoria enseña el mapa completo 6 s y queda 60 s sin señal; tras fallar, 15 s sin señal.
+/// memoria enseña el mapa completo 6 s y queda 90 s sin señal; tras fallar, 15 s sin señal.
 /// </summary>
 public class RightSensor : SensorBase
 {
@@ -14,7 +14,7 @@ public class RightSensor : SensorBase
     public const float FailureRechargeDuration = 15f;
 
     /// <summary>Segundos sin señal después de resolver (cuenta desde el acierto).</summary>
-    public const float RechargeDuration = 60f;
+    public const float RechargeDuration = 90f;
 
     private float rechargeRemaining;
     private float revealRemaining;
@@ -52,7 +52,7 @@ public class RightSensor : SensorBase
     }
 
     /// <summary>
-    /// Inicia el escaneo pasivo, enseña el mapa 6 s y arranca la recarga de 60 s.
+    /// Inicia el escaneo pasivo, enseña el mapa 6 s y arranca la recarga de 90 s.
     /// Devuelve false sin efectos secundarios si ya hay un escaneo activo.
     /// </summary>
     public override bool NotifyMinigameCompleted(float frontDistance = 0f)

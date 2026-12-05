@@ -137,7 +137,7 @@ public class RightSensorScreenTests
     }
 
     [Test]
-    public void AfterTheScanEnds_NoNewAttemptStartsWhileThe60sRechargeRuns()
+    public void AfterTheScanEnds_NoNewAttemptStartsWhileThe90sRechargeRuns()
     {
         screen.BeginFocus();
         Assert.IsTrue(screen.StartMinigameAttempt());
@@ -148,7 +148,7 @@ public class RightSensorScreenTests
 
         screen.RefreshAttempt();
 
-        Assert.IsFalse(minigame.IsActive, "La recarga de 60 s bloquea el minijuego");
+        Assert.IsFalse(minigame.IsActive, "La recarga de 90 s bloquea el minijuego");
         Assert.IsTrue(sensor.IsRecharging);
         Assert.IsFalse(screen.StartMinigameAttempt());
     }
