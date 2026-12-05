@@ -37,7 +37,7 @@ public static class Mision2PlanoLayout
     {
         get
         {
-            LevelRock laRoca = Config.rocks.First(r => r.kind == LevelRockKind.LaRoca);
+            LevelRock laRoca = Config.rocks.First(r => r.kind == LevelRockKind.LaRoca && r.size.x > 3.0f);
             return new Vector2Int(laRoca.col, laRoca.row);
         }
     }
