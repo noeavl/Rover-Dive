@@ -502,7 +502,7 @@ public class RearSensorScreenViewTests
     }
 
     [Test]
-    public void RearScreen_UsesTheRealMinigame_AndTheRightKeepsTheProvisionalOne()
+    public void RearScreen_UsesTheRealMinigame_AndTheRightUsesTheMemoryGame()
     {
         rearScreen.BeginFocus();
 
@@ -519,7 +519,9 @@ public class RearSensorScreenViewTests
 
         SensorScreen right = sensors.GetComponentsInChildren<SensorScreen>()
             .First(screen => screen.SensorType == SensorType.Derecho);
-        Assert.IsNotNull(right.GetComponent<ProvisionalSensorMinigame>(), "La pantalla Derecha conserva el provisional");
+        Assert.IsNotNull(right.GetComponent<RightSensorMinigame>(), "La pantalla Derecha usa el minijuego de memoria");
+        Assert.IsNotNull(right.GetComponent<RightSensorScreenView>(), "La pantalla Derecha usa su vista de mapa");
+        Assert.IsNull(right.GetComponent<ProvisionalSensorMinigame>());
     }
 
     [Test]

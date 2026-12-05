@@ -27,6 +27,17 @@ public abstract class SensorBase : MonoBehaviour
     /// <summary>True mientras el minijuego del escaneo en curso esté completado.</summary>
     public bool IsMinigameCompleted { get; protected set; }
 
+    /// <summary>True si el minijuego puede empezar ahora (falso durante un escaneo o una recarga).</summary>
+    public virtual bool CanStartMinigame => !IsScanActive;
+
+    /// <summary>True si la pantalla muestra la cuenta regresiva del escaneo como texto de estado.</summary>
+    public virtual bool ShowsScanCountdown => true;
+
+    /// <summary>Notifica que el intento del minijuego falló. Por defecto no cambia nada.</summary>
+    public virtual void NotifyMinigameFailed()
+    {
+    }
+
     /// <summary>Efectos registrados para el escaneo activo (null si no hay escaneo).</summary>
     public RegisteredEffects CurrentRegisteredEffects { get; protected set; }
 

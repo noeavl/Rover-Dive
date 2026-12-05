@@ -17,8 +17,32 @@ public class NoSignalScreenView : MonoBehaviour
     private MaterialPropertyBlock block;
     private AudioSource staticSource;
     private bool wasFocused;
+    private RightSensor rightSensor;
+    private bool rightResolved;
 
     private SensorScreen Screen => screen != null ? screen : (screen = GetComponentInParent<SensorScreen>());
+
+    /// <summary>
+    /// True si la pantalla del Derecho está mostrando la cuadrícula o el mapa: en ese caso la estática
+    /// y el cartel se callan para no tapar el contenido.
+    /// </summary>
+    private bool ShowsContent()
+    {
+        if (!rightResolved)
+        {
+            rightResolved = true;
+            SensorScreen owner = Screen;
+            rightSensor = owner != null ? owner.Sensor as RightSensor : null;
+        }
+
+        if (rightSensor == null)
+        {
+            return false;
+        }
+
+        ISensorMinigame game = Screen != null ? Screen.Minigame : null;
+        return rightSensor.IsRevealingMap || (game != null && game.IsActive);
+    }
 
     /// <summary>Conecta las referencias visuales (llamado desde ProvisionalSensorScreens).</summary>
     public void Configure(SensorScreen owner, TextMesh text, Renderer display, AudioClip clip)
@@ -56,7 +80,7 @@ public class NoSignalScreenView : MonoBehaviour
 
     private void LateUpdate()
     {
-        bool focused = IsFocused;
+        bool focused = IsFocused && !ShowsContent();
 
         if (focused && !wasFocused)
         {
