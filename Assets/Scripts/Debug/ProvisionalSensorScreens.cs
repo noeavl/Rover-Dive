@@ -234,7 +234,7 @@ public static class ProvisionalSensorScreens
 
     /// <summary>
     /// Panel del Sensor Derecho: los 9 pads de la cuadrícula viven en su grupo propio y el minimapa
-    /// completo del nivel es su hermano, oculto hasta que el sensor lo revela 3 s. El minimapa se arma
+    /// completo del nivel es su hermano, oculto hasta que el sensor lo revela 6 s. El minimapa se arma
     /// desde el mismo <see cref="LevelLayout"/> del nivel instalado, así que incluye suelo, rocas y meta
     /// sin mantener una segunda copia de los datos.
     /// </summary>
