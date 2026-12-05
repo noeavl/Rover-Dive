@@ -56,6 +56,11 @@ public class RightSensorScreenViewTests
         mapRoot.transform.SetParent(screenGO.transform, false);
         playButtonRoot = new GameObject("RightPlayButton");
         playButtonRoot.transform.SetParent(screenGO.transform, false);
+        playButtonRoot.transform.localPosition = new Vector3(0f, 0f, 0.6f);
+        var button = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        button.name = "Button";
+        button.transform.SetParent(playButtonRoot.transform, false);
+        button.transform.localScale = new Vector3(0.26f, 0.10f, 0.004f);
         playButtonRoot.SetActive(false);
         marker = new GameObject("VehicleMarker").transform;
         marker.SetParent(mapRoot.transform, false);
@@ -108,6 +113,20 @@ public class RightSensorScreenViewTests
         Assert.IsTrue(view.IsMapVisible);
         Assert.IsFalse(view.IsMinigameVisible);
         Assert.IsFalse(view.IsPlayButtonVisible);
+    }
+
+    [Test]
+    public void ClickOnPlayButton_StartsTheMinigame()
+    {
+        screen.BeginFocus();
+        view.Refresh();
+        Physics.SyncTransforms();
+
+        Vector3 origin = screen.transform.position + new Vector3(0f, 0f, 0.8f);
+        Ray ray = new Ray(origin, Vector3.back);
+
+        Assert.IsTrue(view.TryPressPlay(ray));
+        Assert.IsTrue(minigame.IsActive);
     }
 
     [Test]

@@ -48,6 +48,26 @@ public class RightSensorScreenView : MonoBehaviour
         return screen != null && screen.StartMinigameAttempt();
     }
 
+    /// <summary>Resuelve un rayo del puntero contra el botón JUGAR. Devuelve true si arrancó el intento.</summary>
+    public bool TryPressPlay(Ray ray)
+    {
+        if (playButtonRoot == null || !playButtonRoot.activeInHierarchy || Time.timeScale <= 0f)
+        {
+            return false;
+        }
+
+        RaycastHit[] hits = Physics.RaycastAll(ray, float.PositiveInfinity, ~0, QueryTriggerInteraction.Ignore);
+        foreach (RaycastHit hit in hits)
+        {
+            if (hit.collider != null && hit.collider.transform.IsChildOf(playButtonRoot.transform))
+            {
+                return PressPlay();
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>True mientras se ve la cuadrícula del minijuego.</summary>
     public bool IsMinigameVisible => minigameRoot != null && minigameRoot.activeSelf;
 
@@ -180,15 +200,7 @@ public class RightSensorScreenView : MonoBehaviour
         }
 
         Ray ray = cam.ScreenPointToRay(mouse.position.ReadValue());
-        RaycastHit[] hits = Physics.RaycastAll(ray, float.PositiveInfinity, ~0, QueryTriggerInteraction.Ignore);
-        foreach (RaycastHit hit in hits)
-        {
-            if (hit.collider.gameObject == playButtonRoot)
-            {
-                PressPlay();
-                return;
-            }
-        }
+        TryPressPlay(ray);
     }
 
     private void HideContent()
