@@ -25,13 +25,13 @@ public enum MemoryPadOutcome
     /// <summary>El pad no es el esperado: el intento falla.</summary>
     Failed,
 
-    /// <summary>Se completó la secuencia de 9 pads: el minijuego queda resuelto.</summary>
+    /// <summary>Se completó la secuencia de 7 pads: el minijuego queda resuelto.</summary>
     Solved
 }
 
 /// <summary>
 /// Minijuego del Sensor Derecho: memoria tipo Simón en una cuadrícula de 3×3 con cinco colores.
-/// La secuencia empieza con 3 pasos y crece uno por ronda hasta 9; repetir la de 9 resuelve.
+/// La secuencia empieza con 3 pasos y crece uno por ronda hasta 7; repetir la de 7 resuelve.
 /// Un pad equivocado falla el intento. El clic se resuelve con el raycast del mouse contra los
 /// colliders de los pads (<see cref="RightMemoryPad"/>), así que tocar fuera de la cuadrícula no cuenta.
 /// </summary>
@@ -50,7 +50,7 @@ public class RightSensorMinigame : MonoBehaviour, ISensorMinigame
     public const int StartingLength = 3;
 
     /// <summary>Longitud de la secuencia que resuelve el minijuego.</summary>
-    public const int MaxLength = 9;
+    public const int MaxLength = 7;
 
     /// <summary>Segundos que un pad permanece encendido por paso.</summary>
     public const float StepLitSeconds = 0.45f;

@@ -5,7 +5,7 @@ using UnityEngine;
 
 /// <summary>
 /// Sensor Derecho: juego de memoria 3×3 con cinco colores. La secuencia empieza en 3, crece de uno en
-/// uno hasta 9 y se resuelve al repetir la de 9.
+/// uno hasta 7 y se resuelve al repetir la de 7.
 /// </summary>
 public class RightSensorMinigameTests
 {
@@ -134,13 +134,15 @@ public class RightSensorMinigameTests
     }
 
     [Test]
-    public void RepeatingEveryRound_GrowsTheSequenceByOne_AndSolvesAtNine()
+    public void RepeatingEveryRound_GrowsTheSequenceByOne_AndSolvesAtSeven()
     {
         minigame.Begin();
+        int rounds = 0;
 
-        for (int length = RightSensorMinigame.StartingLength; length <= RightSensorMinigame.MaxLength; length++)
+        while (minigame.IsActive && rounds < 20)
         {
-            Assert.AreEqual(length, minigame.SequenceLength);
+            rounds++;
+            Assert.AreEqual(RightSensorMinigame.StartingLength + rounds - 1, minigame.SequenceLength);
             AdvanceToInput();
 
             var expected = minigame.Sequence.ToArray();
@@ -151,7 +153,8 @@ public class RightSensorMinigameTests
             }
         }
 
-        Assert.AreEqual(1, solvedCount, "Repetir la secuencia de 9 resuelve una sola vez");
+        Assert.AreEqual(5, rounds, "El minijuego dura cinco rondas: 3, 4, 5, 6 y 7");
+        Assert.AreEqual(1, solvedCount, "Repetir la secuencia de 7 resuelve una sola vez");
         Assert.AreEqual(0, failedCount);
         Assert.IsFalse(minigame.IsActive);
     }
