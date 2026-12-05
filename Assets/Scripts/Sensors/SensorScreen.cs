@@ -422,6 +422,12 @@ public class SensorScreen : MonoBehaviour, ICabinFocusTarget
         }
     }
 
+    /// <summary>Vuelve a evaluar si corresponde iniciar un intento (lo llama Update y las pruebas).</summary>
+    public void RefreshAttempt()
+    {
+        EnsureMinigameAttempt();
+    }
+
     private void HandleMinigameSolved(float scanParameter)
     {
         if (!IsFocused)
