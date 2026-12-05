@@ -108,7 +108,8 @@ public class Mision1TutorialTests
     [Test]
     public void Scenario3_ObstaclesCoverTheThreeSensors_AndNoRightSensor()
     {
-        Assert.GreaterOrEqual(layout.Rocks.Count(r => r.kind == LevelRockKind.Boulder), 4);
+        Assert.AreEqual(0, layout.Rocks.Count(r => r.kind == LevelRockKind.Boulder),
+            "Sin peñascos: el Nivel 1 ya no tiene rocas sueltas");
         Assert.GreaterOrEqual(layout.Rocks.Count(r => r.kind == LevelRockKind.Wall), 2);
         Assert.AreEqual(0, CountInteriorVoids(layout), "Sin hoyos: el nivel solo tiene borde y obstáculos");
         Assert.IsEmpty(layout.Ramps, "El nivel quedó plano: la Misión 1 ya no usa rampas");
