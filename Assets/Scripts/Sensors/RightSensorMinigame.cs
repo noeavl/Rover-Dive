@@ -184,7 +184,7 @@ public class RightSensorMinigame : MonoBehaviour, ISensorMinigame
     /// </summary>
     public MemoryPadOutcome SelectPad(int index)
     {
-        if (!IsActive || !IsInputOpen || index < 0 || index >= PadCount)
+        if (!IsActive || !IsInputOpen || index < 0 || index >= PadCount || Time.timeScale <= 0f)
         {
             return MemoryPadOutcome.Ignored;
         }
@@ -295,6 +295,12 @@ public class RightSensorMinigame : MonoBehaviour, ISensorMinigame
         if (!IsScreenFocused)
         {
             Abort();
+            return;
+        }
+
+        // La pausa y los menús de fin de nivel congelan el tiempo; sus clics no son pads.
+        if (Time.timeScale <= 0f)
+        {
             return;
         }
 

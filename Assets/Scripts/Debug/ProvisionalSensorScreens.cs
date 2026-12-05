@@ -10,9 +10,10 @@ using UnityEngine.Rendering;
 /// real (<see cref="ShapeClassificationMinigame"/>) en un grupo propio centrado en el display; al
 /// resolver, el minijuego desaparece y durante el escaneo se muestra solo el mapa topográfico del
 /// cono frontal, centrado (Tarea 4); la del Izquierdo, el patrón de puntos y el mapa de terreno firme
-/// (<see cref="LeftSensorMinigame"/>, S3-06); la del Trasero, las tres casillas numeradas y el mapa
-/// del terreno firme (<see cref="RearSensorMinigame"/>, S3-08). Solo la pantalla Derecha conserva el
-/// <see cref="ProvisionalSensorMinigame"/>. Se reemplaza cuando exista el modelo de cabina definitivo.
+/// <see cref="LeftSensorMinigame"/>, S3-06); la del Trasero, las tres casillas numeradas y el mapa
+/// del terreno firme (<see cref="RearSensorMinigame"/>, S3-08); la del Derecho, el juego de memoria
+/// 3×3 y el minimapa completo del nivel (<see cref="RightSensorMinigame"/> y
+/// <see cref="RightSensorScreenView"/>). Se reemplaza cuando exista el modelo de cabina definitivo.
 /// </summary>
 public static class ProvisionalSensorScreens
 {
@@ -163,7 +164,7 @@ public static class ProvisionalSensorScreens
         bool isLeft = type == SensorType.Izquierdo;
         bool isRear = type == SensorType.Trasero;
         bool isRight = type == SensorType.Derecho;
-        bool hasPanel = isFront || isLeft || isRear || isRight;
+        bool hasPanel = isFront || isLeft || isRear;
         float labelDepth = BezelDepth * 0.5f + 0.006f;
 
         // TextMesh se lee mirando a lo largo de su +Z: se gira para que el jugador (en +Z) lo lea.
@@ -220,7 +221,8 @@ public static class ProvisionalSensorScreens
             BuildRightPanel(root.transform, screen, rightMinigame, labelDepth);
         }
 
-        // Sensor Derecho (descartado): pantalla de "SIN SEÑAL" con estática.
+        // Sensor Derecho: la vista de memoria/minimapa convive con la pantalla de "SIN SEÑAL", que
+        // muestra la estática solo cuando el sensor está en recarga.
         if (type == SensorType.Derecho)
         {
             var noSignal = root.AddComponent<NoSignalScreenView>();
@@ -231,11 +233,11 @@ public static class ProvisionalSensorScreens
     }
 
     /// <summary>
-        /// Panel del Sensor Derecho: los 9 pads de la cuadrícula viven en su grupo propio y el minimapa
-        /// completo del nivel es su hermano, oculto hasta que el sensor lo revela 3 s. El minimapa se arma
-        /// desde el mismo <see cref="LevelLayout"/> del nivel instalado, así que incluye suelo, rocas y meta
-        /// sin mantener una segunda copia de los datos.
-        /// </summary>
+    /// Panel del Sensor Derecho: los 9 pads de la cuadrícula viven en su grupo propio y el minimapa
+    /// completo del nivel es su hermano, oculto hasta que el sensor lo revela 3 s. El minimapa se arma
+    /// desde el mismo <see cref="LevelLayout"/> del nivel instalado, así que incluye suelo, rocas y meta
+    /// sin mantener una segunda copia de los datos.
+    /// </summary>
         private static void BuildRightPanel(Transform root, SensorScreen screen, RightSensorMinigame minigame, float depth)
         {
             Transform padPanel = new GameObject("RightMinigame").transform;
@@ -298,8 +300,8 @@ public static class ProvisionalSensorScreens
             view.Configure(minigame, screen, padPanel.gameObject, pads, mapPanel.gameObject, marker, origin, scale);
         }
 
-        /// <summary>
-        /// Panel del Sensor Izquierdo (S3-06): la cuadrícula de 9 puntos vive en su grupo propio, centrado
+    /// <summary>
+    /// Panel del Sensor Izquierdo (S3-06): la cuadrícula de 9 puntos vive en su grupo propio, centrado
     /// (<c>LeftMinigame</c>), centrada en el display: es lo único visible mientras el intento está en
     /// curso. El mapa del área lateral y trasera (<c>LeftMap</c>) es su hermano, a la misma rotación y
     /// profundidad, y solo se enciende durante el escaneo, con el vehículo en el centro.

@@ -17,6 +17,7 @@ public class RightSensorMinigameTests
     [SetUp]
     public void SetUp()
     {
+        Time.timeScale = 1f;
         screenGO = new GameObject("RightMinigame_Test");
         minigame = screenGO.AddComponent<RightSensorMinigame>();
         minigame.SetRandomSeed(1234);
@@ -29,6 +30,7 @@ public class RightSensorMinigameTests
     [TearDown]
     public void TearDown()
     {
+        Time.timeScale = 1f;
         if (screenGO != null) Object.DestroyImmediate(screenGO);
     }
 
@@ -111,6 +113,24 @@ public class RightSensorMinigameTests
         Assert.AreEqual(MemoryPadOutcome.Ignored, minigame.SelectPad(0));
         Assert.AreEqual(0, failedCount, "Tocar mientras se muestra la secuencia no es un fallo");
         Assert.IsTrue(minigame.IsActive);
+    }
+
+    [Test]
+    public void PausedGame_DoesNotScorePadTouches()
+    {
+        minigame.Begin();
+        AdvanceToInput();
+        int pad = minigame.Sequence[0];
+
+        Time.timeScale = 0f;
+
+        Assert.AreEqual(MemoryPadOutcome.Ignored, minigame.SelectPad(pad),
+            "Con el juego congelado (pausa o menú) los clics no cuentan como pads");
+        Assert.IsTrue(minigame.IsActive);
+        Assert.AreEqual(0, failedCount);
+
+        Time.timeScale = 1f;
+        Assert.AreEqual(MemoryPadOutcome.Correct, minigame.SelectPad(pad));
     }
 
     [Test]
