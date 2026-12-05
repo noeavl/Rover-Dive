@@ -37,9 +37,24 @@ public class RightSensorMapBuilderTests
         var cells = RightSensorMapBuilder.Build(layout);
 
         Assert.Greater(cells.Count, 0);
+        Assert.AreEqual(1, cells.Count(cell => cell.kind == RightMapCellKind.Background));
         Assert.AreEqual(1, cells.Count(cell => cell.kind == RightMapCellKind.Rock));
-        Assert.AreEqual(1, cells.Count(cell => cell.kind == RightMapCellKind.Goal));
+        Assert.AreEqual(2, cells.Count(cell => cell.kind == RightMapCellKind.RockEdge),
+            "El peñasco solo tiñe amarillo por donde se puede pisar");
+        Assert.AreEqual(3, cells.Count(cell => cell.kind == RightMapCellKind.GoalEdge));
         Assert.Greater(cells.Count(cell => cell.kind == RightMapCellKind.Floor), 0);
+    }
+
+    [Test]
+    public void Build_ObstacleEdgesOnlyWhereTheFloorIsWalkable()
+    {
+        LevelLayout layout = CreateLayout();
+        var cells = RightSensorMapBuilder.Build(layout);
+
+        Assert.AreEqual(2, cells.Count(cell => cell.kind == RightMapCellKind.RockEdge),
+            "Norte es borde del mapa y sur es barranco: solo quedan oeste y este");
+        Assert.AreEqual(0, cells.Count(cell => cell.kind == RightMapCellKind.RockEdge && cell.angle != 0f),
+            "Los bordes del obstáculo son rectos");
     }
 
     [Test]

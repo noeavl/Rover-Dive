@@ -274,16 +274,19 @@ public static class ProvisionalSensorScreens
             for (int i = 0; i < cells.Count; i++)
             {
                 RightMapCell cell = cells[i];
-                float z = cell.kind == RightMapCellKind.Floor ? -0.002f
-                    : cell.kind == RightMapCellKind.Rock ? -0.0035f
-                    : -0.0045f;
-                CreatePart(
+                float z = cell.kind == RightMapCellKind.Background ? -0.001f
+                    : cell.kind == RightMapCellKind.Floor ? -0.002f
+                    : cell.kind == RightMapCellKind.Rock ? -0.003f
+                    : cell.kind == RightMapCellKind.RockEdge ? -0.004f
+                    : -0.005f;
+                Renderer part = CreatePart(
                     mapPanel,
                     "MapCell_" + i,
                     new Vector3(cell.rect.center.x, cell.rect.center.y, z),
                     new Vector3(cell.rect.width, cell.rect.height, 0.002f),
                     cell.color,
                     emission: cell.color * 0.5f);
+                part.transform.localRotation = Quaternion.Euler(0f, 0f, cell.angle);
             }
 
             Transform marker = CreatePart(
@@ -295,6 +298,14 @@ public static class ProvisionalSensorScreens
                 emission: VehicleIconColor).transform;
 
             mapPanel.gameObject.SetActive(false);
+
+            TextMesh mapCounter = CreateText(
+                root,
+                "RightMapCounter",
+                new Vector3(0f, 0.20f, depth),
+                Quaternion.Euler(0f, 180f, 0f),
+                0.009f);
+            mapCounter.text = string.Empty;
 
             // Botón JUGAR: el jugador decide cuándo empieza la memoria. Vive en su propio grupo, delante
             // del display, y la vista lo apaga en cuanto arranca el intento o el sensor queda sin señal.
@@ -326,6 +337,7 @@ public static class ProvisionalSensorScreens
             RightSensorScreenView view = root.gameObject.AddComponent<RightSensorScreenView>();
             view.Configure(minigame, screen, padPanel.gameObject, pads, mapPanel.gameObject, marker, origin, scale);
             view.ConfigurePlayButton(buttonPanel.gameObject);
+            view.ConfigureCounter(mapCounter);
         }
 
     /// <summary>

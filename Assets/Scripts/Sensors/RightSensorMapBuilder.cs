@@ -4,9 +4,11 @@ using UnityEngine;
 /// <summary>Tipo de celda del minimapa del Sensor Derecho.</summary>
 public enum RightMapCellKind
 {
+    Background,
     Floor,
     Rock,
-    Goal
+    RockEdge,
+    GoalEdge
 }
 
 /// <summary>Un rectángulo del minimapa, en metros sobre el display.</summary>
@@ -15,12 +17,13 @@ public struct RightMapCell
     public Rect rect;
     public Color color;
     public RightMapCellKind kind;
+    public float angle;
 }
 
 /// <summary>
-/// Convierte un <see cref="LevelLayout"/> en rectángulos de minimapa dentro del display del sensor.
-/// Reutiliza la fusión de celdas de <see cref="LevelGeometryBuilder.MergeFloorRects"/> para no dibujar
-/// una casilla por celda: el mapa completo del nivel cabe en unas decenas de piezas.
+/// Convierte un <see cref="LevelLayout"/> en rectángulos de minimapa dentro del display del sensor con
+/// el mismo lenguaje que los mapas topográficos: suelo transitable verde, obstáculos negros con el
+/// borde amarillo por donde se puede pisar, resto negro y meta en triángulo blanco.
 /// </summary>
 public static class RightSensorMapBuilder
 {
@@ -30,16 +33,25 @@ public static class RightSensorMapBuilder
     /// <summary>Alto (m) del display disponible para el mapa.</summary>
     public const float UsableHeight = 0.50f;
 
-    /// <summary>Lado (m) del marcador de la meta.</summary>
-    public const float GoalMarkerWidth = 0.018f;
+    /// <summary>Grosor (m) del borde amarillo de los obstáculos.</summary>
+    public const float EdgeThickness = 0.0035f;
 
-    /// <summary>Alto (m) del marcador de la meta.</summary>
-    public const float GoalMarkerHeight = 0.024f;
+    /// <summary>Ancho (m) del triángulo blanco de la meta.</summary>
+    public const float GoalMarkerWidth = 0.020f;
 
-    private static readonly Color RockColor = new Color(0.35f, 0.12f, 0.08f);
+    /// <summary>Alto (m) del triángulo blanco de la meta.</summary>
+    public const float GoalMarkerHeight = 0.018f;
+
+    private static readonly Color RockColor = Color.black;
+    private static readonly Color EdgeColor = new Color(1f, 0.85f, 0.1f);
     private static readonly Color GoalColor = Color.white;
     private static readonly Color LowFloor = new Color(0.10f, 0.32f, 0.18f);
     private static readonly Color HighFloor = new Color(0.42f, 0.85f, 0.48f);
+
+    private static readonly Vector2Int[] Directions =
+    {
+        new Vector2Int(1, 0), new Vector2Int(-1, 0), new Vector2Int(0, 1), new Vector2Int(0, -1)
+    };
 
     /// <summary>Metros de pantalla por metro de terreno para que el layout entero quepa.</summary>
     public static float ScaleFor(LevelLayout layout)
@@ -58,7 +70,7 @@ public static class RightSensorMapBuilder
             -layout.Height * layout.CellSize * scale * 0.5f);
     }
 
-    /// <summary>Rectángulos de suelo, rocas y meta del nivel.</summary>
+    /// <summary>Rectángulos de fondo, suelo, obstáculos, bordes y meta del nivel.</summary>
     public static List<RightMapCell> Build(LevelLayout layout)
     {
         var cells = new List<RightMapCell>();
@@ -69,6 +81,16 @@ public static class RightSensorMapBuilder
 
         float scale = ScaleFor(layout);
         Vector2 origin = OriginFor(layout);
+        float mapWidth = layout.Width * layout.CellSize * scale;
+        float mapHeight = layout.Height * layout.CellSize * scale;
+
+        // Fondo negro: lo que no es suelo ni obstáculo se lee como terreno no transitable.
+        cells.Add(new RightMapCell
+        {
+            kind = RightMapCellKind.Background,
+            color = Color.black,
+            rect = new Rect(origin.x, origin.y, mapWidth, mapHeight)
+        });
 
         int maxLevel = 0;
         for (int row = 0; row < layout.Height; row++)
@@ -95,14 +117,39 @@ public static class RightSensorMapBuilder
             });
         }
 
+        var rocks = new HashSet<Vector2Int>();
         foreach (LevelRock rock in layout.Rocks)
         {
+            rocks.Add(new Vector2Int(rock.col, rock.row));
+        }
+
+        foreach (LevelRock rock in layout.Rocks)
+        {
+            var cell = new Vector2Int(rock.col, rock.row);
+            Rect cellRect = CellRect(cell, layout.CellSize, scale, origin);
+
             cells.Add(new RightMapCell
             {
                 kind = RightMapCellKind.Rock,
                 color = RockColor,
-                rect = CellRect(new Vector2Int(rock.col, rock.row), layout.CellSize, scale, origin)
+                rect = cellRect
             });
+
+            foreach (Vector2Int direction in Directions)
+            {
+                Vector2Int neighbour = cell + direction;
+                if (!layout.IsFloor(neighbour) || rocks.Contains(neighbour))
+                {
+                    continue;
+                }
+
+                cells.Add(new RightMapCell
+                {
+                    kind = RightMapCellKind.RockEdge,
+                    color = EdgeColor,
+                    rect = EdgeRect(cellRect, direction)
+                });
+            }
         }
 
         Vector2Int? goal = layout.Goal;
@@ -117,20 +164,73 @@ public static class RightSensorMapBuilder
 
         if (goal.HasValue)
         {
-            Rect cellRect = CellRect(goal.Value, layout.CellSize, scale, origin);
-            cells.Add(new RightMapCell
-            {
-                kind = RightMapCellKind.Goal,
-                color = GoalColor,
-                rect = new Rect(
-                    cellRect.center.x - GoalMarkerWidth * 0.5f,
-                    cellRect.center.y - GoalMarkerHeight * 0.5f,
-                    GoalMarkerWidth,
-                    GoalMarkerHeight)
-            });
+            AddGoalTriangle(cells, CellRect(goal.Value, layout.CellSize, scale, origin));
         }
 
         return cells;
+    }
+
+    private static void AddGoalTriangle(List<RightMapCell> cells, Rect cellRect)
+    {
+        float halfWidth = GoalMarkerWidth * 0.5f;
+        float side = Mathf.Sqrt(halfWidth * halfWidth + GoalMarkerHeight * GoalMarkerHeight);
+        float angle = Mathf.Atan2(GoalMarkerHeight, halfWidth) * Mathf.Rad2Deg;
+        Vector2 center = cellRect.center;
+
+        cells.Add(new RightMapCell
+        {
+            kind = RightMapCellKind.GoalEdge,
+            color = GoalColor,
+            rect = new Rect(
+                center.x - GoalMarkerWidth * 0.5f,
+                center.y - GoalMarkerHeight * 0.5f - EdgeThickness * 0.5f,
+                GoalMarkerWidth,
+                EdgeThickness)
+        });
+
+        cells.Add(new RightMapCell
+        {
+            kind = RightMapCellKind.GoalEdge,
+            color = GoalColor,
+            angle = angle,
+            rect = new Rect(
+                center.x - GoalMarkerWidth * 0.25f - side * 0.5f,
+                center.y - EdgeThickness * 0.5f,
+                side,
+                EdgeThickness)
+        });
+
+        cells.Add(new RightMapCell
+        {
+            kind = RightMapCellKind.GoalEdge,
+            color = GoalColor,
+            angle = -angle,
+            rect = new Rect(
+                center.x + GoalMarkerWidth * 0.25f - side * 0.5f,
+                center.y - EdgeThickness * 0.5f,
+                side,
+                EdgeThickness)
+        });
+    }
+
+    private static Rect EdgeRect(Rect cell, Vector2Int direction)
+    {
+        if (direction.x > 0)
+        {
+            return new Rect(cell.xMax - EdgeThickness, cell.yMin, EdgeThickness, cell.height);
+        }
+
+        if (direction.x < 0)
+        {
+            return new Rect(cell.xMin, cell.yMin, EdgeThickness, cell.height);
+        }
+
+        if (direction.y > 0)
+        {
+            return new Rect(cell.xMin, cell.yMax - EdgeThickness, cell.width, EdgeThickness);
+        }
+
+        return new Rect(cell.xMin, cell.yMin, cell.width, EdgeThickness);
     }
 
     private static Rect ToDisplayRect(RectInt rect, float cellSize, float scale, Vector2 origin)
