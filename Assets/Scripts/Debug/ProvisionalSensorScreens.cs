@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -161,7 +162,8 @@ public static class ProvisionalSensorScreens
         bool isFront = type == SensorType.Frente;
         bool isLeft = type == SensorType.Izquierdo;
         bool isRear = type == SensorType.Trasero;
-        bool hasPanel = isFront || isLeft || isRear;
+        bool isRight = type == SensorType.Derecho;
+        bool hasPanel = isFront || isLeft || isRear || isRight;
         float labelDepth = BezelDepth * 0.5f + 0.006f;
 
         // TextMesh se lee mirando a lo largo de su +Z: se gira para que el jugador (en +Z) lo lea.
@@ -176,6 +178,8 @@ public static class ProvisionalSensorScreens
         ShapeClassificationMinigame frontMinigame = null;
         LeftSensorMinigame leftMinigame = null;
         RearSensorMinigame rearMinigame = null;
+        RightSensorMinigame rightMinigame = null;
+
         if (isFront)
         {
             frontMinigame = root.AddComponent<ShapeClassificationMinigame>();
@@ -188,9 +192,9 @@ public static class ProvisionalSensorScreens
         {
             rearMinigame = root.AddComponent<RearSensorMinigame>();
         }
-        else
+        else if (isRight)
         {
-            root.AddComponent<ProvisionalSensorMinigame>();
+            rightMinigame = root.AddComponent<RightSensorMinigame>();
         }
 
         SensorScreen screen = root.AddComponent<SensorScreen>();
@@ -211,6 +215,11 @@ public static class ProvisionalSensorScreens
             BuildRearPanel(root.transform, screen, rearMinigame, labelDepth);
         }
 
+        if (rightMinigame != null)
+        {
+            BuildRightPanel(root.transform, screen, rightMinigame, labelDepth);
+        }
+
         // Sensor Derecho (descartado): pantalla de "SIN SEÑAL" con estática.
         if (type == SensorType.Derecho)
         {
@@ -222,7 +231,75 @@ public static class ProvisionalSensorScreens
     }
 
     /// <summary>
-    /// Panel del Sensor Izquierdo (S3-06): la cuadrícula de 9 puntos vive en su grupo propio
+        /// Panel del Sensor Derecho: los 9 pads de la cuadrícula viven en su grupo propio y el minimapa
+        /// completo del nivel es su hermano, oculto hasta que el sensor lo revela 3 s. El minimapa se arma
+        /// desde el mismo <see cref="LevelLayout"/> del nivel instalado, así que incluye suelo, rocas y meta
+        /// sin mantener una segunda copia de los datos.
+        /// </summary>
+        private static void BuildRightPanel(Transform root, SensorScreen screen, RightSensorMinigame minigame, float depth)
+        {
+            Transform padPanel = new GameObject("RightMinigame").transform;
+            padPanel.SetParent(root, false);
+            padPanel.localPosition = new Vector3(0f, 0f, depth);
+            padPanel.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            minigame.GridPanel = padPanel;
+
+            var pads = new Renderer[RightSensorMinigame.PadCount];
+            for (int i = 0; i < pads.Length; i++)
+            {
+                Vector2 point = minigame.GetPadPosition(i);
+                Renderer pad = CreatePart(
+                    padPanel,
+                    "Pad_" + i,
+                    new Vector3(point.x, point.y, -0.003f),
+                    new Vector3(0.08f, 0.08f, 0.003f),
+                    Color.black,
+                    keepCollider: true);
+                pad.gameObject.AddComponent<RightMemoryPad>().Index = i;
+                pads[i] = pad;
+            }
+
+            Transform mapPanel = new GameObject("RightMap").transform;
+            mapPanel.SetParent(root, false);
+            mapPanel.localPosition = new Vector3(0f, 0f, depth);
+            mapPanel.localRotation = padPanel.localRotation;
+
+            LevelLayout layout = LevelSession.CurrentLayout;
+            float scale = layout != null ? RightSensorMapBuilder.ScaleFor(layout) : 0.002f;
+            Vector2 origin = layout != null ? RightSensorMapBuilder.OriginFor(layout) : Vector2.zero;
+            List<RightMapCell> cells = layout != null ? RightSensorMapBuilder.Build(layout) : new List<RightMapCell>();
+
+            for (int i = 0; i < cells.Count; i++)
+            {
+                RightMapCell cell = cells[i];
+                float z = cell.kind == RightMapCellKind.Floor ? -0.002f
+                    : cell.kind == RightMapCellKind.Rock ? -0.0035f
+                    : -0.0045f;
+                CreatePart(
+                    mapPanel,
+                    "MapCell_" + i,
+                    new Vector3(cell.rect.center.x, cell.rect.center.y, z),
+                    new Vector3(cell.rect.width, cell.rect.height, 0.002f),
+                    cell.color,
+                    emission: cell.color * 0.5f);
+            }
+
+            Transform marker = CreatePart(
+                mapPanel,
+                "VehicleMarker",
+                Vector3.zero,
+                new Vector3(0.02f, 0.026f, 0.002f),
+                VehicleIconColor,
+                emission: VehicleIconColor).transform;
+
+            mapPanel.gameObject.SetActive(false);
+
+            RightSensorScreenView view = root.gameObject.AddComponent<RightSensorScreenView>();
+            view.Configure(minigame, screen, padPanel.gameObject, pads, mapPanel.gameObject, marker, origin, scale);
+        }
+
+        /// <summary>
+        /// Panel del Sensor Izquierdo (S3-06): la cuadrícula de 9 puntos vive en su grupo propio, centrado
     /// (<c>LeftMinigame</c>), centrada en el display: es lo único visible mientras el intento está en
     /// curso. El mapa del área lateral y trasera (<c>LeftMap</c>) es su hermano, a la misma rotación y
     /// profundidad, y solo se enciende durante el escaneo, con el vehículo en el centro.

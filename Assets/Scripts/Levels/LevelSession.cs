@@ -25,6 +25,9 @@ public static class LevelSession
     // Escena (handle) en la que ya se intentó instalar: cada recarga es una escena nueva.
     private static int attemptedSceneHandle = -1;
 
+    private static LevelLayout cachedLayout;
+    private static int cachedLayoutMission = -1;
+
     /// <summary>Se invoca cada vez que se instala un nivel (al empezar, al pasar de misión o al reiniciar).</summary>
     public static event Action<LevelDefinition> Installed;
 
@@ -55,6 +58,29 @@ public static class LevelSession
 
     /// <summary>Nivel instalado, o null si la escena se juega sin nivel.</summary>
     public static LevelDefinition Current { get; private set; }
+
+    /// <summary>Layout del nivel vigente, o null si la escena no tiene nivel instalado.</summary>
+    public static LevelLayout CurrentLayout
+    {
+        get
+        {
+            LevelDefinition level = Current;
+            if (level == null)
+            {
+                return null;
+            }
+
+            if (cachedLayoutMission != level.MissionNumber)
+            {
+                cachedLayout = level.MissionNumber == 2
+                    ? Mision2PlanoLayout.Create()
+                    : Mision1TutorialLayout.Create();
+                cachedLayoutMission = level.MissionNumber;
+            }
+
+            return cachedLayout;
+        }
+    }
 
     /// <summary>
     /// False cuando el nivel instalado no admite amenazas (tutorial): no deben existir enemigos ni objetos
@@ -173,6 +199,8 @@ public static class LevelSession
     {
         Current = null;
         attemptedSceneHandle = -1;
+        cachedLayout = null;
+        cachedLayoutMission = -1;
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

@@ -59,7 +59,37 @@ public class SensorScreenAccessTests
 
     private SensorScreen ScreenOf(SensorType type) => screens.First(screen => screen.SensorType == type);
 
-    private static ProvisionalSensorMinigame MinigameOf(SensorScreen screen) => screen.GetComponent<ProvisionalSensorMinigame>();
+    private static RightSensorMinigame MinigameOf(SensorScreen screen) => screen.GetComponent<RightSensorMinigame>();
+
+    private static void SolveRight(RightSensorMinigame minigame)
+    {
+        int guard = 0;
+        while (minigame.IsActive && guard++ < 40)
+        {
+            int stepGuard = 0;
+            while (minigame.IsShowingSequence && stepGuard++ < 1000)
+            {
+                minigame.Tick(0.05f);
+            }
+
+            var expected = new int[minigame.SequenceLength];
+            for (int i = 0; i < expected.Length; i++)
+            {
+                expected[i] = minigame.Sequence[i];
+            }
+
+            foreach (int pad in expected)
+            {
+                Assert.AreNotEqual(MemoryPadOutcome.Failed, minigame.SelectPad(pad));
+                if (!minigame.IsActive)
+                {
+                    break;
+                }
+            }
+        }
+
+        Assert.IsFalse(minigame.IsActive, "El minijuego de memoria debe resolverse");
+    }
 
     private void EnterAndArrive(SensorScreen screen)
     {
@@ -265,7 +295,7 @@ public class SensorScreenAccessTests
         SensorScreen front = ScreenOf(SensorType.Derecho);
         SensorBase sensor = sensors.GetSensor(SensorType.Derecho);
         EnterAndArrive(front);
-        MinigameOf(front).Solve();
+        SolveRight(MinigameOf(front));
         Assert.IsTrue(sensor.IsScanActive);
 
         Assert.IsTrue(look.ExitScreenFocus());
@@ -323,22 +353,21 @@ public class SensorScreenAccessTests
     {
         SensorScreen front = ScreenOf(SensorType.Derecho);
         SensorBase sensor = sensors.GetSensor(SensorType.Derecho);
-        ProvisionalSensorMinigame minigame = MinigameOf(front);
+        RightSensorMinigame minigame = MinigameOf(front);
 
         EnterAndArrive(front);
         Assert.IsTrue(minigame.IsActive);
         ExitAndArrive();
 
         Assert.IsFalse(minigame.IsActive);
-        Assert.AreEqual(1, minigame.AbortCount);
         Assert.IsFalse(sensor.IsScanActive);
         Assert.AreEqual(0, sensor.CurrentScanId);
 
         EnterAndArrive(front);
         Assert.IsTrue(minigame.IsActive, "Nuevo intento al volver");
-        Assert.AreEqual(2, minigame.BeginCount);
+        Assert.AreEqual(2, minigame.AttemptsGenerated);
 
-        minigame.Solve();
+        SolveRight(minigame);
         Assert.IsTrue(sensor.IsScanActive);
         Assert.AreEqual(1, sensor.CurrentScanId);
     }
@@ -347,11 +376,11 @@ public class SensorScreenAccessTests
     public void MinigameSolvedOutsideTheScreen_DoesNotStartScan()
     {
         SensorScreen front = ScreenOf(SensorType.Derecho);
-        ProvisionalSensorMinigame minigame = MinigameOf(front);
+        RightSensorMinigame minigame = MinigameOf(front);
         Assert.IsNotNull(front.Minigame);
 
         minigame.Begin();
-        minigame.Solve();
+        SolveRight(minigame);
 
         Assert.IsFalse(sensors.GetSensor(SensorType.Derecho).IsScanActive);
     }
