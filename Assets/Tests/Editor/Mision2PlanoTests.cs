@@ -86,7 +86,7 @@ public class Mision2PlanoTests
         LevelRock[] rocks = layout.Rocks.Where(r => r.kind != LevelRockKind.Wall).ToArray();
         LevelRock[] walls = layout.Rocks.Where(r => r.kind == LevelRockKind.Wall).ToArray();
 
-        Assert.AreEqual(17, rocks.Length, "Las 17 rocas azules del croquis");
+        Assert.AreEqual(17, rocks.Length, "Las 17 rocas del croquis");
         Assert.IsEmpty(walls, "Sin paredes: el Nivel 2 ya no tiene paredes");
         Assert.AreEqual(17, rocks.Count(r => r.kind == LevelRockKind.LaRoca),
             "Las 17 rocas: la mecánica de S4-07 sigue viva en el nivel");
@@ -113,7 +113,7 @@ public class Mision2PlanoTests
         CollectionAssert.AreEquivalent(
             SketchRocks.Select(SketchCell).ToList(),
             rocks.Select(r => new Vector2Int(r.col, r.row)).ToList(),
-            "Las 17 rocas en las celdas del croquis (K8 es La Roca)");
+            "Las 17 rocas en las celdas aprobadas (K8 es la Roca original)");
     }
 
     [Test]
@@ -122,10 +122,11 @@ public class Mision2PlanoTests
         LevelRock[] walls = layout.Rocks.Where(r => r.kind == LevelRockKind.Wall).ToArray();
         Assert.IsEmpty(WallRuns(walls), "Ningún tramo de pared sobrevive en el nivel");
 
-        // El croquis del PM (rejilla-lectura.md) sigue siendo la referencia: sus celdas de pared quedan vacías.
+        // El croquis del PM (rejilla-lectura.md) sigue siendo la referencia: sus celdas de pared quedaron sin pared.
         foreach (Vector2Int cell in SketchWallRuns.SelectMany(run => run.Select(SketchCell)))
         {
-            Assert.IsEmpty(layout.RocksIn(cell), $"{cell}: la pared del croquis ya no está");
+            Assert.IsFalse(layout.RocksIn(cell).Any(r => r.kind == LevelRockKind.Wall),
+                $"{cell}: la pared del croquis ya no está");
         }
     }
 
@@ -345,11 +346,11 @@ public class Mision2PlanoTests
 
     // ================================================================= Ayudas
 
-    /// <summary>Las 17 rocas de la lectura aprobada (rejilla-lectura.md, Misión 2); K8 es La Roca.</summary>
+    /// <summary>Las 17 rocas de la distribución aprobada por el PM (al azar con separación); K8 es la Roca original.</summary>
     private static readonly string[] SketchRocks =
     {
-        "B1", "B14", "B3", "C5", "C15", "C2", "E10", "H2", "K8", "L12", "N7", "N1", "S13", "S6",
-        "AC7", "AD12", "AD1"
+        "J2", "Z3", "S3", "J5", "Z6", "O6", "R7", "K8", "D8", "AC9", "V9", "H9", "M10", "Z12",
+        "Q14", "K14", "F15"
     };
 
     /// <summary>
