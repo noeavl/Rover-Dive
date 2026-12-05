@@ -17,10 +17,9 @@ using Object = UnityEngine.Object;
 public class Mision2PlanoTests
 {
     // Ritmo de sesión: ver LevelTestDriver.EstimatedSessionSeconds. Medición del autopiloto en la
-    // planicie nueva: 564 m de ruta, 230 s de conducción y 441 s de sesión. La ventana es esa medición
-    // ±20 % (353–529 s).
-    private const float MinSessionSeconds = 5.9f * 60f;
-    private const float MaxSessionSeconds = 8.8f * 60f;
+    // planicie nueva sin paredes: 299.8 s de sesión. La ventana es esa medición ±20 % (240–360 s).
+    private const float MinSessionSeconds = 4.0f * 60f;
+    private const float MaxSessionSeconds = 6.0f * 60f;
 
     /// <summary>Margen (m) a cada lado del filo de la celda para sondear el terreno de un borde.</summary>
     private const float EdgeProbe = 0.4f;
@@ -82,15 +81,15 @@ public class Mision2PlanoTests
     // ================================================================= Escenario 2 — Obstáculos repartidos, todos sobre suelo
 
     [Test]
-    public void Scenario2_TheObstaclesAreTheOnesOfTheSketch_17RocksAnd12Walls()
+    public void Scenario2_TheObstaclesAreThe17RocksOfTheSketch()
     {
         LevelRock[] rocks = layout.Rocks.Where(r => r.kind != LevelRockKind.Wall).ToArray();
         LevelRock[] walls = layout.Rocks.Where(r => r.kind == LevelRockKind.Wall).ToArray();
 
-        Assert.AreEqual(17, rocks.Length, "Las 17 rocas azules del croquis");
-        Assert.AreEqual(12, CountWallRuns(walls), "Las 12 paredes naranjas del croquis");
-        Assert.AreEqual(1, rocks.Count(r => r.kind == LevelRockKind.LaRoca),
-            "Una sola La Roca: la mecánica de S4-07 sigue viva en el nivel");
+        Assert.AreEqual(17, rocks.Length, "Las 17 rocas del croquis");
+        Assert.IsEmpty(walls, "Sin paredes: el Nivel 2 ya no tiene paredes");
+        Assert.AreEqual(17, rocks.Count(r => r.kind == LevelRockKind.LaRoca),
+            "Las 17 rocas: la mecánica de S4-07 sigue viva en el nivel");
 
         var cells = new HashSet<Vector2Int>();
         foreach (LevelRock rock in layout.Rocks)
@@ -114,35 +113,21 @@ public class Mision2PlanoTests
         CollectionAssert.AreEquivalent(
             SketchRocks.Select(SketchCell).ToList(),
             rocks.Select(r => new Vector2Int(r.col, r.row)).ToList(),
-            "Las 17 rocas en las celdas del croquis (K8 es La Roca)");
+            "Las 17 rocas en las celdas aprobadas (K8 es la Roca original)");
     }
 
     [Test]
-    public void Scenario2_EveryWall_IsAStraightRunOfWholeCells()
+    public void Scenario2_TheTwelveWallRunsOfTheSketchAreGone()
     {
         LevelRock[] walls = layout.Rocks.Where(r => r.kind == LevelRockKind.Wall).ToArray();
-        List<List<Vector2Int>> runs = WallRuns(walls);
+        Assert.IsEmpty(WallRuns(walls), "Ningún tramo de pared sobrevive en el nivel");
 
-        Assert.AreEqual(12, runs.Count, "12 paredes, cada una enderezada a una sola línea");
-        foreach (List<Vector2Int> run in runs)
+        // El croquis del PM (rejilla-lectura.md) sigue siendo la referencia: sus celdas de pared quedaron sin pared.
+        foreach (Vector2Int cell in SketchWallRuns.SelectMany(run => run.Select(SketchCell)))
         {
-            Assert.GreaterOrEqual(run.Count, 2, "Una pared ocupa al menos dos celdas");
-            bool sameRow = run.All(c => c.y == run[0].y);
-            bool sameCol = run.All(c => c.x == run[0].x);
-            Assert.IsTrue(sameRow || sameCol, $"La pared {run[0]} no quedó en un solo eje");
-            for (int i = 1; i < run.Count; i++)
-            {
-                int step = Mathf.Abs(run[i].x - run[i - 1].x) + Mathf.Abs(run[i].y - run[i - 1].y);
-                Assert.AreEqual(1, step, $"La pared {run[0]} tiene un hueco en {run[i]}");
-            }
+            Assert.IsFalse(layout.RocksIn(cell).Any(r => r.kind == LevelRockKind.Wall),
+                $"{cell}: la pared del croquis ya no está");
         }
-
-        // Tramos exactos de la lectura aprobada, enderezados al eje dominante como en el JSON. Cada tramo se
-        // compara celda a celda: 12 tramos del largo correcto pero corridos una celda también fallan.
-        CollectionAssert.AreEquivalent(
-            SketchWallRuns.Select(run => SketchRunKey(run.Select(SketchCell))).ToList(),
-            runs.Select(SketchRunKey).ToList(),
-            "Los 12 tramos de pared, celda a celda");
     }
 
     // ================================================================= Escenario 3 — La meta se alcanza por cualquier ruta
@@ -219,15 +204,20 @@ public class Mision2PlanoTests
     [Test]
     public void Scenario4_LaRoca_IsStillOneObstacleInsideTheMonsterArea()
     {
-        LevelRock laRoca = layout.Rocks.Single(r => r.kind == LevelRockKind.LaRoca);
-        var cell = new Vector2Int(laRoca.col, laRoca.row);
+        LevelRock[] laRocas = layout.Rocks.Where(r => r.kind == LevelRockKind.LaRoca).ToArray();
+        Assert.AreEqual(17, laRocas.Length, "Las 17 rocas: la mecánica de S4-07 sigue viva en el nivel");
 
-        Assert.IsTrue(layout.IsFloor(cell), "La Roca está sobre suelo");
-        Assert.IsTrue(layout.ReachableFrom(layout.Start).Contains(cell), "Plantada en terreno alcanzable");
+        foreach (LevelRock laRoca in laRocas)
+        {
+            var cell = new Vector2Int(laRoca.col, laRoca.row);
+            Assert.IsTrue(layout.IsFloor(cell), $"{cell}: La Roca está sobre suelo");
+            Assert.IsTrue(layout.ReachableFrom(layout.Start).Contains(cell), $"{cell}: Plantada en terreno alcanzable");
+        }
 
-        // El monstruo calibra en el centro de la planicie: la roca debe caer dentro de su Área de 120 m.
+        // El monstruo calibra en el centro de la planicie: la Roca original (tamaño 5) queda dentro de su Área de 120 m.
         Vector3 spot = MonsterBuilder.Mission2CalibrationPosition() - Mision2PlanoLayout.WorldOrigin;
-        Vector3 rock = layout.CellCenter(cell);
+        LevelRock original = laRocas.First(r => r.size.x > 3.0f);
+        Vector3 rock = layout.CellCenter(new Vector2Int(original.col, original.row));
         float distance = new Vector2(spot.x - rock.x, spot.z - rock.z).magnitude;
         Assert.Less(distance, AttractionConfig.CreateLaRocaDefault().areaRadius,
             "La Roca queda dentro del Área que percibe el monstruo");
@@ -346,7 +336,7 @@ public class Mision2PlanoTests
             Assert.AreEqual(20f, edited.CellSize, "Dimensión de celda ajustable");
             Assert.AreEqual(layout.Width + 1, edited.Width, "Ancho ajustable");
             Assert.AreEqual(layout.Height - 1, edited.Height, "Alto ajustable");
-            Assert.AreEqual(1, edited.Rocks.Count, "Obstáculos ajustables");
+            Assert.AreEqual(17, edited.Rocks.Count, "Obstáculos ajustables");
         }
         finally
         {
@@ -356,11 +346,11 @@ public class Mision2PlanoTests
 
     // ================================================================= Ayudas
 
-    /// <summary>Las 17 rocas de la lectura aprobada (rejilla-lectura.md, Misión 2); K8 es La Roca.</summary>
+    /// <summary>Las 17 rocas de la distribución aprobada por el PM (al azar con separación); K8 es la Roca original.</summary>
     private static readonly string[] SketchRocks =
     {
-        "B1", "B14", "B3", "C5", "C15", "C2", "E10", "H2", "K8", "L12", "N7", "N1", "S13", "S6",
-        "AC7", "AD12", "AD1"
+        "J2", "Z3", "S3", "J5", "Z6", "O6", "R7", "K8", "D8", "AC9", "V9", "H9", "M10", "Z12",
+        "Q14", "K14", "F15"
     };
 
     /// <summary>
@@ -404,23 +394,6 @@ public class Mision2PlanoTests
         int col = int.Parse(label.Substring(split));
         return new Vector2Int(col - 1, layout.Height - 1 - (rowFromNorth - 1));
     }
-
-    /// <summary>Etiqueta del croquis de una celda interna («A10»), para comparar tramos de pared.</summary>
-    private string SketchLabel(Vector2Int cell)
-    {
-        int row = layout.Height - cell.y;
-        string letters = "";
-        while (row > 0)
-        {
-            letters = (char)('A' + (row - 1) % 26) + letters;
-            row = (row - 1) / 26;
-        }
-
-        return letters + (cell.x + 1);
-    }
-
-    private string SketchRunKey(IEnumerable<Vector2Int> cells) =>
-        string.Join(" ", cells.Select(SketchLabel).OrderBy(l => l, StringComparer.Ordinal));
 
     /// <summary>Celdas de suelo al este de <paramref name="col"/> en las filas interiores (la prueba del oeste las evita).</summary>
     private HashSet<Vector2Int> ColumnsAtOrAbove(int col) => new HashSet<Vector2Int>(FloorCells().Where(c => c.x >= col));
@@ -513,6 +486,4 @@ public class Mision2PlanoTests
 
         return runs;
     }
-
-    private static int CountWallRuns(IEnumerable<LevelRock> walls) => WallRuns(walls).Count;
 }
