@@ -40,6 +40,12 @@ public class NoSignalScreenView : MonoBehaviour
             return false;
         }
 
+        // El botón JUGAR también es contenido: el cartel no debe taparlo.
+        if (!rightSensor.StartsMinigameOnFocus && rightSensor.CanStartMinigame)
+        {
+            return true;
+        }
+
         ISensorMinigame game = Screen != null ? Screen.Minigame : null;
         return rightSensor.IsRevealingMap || (game != null && game.IsActive);
     }

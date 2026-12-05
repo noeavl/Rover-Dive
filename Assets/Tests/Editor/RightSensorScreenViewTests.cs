@@ -16,6 +16,7 @@ public class RightSensorScreenViewTests
     private RightSensorScreenView view;
     private GameObject padRoot;
     private GameObject mapRoot;
+    private GameObject playButtonRoot;
     private Transform marker;
 
     [SetUp]
@@ -53,11 +54,15 @@ public class RightSensorScreenViewTests
         padRoot.transform.SetParent(screenGO.transform, false);
         mapRoot = new GameObject("RightMap");
         mapRoot.transform.SetParent(screenGO.transform, false);
+        playButtonRoot = new GameObject("RightPlayButton");
+        playButtonRoot.transform.SetParent(screenGO.transform, false);
+        playButtonRoot.SetActive(false);
         marker = new GameObject("VehicleMarker").transform;
         marker.SetParent(mapRoot.transform, false);
 
         view = screenGO.AddComponent<RightSensorScreenView>();
         view.Configure(minigame, screen, padRoot, pads, mapRoot, marker, new Vector2(-0.1f, -0.05f), 0.004f);
+        view.ConfigurePlayButton(playButtonRoot);
     }
 
     [TearDown]
@@ -68,11 +73,26 @@ public class RightSensorScreenViewTests
     }
 
     [Test]
-    public void WhilePlaying_ShowsTheGridAndHidesTheMap()
+    public void WhileFocused_ShowsThePlayButton_AndHidesTheGrid()
     {
         screen.BeginFocus();
         view.Refresh();
 
+        Assert.IsTrue(view.IsPlayButtonVisible);
+        Assert.IsFalse(view.IsMinigameVisible);
+        Assert.IsFalse(view.IsMapVisible);
+    }
+
+    [Test]
+    public void AfterPressingPlay_ShowsTheGrid_AndHidesThePlayButton()
+    {
+        screen.BeginFocus();
+        view.Refresh();
+
+        Assert.IsTrue(view.PressPlay());
+        view.Refresh();
+
+        Assert.IsFalse(view.IsPlayButtonVisible);
         Assert.IsTrue(view.IsMinigameVisible);
         Assert.IsFalse(view.IsMapVisible);
     }
@@ -81,11 +101,13 @@ public class RightSensorScreenViewTests
     public void WhileTheSensorRevealsTheMap_ShowsTheMapAndHidesTheGrid()
     {
         screen.BeginFocus();
+        Assert.IsTrue(view.PressPlay());
         sensors.GetSensor(SensorType.Derecho).NotifyMinigameCompleted();
         view.Refresh();
 
         Assert.IsTrue(view.IsMapVisible);
         Assert.IsFalse(view.IsMinigameVisible);
+        Assert.IsFalse(view.IsPlayButtonVisible);
     }
 
     [Test]

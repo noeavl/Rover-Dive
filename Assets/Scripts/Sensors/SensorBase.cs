@@ -33,6 +33,9 @@ public abstract class SensorBase : MonoBehaviour
     /// <summary>True si la pantalla muestra la cuenta regresiva del escaneo como texto de estado.</summary>
     public virtual bool ShowsScanCountdown => true;
 
+    /// <summary>True si el minijuego arranca solo al enfocar la pantalla; falso si espera un botón.</summary>
+    public virtual bool StartsMinigameOnFocus => true;
+
     /// <summary>Notifica que el intento del minijuego falló. Por defecto no cambia nada.</summary>
     public virtual void NotifyMinigameFailed()
     {

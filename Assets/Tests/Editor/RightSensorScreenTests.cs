@@ -87,20 +87,24 @@ public class RightSensorScreenTests
     }
 
     [Test]
-    public void FocusingTheScreen_StartsTheMemoryGame()
+    public void FocusingTheScreen_ShowsThePlayButton_AndWaitsForThePlayer()
     {
         screen.BeginFocus();
 
         Assert.AreSame(minigame, screen.Minigame);
+        Assert.IsFalse(minigame.IsActive, "El juego espera a que el jugador pulse JUGAR");
+        Assert.IsTrue(sensor.CanStartMinigame);
+        Assert.IsTrue(screen.StartMinigameAttempt());
         Assert.IsTrue(minigame.IsActive);
-        Assert.AreEqual(RightSensorMinigame.StartingLength, minigame.SequenceLength);
+        Assert.AreEqual(1, minigame.AttemptsGenerated);
         Assert.IsFalse(sensor.IsScanActive);
     }
 
     [Test]
-    public void WrongPad_ShowsNoSignalFor15Seconds_ThenFocusRestartsTheGame()
+    public void WrongPad_ShowsNoSignalFor15Seconds_ThenThePlayButtonReturns()
     {
         screen.BeginFocus();
+        Assert.IsTrue(screen.StartMinigameAttempt());
         AdvanceToInput();
 
         int wrong = (minigame.Sequence[0] + 4) % RightSensorMinigame.PadCount;
@@ -111,8 +115,10 @@ public class RightSensorScreenTests
 
         sensors.TickSensors(15.1f);
         screen.RefreshAttempt();
+        Assert.IsFalse(minigame.IsActive, "Al volver la señal no arranca solo: espera el botón");
 
-        Assert.IsTrue(minigame.IsActive, "Al volver la señal y seguir enfocado, el intento reinicia solo");
+        Assert.IsTrue(screen.StartMinigameAttempt());
+        Assert.IsTrue(minigame.IsActive);
         Assert.AreEqual(2, minigame.AttemptsGenerated);
         Assert.IsFalse(sensor.IsRecharging);
     }
@@ -121,6 +127,7 @@ public class RightSensorScreenTests
     public void Solving_StartsTheScanAndTheMapReveal()
     {
         screen.BeginFocus();
+        Assert.IsTrue(screen.StartMinigameAttempt());
         SolveRight();
 
         Assert.IsTrue(sensor.IsScanActive);
@@ -133,6 +140,7 @@ public class RightSensorScreenTests
     public void AfterTheScanEnds_NoNewAttemptStartsWhileThe60sRechargeRuns()
     {
         screen.BeginFocus();
+        Assert.IsTrue(screen.StartMinigameAttempt());
         SolveRight();
 
         sensors.TickSensors(9.1f); // termina el escaneo pasivo de 9 s
@@ -142,5 +150,6 @@ public class RightSensorScreenTests
 
         Assert.IsFalse(minigame.IsActive, "La recarga de 60 s bloquea el minijuego");
         Assert.IsTrue(sensor.IsRecharging);
+        Assert.IsFalse(screen.StartMinigameAttempt());
     }
 }
