@@ -1,3 +1,4 @@
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -24,6 +25,7 @@ public class RightSensorScreenView : MonoBehaviour
     [SerializeField] private Vector2 mapOrigin;
     [SerializeField] private float mapScale = 0.002f;
     [SerializeField] private GameObject playButtonRoot;
+    [SerializeField] private TextMesh counterLabel;
 
     private MaterialPropertyBlock block;
     private LevelDefinition level;
@@ -42,10 +44,40 @@ public class RightSensorScreenView : MonoBehaviour
         }
     }
 
+    /// <summary>Conecta la vista con el contador de segundos que se muestra encima del mapa.</summary>
+    public void ConfigureCounter(TextMesh counter)
+    {
+        counterLabel = counter;
+        if (counterLabel != null)
+        {
+            counterLabel.text = string.Empty;
+        }
+    }
+
     /// <summary>Pulsa el botón JUGAR. Devuelve true si arrancó el intento.</summary>
     public bool PressPlay()
     {
         return screen != null && screen.StartMinigameAttempt();
+    }
+
+    /// <summary>Resuelve un rayo del puntero contra el botón JUGAR. Devuelve true si arrancó el intento.</summary>
+    public bool TryPressPlay(Ray ray)
+    {
+        if (playButtonRoot == null || !playButtonRoot.activeInHierarchy || Time.timeScale <= 0f)
+        {
+            return false;
+        }
+
+        RaycastHit[] hits = Physics.RaycastAll(ray, float.PositiveInfinity, ~0, QueryTriggerInteraction.Ignore);
+        foreach (RaycastHit hit in hits)
+        {
+            if (hit.collider != null && hit.collider.transform.IsChildOf(playButtonRoot.transform))
+            {
+                return PressPlay();
+            }
+        }
+
+        return false;
     }
 
     /// <summary>True mientras se ve la cuadrícula del minijuego.</summary>
@@ -134,6 +166,19 @@ public class RightSensorScreenView : MonoBehaviour
             mapRoot.SetActive(revealing);
         }
 
+        if (counterLabel != null)
+        {
+            if (revealing && sensor != null)
+            {
+                float remaining = Mathf.Max(0f, sensor.MapRevealRemaining);
+                counterLabel.text = remaining.ToString("0.0", CultureInfo.InvariantCulture) + " s";
+            }
+            else
+            {
+                counterLabel.text = string.Empty;
+            }
+        }
+
         if (playing)
         {
             RenderPads();
@@ -180,15 +225,7 @@ public class RightSensorScreenView : MonoBehaviour
         }
 
         Ray ray = cam.ScreenPointToRay(mouse.position.ReadValue());
-        RaycastHit[] hits = Physics.RaycastAll(ray, float.PositiveInfinity, ~0, QueryTriggerInteraction.Ignore);
-        foreach (RaycastHit hit in hits)
-        {
-            if (hit.collider.gameObject == playButtonRoot)
-            {
-                PressPlay();
-                return;
-            }
-        }
+        TryPressPlay(ray);
     }
 
     private void HideContent()
@@ -196,6 +233,7 @@ public class RightSensorScreenView : MonoBehaviour
         if (minigameRoot != null) minigameRoot.SetActive(false);
         if (playButtonRoot != null) playButtonRoot.SetActive(false);
         if (mapRoot != null) mapRoot.SetActive(false);
+        if (counterLabel != null) counterLabel.text = string.Empty;
     }
 
     private void RenderPads()

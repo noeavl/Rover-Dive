@@ -18,6 +18,7 @@ public class RightSensorScreenViewTests
     private GameObject mapRoot;
     private GameObject playButtonRoot;
     private Transform marker;
+    private TextMesh counterLabel;
 
     [SetUp]
     public void SetUp()
@@ -56,13 +57,23 @@ public class RightSensorScreenViewTests
         mapRoot.transform.SetParent(screenGO.transform, false);
         playButtonRoot = new GameObject("RightPlayButton");
         playButtonRoot.transform.SetParent(screenGO.transform, false);
+        playButtonRoot.transform.localPosition = new Vector3(0f, 0f, 0.6f);
+        var button = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        button.name = "Button";
+        button.transform.SetParent(playButtonRoot.transform, false);
+        button.transform.localScale = new Vector3(0.26f, 0.10f, 0.004f);
         playButtonRoot.SetActive(false);
+
+        var counterGO = new GameObject("RightMapCounter");
+        counterGO.transform.SetParent(screenGO.transform, false);
+        counterLabel = counterGO.AddComponent<TextMesh>();
         marker = new GameObject("VehicleMarker").transform;
         marker.SetParent(mapRoot.transform, false);
 
         view = screenGO.AddComponent<RightSensorScreenView>();
         view.Configure(minigame, screen, padRoot, pads, mapRoot, marker, new Vector2(-0.1f, -0.05f), 0.004f);
         view.ConfigurePlayButton(playButtonRoot);
+        view.ConfigureCounter(counterLabel);
     }
 
     [TearDown]
@@ -108,6 +119,38 @@ public class RightSensorScreenViewTests
         Assert.IsTrue(view.IsMapVisible);
         Assert.IsFalse(view.IsMinigameVisible);
         Assert.IsFalse(view.IsPlayButtonVisible);
+        Assert.AreEqual("3.0 s", counterLabel.text);
+    }
+
+    [Test]
+    public void WhileRevealing_CountsDownTheSecondsAboveTheMap()
+    {
+        screen.BeginFocus();
+        Assert.IsTrue(view.PressPlay());
+        sensors.GetSensor(SensorType.Derecho).NotifyMinigameCompleted();
+
+        sensors.TickSensors(1f);
+        view.Refresh();
+        Assert.AreEqual("2.0 s", counterLabel.text);
+
+        sensors.TickSensors(2.2f);
+        view.Refresh();
+        Assert.AreEqual(string.Empty, counterLabel.text);
+        Assert.IsFalse(view.IsMapVisible);
+    }
+
+    [Test]
+    public void ClickOnPlayButton_StartsTheMinigame()
+    {
+        screen.BeginFocus();
+        view.Refresh();
+        Physics.SyncTransforms();
+
+        Vector3 origin = screen.transform.position + new Vector3(0f, 0f, 0.8f);
+        Ray ray = new Ray(origin, Vector3.back);
+
+        Assert.IsTrue(view.TryPressPlay(ray));
+        Assert.IsTrue(minigame.IsActive);
     }
 
     [Test]
