@@ -308,7 +308,7 @@ public static class ProvisionalSensorScreens
                 buttonPanel,
                 "Button",
                 Vector3.zero,
-                new Vector3(0.24f, 0.09f, 0.004f),
+                new Vector3(0.26f, 0.10f, 0.004f),
                 buttonColor,
                 keepCollider: true,
                 emission: buttonColor);
@@ -318,7 +318,7 @@ public static class ProvisionalSensorScreens
                 "ButtonLabel",
                 new Vector3(0f, 0f, 0.004f),
                 Quaternion.identity,
-                0.028f);
+                0.014f);
             buttonLabel.text = "JUGAR";
             buttonLabel.color = Color.black;
             buttonPanel.gameObject.SetActive(false);
