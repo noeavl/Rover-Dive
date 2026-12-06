@@ -42,16 +42,19 @@ public static class PilotManualContent
             true),
 
         new PilotManualPageText("EL ROVER",
-            "Frente: clasifica seis figuras; luego ves el cono. Lo pintado se puede pisar.\n" +
-            "Izquierda: une los tres puntos verdes; lo pintado es suelo firme.\n" +
-            "Derecha: no funcional.\n" +
-            "Atrás: pulsa 1, 2, 3. Lo pintado llega al borde. El punto azul es peligro, no terreno.\n" +
-            "Marchas: 1, 2 o 3 para avanzar; la otra palanca elige la dirección. N no mueve. R retrocede.\n" +
-            "Energía: gira la manivela al revés para recargar. Sin carga no hay motor ni pantallas.\n" +
-            "Oxígeno: baja la palanca al tope. No se repone.\n" +
-            "Aviso: los escaneos y las marchas altas atraen cosas; la reversa, más.\n" +
-            "Objetivo: diamante.\n" +
-            "Evita el contacto si encuentras algo.",
+            "Frontal: Clasifica seis figuras; Lo verde se pisa. Izquierdo: Une tres rectangulos verdes; vision lateral.\n" +
+            "Derecho: Recrea el patron; Escaneo completo, no fallar, recarga lenta.\n" +
+            "Trasero: pulsa 1, 2, 3 en orden. Si sensor izquierdo/frontal falla, prueba trasero.\n" +
+            "Marchas: 1, 2 o 3 para avanzar; la otra palanca elige direccióçn. N no mueve. R retrocede, unica forma.\n" +
+            "Energía: gira manivela al revés; sin carga no hay motor ni pantallas.\n" +
+            "Oxígeno: baja la palanca al tope. No se repone. No dejes que alarma suene.\n" +
+            "Aviso: escaneos y marchas altas atraen cosas; reversa, aun más. Punto azul es peligro, no terreno.\n" +
+            "Objetivo: Diamante, grande de cerca.\n" +
+            "Mapa: Eres el circulo, lineas son\n" +
+            "paredes imposibles de atravesar,\n" +
+            "puntos rocas, diamante es diamante.\n" +
+            "Nota: Si estas perdido no lo sabras,\n" +
+            "revisa entorno y ubicate.",
             false),
 
         new PilotManualPageText("Nivel 1", string.Empty, false, ManualDiagramLevel.Level1),

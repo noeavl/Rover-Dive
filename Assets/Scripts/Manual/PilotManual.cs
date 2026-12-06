@@ -31,15 +31,16 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
     public const float FocusTransition = 0.25f;
     public const float TurnDuration = 0.28f;
     public const float TiltDegrees = 10f;
-    public const int MaxCharsPerLine = 40;
+    public const int MaxCharsPerLine = 52;
     public const int MaxLinesPerPage = 24;
 
     /// <summary>
     /// TextMesh escala el texto por <c>characterSize × fontSize / 16</c>; con una fuente grande el
-    /// glifo sale nítido y el tamaño real se controla con <see cref="CharacterSizeFor"/>. Medido en la
+    /// glifo sale nítido y el tamaño real se controla con <see cref="CharacterSizeFor"/>. Se rasteriza
+    /// a 128 px para que la letra pequeña de la hoja de instrucciones no se vea borrosa. Medido en la
     /// sonda de la HU: un glifo de 0.007 m deja una línea de ~0.0134 m con interlineado 1.05.
     /// </summary>
-    public const int FontSize = 72;
+    public const int FontSize = 128;
     public const float ReferenceFontSize = 16f;
     public const float DefaultGlyphHeight = 0.0070f;
     public const float MinGlyphHeight = 0.0048f;

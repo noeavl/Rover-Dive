@@ -19,10 +19,10 @@ public sealed class PilotManualPage : MonoBehaviour
     private const float TextDepth = -0.0006f;
 
     // Recuadro interior del cuerpo: deja libres el título, la línea, el número y la flecha del pie.
-    private const float BodyLeft = -0.10f;
+    private const float BodyLeft = -0.105f;
     private const float BodyTop = -0.052f;
-    private const float BodyMaxWidth = 0.195f;
-    private const float BodyMaxHeight = 0.225f;
+    private const float BodyMaxWidth = 0.210f;
+    private const float BodyMaxHeight = 0.228f;
 
     // Recuadro del diagrama: el dibujo se encaja por aspecto dentro de este rectángulo (bandas libres),
     // nunca se estira ni se recorta. El centro deja libres el título y el número de página.
