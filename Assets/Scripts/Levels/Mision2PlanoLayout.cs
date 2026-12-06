@@ -37,7 +37,9 @@ public static class Mision2PlanoLayout
     {
         get
         {
-            LevelRock laRoca = Config.rocks.First(r => r.kind == LevelRockKind.LaRoca && r.size.x > 3.0f);
+            // Las 18 rocas comunes miden 4.5 m de ancho y la Roca original 7.5: el umbral va estrictamente entre
+            // las dos medidas (antes era 3.0f, el tamaño del croquis).
+            LevelRock laRoca = Config.rocks.First(r => r.kind == LevelRockKind.LaRoca && r.size.x > 5.0f);
             return new Vector2Int(laRoca.col, laRoca.row);
         }
     }

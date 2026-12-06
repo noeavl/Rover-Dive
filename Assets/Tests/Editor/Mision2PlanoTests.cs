@@ -130,6 +130,31 @@ public class Mision2PlanoTests
         }
     }
 
+    // ================================================================= Escenario 2c — Tamaños acordados
+
+    [Test]
+    public void Scenario2c_EveryRockIsFiftyPercentBiggerThanTheSketchSize()
+    {
+        // Petición del PM: todas las rocas del nivel un 50 % más grandes que las del croquis (3.0 × 2.0 × 3.0
+        // y la original 5.0 × 3.0 × 5.0), no solo La Roca.
+        LevelRock[] common = layout.Rocks.Where(r => r.size.x < 6.0f).ToArray();
+        LevelRock[] big = layout.Rocks.Where(r => r.size.x >= 6.0f).ToArray();
+
+        Assert.AreEqual(18, common.Length, "Las 18 rocas comunes");
+        foreach (LevelRock rock in common)
+        {
+            Assert.AreEqual(4.5f, rock.size.x, 1e-4f, $"{rock.col},{rock.row}: ancho 3.0 × 1.5");
+            Assert.AreEqual(3.0f, rock.size.y, 1e-4f, $"{rock.col},{rock.row}: alto 2.0 × 1.5");
+            Assert.AreEqual(4.5f, rock.size.z, 1e-4f, $"{rock.col},{rock.row}: fondo 3.0 × 1.5");
+        }
+
+        Assert.AreEqual(1, big.Length, "Una sola La Roca original");
+        Assert.AreEqual(new Vector2Int(7, 22), new Vector2Int(big[0].col, big[0].row), "La Roca sigue en K8");
+        Assert.AreEqual(7.5f, big[0].size.x, 1e-4f, "La Roca: ancho 5.0 × 1.5");
+        Assert.AreEqual(4.5f, big[0].size.y, 1e-4f, "La Roca: alto 3.0 × 1.5");
+        Assert.AreEqual(7.5f, big[0].size.z, 1e-4f, "La Roca: fondo 5.0 × 1.5");
+    }
+
     // ================================================================= Escenario 2b — La recta inicio→meta no está libre
 
     [Test]
@@ -241,9 +266,9 @@ public class Mision2PlanoTests
             Assert.IsTrue(layout.ReachableFrom(layout.Start).Contains(cell), $"{cell}: Plantada en terreno alcanzable");
         }
 
-        // El monstruo calibra en el centro de la planicie: la Roca original (tamaño 5) queda dentro de su Área de 120 m.
+        // El monstruo calibra en el centro de la planicie: la Roca original (tamaño 7.5) queda dentro de su Área de 120 m.
         Vector3 spot = MonsterBuilder.Mission2CalibrationPosition() - Mision2PlanoLayout.WorldOrigin;
-        LevelRock original = laRocas.First(r => r.size.x > 3.0f);
+        LevelRock original = laRocas.First(r => r.size.x > 5.0f);
         Vector3 rock = layout.CellCenter(new Vector2Int(original.col, original.row));
         float distance = new Vector2(spot.x - rock.x, spot.z - rock.z).magnitude;
         Assert.Less(distance, AttractionConfig.CreateLaRocaDefault().areaRadius,
