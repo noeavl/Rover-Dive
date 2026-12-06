@@ -34,6 +34,9 @@ public struct LevelRock
     [Tooltip("Peñasco común o La Roca (S4-07).")]
     public LevelRockKind kind;
 
+    [Tooltip("True solo en La Roca original. Todas las rocas del nivel miden lo mismo, así que su tamaño ya no la distingue.")]
+    public bool original;
+
     public LevelRock(int col, int row, Vector2 offset, Vector3 size, float yaw = 0f, LevelRockKind kind = LevelRockKind.Boulder)
     {
         this.col = col;
@@ -42,6 +45,7 @@ public struct LevelRock
         this.size = size;
         this.yaw = yaw;
         this.kind = kind;
+        this.original = false;
     }
 
     /// <summary>True si la roca ocupa el centro de su celda (no se puede cruzar la celda por el centro).</summary>

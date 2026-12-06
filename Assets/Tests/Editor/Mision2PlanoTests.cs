@@ -10,9 +10,9 @@ using Object = UnityEngine.Object;
 
 /// <summary>
 /// Misión 2 — planicie abierta del croquis del PM. Comprueba el mapa fijo de 16 × 33 celdas (inicio AF8,
-/// meta A10 declarada, las 528 celdas de suelo —cero pozos y cero vacío interior—, 17 rocas y 12 paredes
-/// enderezadas al eje dominante, nivel totalmente plano), que el mapa salga del JSON sin recompilar y, con
-/// física simulada, que un piloto automático cruce de inicio a meta sin salirse del suelo firme.
+/// meta A10 declarada, las 528 celdas de suelo —cero pozos y cero vacío interior—, 19 rocas: las 17 del
+/// croquis más las 2 que cortan la recta inicio→meta, nivel totalmente plano), que el mapa salga del JSON sin
+/// recompilar y, con física simulada, que un piloto automático cruce de inicio a meta sin salirse del suelo firme.
 /// </summary>
 public class Mision2PlanoTests
 {
@@ -81,15 +81,15 @@ public class Mision2PlanoTests
     // ================================================================= Escenario 2 — Obstáculos repartidos, todos sobre suelo
 
     [Test]
-    public void Scenario2_TheObstaclesAreThe17RocksOfTheSketch()
+    public void Scenario2_TheObstaclesAreThe19RocksOfTheSketch()
     {
         LevelRock[] rocks = layout.Rocks.Where(r => r.kind != LevelRockKind.Wall).ToArray();
         LevelRock[] walls = layout.Rocks.Where(r => r.kind == LevelRockKind.Wall).ToArray();
 
-        Assert.AreEqual(17, rocks.Length, "Las 17 rocas del croquis");
+        Assert.AreEqual(19, rocks.Length, "Las 17 rocas del croquis más las 2 que cortan la recta");
         Assert.IsEmpty(walls, "Sin paredes: el Nivel 2 ya no tiene paredes");
-        Assert.AreEqual(17, rocks.Count(r => r.kind == LevelRockKind.LaRoca),
-            "Las 17 rocas: la mecánica de S4-07 sigue viva en el nivel");
+        Assert.AreEqual(19, rocks.Count(r => r.kind == LevelRockKind.LaRoca),
+            "Las 19 rocas: la mecánica de S4-07 sigue viva en el nivel");
 
         var cells = new HashSet<Vector2Int>();
         foreach (LevelRock rock in layout.Rocks)
@@ -108,12 +108,12 @@ public class Mision2PlanoTests
         Assert.LessOrEqual(cells.Count / (float)CountFloor(layout), 0.2f, "Obstáculos dispersos, no un muro");
 
         // Celdas exactas de la lectura aprobada (rejilla-lectura.md, sección Misión 2). Los conteos no bastan:
-        // una roca intercambiada por otra del mismo tipo seguiría sumando 17 y movería el trazado del jugador.
+        // una roca intercambiada por otra del mismo tipo seguiría sumando 19 y movería el trazado del jugador.
         // En el croquis la fila va de A (norte) a AG; en el JSON, desde el sur, y la columna desde 0.
         CollectionAssert.AreEquivalent(
             SketchRocks.Select(SketchCell).ToList(),
             rocks.Select(r => new Vector2Int(r.col, r.row)).ToList(),
-            "Las 17 rocas en las celdas aprobadas (K8 es la Roca original)");
+            "Las 19 rocas en las celdas aprobadas (K8 es la Roca original)");
     }
 
     [Test]
@@ -128,6 +128,54 @@ public class Mision2PlanoTests
             Assert.IsFalse(layout.RocksIn(cell).Any(r => r.kind == LevelRockKind.Wall),
                 $"{cell}: la pared del croquis ya no está");
         }
+    }
+
+    // ================================================================= Escenario 2c — Tamaños acordados
+
+    [Test]
+    public void Scenario2c_EveryRockHasTheSameSizeAndOnlyOneIsTheOriginal()
+    {
+        // Petición del PM: todas las rocas del nivel quedan del mismo tamaño que la más grande (La Roca original,
+        // 5.0 × 3.0 × 5.0 escalada un 50 %). Como el tamaño ya no la distingue, se marca en los datos.
+        foreach (LevelRock rock in layout.Rocks)
+        {
+            Assert.AreEqual(7.5f, rock.size.x, 1e-4f, $"{rock.col},{rock.row}: ancho");
+            Assert.AreEqual(4.5f, rock.size.y, 1e-4f, $"{rock.col},{rock.row}: alto");
+            Assert.AreEqual(7.5f, rock.size.z, 1e-4f, $"{rock.col},{rock.row}: fondo");
+        }
+
+        LevelRock[] originales = layout.Rocks.Where(r => r.original).ToArray();
+        Assert.AreEqual(1, originales.Length, "Una sola roca marcada como La Roca original");
+        var celda = new Vector2Int(originales[0].col, originales[0].row);
+        Assert.AreEqual(new Vector2Int(7, 22), celda, "La Roca original sigue en K8");
+        Assert.AreEqual(celda, Mision2PlanoLayout.LaRocaCell, "La marcada es la que el código usa como La Roca");
+    }
+
+    // ================================================================= Escenario 2b — La recta inicio→meta no está libre
+
+    [Test]
+    public void Scenario2b_TheStraightLineFromStartToTheGoalIsBlockedByAtLeastTwoRocks()
+    {
+        // Petición del PM: del inicio a la meta no se puede conducir en línea recta. Se recorren las celdas que
+        // corta la recta exacta y se exige que al menos dos de ellas tengan una roca plantada en el centro.
+        Vector2Int from = layout.Start;
+        Vector2Int to = layout.Goal.Value;
+        var crossed = new List<Vector2Int>();
+        int steps = Mathf.Max(Mathf.Abs(to.x - from.x), Mathf.Abs(to.y - from.y));
+        for (int i = 0; i <= steps; i++)
+        {
+            float t = i / (float)steps;
+            var cell = new Vector2Int(
+                Mathf.RoundToInt(Mathf.Lerp(from.x, to.x, t)),
+                Mathf.RoundToInt(Mathf.Lerp(from.y, to.y, t)));
+            if (!crossed.Contains(cell) && layout.RocksIn(cell).Any(r => r.BlocksCellCenter))
+            {
+                crossed.Add(cell);
+            }
+        }
+
+        Assert.GreaterOrEqual(crossed.Count, 2,
+            $"La recta {from}→{to} cruza al menos dos rocas; cruza {crossed.Count}: {string.Join(", ", crossed)}");
     }
 
     // ================================================================= Escenario 3 — La meta se alcanza por cualquier ruta
@@ -205,7 +253,7 @@ public class Mision2PlanoTests
     public void Scenario4_LaRoca_IsStillOneObstacleInsideTheMonsterArea()
     {
         LevelRock[] laRocas = layout.Rocks.Where(r => r.kind == LevelRockKind.LaRoca).ToArray();
-        Assert.AreEqual(17, laRocas.Length, "Las 17 rocas: la mecánica de S4-07 sigue viva en el nivel");
+        Assert.AreEqual(19, laRocas.Length, "Las 19 rocas: la mecánica de S4-07 sigue viva en el nivel");
 
         foreach (LevelRock laRoca in laRocas)
         {
@@ -214,9 +262,12 @@ public class Mision2PlanoTests
             Assert.IsTrue(layout.ReachableFrom(layout.Start).Contains(cell), $"{cell}: Plantada en terreno alcanzable");
         }
 
-        // El monstruo calibra en el centro de la planicie: la Roca original (tamaño 5) queda dentro de su Área de 120 m.
+        // El monstruo calibra en el centro de la planicie: la Roca original (la marcada en los datos) queda dentro
+        // de su Área de 120 m.
         Vector3 spot = MonsterBuilder.Mission2CalibrationPosition() - Mision2PlanoLayout.WorldOrigin;
-        LevelRock original = laRocas.First(r => r.size.x > 3.0f);
+        LevelRock[] originales = laRocas.Where(r => r.original).ToArray();
+        Assert.AreEqual(1, originales.Length, "Una sola roca marcada como La Roca original");
+        LevelRock original = originales[0];
         Vector3 rock = layout.CellCenter(new Vector2Int(original.col, original.row));
         float distance = new Vector2(spot.x - rock.x, spot.z - rock.z).magnitude;
         Assert.Less(distance, AttractionConfig.CreateLaRocaDefault().areaRadius,
@@ -336,7 +387,7 @@ public class Mision2PlanoTests
             Assert.AreEqual(20f, edited.CellSize, "Dimensión de celda ajustable");
             Assert.AreEqual(layout.Width + 1, edited.Width, "Ancho ajustable");
             Assert.AreEqual(layout.Height - 1, edited.Height, "Alto ajustable");
-            Assert.AreEqual(17, edited.Rocks.Count, "Obstáculos ajustables");
+            Assert.AreEqual(19, edited.Rocks.Count, "Obstáculos ajustables");
         }
         finally
         {
@@ -346,11 +397,15 @@ public class Mision2PlanoTests
 
     // ================================================================= Ayudas
 
-    /// <summary>Las 17 rocas de la distribución aprobada por el PM (al azar con separación); K8 es la Roca original.</summary>
+    /// <summary>
+    /// Las 19 rocas: las 17 que repartió el PM (al azar con separación; K8 es la Roca original), la roca 1 que
+    /// se mudó enfrente del inicio y las 2 que cierran la recta. Fila desde el norte + columna base 1, como el
+    /// croquis.
+    /// </summary>
     private static readonly string[] SketchRocks =
     {
-        "J2", "Z3", "S3", "J5", "Z6", "O6", "R7", "K8", "D8", "AC9", "V9", "H9", "M10", "Z12",
-        "Q14", "K14", "F15"
+        "J2", "Z3", "S3", "J5", "Z6", "O6", "R7", "K8", "D8", "AD8", "V9", "H9", "M10", "Z12",
+        "Q9", "G10", "Q14", "K14", "F15"
     };
 
     /// <summary>
