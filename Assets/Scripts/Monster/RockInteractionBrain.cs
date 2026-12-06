@@ -16,11 +16,23 @@ public static class RockInteractionBrain
     }
 
     /// <summary>
-    /// «Destrucción frutos»: el monstruo debe estar dentro del Área, la roca seguir activa y la
-    /// acción destructiva habilitada (no en el perfil reducido del tutorial).
+    /// «Destrucción frutos»: el monstruo debe estar dentro del Área, la roca seguir activa, la acción
+    /// destructiva habilitada (no en el perfil reducido) <b>y</b> haber acumulado la Reacción mínima hacia
+    /// esta roca (<see cref="RockInteractionConfig.destroyMinReaction"/>). Sin ese umbral, con el monstruo
+    /// dentro del Área de 120 m desde el arranque —que cubre casi todo el mapa— la roca se destruía sola en
+    /// el primer <see cref="LaRoca.Tick"/> y sonaba el golpe al iniciar el nivel.
     /// </summary>
-    public static bool ShouldDestroyFruit(bool monsterInside, bool rockEnabled, bool destructiveEnabled)
+    public static bool ShouldDestroyFruit(
+        bool monsterInside,
+        bool rockEnabled,
+        bool destructiveEnabled,
+        int reactionToRock,
+        RockInteractionConfig config)
     {
-        return monsterInside && rockEnabled && destructiveEnabled;
+        return config != null
+            && monsterInside
+            && rockEnabled
+            && destructiveEnabled
+            && reactionToRock >= config.destroyMinReaction;
     }
 }

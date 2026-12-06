@@ -43,19 +43,6 @@ public static class MonsterAudioGateway
         PlayCount++;
     }
 
-    /// <summary>La roca se desactiva al destruir sus frutos (Acción 2).</summary>
-    public static void RockBreak()
-    {
-        CabinAudioController audio = CabinAudioController.Instance;
-        if (audio == null)
-        {
-            return;
-        }
-
-        audio.PlayRockBreak();
-        PlayCount++;
-    }
-
     /// <summary>Pone el contador de telemetría a cero (solo pruebas).</summary>
     public static void ResetPlayCount() => PlayCount = 0;
 }

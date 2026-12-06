@@ -12,6 +12,7 @@ public class RockInteractionConfig
 {
     public const int DefaultReleaseMinReaction = 5;
     public const int DefaultReleaseReactionDelta = 120;
+    public const int DefaultDestroyMinReaction = 20;
 
     [Tooltip("Identificador del objeto, solo informativo.")]
     public string objectId = "RocaAcciones";
@@ -24,6 +25,9 @@ public class RockInteractionConfig
     public int releaseReactionDelta = DefaultReleaseReactionDelta;
 
     [Header("Acción 2 «Destrucción frutos»")]
+    [Tooltip("Reacción mínima del monstruo hacia la roca para destruir sus frutos. Con 0 rompería por mera presencia.")]
+    public int destroyMinReaction = DefaultDestroyMinReaction;
+
     [Tooltip("Si la roca destructiva está habilitada (false en el perfil reducido).")]
     public bool destructiveEnabled = true;
 
@@ -37,6 +41,7 @@ public class RockInteractionConfig
         var copy = (RockInteractionConfig)MemberwiseClone();
         copy.releaseMinReaction = Mathf.Max(0, releaseMinReaction);
         copy.releaseReactionDelta = Mathf.Max(0, releaseReactionDelta);
+        copy.destroyMinReaction = Mathf.Max(0, destroyMinReaction);
         if (string.IsNullOrWhiteSpace(copy.objectId))
         {
             copy.objectId = "RocaAcciones";

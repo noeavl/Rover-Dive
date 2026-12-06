@@ -60,9 +60,8 @@ public static class MonsterCabinAudioInstaller
     }
 
     /// <summary>
-    /// Asigna los clips de monstruo y roca al <see cref="CabinAudioController"/> de <paramref name="scene"/>.
-    /// Los campos <c>monsterInteractClip</c> y <c>rockBreakClip</c> aún no existen (Task 2 los declara):
-    /// si un <c>FindProperty</c> es null se registra el error y se degrada sin lanzar.
+    /// Asigna los clips del monstruo y de la roca al <see cref="CabinAudioController"/> de <paramref name="scene"/>.
+    /// La ruptura de la roca ya no tiene sonido (decisión del PM): aquí solo se engancha el golpe del monstruo.
     /// </summary>
     public static CabinAudioController InstallInScene(Scene scene)
     {
@@ -88,7 +87,6 @@ public static class MonsterCabinAudioInstaller
         // el provisional corto de presencia hasta que exista un clip de interacción del diseño.
         Assign(serialized, "monsterInteractClip", null);
         Assign(serialized, "monsterImpactClip", impact);
-        Assign(serialized, "rockBreakClip", impact);
         serialized.ApplyModifiedProperties();
 
         EditorUtility.SetDirty(audio);

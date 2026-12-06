@@ -139,13 +139,16 @@ public class LaRoca : MonoBehaviour
         bool inside = Attraction != null && Attraction.IsInsideArea(monster.CurrentPosition);
         int reaction = interested.ReactionTo(gameObject);
 
-        if (RockInteractionBrain.ShouldReleaseFruit(inside, reaction, Config))
-        {
-            TryReleaseFruit(monster, interested);
-        }
-        else if (RockInteractionBrain.ShouldDestroyFruit(inside, !IsDisabled, DestructiveEnabled))
+        // La destrucción se evalúa primero: «soltar frutos» se dispara con la misma reacción (≥5) y expulsa al
+        // monstruo del Área, así que si fuera la primera rama la destrucción no ocurriría nunca. Con el umbral
+        // de destrucción por encima del de soltar, el orden queda: primero defenderse y luego rendirse.
+        if (RockInteractionBrain.ShouldDestroyFruit(inside, !IsDisabled, DestructiveEnabled, reaction, Config))
         {
             TryDestroyFruit(monster);
+        }
+        else if (RockInteractionBrain.ShouldReleaseFruit(inside, reaction, Config))
+        {
+            TryReleaseFruit(monster, interested);
         }
     }
 
@@ -201,8 +204,7 @@ public class LaRoca : MonoBehaviour
     }
     /// <summary>
     /// La roca rompe sus frutos y queda desactivada por el resto de la partida (Acción 2, GDD 16.7).
-    /// Suena su ruptura a través de <see cref="MonsterAudioGateway"/> (S5-10, Escenario 4). Idempotente:
-    /// la segunda llamada no vuelve a sonar el golpe.
+    /// La ruptura es <b>muda</b> por decisión del PM: la roca no tiene sonido. Idempotente.
     /// </summary>
     public void Break()
     {
@@ -212,6 +214,5 @@ public class LaRoca : MonoBehaviour
         }
 
         IsBroken = true;
-        MonsterAudioGateway.RockBreak();
     }
 }

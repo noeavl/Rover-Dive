@@ -155,4 +155,30 @@ public class LaRocaTests
             Assert.AreNotSame(rock.Attraction, AttractionRegistry.All[i]);
         }
     }
+
+    [Test]
+    public void ARockDoesNotDestroyItsFruitWhileTheMonsterHasNoReactionToIt()
+    {
+        // Regresión del golpe al iniciar el Nivel 2: el monstruo está dentro del Área de 120 m desde el
+        // segundo cero, pero sin interés acumulado. Eso no puede romper los frutos de la roca.
+        LaRoca rock = RockRig(out MonsterController monster, out ProvisionalInterested interested, out GameObject rover);
+        interested.Configure(rock.gameObject, 0);
+
+        rock.Tick(0.02f);
+
+        Assert.IsFalse(rock.IsBroken, "Sin Reacción hacia la roca, no se destruyen sus frutos");
+        Assert.IsFalse(rock.IsDisabled, "La roca sigue activa y con su Atracción");
+    }
+
+    [Test]
+    public void ARockDestroysItsFruitOnceTheMonsterIsInterested()
+    {
+        LaRoca rock = RockRig(out MonsterController monster, out ProvisionalInterested interested, out GameObject rover);
+        interested.Configure(rock.gameObject, 60);
+
+        rock.Tick(0.02f);
+
+        Assert.IsTrue(rock.IsBroken, "Con interés acumulado la roca sí rompe sus frutos");
+        Assert.IsTrue(rock.IsDisabled);
+    }
 }

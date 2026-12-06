@@ -2,5 +2,6 @@
     "objectId": "RocaAcciones",
     "releaseMinReaction": 5,
     "releaseReactionDelta": 120,
+    "destroyMinReaction": 20,
     "destructiveEnabled": true
 }

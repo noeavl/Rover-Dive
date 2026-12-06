@@ -143,15 +143,11 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     [SerializeField] private AudioClip monsterInteractClip;
     [Tooltip("Golpe metálico de la abolladura de cabina (Reacción 4). Sin clip se usa un provisional sintetizado.")]
     [SerializeField] private AudioClip monsterImpactClip;
-    [Tooltip("Ruptura de la roca al desactivar sus frutos (Acción 2). Sin clip se usa un provisional sintetizado.")]
-    [SerializeField] private AudioClip rockBreakClip;
     [Tooltip("Fuentes dedicadas. Vacías: se crean una al arrancar, para no tener que tocar la escena.")]
     [SerializeField] private AudioSource monsterInteractSource;
     [SerializeField] private AudioSource monsterImpactSource;
-    [SerializeField] private AudioSource rockBreakSource;
     [SerializeField, Range(0f, 1f)] private float monsterInteractVolume = 0.70f;
     [SerializeField, Range(0f, 1f)] private float monsterImpactVolume = 0.95f;
-    [SerializeField, Range(0f, 1f)] private float rockBreakVolume = 0.85f;
 
     private AudioClip defaultAmbientLoop;
     private Coroutine ambientFadeCo;
@@ -812,9 +808,6 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     /// <summary>Volumen del golpe de abolladura (S5-10), por debajo de la muerte.</summary>
     public float MonsterImpactVolume => monsterImpactVolume;
 
-    /// <summary>Volumen de la ruptura de la roca (S5-10), por debajo de la muerte.</summary>
-    public float RockBreakVolume => rockBreakVolume;
-
     /// <summary>
     /// Interacción del monstruo (Reacción 2, GDD 16.6): se detiene junto al vehículo y produce un sonido.
     /// Va en su propia fuente y no por <see cref="PlaySFX"/>: un <c>PlayOneShot</c> de la fuente compartida
@@ -829,12 +822,6 @@ public class CabinAudioController : MonoBehaviour, IUiCueSink
     public void PlayMonsterImpact()
     {
         PlayEffect(ref monsterImpactSource, monsterImpactClip, monsterImpactVolume, TerrainAudioPlaceholders.Impact);
-    }
-
-    /// <summary>Ruptura de la roca al desactivar sus frutos (Acción 2, GDD 16.7).</summary>
-    public void PlayRockBreak()
-    {
-        PlayEffect(ref rockBreakSource, rockBreakClip, rockBreakVolume, MonsterAudioPlaceholders.RockBreak);
     }
 
     /// <summary>

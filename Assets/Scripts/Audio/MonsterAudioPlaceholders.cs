@@ -10,13 +10,9 @@ public static class MonsterAudioPlaceholders
     private const int SampleRate = 44100;
 
     private static AudioClip interact;
-    private static AudioClip rockBreak;
 
     /// <summary>Sonido corto de presencia: el monstruo se detiene junto al vehículo (Reacción 2).</summary>
     public static AudioClip Interact => interact != null ? interact : (interact = Build("SFX_MonsterInteract_Placeholder", 0.9f, 3f, 95f, 0.7f, 11));
-
-    /// <summary>Ruptura seca de la roca al desactivar sus frutos (Acción 2).</summary>
-    public static AudioClip RockBreak => rockBreak != null ? rockBreak : (rockBreak = Build("SFX_RockBreak_Placeholder", 0.7f, 6f, 120f, 0.85f, 12));
 
     /// <summary>
     /// Ruido filtrado con envolvente exponencial y un tono grave que cae, para que se perciba como

@@ -53,7 +53,6 @@ public class MonsterCabinAudioTests
 
         Assert.Greater(c.MonsterInteractVolume, ReadVolume(c, "ambientVolume"), "interacción por encima del ambiente");
         Assert.Greater(c.MonsterImpactVolume, ReadVolume(c, "ambientVolume"), "golpe por encima del ambiente");
-        Assert.LessOrEqual(c.RockBreakVolume, c.AlarmVolume, "la roca no pasa del aviso crítico");
 
         Object.DestroyImmediate(go);
     }
@@ -107,10 +106,8 @@ public class MonsterCabinAudioTests
         Assert.IsNotNull(Voice(c, "monsterInteractSource"), "la interacción debe sonar por el gateway");
         MonsterAudioGateway.MonsterImpact();
         Assert.IsNotNull(Voice(c, "monsterImpactSource"), "el golpe debe sonar por el gateway");
-        MonsterAudioGateway.RockBreak();
-        Assert.IsNotNull(Voice(c, "rockBreakSource"), "la roca debe sonar por el gateway");
 
-        Assert.AreEqual(3, MonsterAudioGateway.PlayCount, "los tres sonidos pasan por el gateway");
+        Assert.AreEqual(2, MonsterAudioGateway.PlayCount, "los dos sonidos del monstruo pasan por el gateway");
 
         Object.DestroyImmediate(root);
     }
@@ -121,7 +118,6 @@ public class MonsterCabinAudioTests
         ClearSingleton();
 
         Assert.DoesNotThrow(() => MonsterAudioGateway.MonsterImpact());
-        Assert.DoesNotThrow(() => MonsterAudioGateway.RockBreak());
         Assert.AreEqual(0, MonsterAudioGateway.PlayCount, "sin controller no se cuenta ningún disparo");
     }
 
@@ -181,20 +177,20 @@ public class MonsterCabinAudioTests
     // ── Task 5: enganche de roca y monstruo ────────────────────────────────
 
     [Test]
-    public void RockBreaking_PlaysTheBreakSoundThroughTheGateway()
+    public void RockBreaking_IsSilent()
     {
         var root = new GameObject("Root");
-        var c = NewAudioController(root);
-        AssignClip(c, "rockBreakClip", Load(MonsterCabinAudioInstaller.ClipImpactPath));
+        NewAudioController(root);
+        MonsterAudioGateway.ResetPlayCount();
 
         var roca = new GameObject("Roca").AddComponent<LaRoca>();
         roca.Break();
 
         Assert.IsTrue(roca.IsBroken, "la roca queda desactivada");
-        Assert.IsNotNull(Voice(c, "rockBreakSource"), "la roca suena al romperse");
+        Assert.AreEqual(0, MonsterAudioGateway.PlayCount, "la ruptura de la roca no dispara ningún sonido");
 
-        roca.Break();   // idempotente: no vuelve a sonar
-        Assert.AreEqual(1, MonsterAudioGateway.PlayCount, "la ruptura suena una sola vez");
+        roca.Break();
+        Assert.AreEqual(0, MonsterAudioGateway.PlayCount, "y la segunda llamada tampoco suena");
 
         Object.DestroyImmediate(root);
         Object.DestroyImmediate(roca.gameObject);

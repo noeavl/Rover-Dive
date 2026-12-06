@@ -41,10 +41,25 @@ public class RockInteractionBrainTests
     [Test]
     public void ReducedProfileDisablesDestroyFruit()
     {
-        Assert.IsFalse(RockInteractionBrain.ShouldDestroyFruit(true, true, false));
-        Assert.IsTrue(RockInteractionBrain.ShouldDestroyFruit(true, true, true));
-        Assert.IsFalse(RockInteractionBrain.ShouldDestroyFruit(false, true, true));
-        Assert.IsFalse(RockInteractionBrain.ShouldDestroyFruit(true, false, true));
+        RockInteractionConfig config = RockInteractionConfig.CreateDefault();
+        int armed = config.destroyMinReaction;
+
+        Assert.IsFalse(RockInteractionBrain.ShouldDestroyFruit(true, true, false, armed, config));
+        Assert.IsTrue(RockInteractionBrain.ShouldDestroyFruit(true, true, true, armed, config));
+        Assert.IsFalse(RockInteractionBrain.ShouldDestroyFruit(false, true, true, armed, config));
+        Assert.IsFalse(RockInteractionBrain.ShouldDestroyFruit(true, false, true, armed, config));
+    }
+
+    [Test]
+    public void DestroyFruitRequiresTheConfiguredReaction()
+    {
+        RockInteractionConfig config = RockInteractionConfig.CreateDefault();
+        int minimum = config.destroyMinReaction;
+
+        Assert.Greater(minimum, 0, "El umbral por defecto no puede ser 0: la roca rompería por mera presencia");
+        Assert.IsFalse(RockInteractionBrain.ShouldDestroyFruit(true, true, true, minimum - 1, config),
+            "Un punto por debajo del umbral y la roca no rompe");
+        Assert.IsTrue(RockInteractionBrain.ShouldDestroyFruit(true, true, true, minimum, config));
     }
 
     [Test]

@@ -3276,13 +3276,10 @@ MonoBehaviour:
   interferenceVolume: 0.65
   monsterInteractClip: {fileID: 0}
   monsterImpactClip: {fileID: 8300000, guid: dbad56ba2341647069c47a2a9f8b8813, type: 3}
-  rockBreakClip: {fileID: 8300000, guid: dbad56ba2341647069c47a2a9f8b8813, type: 3}
   monsterInteractSource: {fileID: 0}
   monsterImpactSource: {fileID: 0}
-  rockBreakSource: {fileID: 0}
   monsterInteractVolume: 0.7
   monsterImpactVolume: 0.95
-  rockBreakVolume: 0.85
 --- !u!114 &1216299436
 MonoBehaviour:
   m_ObjectHideFlags: 0
