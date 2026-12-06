@@ -63,7 +63,10 @@ public static class Mision2PlanoBuilder
             laRocaMaterial: laRoca,
             monster: MonsterProfile.Full,
             monsterPrefab: monsterPrefab,
-            monsterSpawnLocal: new Vector3(0f, 0f, -40f),
+            // Nace en su zona de caza central —la misma celda con la que calibra el prefab del monstruo—. El punto
+            // declarado antes (0, 0, −40) caía 40 m fuera del mapa y MonsterController lo reubicaba en el borde,
+            // 12 m detrás del jugador.
+            monsterSpawnLocal: layout.CellCenter(MonsterBuilder.CalibrationCell),
             beaconFaceMaterial: Mision1TutorialBuilder.EnsureMetaMaterial(LevelGeometryBuilder.DiamondMaterialPath, "RoverDive/GoalBeacon"),
             beaconEdgeMaterial: Mision1TutorialBuilder.EnsureMetaMaterial(LevelGeometryBuilder.EdgeMaterialPath, "RoverDive/GoalBeacon"),
             beaconHaloMaterial: Mision1TutorialBuilder.EnsureMetaMaterial(LevelGeometryBuilder.HaloMaterialPath, "RoverDive/GoalBeaconHalo"),

@@ -296,6 +296,24 @@ public class Mision2PlanoTests
             prefab.Goals[0].transform.position, "La meta del prefab es A10");
     }
 
+    [Test]
+    public void TheMonsterSpawnsInItsHuntingZone_NotOutsideTheMap()
+    {
+        // El nivel declaraba el nacimiento 40 m al sur del mapa (z = −40): al arrancar, MonsterController lo
+        // detectaba fuera y lo reubicaba en el borde, justo detrás del jugador. Debe nacer en su zona de caza.
+        LevelDefinition prefab = LoadPrefab();
+        LevelLayout map = Mision2PlanoLayout.Create();
+        Vector3 spawn = prefab.MonsterSpawnLocal;
+        Vector3 hunting = map.CellCenter(MonsterBuilder.CalibrationCell);
+
+        Assert.AreEqual(hunting.x, spawn.x, 1e-3f, $"Columna de la zona de caza (centro {hunting})");
+        Assert.AreEqual(hunting.z, spawn.z, 1e-3f,
+            $"El monstruo nace en su zona de caza (centro {hunting}), no fuera del mapa; hoy nace en {spawn}");
+
+        var cell = new Vector2Int(Mathf.FloorToInt(spawn.x / map.CellSize), Mathf.FloorToInt(spawn.z / map.CellSize));
+        Assert.IsTrue(map.IsFloor(cell), $"El nacimiento cae sobre suelo del mapa: {cell}");
+    }
+
     // ================================================================= Escenario 5 — Cruce constante en la ventana de sesión
 
     [Test]
