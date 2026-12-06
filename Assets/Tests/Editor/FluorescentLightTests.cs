@@ -7,11 +7,11 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 /// <summary>
-/// S5-17 — Zumbido de luz fluorescente de las pantallas del Sensor Frente, del Sensor Trasero y del
-/// Sensor Izquierdo (topográfico).
+/// S5-17 — Zumbido de luz fluorescente de las pantallas de los cuatro sensores: Frente, Trasero,
+/// Izquierdo (topográfico) y Derecho. El Derecho entró por decisión del PM: debe sonar igual que los demás.
 /// Cubre los cuatro escenarios de la HU (suena al activar, suena al revisar sin solaparse, un solo
-/// efecto para los tres sensores y no tapa el ambiente ni los avisos críticos) mas el apagado por
-/// energía 0, que deja la pantalla muda.
+/// efecto compartido y no tapa el ambiente ni los avisos críticos) mas el apagado por energía 0, que deja
+/// la pantalla muda.
 ///
 /// El zumbido se comprueba por el estado de la fuente dedicada del <see cref="CabinAudioController"/>,
 /// no por el audio reproducido: en EditMode por lotes no hay dispositivo de salida y una aserción sobre
@@ -237,19 +237,21 @@ public class FluorescentLightTests
         Assert.IsTrue(IsFading(), "Salir del lateral debe arrancar el fundido de salida, no cortar en seco");
     }
 
-    // ── Las otras pantallas no llevan este sonido ──────────────────────────
+    // ── El Sensor Derecho también lleva este sonido (decisión del PM) ──────
 
     [Test]
-    public void NonOrientationScreens_StaySilent()
+    public void OpeningTheRightSensor_PlaysTheSameFluorescentSound()
     {
-        // El Sensor Derecho es «SIN SEÑAL» (no entra en esta versión): es la pantalla que no lleva
-        // este zumbido. El lateral sí lo lleva, así que ya no sirve para probar el silencio.
+        // Sustituye a «NonOrientationScreens_StaySilent»: el Derecho ya no es la pantalla muda. El PM pidió
+        // que tenga el mismo sonido de enfoque que los demás sensores.
         SensorScreen right = NewScreen(SensorType.Derecho);
 
         right.BeginFocus();
 
-        Assert.IsTrue(right.IsFocused, "La pantalla del Sensor Derecho sí se comporta como una pantalla normal");
-        Assert.IsFalse(HasVoice(), "El Sensor Derecho lleva su propio sonido en otra HU");
+        AudioSource voice = FluorescentVoice();
+        Assert.IsNotNull(voice, "Abrir el Sensor Derecho debe prender la voz del zumbido, como los otros tres");
+        Assert.AreEqual(LoadDesignClip(), voice.clip, "El Derecho usa el mismo clip que Frente, Trasero e Izquierdo");
+        Assert.IsFalse(voice.loop, "Es un efecto de una sola vez, nunca en bucle");
     }
 
     // ── El clip del diseño está importado en el proyecto ───────────────────
