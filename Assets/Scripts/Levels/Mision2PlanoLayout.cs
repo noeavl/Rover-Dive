@@ -32,14 +32,14 @@ public static class Mision2PlanoLayout
     /// <summary>Origen del nivel en el mundo: al este de la Misión 1 y lejos del suelo de pruebas.</summary>
     public static Vector3 WorldOrigin => Config.worldOrigin;
 
-    /// <summary>Celda de La Roca, tomada del JSON (la única roca de tipo <see cref="LevelRockKind.LaRoca"/>).</summary>
+    /// <summary>Celda de La Roca, tomada del JSON (la única roca marcada con <see cref="LevelRock.original"/>).</summary>
     public static Vector2Int LaRocaCell
     {
         get
         {
-            // Las 18 rocas comunes miden 4.5 m de ancho y la Roca original 7.5: el umbral va estrictamente entre
-            // las dos medidas (antes era 3.0f, el tamaño del croquis).
-            LevelRock laRoca = Config.rocks.First(r => r.kind == LevelRockKind.LaRoca && r.size.x > 5.0f);
+            // Todas las rocas del nivel miden lo mismo desde el ajuste del PM, así que el tamaño ya no distingue
+            // a La Roca: la marca `original` del JSON es la que la identifica.
+            LevelRock laRoca = Config.rocks.First(r => r.kind == LevelRockKind.LaRoca && r.original);
             return new Vector2Int(laRoca.col, laRoca.row);
         }
     }
