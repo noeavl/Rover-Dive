@@ -7,21 +7,21 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 /// <summary>
-/// Misión 1 — tutorial de camino único. Comprueba el mapa fijo de 23 × 16 celdas (inicio N21,
-/// meta única J1 en el fondo del brazo izquierdo, 248 celdas de suelo, nivel totalmente plano —sin
-/// rampas ni bajadas—, 6 rocas y 6 paredes, sin hoyos interiores: el borde es el único vacío, 13
-/// lecciones que cubren 3 sensores sin Derecho), que no haya amenazas, y con física simulada que un
-/// piloto automático cruce el mapa de inicio a meta sin salirse del suelo firme.
+/// Misión 1 — tutorial de camino único recortado un 19 %. Comprueba el mapa fijo de 23 × 13 celdas
+/// (inicio N21, meta única J1 en el fondo del brazo izquierdo, 194 celdas de suelo, nivel totalmente
+/// plano —sin rampas ni bajadas—, 12 rocas y 6 paredes, sin hoyos interiores: el borde es el único
+/// vacío, 10 lecciones que cubren 2 sensores sin Derecho), que no haya amenazas, y con física
+/// simulada que un piloto automático cruce el mapa de inicio a meta sin salirse del suelo firme.
 /// </summary>
 public class Mision1TutorialTests
 {
     private const float EdgeProbe = 0.4f;
 
     // Ritmo de sesión: ver LevelTestDriver.EstimatedSessionSeconds. La máscara nueva deja la ruta en
-    // 552 m por el serpenteo completo; medición del autopiloto: 232 s de conducción y 435 s de sesión.
-    // La ventana es esa medición ±20 % (348–522 s).
-    private const float MinSessionSeconds = 5.8f * 60f;
-    private const float MaxSessionSeconds = 8.7f * 60f;
+    // 435 m por el serpenteo completo; medición del autopiloto: 337 s de sesión tras el recorte.
+    // La ventana es esa medición ±20 % (270–405 s).
+    private const float MinSessionSeconds = 4.5f * 60f;
+    private const float MaxSessionSeconds = 6.75f * 60f;
 
     private LevelLayout layout;
 
@@ -50,10 +50,10 @@ public class Mision1TutorialTests
         foreach (Vector2Int cell in layout.ReachableFrom(layout.Start))
             maxLevel = Mathf.Max(maxLevel, layout.LevelOf(cell));
 
-        // Máscara aprobada del croquis (mascara-mision1.md): 23 × 16 celdas, 248 de suelo de 368.
+        // Máscara del croquis recortada (mascara-mision1.md): 23 × 13 celdas, 194 de suelo de 299.
         // El mapa es un pasillo serpenteante: el suelo es más de la mitad del rectángulo, no un
         // laberinto de una celda, y el único vacío es el borde exterior (cero hoyos interiores).
-        Assert.AreEqual(248, floor, "Suelo de la máscara de la Misión 1");
+        Assert.AreEqual(194, floor, "Suelo de la máscara de la Misión 1");
         Assert.GreaterOrEqual(ratio, 0.6f, "El serpenteo cubre al menos el 60 % del rectángulo");
         Assert.AreEqual(0, maxLevel, "Nivel totalmente plano: todas las celdas al mismo nivel");
         Assert.AreEqual(floor, CountFloor(layout), "Todo el suelo está conectado");
@@ -86,9 +86,9 @@ public class Mision1TutorialTests
         Assert.IsNull(layout.FindRoute(layout.Start, goal, rowL),
             "El bolsillo de inicio solo sale por la fila L");
 
-        // Compuerta 2: el puente C–D (y = 12, 13, columnas 1–8) es el único paso al brazo izquierdo.
+        // Compuerta 2: el puente C–D (y = 9, 10, columnas 1–8) es el único paso al brazo izquierdo.
         var bridge = new List<Vector2Int>();
-        foreach (int y in new[] { 12, 13 })
+        foreach (int y in new[] { 9, 10 })
             for (int x = 0; x < 8; x++)
                 if (layout.IsFloor(new Vector2Int(x, y)))
                     bridge.Add(new Vector2Int(x, y));
@@ -99,7 +99,7 @@ public class Mision1TutorialTests
         Assert.IsTrue(route.Any(c => c.y == 4), "La ruta cruza la fila L");
         Assert.IsTrue(route.Any(c => c.x >= 5 && c.x <= 7 && c.y >= 7 && c.y <= 11),
             "La ruta sube por el pasillo central");
-        Assert.IsTrue(route.Any(c => c.y == 12 || c.y == 13), "La ruta cruza el puente C–D");
+        Assert.IsTrue(route.Any(c => c.y == 9 || c.y == 10), "La ruta cruza el puente C–D");
         Assert.AreEqual(goal, route[route.Count - 1], "La ruta termina en J1");
     }
 
@@ -254,8 +254,8 @@ public class Mision1TutorialTests
         Vector2Int[] floorCells =
         {
             new Vector2Int(10, 0), new Vector2Int(20, 2), new Vector2Int(5, 4),
-            new Vector2Int(6, 7), new Vector2Int(0, 6), new Vector2Int(22, 15),
-            new Vector2Int(0, 12), new Vector2Int(12, 8)
+            new Vector2Int(6, 7), new Vector2Int(0, 6), new Vector2Int(22, 12),
+            new Vector2Int(0, 9), new Vector2Int(12, 8)
         };
         LevelDefinition level = Object.Instantiate(LoadPrefab());
         GameObject vehicle = LevelTestDriver.CreateVehicle();
