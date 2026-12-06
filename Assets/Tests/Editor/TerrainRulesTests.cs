@@ -251,6 +251,31 @@ public class TerrainRulesTests
     }
 
     [Test]
+    public void ClassifyDetailed_TallRockContainingTheProbeOrigin_IsStillAnObstacle()
+    {
+        // Los peñascos del Nivel 2 miden 4.5 m de alto y el sondeo arranca a probeHeight = 3.0 m
+        // (Terreno.json): el rayo nace DENTRO de la roca, y un rayo que arranca dentro de un collider no lo
+        // reporta. Sin esta comprobación la piedra se clasificaba como suelo firme y los sensores dibujaban
+        // el camino libre justo donde había una roca.
+        var vehicle = new GameObject("V_TallRock").transform;
+        vehicle.position = new Vector3(400f, 0f, 0f);
+        var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        ground.transform.position = new Vector3(400f, -0.5f, 0f);
+        ground.transform.localScale = new Vector3(50f, 1f, 50f);
+        var rock = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        rock.transform.position = new Vector3(405f, 2.25f, 0f);          // 0 → 4.5 m: contiene el origen
+        rock.transform.localScale = new Vector3(7.5f, 4.5f, 7.5f);
+        rock.AddComponent<TerrainObstacle>();
+        Physics.SyncTransforms();
+        try
+        {
+            Assert.AreEqual(TerrainKind.Obstacle, TerrainGround.ClassifyDetailed(vehicle, 5f, 0f, ~0, null),
+                "Una roca más alta que probeHeight sigue siendo obstáculo, no suelo firme");
+        }
+        finally { Object.DestroyImmediate(rock); Object.DestroyImmediate(ground); Object.DestroyImmediate(vehicle.gameObject); }
+    }
+
+    [Test]
     public void ClassifyDetailed_Cliff_IsCliff_NotObstacle()
     {
         var vehicle = new GameObject("V_ClassifyCliff").transform;

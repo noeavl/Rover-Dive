@@ -99,6 +99,15 @@ public static class TerrainGround
 
         Vector3 origin = vehicle.TransformPoint(new Vector3(localX, 0f, localZ));
         origin.y = baseY + rules.probeHeight;
+
+        // Un rayo que arranca DENTRO de un collider no lo reporta. Los peñascos del Nivel 2 miden 4.5 m de
+        // alto y probeHeight es 3.0, así que el origen del sondeo cae dentro de la roca: sin esta comprobación
+        // la piedra quedaba invisible y se clasificaba como suelo firme (el camino se veía libre).
+        if (IsInsideObstacle(origin, groundLayers, vehicle))
+        {
+            return TerrainKind.Obstacle;
+        }
+
         RaycastHit[] hits = Physics.RaycastAll(
             origin,
             Vector3.down,
@@ -156,6 +165,30 @@ public static class TerrainGround
         }
 
         return TerrainKind.Firm;
+    }
+
+    private static readonly Collider[] OverlapHits = new Collider[8];
+
+    /// <summary>True si <paramref name="point"/> cae dentro de una roca obstructora (no de suelo).</summary>
+    private static bool IsInsideObstacle(Vector3 point, LayerMask groundLayers, Transform vehicle)
+    {
+        int count = Physics.OverlapSphereNonAlloc(
+            point, 0.05f, OverlapHits, groundLayers, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            Collider collider = OverlapHits[i];
+            if (collider == null || (vehicle != null && collider.transform.IsChildOf(vehicle)))
+            {
+                continue;
+            }
+
+            if (TerrainObstacle.IsObstacle(collider))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>True si el suelo en el punto local indicado es un obstáculo físico (roca/pared).</summary>
