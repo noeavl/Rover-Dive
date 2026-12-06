@@ -34,17 +34,10 @@
         "0000000000000000",
         "0000000000000000",
         "0000000000000000",
-        "0000000000000000",
-        "0000000000000000",
-        "0000000000000000",
-        "0000000000000000",
-        "0000000000000000",
-        "0000000000000000",
-        "0000000000000000",
         "0000000000000000"
     ],
     "goalCol": 9,
-    "goalRow": 32,
+    "goalRow": 25,
     "rocks": [
         {
             "col": 7,
@@ -108,7 +101,7 @@
         },
         {
             "col": 8,
-            "row": 11,
+            "row": 8,
             "offset": {
                 "x": 0.0,
                 "y": 0.0
@@ -123,7 +116,7 @@
         },
         {
             "col": 2,
-            "row": 14,
+            "row": 11,
             "offset": {
                 "x": 0.0,
                 "y": 0.0
@@ -138,7 +131,7 @@
         },
         {
             "col": 6,
-            "row": 15,
+            "row": 8,
             "offset": {
                 "x": 0.0,
                 "y": 0.0
@@ -153,7 +146,7 @@
         },
         {
             "col": 13,
-            "row": 16,
+            "row": 9,
             "offset": {
                 "x": 0.0,
                 "y": 0.0
@@ -168,7 +161,7 @@
         },
         {
             "col": 7,
-            "row": 22,
+            "row": 15,
             "offset": {
                 "x": 0.0,
                 "y": 0.0
@@ -184,7 +177,7 @@
         },
         {
             "col": 5,
-            "row": 18,
+            "row": 11,
             "offset": {
                 "x": 0.0,
                 "y": 0.0
@@ -199,7 +192,7 @@
         },
         {
             "col": 9,
-            "row": 20,
+            "row": 13,
             "offset": {
                 "x": 0.0,
                 "y": 0.0
@@ -214,7 +207,7 @@
         },
         {
             "col": 13,
-            "row": 22,
+            "row": 15,
             "offset": {
                 "x": 0.0,
                 "y": 0.0
@@ -229,7 +222,7 @@
         },
         {
             "col": 1,
-            "row": 23,
+            "row": 16,
             "offset": {
                 "x": 0.0,
                 "y": 0.0
@@ -244,7 +237,7 @@
         },
         {
             "col": 4,
-            "row": 23,
+            "row": 16,
             "offset": {
                 "x": 0.0,
                 "y": 0.0
@@ -259,7 +252,7 @@
         },
         {
             "col": 8,
-            "row": 25,
+            "row": 18,
             "offset": {
                 "x": 0.0,
                 "y": 0.0
@@ -274,7 +267,7 @@
         },
         {
             "col": 14,
-            "row": 27,
+            "row": 20,
             "offset": {
                 "x": 0.0,
                 "y": 0.0
@@ -289,7 +282,7 @@
         },
         {
             "col": 7,
-            "row": 29,
+            "row": 22,
             "offset": {
                 "x": 0.0,
                 "y": 0.0
@@ -304,7 +297,7 @@
         },
         {
             "col": 8,
-            "row": 16,
+            "row": 9,
             "offset": {
                 "x": 0.0,
                 "y": 0.0
@@ -319,7 +312,7 @@
         },
         {
             "col": 9,
-            "row": 26,
+            "row": 19,
             "offset": {
                 "x": 0.0,
                 "y": 0.0
@@ -345,21 +338,21 @@
         {
             "id": "Pe\u00f1asco_Oeste",
             "col": 9,
-            "row": 9,
+            "row": 7,
             "description": "Pe\u00f1asco aislado: se rodea por cualquier lado, no cierra el paso.",
             "sensor": 1
         },
         {
             "id": "LaRoca",
             "col": 10,
-            "row": 12,
+            "row": 10,
             "description": "La Roca: obst\u00e1culo \u00fanico con Atracci\u00f3n propia (120 m) en medio de la planicie.",
             "sensor": 1
         },
         {
             "id": "Meta_Norte",
             "col": 12,
-            "row": 22,
+            "row": 15,
             "description": "Aproximaci\u00f3n a la meta: una puerta de siete celdas alcanzable desde cualquier punto de la planicie.",
             "sensor": 1
         }

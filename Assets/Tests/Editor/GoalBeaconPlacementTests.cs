@@ -32,7 +32,7 @@ public class GoalBeaconPlacementTests
         Vector3 p = beacons[0].transform.localPosition;
         Assert.AreEqual(114f, p.x, 0.01f, "columna 10 de celdas de 12 m (meta A10)");
         Assert.AreEqual(0f, p.y, 0.01f);
-        Assert.AreEqual(390f, p.z, 0.01f, "fila A: la 33 del mapa, al norte (meta A10)");
+        Assert.AreEqual(306f, p.z, 0.01f, "fila A: la 26 del mapa, al norte (meta A10)");
     }
 
     [Test]

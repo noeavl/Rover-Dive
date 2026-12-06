@@ -9,8 +9,8 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 /// <summary>
-/// Misión 2 — planicie abierta del croquis del PM. Comprueba el mapa fijo de 16 × 33 celdas (inicio AF8,
-/// meta A10 declarada, las 528 celdas de suelo —cero pozos y cero vacío interior—, 19 rocas: las 17 del
+/// Misión 2 — planicie abierta del croquis del PM. Comprueba el mapa fijo de 16 × 26 celdas (inicio AF8,
+/// meta A10 declarada, las 416 celdas de suelo —cero pozos y cero vacío interior—, 19 rocas: las 17 del
 /// croquis más las 2 que cortan la recta inicio→meta, nivel totalmente plano), que el mapa salga del JSON sin
 /// recompilar y, con física simulada, que un piloto automático cruce de inicio a meta sin salirse del suelo firme.
 /// </summary>
@@ -47,11 +47,11 @@ public class Mision2PlanoTests
     {
         int floor = layout.ReachableFrom(layout.Start).Count;
 
-        // Máscara aprobada del croquis (mascara-mision2.md): 16 × 33 celdas, las 528 de suelo. El
+        // Máscara del croquis, recortada un 21 % (16 × 26 celdas, las 416 de suelo). El
         // contorno es un rectángulo completo, así que el único vacío posible es el exterior.
         Assert.AreEqual(16, layout.Width, "16 columnas (1–16)");
-        Assert.AreEqual(33, layout.Height, "33 filas (A–AG)");
-        Assert.AreEqual(528, floor, "Las 528 celdas de suelo de la máscara");
+        Assert.AreEqual(26, layout.Height, "26 filas (A–Z)");
+        Assert.AreEqual(416, floor, "Las 416 celdas de suelo de la máscara");
         Assert.AreEqual(floor, CountFloor(layout), "Todo el suelo está conectado");
         Assert.AreEqual(0, CountInteriorVoids(layout), "El nivel no tiene hoyos interiores");
         Assert.AreEqual(0, MaxLevel(layout), "Nivel totalmente plano: todas las celdas al nivel 0");
@@ -61,21 +61,21 @@ public class Mision2PlanoTests
     [Test]
     public void Scenario1_StartAndGoal_AreWhereTheSketchMarksThem()
     {
-        // Rejilla del croquis: columnas 1–16 de oeste a este, filas A–AG de norte a sur. El JSON va de
-        // sur a norte, así que AF es la fila 1 (32 − 31) y A la 32 (32 − 0).
+        // Rejilla del croquis: columnas 1–16 de oeste a este, filas A–Z de norte a sur. El JSON va de
+        // sur a norte, así que AF es la fila 1 (25 − 24) y A la 25 (25 − 0).
         Assert.AreEqual(new Vector2Int(7, 1), layout.Start, "Inicio AF8");
-        Assert.AreEqual(new Vector2Int(9, 32), layout.Goal.Value, "Fin A10");
+        Assert.AreEqual(new Vector2Int(9, 25), layout.Goal.Value, "Fin A10");
         Assert.IsTrue(layout.IsFloor(layout.Start), "El inicio está sobre suelo");
         Assert.IsTrue(layout.IsFloor(layout.Goal.Value), "La meta está sobre suelo");
         Assert.AreEqual(1, layout.Exits().Count(), "Una sola meta");
 
         LevelLayoutConfig config = Mision2PlanoLayout.Config;
-        Assert.AreEqual(33, config.rows.Length, "33 filas en el JSON");
+        Assert.AreEqual(26, config.rows.Length, "26 filas en el JSON");
         Assert.IsTrue(config.rows.All(r => r.Length == 16), "16 caracteres por fila");
         Assert.AreEqual('S', config.rows[1][7], "El inicio se marca con S en AF8");
         Assert.AreEqual(1, config.rows.Sum(r => r.Count(ch => ch == 'S')), "Un solo inicio");
         Assert.AreEqual(9, config.goalCol, "La meta se declara en la columna 10");
-        Assert.AreEqual(32, config.goalRow, "La meta se declara en la fila A");
+        Assert.AreEqual(25, config.goalRow, "La meta se declara en la fila A");
     }
 
     // ================================================================= Escenario 2 — Obstáculos repartidos, todos sobre suelo
@@ -109,7 +109,7 @@ public class Mision2PlanoTests
 
         // Celdas exactas de la lectura aprobada (rejilla-lectura.md, sección Misión 2). Los conteos no bastan:
         // una roca intercambiada por otra del mismo tipo seguiría sumando 19 y movería el trazado del jugador.
-        // En el croquis la fila va de A (norte) a AG; en el JSON, desde el sur, y la columna desde 0.
+        // En el croquis la fila va de A (norte) a Z; en el JSON, desde el sur, y la columna desde 0.
         CollectionAssert.AreEquivalent(
             SketchRocks.Select(SketchCell).ToList(),
             rocks.Select(r => new Vector2Int(r.col, r.row)).ToList(),
@@ -147,7 +147,7 @@ public class Mision2PlanoTests
         LevelRock[] originales = layout.Rocks.Where(r => r.original).ToArray();
         Assert.AreEqual(1, originales.Length, "Una sola roca marcada como La Roca original");
         var celda = new Vector2Int(originales[0].col, originales[0].row);
-        Assert.AreEqual(new Vector2Int(7, 22), celda, "La Roca original sigue en K8");
+        Assert.AreEqual(new Vector2Int(7, 15), celda, "La Roca original sigue en K8");
         Assert.AreEqual(celda, Mision2PlanoLayout.LaRocaCell, "La marcada es la que el código usa como La Roca");
     }
 
@@ -372,7 +372,7 @@ public class Mision2PlanoTests
                 }
             }
 
-            // El rectángulo plano de 16 × 33 deja 98 lados de barranco en todo el perímetro del mapa.
+            // El rectángulo plano de 16 × 26 deja 84 lados de barranco en todo el perímetro del mapa.
             Assert.Greater(checkedSides, 80);
         }
         finally
@@ -416,14 +416,14 @@ public class Mision2PlanoTests
     // ================================================================= Ayudas
 
     /// <summary>
-    /// Las 19 rocas: las 17 que repartió el PM (al azar con separación; K8 es la Roca original), la roca 1 que
-    /// se mudó enfrente del inicio y las 2 que cierran la recta. Fila desde el norte + columna base 1, como el
+    /// Las 19 rocas del mapa recortado (26 filas): las 17 del PM, la roca 1 enfrente del inicio y las 2 que
+    /// cierran la recta. K8 sigue siendo la Roca original. Fila desde el norte + columna base 1, como el
     /// croquis.
     /// </summary>
     private static readonly string[] SketchRocks =
     {
-        "J2", "Z3", "S3", "J5", "Z6", "O6", "R7", "K8", "D8", "AD8", "V9", "H9", "M10", "Z12",
-        "Q9", "G10", "Q14", "K14", "F15"
+        "D8", "F15", "G10", "H9", "J2", "J5", "K14", "K8", "M10", "O3", "O6", "Q14", "Q9", "R7",
+        "R9", "S12", "S3", "S6", "W8"
     };
 
     /// <summary>
