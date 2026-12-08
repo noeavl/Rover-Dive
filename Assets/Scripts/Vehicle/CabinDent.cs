@@ -201,7 +201,11 @@ public class CabinDent : MonoBehaviour
         Material source = wall != null ? wall.sharedMaterial : null;
         Material material = source != null
             ? new Material(source)
-            : new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+            : UrpMaterials.CreateLit("M_Cabina_Abolladura", Color.white);
+        if (material == null)
+        {
+            return null;
+        }
 
         material.name = "M_Cabina_Abolladura";
         if (material.HasProperty("_BaseColor"))

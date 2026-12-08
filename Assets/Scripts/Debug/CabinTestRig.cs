@@ -128,9 +128,8 @@ public static class CabinTestRig
             panel.transform.localScale = new Vector3(6f, 4f, 0.05f);
             panel.transform.SetParent(seat, true);
 
-            var block = new MaterialPropertyBlock();
-            block.SetColor("_BaseColor", WallColors[i] * 0.6f);
-            panel.GetComponent<Renderer>().SetPropertyBlock(block);
+            panel.GetComponent<Renderer>().sharedMaterial =
+                UrpMaterials.CreateLit("M_TestWall_" + i, WallColors[i] * 0.6f);
 
             // Frente ya tiene su interactuable vertical; el resto recibe horizontal y/o vertical.
             if (i != 0)
@@ -159,9 +158,8 @@ public static class CabinTestRig
         floor.transform.localScale = new Vector3(7f, 0.05f, 7f);
         floor.transform.SetParent(seat, true);
 
-        var floorBlock = new MaterialPropertyBlock();
-        floorBlock.SetColor("_BaseColor", new Color(0.18f, 0.18f, 0.2f));
-        floor.GetComponent<Renderer>().SetPropertyBlock(floorBlock);
+        floor.GetComponent<Renderer>().sharedMaterial =
+            UrpMaterials.CreateLit("M_TestCabin_Floor", new Color(0.18f, 0.18f, 0.2f));
 
         // Techo interior para cerrar visualmente la caja de la cabina.
         GameObject ceiling = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -172,9 +170,8 @@ public static class CabinTestRig
         ceiling.transform.localScale = new Vector3(7f, 0.05f, 7f);
         ceiling.transform.SetParent(seat, true);
 
-        var ceilingBlock = new MaterialPropertyBlock();
-        ceilingBlock.SetColor("_BaseColor", new Color(0.22f, 0.22f, 0.25f));
-        ceiling.GetComponent<Renderer>().SetPropertyBlock(ceilingBlock);
+        ceiling.GetComponent<Renderer>().sharedMaterial =
+            UrpMaterials.CreateLit("M_TestCabin_Ceiling", new Color(0.22f, 0.22f, 0.25f));
 
         // Foco colgante con física (S2-04), colgado del techo y vinculado al Rigidbody del vehículo.
         Rigidbody vehicleBody = seat.GetComponentInParent<Rigidbody>();
@@ -188,8 +185,9 @@ public static class CabinTestRig
         go.name = name;
         go.transform.position = position;
         go.transform.localScale = Vector3.one * 0.3f;
-        if (mat != null)
-            go.GetComponent<Renderer>().sharedMaterial = mat;
+        go.GetComponent<Renderer>().sharedMaterial = mat != null
+            ? mat
+            : UrpMaterials.CreateLit("M_TestInteractable_" + name, Color.white);
         go.transform.SetParent(seat, true);
 
         Vector3 localAxis = seat != null ? seat.InverseTransformDirection(axis) : axis;

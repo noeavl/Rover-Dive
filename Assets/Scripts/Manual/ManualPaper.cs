@@ -106,18 +106,17 @@ public static class ManualPaper
     /// </summary>
     public static Material CreateMaterial(Texture2D texture)
     {
-        Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
-        var material = new Material(shader)
+        Material material = UrpMaterials.CreateUnlit("M_Paper_Aged_Manual", new Color(0.92f, 0.90f, 0.84f));
+        if (material == null)
         {
-            name = "M_Paper_Aged_Manual"
-        };
+            return null;
+        }
 
         if (texture != null)
         {
             material.SetTexture("_BaseMap", texture);
         }
 
-        material.SetColor("_BaseColor", new Color(0.92f, 0.90f, 0.84f));
         return material;
     }
 }

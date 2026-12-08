@@ -52,14 +52,8 @@ public static class ProvisionalRearMonster
         }
 
         Renderer renderer = monster.GetComponent<Renderer>();
-        Material material = renderer.sharedMaterial != null
-            ? new Material(renderer.sharedMaterial)
-            : new Material(Shader.Find("Universal Render Pipeline/Lit"));
-        material.name = "M_ProvisionalRearMonster";
-        material.SetColor("_BaseColor", MonsterColor);
-        material.SetColor("_Color", MonsterColor);
-        material.EnableKeyword("_EMISSION");
-        material.SetColor("_EmissionColor", MonsterColor * 0.6f);
+        Material material = UrpMaterials.CreateLit("M_ProvisionalRearMonster", MonsterColor);
+        UrpMaterials.WithEmission(material, MonsterColor * 0.6f);
         renderer.sharedMaterial = material;
 
         monster.AddComponent<RearSensorMonster>();

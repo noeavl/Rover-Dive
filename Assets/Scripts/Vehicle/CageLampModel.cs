@@ -250,8 +250,12 @@ public static class CageLampModel
     private static void EnsureMaterials()
     {
         if (metal != null) return;
-        Shader lit = Shader.Find("Universal Render Pipeline/Lit");
-        if (lit == null) lit = Shader.Find("Standard");
+        Shader lit = UrpMaterials.Lit;
+        if (lit == null)
+        {
+            Debug.LogError("[CageLampModel] Falta el shader Lit de URP: el foco se queda sin materiales.");
+            return;
+        }
 
         const int size = 128;
         grime = new Texture2D(size, size, TextureFormat.RGB24, true) { wrapMode = TextureWrapMode.Repeat, name = "LampGrime" };
