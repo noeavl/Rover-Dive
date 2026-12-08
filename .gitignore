@@ -23,6 +23,9 @@
 /[Uu]ser[Ss]ettings/
 *.log
 
+# Espacio de trabajo del agente (planes y rejillas de niveles): no es contenido del juego.
+/.hermes/
+
 # By default unity supports Blender asset imports, *.blend1 blender files do not need to be commited to version control.
 *.blend1
 *.blend1.meta
