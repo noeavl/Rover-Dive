@@ -709,24 +709,22 @@ public static class ProvisionalSensorScreens
         filter.sharedMesh = new Mesh { name = "ScanAreaMesh" };
 
         var renderer = area.AddComponent<MeshRenderer>();
-        Material material = renderer.sharedMaterial != null
-            ? new Material(renderer.sharedMaterial)
-            : new Material(Shader.Find("Universal Render Pipeline/Lit"));
-        material.name = "M_SensorScreen_ScanArea_Provisional";
-        material.SetColor("_BaseColor", ScanAreaColor);
-        material.SetColor("_Color", ScanAreaColor);
-        material.EnableKeyword("_EMISSION");
-        material.SetColor("_EmissionColor", ScanAreaEmission);
-        material.SetFloat("_Cull", (float)CullMode.Off);
-        // Modo transparente de URP: alfa normal, sin escribir profundidad y dibujado después de lo opaco.
-        material.SetFloat("_Surface", 1f);
-        material.SetFloat("_Blend", 0f);
-        material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-        material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-        material.SetFloat("_ZWrite", 0f);
-        material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-        material.DisableKeyword("_ALPHATEST_ON");
-        material.renderQueue = (int)RenderQueue.Transparent;
+        Material material = UrpMaterials.CreateLit("M_SensorScreen_ScanArea_Provisional", ScanAreaColor);
+        UrpMaterials.WithEmission(material, ScanAreaEmission);
+        if (material != null)
+        {
+            material.SetFloat("_Cull", (float)CullMode.Off);
+            // Modo transparente de URP: alfa normal, sin escribir profundidad y dibujado después de lo opaco.
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 0f);
+            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.DisableKeyword("_ALPHATEST_ON");
+            material.renderQueue = (int)RenderQueue.Transparent;
+        }
+
         renderer.sharedMaterial = material;
 
         filter.gameObject.SetActive(false);
@@ -761,14 +759,8 @@ public static class ProvisionalSensorScreens
         part.transform.localScale = localScale;
 
         Renderer renderer = part.GetComponent<Renderer>();
-        Material material = renderer.sharedMaterial != null
-            ? new Material(renderer.sharedMaterial)
-            : new Material(Shader.Find("Universal Render Pipeline/Lit"));
-        material.name = "M_SensorScreen_" + name + "_Provisional";
-        material.SetColor("_BaseColor", color);
-        material.SetColor("_Color", color);
-        material.EnableKeyword("_EMISSION");
-        material.SetColor("_EmissionColor", emission ?? Color.black);
+        Material material = UrpMaterials.CreateLit("M_SensorScreen_" + name + "_Provisional", color);
+        UrpMaterials.WithEmission(material, emission ?? Color.black);
         renderer.sharedMaterial = material;
         return renderer;
     }
@@ -788,14 +780,8 @@ public static class ProvisionalSensorScreens
         disc.transform.localScale = new Vector3(diameter, diameter, 0.002f);
 
         Renderer renderer = disc.GetComponent<Renderer>();
-        Material material = renderer.sharedMaterial != null
-            ? new Material(renderer.sharedMaterial)
-            : new Material(Shader.Find("Universal Render Pipeline/Lit"));
-        material.name = "M_SensorScreen_" + name + "_Provisional";
-        material.SetColor("_BaseColor", color);
-        material.SetColor("_Color", color);
-        material.EnableKeyword("_EMISSION");
-        material.SetColor("_EmissionColor", color * 1.5f);
+        Material material = UrpMaterials.CreateLit("M_SensorScreen_" + name + "_Provisional", color);
+        UrpMaterials.WithEmission(material, color * 1.5f);
         renderer.sharedMaterial = material;
         return disc.transform;
     }

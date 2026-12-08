@@ -78,9 +78,7 @@ public static class ProvisionalInterestedTargets
             }
         }
 
-        var block = new MaterialPropertyBlock();
-        block.SetColor("_BaseColor", color);
-        marker.GetComponent<Renderer>().SetPropertyBlock(block);
+        marker.GetComponent<Renderer>().sharedMaterial = UrpMaterials.CreateLit("M_" + name, color);
 
         ProvisionalInterested interested = marker.AddComponent<ProvisionalInterested>();
         interested.Configure(InitialReaction);

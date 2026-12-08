@@ -477,11 +477,12 @@ public sealed class PilotManual : MonoBehaviour, ICabinFocusTarget
 
     private static Material CreateMetal()
     {
-        var material = new Material(Shader.Find("Universal Render Pipeline/Lit"))
+        Material material = UrpMaterials.CreateLit("M_Manual_Metal", MetalColor);
+        if (material == null)
         {
-            name = "M_Manual_Metal"
-        };
-        material.SetColor("_BaseColor", MetalColor);
+            return null;
+        }
+
         material.SetFloat("_Metallic", 0.8f);
         material.SetFloat("_Smoothness", 0.55f);
         return material;

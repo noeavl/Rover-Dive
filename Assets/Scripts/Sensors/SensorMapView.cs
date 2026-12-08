@@ -583,7 +583,12 @@ public static class SensorMapView
     {
         Material material = source != null
             ? new Material(source)
-            : new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            : UrpMaterials.CreateLit(name, color);
+        if (material == null)
+        {
+            return null;
+        }
+
         material.name = name;
 
         if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);

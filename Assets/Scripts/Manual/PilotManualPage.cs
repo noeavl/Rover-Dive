@@ -308,12 +308,12 @@ public sealed class PilotManualPage : MonoBehaviour
         rule.transform.localPosition = localPosition;
         rule.transform.localScale = new Vector3(PilotManual.PageWidth - 0.04f, 0.0015f, 0.001f);
 
-        var material = new Material(Shader.Find("Universal Render Pipeline/Lit"))
+        Material material = UrpMaterials.CreateLit("M_Manual_Ink", TitleInk);
+        if (material != null)
         {
-            name = "M_Manual_Ink"
-        };
-        material.SetColor("_BaseColor", TitleInk);
-        material.SetFloat("_Smoothness", 0.05f);
+            material.SetFloat("_Smoothness", 0.05f);
+        }
+
         rule.GetComponent<Renderer>().sharedMaterial = material;
     }
 
